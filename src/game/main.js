@@ -287,5 +287,10 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
+  // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
+  launchTapPoint(lx = 0, lz = 12) {
+    const B = S.beetle, p = beetleToWorld(B, lx, 0, lz, me.launchYaw), v = new THREE.Vector3(p.x, world.hgt(p.x, p.z), p.z).project(outCam);
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, onScreen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 };
+  },
   brewTap: () => send({ type: 'brewTap' }), brewHold: on => send({ type: 'brewHold', on }), pickSpore: k => send({ type: 'pickSpore', k }),
 };
