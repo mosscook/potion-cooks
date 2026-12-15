@@ -259,6 +259,23 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   const lights = makeDots(lightPts, [0xff9f6b, 0x6fc8ff, 0x8be36b, 0xffd27a], 5); root.add(lights);
   for (const [x, z] of [[-2.8, 3.8], [3.0, 3.8], [-3.0, -3.6]]) { B.line([[x, 3.6, z], [x, 2.9, z]], 0x4a4030); B.wire(new THREE.OctahedronGeometry(0.18, 0), 0xffd27a, null, { p: [x, 2.75, z] }); const h = halo(0xffd27a, 2.2, 0.35); h.position.set(x, 2.75, z); root.add(h); }
 
+  // ---------------------------------------------------------------- work spots: where whoever works a station stands
+  // posts[station] = { spirit, bot }: each { p: [x, y, z], face (yaw, 0 = +z), pose }. A player's spirit takes the spirit
+  // spot, the station's bot (bots.js `station`) takes the bot spot, so both can be there at once (Moss 2026-12-15).
+  const face = (from, to) => Math.atan2(to[0] - from[0], to[2] - from[2]);
+  const spot = (p, f, pose = 'stand') => ({ p, face: typeof f === 'number' ? f : face(p, f), pose });
+  const z0 = S('steer').z ?? 7.6, bench = [ax + 1.6, az + 1.4], bn = [Math.sin(0.5), Math.cos(0.5)];
+  const posts = {
+    steer: { spirit: spot([0, 0.18, z0 - 1.0], 0, 'sit'), bot: spot([1.45, 0, z0 - 2.0], [2.6, 0, z0 - 1.8]) },             // cushion; Navigator at the map table
+    launch: { spirit: spot([lx, 1.35, lz - 1.12], 0, 'climb'), bot: spot([lx + 1.75, 0, lz + 0.15], [lx + 0.9, 0, lz + 0.1]) },   // up the ladder; Launchor at the hopper
+    counter: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: spot([cx + 1.0, 0, cz - 1.05], -Math.PI / 2) },     // behind the counter, facing the window
+    brew: { spirit: spot([bx - 1.3, 0, bz + 1.0], [bx, 0, bz]), bot: spot([bx - 1.5, 0, bz - 0.75], [bx, 0, bz]) },            // either side of the cauldron
+    automate: { spirit: spot([bench[0] + bn[0] * 0.85, 0, bench[1] + bn[1] * 0.85], Math.PI + 0.5), bot: null },   // at the workbench
+    exit: { spirit: spot([exx - 0.55, 0, exz + 0.3], Math.PI / 2 - 0.3), bot: null },                                             // on the doormat
+  };
+  // stand an object on a work spot (who: 'spirit' or 'bot'); returns false if the station has no such spot
+  const place = (obj, station, who = 'spirit') => { const q = posts[station]?.[who]; if (!q) return false; obj.position.set(...q.p); obj.rotation.y = q.face; return true; };
+
   // ---------------------------------------------------------------- station pads and labels
   for (const st of stations) {
     const ring = polyline(circlePts(1.25, 32, 0.02), st.color, { loop: true }); ring.position.set(st.x, 0, st.z); root.add(ring);
@@ -272,7 +289,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // ---------------------------------------------------------------- live bits
   let level = 0.6, shown = -1, hatchK = 0;
   const api = {
-    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, avatar: null,
+    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, avatar: null, posts, place,
     // glow, max: the real meter; brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar
     tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false } = {}) {
       const k = 1 - Math.exp(-dt * 3);

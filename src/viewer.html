@@ -93,10 +93,11 @@ import { makeCafeBody } from './art/cafe-beetle.js';
 import { makeCabin } from './art/cabin.js';
 import { makeGolem, GOLEM_IDS } from './art/golems.js';
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
-import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
+import { makeInkSpirit, makeInkHorde, INK_DEFAULTS, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
 import { makeAvatarPlay } from './game/avatar-play.js';
 import { AVATARS } from './content/avatars.js';
+import { LOOKS } from './content/looks.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -119,7 +120,8 @@ for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; floor.add(polylin
 const fwdMark = polyline([[0, 0.01, 2.2], [0, 0.01, 4.2], [-0.4, 0.01, 3.6], [0, 0.01, 4.2], [0.4, 0.01, 3.6]], 0x3a5560); floor.add(fwdMark);
 
 const stage = new THREE.Group(); scene.add(stage);
-const refSpirit = makeSpiritMesh(0x5cc8ff, 1.15); refSpirit.g.position.set(-5, 0.5, 0); scene.add(refSpirit.g);
+// spirit for scale: the game's patron, an ink spirit at its in-game size (LOOKS.patrons.scale), standing on the ground
+const refSpirit = (() => { const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: 0x5cc8ff, seed: 7 }), g = new THREE.Group(); g.add(e.root); g.scale.setScalar(LOOKS.patrons.scale); scene.add(g); return { g, e }; })();
 
 // ---------------------------------------------------------------- spirit look per state (mirrors the game)
 function spiritLook(m, want, state) {
@@ -132,7 +134,7 @@ function spiritLook(m, want, state) {
 
 // ---------------------------------------------------------------- asset catalogue
 const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
-  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
+  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- mobile cafe builder state
 V.cafe = { ...CAFE_DEFAULTS, critters: [] }; V.mags = 0; V.cform = 'beetle'; V.lineBy = 'form'; V.nozzleId = 'squirt'; V.critterId = 'moth';
@@ -253,11 +255,25 @@ const ASSETS = [
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
     ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
-  { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Drawn at its own larger scale.',
+  { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
     build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => { b.visible = i < 8; const c = DRINKS[i % 3].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); });
-      const bots = { nav: [1.6, 7.9], serv: [-4.6, 1.7], brew: [3.6, -3.4], lob: [-3.0, -8.0] }; for (const k in bots) d.bots[k].position.set(bots[k][0], 0, bots[k][1]);
-      d.root.userData.tick = (t, dt) => d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3 }); return d.root; }, ref: false,
-    ctl: () => [slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
+      // workers: a mix of spirits and golems on the stations' work spots (cabin.posts / cabin.place), the rest parked in their bays
+      const bays = { nav: [-6.0, -3.6], serv: [-5.3, -5.4], brew: [-4.3, -6.9], lob: [-3.0, -8.0] };
+      for (const k in bays) { d.bots[k].position.set(bays[k][0], 0, bays[k][1]); d.bots[k].rotation.y = Math.PI; }
+      const crew = [], working = V.dwork ? [['steer', 'spirit', 'moss'], ['steer', 'bot', 'nav'], ['launch', 'spirit', 'lab'], ['counter', 'bot', 'serv'], ['brew', 'spirit', 'moss'], ['brew', 'bot', 'brew'], ['automate', 'spirit', 'lab'], ['exit', 'spirit', 'moss']] : [];
+      const hues = [0x9ff5e6, 0xff8a3d, 0x5cc8ff, 0xffd27a, 0xc49bff];
+      working.forEach(([st, who, id], i) => {
+        if (who === 'bot') { d.place(d.bots[id], st, 'bot'); return; }
+        const e = makeInkSpirit({ ...inkPreset(id), seed: i + 3, color: hues[crew.length % hues.length] }), h = new THREE.Group(); h.scale.setScalar(2.2); h.add(e.root);
+        d.place(h, st, 'spirit'); e.body.heading = h.rotation.y; h.rotation.y = 0; d.root.add(h); crew.push(e);
+      });
+      d.root.userData.tick = (t, dt) => {
+        d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3, brewing: 0xc49bff });
+        for (const e of crew) { e.drive(0, 0); e.tick(t, dt, cam); }
+        for (const [st, who, id] of working) if (who === 'bot') d.bots[id].userData.act(t, true);
+      };
+      return d.root; }, ref: false,
+    ctl: () => [toggle('Workers', 'dwork'), slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
   { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
     variants: GOLEM_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
     build() {
@@ -789,8 +805,8 @@ function frame(now) {
   // keep the narrow side panel from covering the model on wide screens
   cam.setViewOffset(W, H, W > 820 ? -120 : 0, 0, W, H);
   if (model && model.userData.tick) model.userData.tick(t, dt);
-  refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0.6 + Math.sin(t * 2) * 0.15, rz * rd);
-  refSpirit.flame.rotation.y = Math.sin(t) * 0.3; if (refSpirit.g.visible) refSpirit.tick(t);
+  refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0, rz * rd);
+  if (refSpirit.g.visible) { const e = refSpirit.e; e.body.heading = o.theta + Math.sin(t * 0.7) * 0.4; e.drive(0, 0); e.tick(t, dt, cam); }
   post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);

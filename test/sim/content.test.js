@@ -26,6 +26,7 @@ test('stations: the six the game needs, pads on the deck and apart', () => {
 test('bots: the four the sim knows, posts in the cabin', () => {
   const D = CONTENT.balance.deck;
   assert.deepEqual(CONTENT.bots.map(b => b.id), ['nav', 'serv', 'brew', 'lob']);
+  for (const b of CONTENT.bots) assert.ok(CONTENT.stations.some(s => s.id === b.station), `${b.id} works a real station`);
   for (const b of CONTENT.bots) for (const [x, z] of [b.deck, b.bay]) assert.ok((x / 7) ** 2 + (z / 10) ** 2 <= 1, `${b.id} stands inside the cabin`);   // cabin ellipse, art/cabin.js
 });
 
