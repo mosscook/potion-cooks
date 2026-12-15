@@ -35,7 +35,7 @@ export const INK_RANGES = {
   overlap: [0, 1, 1, 'Overlap lines', 'Depth'], rings: [0, 4, 1, 'Belly rings', 'Depth'], shade: [0, 1, 0.05, 'Shadow stroke', 'Depth'],
   drag: [0, 2, 0.05, 'Drag', 'Physics'], spring: [0.2, 3, 0.05, 'Springiness', 'Physics'], stretch: [0, 2, 0.05, 'Air stretch', 'Physics'],
   squash: [0, 2, 0.05, 'Land squash', 'Physics'], jump: [0.3, 2, 0.05, 'Jump height', 'Physics'],
-  legLen: [0.12, 0.6, 0.01, 'Leg length', 'Legs'], stance: [0.03, 0.26, 0.01, 'Stance', 'Legs'], foot: [0, 0.2, 0.01, 'Foot', 'Legs'], knee: [-0.6, 0.6, 0.05, 'Knee bend', 'Legs'],
+  legLen: [0.12, 0.6, 0.01, 'Leg length', 'Legs'], stance: [0.03, 0.26, 0.01, 'Stance', 'Legs'], knee: [-0.6, 0.6, 0.05, 'Knee bend', 'Legs'],
   heat: [0, 1, 0.05, 'Core heat', 'Colour'], glow: [0, 1, 0.05, 'Glow', 'Colour'],
 };
 export const INK_PRESETS = {
@@ -60,7 +60,7 @@ class FList { constructor(n = 512) { this.a = new Float32Array(n); this.n = 0; }
 // ---------------------------------------------------------------- one spirit's state, physics and line list
 export class InkBody {
   constructor(o) {
-    this.o = o; this.o2 = { ...o }; this.F = newFrame();
+    this.o = o; this.o2 = { ...o }; this.F = newFrame(); this.mounted = !!o.mounted;
     this.Q = new Float32Array(MAXQ * 6); this.QG = new Uint8Array(MAXQ); this.QK = new Float32Array(MAXQ); this.QZ = new Float32Array(MAXQ); this.nq = 0; this.groups = [];
     this.pos = new THREE.Vector3(); this.heading = 0; this.vel = new THREE.Vector2(); this.want = new THREE.Vector2();
     this.y = 0; this.vy = 0; this.ground = true; this.d = [0, 0]; this.dv = [0, 0]; this.s = 1; this.sv = 0;
@@ -84,9 +84,10 @@ export class InkBody {
   step(dt, t) {
     const o = this.o, v = this.vel, k6 = Math.min(1, dt * 6);
     v.x += (this.want.x - v.x) * k6; v.y += (this.want.y - v.y) * k6;
-    this.pos.x += v.x * dt; this.pos.z += v.y * dt;
     const sp = v.length();
-    if (sp > 0.05) { let a = Math.atan2(v.x, v.y) - this.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); this.heading += a * Math.min(1, dt * 8); }
+    // mounted (riding as an avatar's head): the avatar moves it; want is only the velocity the flame feels
+    if (!this.mounted) { this.pos.x += v.x * dt; this.pos.z += v.y * dt;
+      if (sp > 0.05) { let a = Math.atan2(v.x, v.y) - this.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); this.heading += a * Math.min(1, dt * 8); } }
     this.walk += (Math.min(1, sp / 0.6) - this.walk) * k6; this.phase += dt * (2 + 9 * this.walk) * (sp > 1.2 ? 1.3 : 1);
     let impact = 0;
     if (!this.ground) { this.vy -= 9 * dt; this.y += this.vy * dt; if (this.y <= 0) { impact = -this.vy; this.y = 0; this.vy = 0; this.ground = true; } }
@@ -226,18 +227,17 @@ export class InkBody {
     }
     return true;
   }
-  // stick legs in spirit space (hip, knee, ankle, toe); tucked up in the air
+  // stick legs in spirit space (hip, knee, ankle), no feet (Moss 2026-12-15); tucked up in the air
   legs(put) {
     const o = this.o, m = this.walk, air = this.ground ? 0 : 1, lift = o.legLen + this.y;
     for (const sx of [1, -1]) {
       const p = this.phase + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
-      const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.02 + up + air * o.legLen * 0.45, sw - air * 0.04];
+      const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.004 + up + air * o.legLen * 0.45, sw - air * 0.04];
       const knee = [(hip[0] + ank[0]) / 2 + sx * 0.012, (hip[1] + ank[1]) / 2, (hip[2] + ank[2]) / 2 + o.knee * o.legLen * 0.45 + air * 0.06];
-      const toe = [ank[0], Math.max(this.y + 0.004, ank[1] - 0.018 + air * 0.01), ank[2] + o.foot];
-      put(hip, knee); put(knee, ank); put(ank, toe);
+      put(hip, knee); put(knee, ank);
     }
   }
-  get lift() { return (this.o.legs ? this.o.legLen : 0.16) + this.y + (this.ground && this.walk > 0.02 ? Math.abs(Math.sin(this.phase)) * 0.03 * this.walk : 0); }
+  get lift() { if (this.mounted) return 0; return (this.o.legs ? this.o.legLen : 0.16) + this.y + (this.ground && this.walk > 0.02 ? Math.abs(Math.sin(this.phase)) * 0.03 * this.walk : 0); }
 }
 
 // growable line buffer with colours

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Spirit cafe asset viewer</title>
-<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
+<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. The Beast avatar, a wolf-like line frame with a flame head, can be run, turned and jumped with on-screen thumbsticks in third person. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -54,6 +54,12 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 #tune .chiprow button.sw.on{border-color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%);background:var(--panel);border:2px solid var(--teal);border-radius:10px;padding:6px 12px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .3s}
 .hint{position:fixed;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);font-size:13px;color:var(--dim);pointer-events:none;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:8px}
+#playbar{position:fixed;left:calc(12px + var(--sl));right:calc(12px + var(--sr));top:calc(12px + var(--st));display:none;justify-content:space-between;align-items:flex-start;z-index:8;pointer-events:none}
+#playbar button{pointer-events:auto}
+body.play #side,body.play #info,body.play #vbar,body.play #ctl,body.play .hint{display:none!important}
+body.play #playbar{display:flex}
+body.play #tune{top:calc(70px + var(--st));bottom:calc(210px + var(--sb));z-index:8}
+#tune h4{margin:10px 0 4px;font-size:13px;color:var(--teal);font-weight:400}
 @media (max-width:820px){#side{bottom:auto;right:calc(12px + var(--sr));width:auto;max-height:none;padding:8px;display:flex;gap:8px;overflow-x:auto;align-items:center}
   #side h1,#side .sub,#side h3{display:none}#list{display:flex;gap:6px}#list button{width:auto;white-space:nowrap;margin:0}
   #info{top:auto;bottom:calc(92px + var(--sb));width:min(300px,60vw)}#ctl{left:calc(12px + var(--sl))}.hint{display:none}
@@ -69,6 +75,7 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 </nav>
 <div class="hint" id="hint">Drag to turn · pinch or scroll to zoom</div>
 <div id="vbar" hidden><button id="vPrev" aria-label="Previous variant">◀</button><span class="vn" id="vName"></span><span class="vc" id="vCount"></span><button id="vNext" aria-label="Next variant">▶</button><button id="vAll">Line up all</button></div>
+<div id="playbar"><button id="pBack">◀ Assets</button><button id="pTune">Tune</button></div>
 <div id="tune" hidden></div>
 <div id="toast"></div>
 <div id="info"><h2 id="iName"></h2><p id="iDesc"></p><p><code id="iFn"></code></p><p id="iStats"></p></div>
@@ -82,8 +89,15 @@ import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
   makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
+import { makeCafeBody } from './art/cafe-beetle.js';
+import { makeCabin } from './art/cabin.js';
+import { makeGolem, GOLEM_IDS } from './art/golems.js';
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
-import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
+import { makeInkSpirit, makeInkHorde, INK_DEFAULTS, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
+import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
+import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
+import { AVATARS } from './content/avatars.js';
+import { LOOKS } from './content/looks.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -106,7 +120,8 @@ for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; floor.add(polylin
 const fwdMark = polyline([[0, 0.01, 2.2], [0, 0.01, 4.2], [-0.4, 0.01, 3.6], [0, 0.01, 4.2], [0.4, 0.01, 3.6]], 0x3a5560); floor.add(fwdMark);
 
 const stage = new THREE.Group(); scene.add(stage);
-const refSpirit = makeSpiritMesh(0x5cc8ff, 1.15); refSpirit.g.position.set(-5, 0.5, 0); scene.add(refSpirit.g);
+// spirit for scale: the game's patron, an ink spirit at its in-game size (LOOKS.patrons.scale), standing on the ground
+const refSpirit = (() => { const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: 0x5cc8ff, seed: 7 }), g = new THREE.Group(); g.add(e.root); g.scale.setScalar(LOOKS.patrons.scale); scene.add(g); return { g, e }; })();
 
 // ---------------------------------------------------------------- spirit look per state (mirrors the game)
 function spiritLook(m, want, state) {
@@ -118,8 +133,8 @@ function spiritLook(m, want, state) {
 }
 
 // ---------------------------------------------------------------- asset catalogue
-const V = { walk: true, aim: false, want: 0, state: 'crave', bot: 0, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
-  bstyle: 'sleek', sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
+const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
+  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- mobile cafe builder state
 V.cafe = { ...CAFE_DEFAULTS, critters: [] }; V.mags = 0; V.cform = 'beetle'; V.lineBy = 'form'; V.nozzleId = 'squirt'; V.critterId = 'moth';
@@ -146,7 +161,19 @@ function row(items, gap) {
   g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
 }
 function beetleModel(style) {
-  const b = makeBeetle(style);
+  const b = makeCafeBody(style);
+  if (b.kind === 'cozy') {
+    // the Cozy beetle: riders (player spirits) at the head and on the launcher, energy sac, tucked legs while open
+    const riders = [];
+    const rider = (seat, k, seed) => { const e = makeInkSpirit({ ...inkPreset('moss'), seed, legs: false }), h = new THREE.Group(); h.scale.setScalar(k); h.add(e.root); seat.add(h); e.drive(0, 0); e.tick(0, 1 / 60, cam); riders.push(e); };
+    if (V.bpilot) rider(b.seats.pilot, 0.5, 11);
+    if (V.bgun) rider(b.seats.gunner, 0.42, 12);
+    if (V.bcounter) rider(b.seats.counter, 0.45, 13);
+    b.setPilot(V.bpilot ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.setCounter(V.bcounter ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
+    b.g.userData.tick = (t, dt) => { b.updateLegs(t * 2.2, V.walk && !V.bopen ? 1 : 0, 0, V.bopen ? 1 : 0); b.g.position.y = V.bopen ? -0.12 : 0;
+      b.aim(V.aim ? Math.sin(t * 0.8) * 1.2 : 0, V.aim ? 0.6 + Math.sin(t * 1.3) * 0.3 : 0.55); b.tick(t, dt); riders.forEach(e => { e.drive(0, 0); e.tick(t, dt, cam); }); };
+    return b.g;
+  }
   b.g.userData.tick = (t, dt) => { b.updateLegs(t * 3, V.walk ? 1 : 0); b.turret.rotation.y = V.aim ? Math.sin(t * 0.8) * 1.2 : 0; b.pivot.rotation.x = V.aim ? -0.7 + Math.sin(t * 1.3) * 0.25 : -0.7; };
   return b.g;
 }
@@ -188,6 +215,20 @@ function flameModel(over = {}) {
 // ---------------------------------------------------------------- boiling-ink spirits + patron horde (ink.js)
 V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
 let liveInks = [], liveHorde = null;
+// ---------------------------------------------------------------- Beast avatar (art/beast.js + sim/avatar.js + game/avatar-play.js)
+V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush };
+let play = null, lastAsset = 'beetle';
+function startPlay() {
+  if (play) return;
+  V.tune = false;
+  play = makeAvatarPlay({ scene, camera: cam, host: document.body, makeBeast, beastOpts: V.beast, cfg: V.move, props: { makeRock, makeMushroom } });
+  play.cam.speed = V.speedLook;
+  document.body.classList.add('play'); floor.visible = false; scene.fog.near = 14; scene.fog.far = 48; cam.clearViewOffset();
+}
+function stopPlay() {
+  if (!play) return;
+  play.dispose(); play = null; post.uniforms.tDiffuse.value = rt.texture; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
+}
 function inkModel(over = {}) {
   const e = makeInkSpirit({ ...V.ink, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(1.9); liveInks.push(e); let ang = 0;
   // Walk / Run / Dash: lap a small circle so the flame's drag shows
@@ -201,19 +242,46 @@ function liveChips(lbl, names, key, vals, onSet) {
   const bs = names.map((n, i) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V[key] === vals[i]); b.onclick = () => { V[key] = vals[i]; bs.forEach(x => x.classList.toggle('on', x === b)); onSet && onSet(vals[i]); }; g.append(b); return b; });
   return g;
 }
-const BOTS = [['Navigator', 0x7fe0d0], ['Servor', 0xffc070], ['Brewor', 0xc49bff]];
+const GOLEMS = {
+  nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
+  serv: { name: 'Servor', desc: 'Squat and wide: a tabletop slab for shoulders, an apron, a tray of cups held out front.' },
+  brew: { name: 'Brewor', desc: 'A round boulder with a glowing hollow belly, moss and a sprout on its head, a stone ladle arm that stirs.' },
+  lob: { name: 'Launchor', desc: 'Low and braced on splayed legs, one big stacked-stone throwing arm with a sling cup.' },
+};
 const ASSETS = [
-  { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeBeetle(style)", desc: 'A dung beetle automaton: toothed shovel head with a lantern horn, broad pronotum, grooved wing covers, counter window on the right, brew launcher on top, digging forelegs.',
+  { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
+    desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
+    build() { startPlay(); return new THREE.Group(); } },
+  { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
-    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim')] },
-  { id: 'deck', group: 'Cafe', name: 'Deck interior', fn: 'makeDeck(stations, rackMax)', desc: 'Inside the beetle: five station pads, the cauldron, drink rack, launcher column, counter window and bot bay. Drawn at its own larger scale.',
-    build() { const d = makeDeck(DECK_STATIONS, 6); d.bottles.forEach((b, i) => setBottle(b, i < 5 ? i % 3 : -1));
-      d.bots.nav.position.set(1.5, 0, 6.8); d.bots.serv.position.set(-4.3, 0, 1.0); d.bots.brew.position.set(2.6, 0, -5.9); d.bots.brew.rotation.y = 0.9;
-      d.root.userData.tick = t => { d.avatar.position.y = 0.45 + Math.sin(t * 3) * 0.08; }; return d.root; }, ref: false },
-  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeBot(color)', desc: 'Chibi helper bots: two stacked body segments, a big boxy head with two eye panels, an antenna. One colour per job.',
-    build() { const g = makeBot(BOTS[V.bot][1]); g.userData.tick = t => { g.position.y = Math.abs(Math.sin(t * 4)) * 0.08; }; return g; },
-    ctl: () => [chips('Job', BOTS.map(b => b[0]), 'bot')] },
+    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Hatch', 'bhatch'),
+      slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
+  { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
+    build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => setBottle(b, i < 8 ? i % 3 : -1));
+      // workers: a mix of spirits and golems on the stations' work spots (cabin.posts / cabin.place), the rest parked in their bays
+      const bays = { nav: [-6.0, -3.6], serv: [-5.3, -5.4], brew: [-4.3, -6.9], lob: [-3.0, -8.0] };
+      for (const k in bays) { d.bots[k].position.set(bays[k][0], 0, bays[k][1]); d.bots[k].rotation.y = Math.PI; }
+      const crew = [], working = V.dwork ? [['steer', 'spirit', 'moss'], ['steer', 'bot', 'nav'], ['launch', 'spirit', 'lab'], ['counter', 'bot', 'serv'], ['brew', 'spirit', 'moss'], ['brew', 'bot', 'brew'], ['automate', 'spirit', 'lab'], ['exit', 'spirit', 'moss']] : [];
+      const hues = [0x9ff5e6, 0xff8a3d, 0x5cc8ff, 0xffd27a, 0xc49bff];
+      working.forEach(([st, who, id], i) => {
+        if (who === 'bot') { d.place(d.bots[id], st, 'bot'); return; }
+        const e = makeInkSpirit({ ...inkPreset(id), seed: i + 3, color: hues[crew.length % hues.length] }), h = new THREE.Group(); h.scale.setScalar(2.2); h.add(e.root);
+        d.place(h, st, 'spirit'); e.body.heading = h.rotation.y; h.rotation.y = 0; d.root.add(h); crew.push(e);
+      });
+      d.root.userData.tick = (t, dt) => {
+        d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3, brewing: 0xc49bff });
+        for (const e of crew) { e.drive(0, 0); e.tick(t, dt, cam); }
+        for (const [st, who, id] of working) if (who === 'bot') d.bots[id].userData.act(t, true);
+      };
+      return d.root; }, ref: false,
+    ctl: () => [toggle('Workers', 'dwork'), slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
+  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
+    variants: GOLEM_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
+    build() {
+      const mk = id => { const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };
+      return V.lineup ? row(GOLEM_IDS.map(mk), 2.6) : mk(V.botk); },
+    ctl: () => [toggle('Working', 'gwork')] },
   { id: 'cafe', group: 'Mobile cafe', name: 'Cafe builder', fn: 'makeCafe(cfg)', desc: 'The mobile cafe as a modular creature: pick a base form, life stage, mode, launcher nozzle, locomotion, upgrades and the creatures living on it.',
     variants: keysOf('form').map(id => ({ id, ...CO.form[id] })), vkey: 'cform', panel: 'cafe', gap: 8,
     onVariant() { V.cafe.form = V.cform; },
@@ -228,12 +296,7 @@ const ASSETS = [
     variants: keysOf('critters').map(id => ({ id, ...CO.critters[id] })), vkey: 'critterId',
     build() { const mk = id => { const g = CRITTER_BUILDERS[id](); const w = new THREE.Group(); w.add(g); w.scale.setScalar(2.2); w.position.y = id === 'moth' || id === 'canary' ? 1.6 : 0; w.userData.tick = t => g.userData.tick && g.userData.tick(t, 1); return w; };
       return V.lineup ? row(keysOf('critters').map(mk), 4.2) : mk(V.critterId); } },
-  { id: 'flamehead', group: 'Spirits', name: 'Flame head', fn: 'makeFlameHead(opts)', desc: 'One flame mass is both head and body, with licks grown out of its sides, a mind-eye orb inside and stick legs.',
-    variants: FLAMEHEAD_PRESET_IDS.map(id => ({ id, ...FLAMEHEAD_PRESETS[id] })), vkey: 'fhpreset', panel: 'flamehead',
-    onVariant() { V.fh = flameHeadPreset(V.fhpreset); },
-    build() { if (V.lineup) { liveFH = null; return row(FLAMEHEAD_PRESET_IDS.map(id => fhModel(flameHeadPreset(id))), 3.4); } const w = fhModel(); liveFH = w.userData.f; return w; },
-    ctl: () => [toggle('Walk', 'fhwalk')] },
-  { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "Moss's boiling-ink pick, taken further: rising licks, a true silhouette from any angle and springy physics.", zoom: 0.62,
+  { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "The game's spirit (your spirit and the patrons): Moss's boiling-ink pick with rising licks, a true silhouette from any angle and springy physics. The older flame explorations are in the archived viewer.", zoom: 0.62,
     variants: INK_PRESET_IDS.map(id => ({ id, ...INK_PRESETS[id] })), vkey: 'ipreset', panel: 'ink', ref: false,
     onVariant() { V.ink = inkPreset(V.ipreset); },
     build() { liveInks = []; if (V.lineup) return row(INK_PRESET_IDS.map(id => inkModel(inkPreset(id))), 1.9); return inkModel(); },
@@ -251,21 +314,6 @@ const ASSETS = [
         liveChips('Spread', ['On', 'Off'], 'hspread', [true, false], v => liveHorde && liveHorde.set({ spread: v })),
         liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
         button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
-  { id: 'flame', group: 'Spirits', name: 'Flame lab', fn: 'makeFlameSpirit(opts)', desc: 'One flame mass for head and body on stick legs, drawn eight ways from one shared shape.', zoom: 0.62,
-    variants: FLAME_TECH_IDS.map(id => ({ id, ...FLAME_TECHS[id] })), vkey: 'ftech', panel: 'flame', ref: false,
-    onVariant() { V.flab.tech = V.ftech; },
-    build() { liveFlames = []; V.flab.tech = V.ftech; if (V.lineup) return row(FLAME_TECH_IDS.map(id => flameModel({ tech: id })), 1.75 * Math.max(1, V.flab.width)); return flameModel(); },
-    ctl: () => [toggle('Walk', 'fwalk')] },
-  { id: 'ember', group: 'Spirits', name: 'Player ember', fn: 'makeEmber(opts)', desc: 'Your family spirit, built from parts: flame tips, how it moves, size, colour and crackle.',
-    variants: EMBER_PRESET_IDS.map(id => ({ id, ...EMBER_PRESETS[id] })), vkey: 'epreset', panel: 'ember', ref: false,
-    onVariant() { V.ember = emberPreset(V.epreset); V.etip = 0; },
-    build() { if (V.lineup) { liveEmber = null; return emberLineup(); } const w = emberModel(); liveEmber = w.userData.e; return w; },
-    ctl: () => [toggle('Walk', 'ewalk')] },
-  { id: 'spirit', group: 'Spirits', name: 'Forest spirit', fn: "makeSpiritMesh(color, scale, { style, flame })", desc: 'A gooey body with its mind-eye orb inside and a crown of flame tips. Colour is the drink it wants; the diamond shows when it craves.',
-    variants: SPIRIT_STYLE_IDS.map(id => ({ id, ...SPIRIT_STYLES[id] })), vkey: 'sstyle', tune: true,
-    onVariant() { V.flame = { ...FLAME_DEFAULTS, ...SPIRIT_STYLES[V.sstyle].flame }; },
-    build() { if (V.lineup) { liveSpirit = null; return row(SPIRIT_STYLE_IDS.map(id => spiritModel(id).g), 2.7); } liveSpirit = spiritModel(V.sstyle, V.flame); return liveSpirit.g; }, ref: false,
-    ctl: () => [chips('Wants', DRINKS.map(d => d.name), 'want'), chips('Mood', ['Wander', 'Craving', 'Feral', 'Content'], 'state', ['wander', 'crave', 'feral', 'content'])] },
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
@@ -297,7 +345,7 @@ function slider(lbl, key, min, max, step) {
   const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; const i = document.createElement('input');
   Object.assign(i, { type: 'range', min, max, step, value: V[key] }); i.setAttribute('aria-label', lbl); i.oninput = () => { V[key] = +i.value; rebuild(); }; g.append(s, i); return g;
 }
-const view = { spin: true, tilt: true, ref: true };
+const view = { spin: false, tilt: true, ref: true };   // turntable off by default (Moss 2026-12-15)
 function globalCtl() {
   const g = document.createElement('div'); g.className = 'grp';
   for (const [k, l] of [['spin', 'Turntable'], ['tilt', 'Tilt-shift'], ['ref', 'Spirit for scale']]) {
@@ -337,9 +385,10 @@ function showInfo() {
   if (location.hash.slice(1) !== hashFor()) history.replaceState(null, '', '#' + hashFor());
 }
 function select(id, keepZoom) {
-  let [aid, vid] = String(id).split('/'); if (aid === 'player') aid = 'ember';
+  let [aid, vid] = String(id).split('/'); if (aid === 'player' || aid === 'spirit') aid = 'ink';
   const next = ASSETS.find(a => a.id === aid) || ASSETS[0];
   if (next !== current) V.lineup = false;
+  if (!next.play) { stopPlay(); lastAsset = next.id; }
   current = next;
   if (current.variants && vid && current.variants.some(v => v.id === vid) && V[current.vkey] !== vid) { V[current.vkey] = vid; current.onVariant && current.onVariant(); }
   document.querySelectorAll('#list button').forEach(b => b.classList.toggle('on', b.dataset.id === current.id));
@@ -353,7 +402,7 @@ function cycle(d) {
 }
 $('vPrev').onclick = () => cycle(-1); $('vNext').onclick = () => cycle(1);
 $('vAll').onclick = () => { V.lineup = !V.lineup; rebuild(); showInfo(); buildTune(); orbit.dist = fitR * (V.lineup ? 2.7 : 3.8) + 3; if (V.lineup) { orbit.theta = 0.3; orbit.phi = 1.1; } };
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; if (e.key === ' ' && current.id === 'ink') { e.preventDefault(); liveInks.forEach(x => x.jump()); return; } if (e.key === 'ArrowRight') { e.preventDefault(); cycle(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cycle(-1); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; if (current.play) return; if (e.key === ' ' && current.id === 'ink') { e.preventDefault(); liveInks.forEach(x => x.jump()); return; } if (e.key === 'ArrowRight') { e.preventDefault(); cycle(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cycle(-1); } });
 // ---------------------------------------------------------------- cafe builder panel
 function cafePanel(el) {
   const h = document.createElement('h3'); h.textContent = 'Build the cafe'; el.append(h);
@@ -596,7 +645,7 @@ function flamePanel(el) {
     sliderRow(k, FLAME_SHAPE_RANGES, E, v => { V.fshape = ''; live({ [k]: v }); }); }
   head('Legs');
   chipRow('Legs', [[1, 'Stick legs'], [0, 'Float']], v => !!E.legs === !!v, v => { live({ legs: !!v }); buildTune(); });
-  if (E.legs) for (const k of ['legLen', 'stance', 'foot', 'knee']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
+  if (E.legs) for (const k of ['legLen', 'stance', 'knee']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
   head('Colour and timing');
   const cg = document.createElement('div'); cg.className = 'chiprow'; const cs = document.createElement('span'); cs.textContent = 'Colour'; cg.append(cs);
   const sws = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', 'Colour ' + hexCss(c)); b.classList.toggle('on', E.color === c);
@@ -618,11 +667,64 @@ function flamePanel(el) {
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame'), () => { window.prompt('Copy these settings', txt); }); }));
   el.append(d);
 }
+// ---------------------------------------------------------------- Beast panel: demo runs, slow motion, body + movement tuning
+const MOVE_RANGES = {
+  speedScale: [0.05, 1.5, 0.005, 'Speed scale'],
+  accel: [4, 40, 1, 'Pick-up'], accelTop: [1, 20, 0.5, 'Gallop build'], brake: [5, 50, 1, 'Stop (slow)'], brakeTop: [2, 30, 1, 'Stop (fast)'],
+  turnSlow: [3, 16, 0.5, 'Turn (slow)'], turnFast: [0.2, 6, 0.1, 'Turn (fast)'], gripFast: [1, 40, 0.5, 'Grip (fast)'],
+  jumpHeight: [0.3, 2.5, 0.05, 'Jump'], jumpHeightRun: [0.3, 5, 0.05, 'Running leap'], leapBoost: [0, 8, 0.1, 'Leap boost'],
+  gravity: [10, 60, 1, 'Gravity'], airControl: [0, 1, 0.02, 'Air control'],
+};
+const SPEED_RANGES = {
+  fov: [0, 60, 1, 'Widen (deg)'], dist: [-2, 3, 0.05, 'Pull back'], low: [0, 0.4, 0.01, 'Drop low'], blur: [0, 1.5, 0.05, 'Motion blur'], trails: [0, 0.85, 0.01, 'Trails'],
+};
+function beastPanel(el) {
+  const B = V.beast, M = V.move;
+  const head = (tag, txt) => { const h = document.createElement(tag); h.textContent = txt; el.append(h); };
+  const chipRow = (lbl, items, isOn, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    const bs = items.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', isOn(v)); b.onclick = () => { pick(v); bs.forEach((x, i) => x.classList.toggle('on', isOn(items[i][0]))); }; g.append(b); return b; });
+    el.append(g); };
+  const slider = (obj, k, [min, max, step, lbl], onSet) => { const r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { obj[k] = +i.value; b.textContent = fmt(i.value, step); onSet && onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  head('h3', 'Beast');
+  chipRow('Demo run (wanders)', [[null, 'Off'], ['stalk', 'Stalk'], ['walk', 'Walk'], ['trot', 'Trot'], ['lope', 'Lope'], ['gallop', 'Gallop']], v => play && play.demo === v, v => { play.demo = v; });
+  chipRow('Time', [[1, '1x'], [0.5, '½x'], [0.25, '¼x'], [0.1, '⅒x']], v => play && play.timeScale === v, v => { play.timeScale = v; });
+  chipRow('Camera', [[true, 'Follow behind'], [false, 'Free']], v => play && play.cam.follow === v, v => { play.cam.follow = v; });
+  for (const grp of ['Body', 'Motion', 'Tail']) {
+    head('h4', grp);
+    for (const [k, r] of Object.entries(BEAST_RANGES)) if (r[4] === grp) slider(B, k, r, v => play && play.beast.set({ [k]: v }));
+  }
+  head('h4', 'Speed camera');
+  const L = V.speedLook, same = (a, b) => Object.keys(b).every(k => Math.abs(a[k] - b[k]) < 1e-6);
+  chipRow('Look', [['calm', 'Calm'], ['rush', 'Rush'], ['warp', 'Warp']], v => same(L, SPEED_LOOKS[v]), v => { Object.assign(L, SPEED_LOOKS[v]); buildTune(); });
+  for (const [k, r] of Object.entries(SPEED_RANGES)) slider(L, k, r);
+  head('h4', 'Movement');
+  for (const [k, r] of Object.entries(MOVE_RANGES)) slider(M, k, r);
+  const sw = (lbl, get, setc) => { const g = document.createElement('div'); g.className = 'chiprow'; const s2 = document.createElement('span'); s2.textContent = lbl; g.append(s2);
+    const bs = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', lbl + ' ' + hexCss(c)); b.classList.toggle('on', get() === c);
+      b.onclick = () => { setc(c); bs.forEach(x => x.classList.toggle('on', x === b)); }; g.append(b); return b; }); el.append(g); };
+  head('h4', 'Colour');
+  sw('Frame', () => B.color, c => { B.color = c; play && play.beast.set({ color: c }); });
+  sw('Spirit', () => B.spirit.color ?? 0xff5a4a, c => { B.spirit = { ...B.spirit, color: c }; play && play.beast.set({ spirit: { color: c } }); });
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Respawn', () => play && play.reset()),
+    button('Reset', () => { V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush }; stopPlay(); startPlay(); buildTune(); }),
+    button('Copy settings', () => { const diff = (a, b) => Object.fromEntries(Object.entries(a).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(b[k])).map(([k, v]) => [k, k === 'color' ? hexCss(v) : typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
+      const txt = JSON.stringify({ beast: diff(V.beast, BEAST_DEFAULTS), move: diff(V.move, AVATARS.beast), camera: diff(V.speedLook, SPEED_LOOKS.rush) });
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this beast'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(d);
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Keys: WASD run (1-5 pick the gait, Shift gallops, C stalks), arrows look, Space jumps. A gamepad works too.'; el.append(note);
+}
+$('pBack').onclick = () => select(lastAsset);
+$('pTune').onclick = () => { V.tune = !V.tune; buildTune(); };
 // ---------------------------------------------------------------- flame tuning panel (spirits)
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1600); }
 function fmt(v, step) { return step >= 1 ? String(Math.round(v)) : (+v).toFixed(2); }
 function buildTune() {
   const el = $('tune'); el.innerHTML = '';
+  if (current.panel === 'beast') { el.hidden = !V.tune; if (!el.hidden) beastPanel(el); $('pTune').classList.toggle('on', !el.hidden); return; }
   if (current.panel === 'cafe') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) cafePanel(el); return; }
   if (current.panel === 'flamehead') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) fhPanel(el); return; }
   if (current.panel === 'ember') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) emberPanel(el); return; }
@@ -684,12 +786,20 @@ function frame(now) {
   view.spinPause = Math.max(0, (view.spinPause || 0) - dt);
   if (view.spin && !V.lineup && !view.spinPause && !orbit.pts.size) orbit.theta += dt * 0.35;
   const o = orbit, tg = o.target;
+  if (play) {
+    play.frame(dt, t); refSpirit.g.visible = false;
+    post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+    post.uniforms.tDiffuse.value = play.renderFX(renderer, rt);
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
+    requestAnimationFrame(frame); return;
+  }
   cam.position.set(tg.x + Math.sin(o.theta) * Math.sin(o.phi) * o.dist, tg.y + Math.cos(o.phi) * o.dist, tg.z + Math.cos(o.theta) * Math.sin(o.phi) * o.dist); cam.lookAt(tg);
   // keep the narrow side panel from covering the model on wide screens
   cam.setViewOffset(W, H, W > 820 ? -120 : 0, 0, W, H);
   if (model && model.userData.tick) model.userData.tick(t, dt);
-  refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0.6 + Math.sin(t * 2) * 0.15, rz * rd);
-  refSpirit.flame.rotation.y = Math.sin(t) * 0.3; if (refSpirit.g.visible) refSpirit.tick(t);
+  refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0, rz * rd);
+  if (refSpirit.g.visible) { const e = refSpirit.e; e.body.heading = o.theta + Math.sin(t * 0.7) * 0.4; e.drive(0, 0); e.tick(t, dt, cam); }
   post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
@@ -699,7 +809,7 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 resize();
 select(location.hash.slice(1) || 'beetle');
 requestAnimationFrame(frame);
-window.__viewer = { select, V, view, orbit, cycle, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+window.__viewer = { select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
 </script>
 </body>
 </html>

@@ -2,7 +2,8 @@
 // The games' rules live in src/sim/brew.js; this draws them (extrapolated between ticks so the ladle and the
 // dew level move smoothly) and turns taps on jars and moss bulbs into commands.
 import * as THREE from 'three';
-import { halo, wire, polyline, circlePts, makeBot, makeBottle } from '../art/assets.js';
+import { halo, wire, polyline, circlePts, makeBottle } from '../art/assets.js';
+import { makeGolem } from '../art/golems.js';
 import { INK_DEFAULTS } from '../art/ink.js';
 import { lerp, clamp, ease, TICK } from '../sim/index.js';
 import { inkSpirit, inkStep } from './world-view.js';
@@ -77,7 +78,7 @@ export function makeNookView({ drinks, looks }) {
   // the player spirit on a stool, and Brewor when it has the cauldron
   const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); g.add(stool);
   const ink = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.player.nookScale, 2, looks.player.ink); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g);
-  const bot = makeBot(IDLE_C); bot.position.set(3.1, 0, 1.0); bot.scale.setScalar(1.5); g.add(bot);
+  const bot = makeGolem('brew'); bot.position.set(3.1, 0, 1.0); bot.scale.setScalar(1.3); g.add(bot);
   const fly = [];   // bottles flying to the rack when a batch is done
   const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2) };
 
@@ -153,7 +154,7 @@ export function makeNookView({ drinks, looks }) {
       if (u >= 1) { g.remove(f.m); fly.splice(fly.indexOf(f), 1); }
     }
     // Brewor takes the cauldron when it is brewing
-    bot.visible = !!bb; if (bb) { bot.rotation.y = -Math.PI / 2 + 0.2 * Math.sin(t * 5); bot.position.y = Math.abs(Math.sin(t * 5)) * 0.1; }
+    bot.visible = !!bb; if (bb) { bot.rotation.y = -Math.PI / 2 + 0.1 * Math.sin(t * 2.5); bot.userData.act(t, true); }
     // the player spirit watches the pot
     ink.g.position.set(-3.3, 1.0, 0.9); inkStep(ink, -3.3, 0.9, dt, t, Math.atan2(3.3, -0.9), cam);
     // camera: a slow breathing drift, leaning toward the leaf while pouring

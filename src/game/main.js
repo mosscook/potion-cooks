@@ -7,11 +7,13 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
 import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
+import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
+import { BEAST_DEFAULTS } from '../art/beast.js';
 
 const $ = id => document.getElementById(id);
 const PID = 'p1';
@@ -38,7 +40,7 @@ const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQu
 
 await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
 const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
-const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(45, 1, 0.3, 200);
+const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame });
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -52,7 +54,7 @@ function interp(alpha) {
   const B = S.beetle, P = prev;
   const beetle = !P ? { ...B } : { x: lerp(P.beetle.x, B.x, alpha), z: lerp(P.beetle.z, B.z, alpha), y: lerp(P.beetle.y, B.y, alpha),
     h: P.beetle.h + angDiff(P.beetle.h, B.h) * alpha, pitch: lerp(P.beetle.pitch, B.pitch, alpha), phase: lerp(P.beetle.phase, B.phase, alpha) };
-  return { beetle, pos: (kind, o) => { const a = P && P.pos.get(kind + o.id); return a ? { x: lerp(a[0], o.x, alpha), y: lerp(a[1], o.y, alpha), z: lerp(a[2], o.z, alpha) } : o; } };
+  return { beetle, alpha, pos: (kind, o) => { const a = P && P.pos.get(kind + o.id); return a ? { x: lerp(a[0], o.x, alpha), y: lerp(a[1], o.y, alpha), z: lerp(a[2], o.z, alpha) } : o; } };
 }
 
 // ---------------------------------------------------------------- input
@@ -83,7 +85,28 @@ swEl.addEventListener('pointermove', e => {
 });
 const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null; swivel.x = 0; swKnob.style.transform = ''; };
 swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercancel', endSwivel);
+// Exit: the avatar runs with the move stick (relative to the chase camera), the swivel stick looks, Jump leaps
+const jumpBtn = { down: false };
+$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(ev, () => { jumpBtn.down = false; });
+const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
+let chase = null, sentAv = { x: 0, z: 0, jump: false };
+function sendAvatar() {
+  if (me.mode !== 'exit' || !chase) return;
+  const v = inputVec(), w = chase.wish({ x: v.x, y: -v.y }), jump = jumpBtn.down || keys.has('Space');
+  if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
+}
 let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
+// Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
+// Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
+const STEER_PITCH = 0.065, STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
+let steerPitch = STEER_PITCH, unlockedAt = -1e9;
+const lockedHere = () => document.pointerLockElement === canvas;
+document.addEventListener('pointerlockchange', () => { if (!lockedHere()) unlockedAt = performance.now(); });
+function steerLook(dx, dy) {
+  steerYaw -= dx * LOOK_SENS;
+  steerPitch = clamp(steerPitch + dy * LOOK_SENS * 0.8, ...STEER_PITCH_RANGE);
+}
 function inputVec() {
   let x = joy.x, y = joy.y;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
@@ -99,8 +122,8 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
-  else if (e.code === 'KeyQ' || e.code === 'Escape') send({ type: 'leave' });
-  else if (e.code === 'Space') { e.preventDefault(); brewPress(); }
+  else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
+  else if (e.code === 'Space') { e.preventDefault(); if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') holdOff(); });
@@ -129,9 +152,14 @@ canvas.addEventListener('pointerdown', e => {
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
   }
+  if (me.mode === 'steer' && e.pointerType === 'mouse' && !lockedHere()) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
   if (me.mode !== 'launch') return; const p = groundAt(e); lastTap.ground = !!p; if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
 });
-canvas.addEventListener('pointermove', e => { if (S.phase === 'play' && me.mode === 'launch' && e.pointerType === 'mouse') { const p = groundAt(e); if (p) aimAt(p); } });
+canvas.addEventListener('pointermove', e => {
+  if (S.phase !== 'play' || e.pointerType !== 'mouse') return;
+  if (me.mode === 'launch') { const p = groundAt(e); if (p) aimAt(p); }
+  else if (me.mode === 'steer') steerLook(e.movementX || 0, e.movementY || 0);
+});
 
 // ---------------------------------------------------------------- events from the sim
 let shake = 0, lastOut = false;
@@ -141,17 +169,17 @@ function onEvents(evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
-    if (e.type === 'entered' && e.pid === PID && e.station === 'steer') steerYaw = 0;
+    if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
   }
   if (changed) ui.sync(S, me);
 }
 
 // ---------------------------------------------------------------- cameras + render
-const OUT_MAIN = ['steer', 'counter', 'launch', 'title'];
+const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : 'end';
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
-const dCamPos = new THREE.Vector3(0, 15.5, -13.5), dCamLook = new THREE.Vector3(0, 0, 0.5);
+const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
 const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winRig);
 { // the inside wall around the window, its frame and a sill, all held at a fixed distance in front of the counter camera
   const frame = new THREE.Group(); frame.name = 'frame'; frame.position.z = -1; winRig.add(frame);
@@ -174,8 +202,30 @@ function updateCameras(dt, B) {
   else if (m === 'counter') { off = null; fov = 58; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
+  if (m === 'exit') {   // third person behind your avatar (the Beast's chase camera from the viewer)
+    const v = outside.avatarView(PID);
+    if (v) {
+      if (!chase) { chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), dist: 3.6 }); chase.fov = 58; }   // half-size Beast (LOOKS.beast)
+      const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
+      const fresh = !chase.inited;
+      chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
+      if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
+        const B = S.beetle, d = (s) => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - B.x, v.z - Math.cos(y) * 4 - B.z); };
+        chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
+      }
+      camPos.copy(outCam.position); camLook.copy(chase.focus);
+      outCam.aspect = W / H; outCam.updateProjectionMatrix();
+      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      updateDeckCam(m, k); return;
+    }
+  } else if (chase) chase = null;
   // the launcher view keeps its own heading (keys swivel it) so it stays steady when the cafe turns
-  if (m === 'steer') steerYaw -= swivel.x * 1.4 * dt;
+  if (m === 'steer') {
+    steerYaw -= swivel.x * 1.4 * dt;
+    // orbit a point over the head: pitch tips the camera up and over, looking down at the path ahead
+    const P = [0, 3.0, 1.5], dy = -Math.sin(steerPitch), dz = Math.cos(steerPitch);
+    off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 6.5, P[2] + dz * 6.5];
+  } else if (lockedHere()) document.exitPointerLock();
   const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
   else { // counter: from just inside the window, looking out at the queue
@@ -192,9 +242,15 @@ function updateCameras(dt, B) {
   winRig.visible = counter; outside.beetle.g.visible = !counter; outside.awning.visible = !counter;
   if (counter) { winRig.position.copy(outCam.position); winRig.quaternion.copy(outCam.quaternion);
     const hw = Math.tan(THREE.MathUtils.degToRad(outCam.fov / 2)) * W / H; winRig.getObjectByName('frame').scale.set(hw * 0.84 / 0.46, 1, 1); }
-  let dp = [0, 15.5, -13.5], dl = [0, 0, 0.5];
-  if (m === 'brew') { dp = [3.2, 11, -13.5]; dl = [3.4, 0, -1.5]; }
-  else if (m === 'automate') { dp = [-2.6, 11, -14.5]; dl = [-2.6, 0, -3.5]; }
+  // the roomier cabin (Moss, 2026-12-15): walking the deck, the camera drifts after your spirit so the room
+  // feels big and its details read; working a station frames that station; outside views show the whole cabin
+  updateDeckCam(m, k);
+}
+function updateDeckCam(m, k) {
+  let dp = [0, 26.5, -13.5], dl = [0, 0, -2.4];
+  if (m === 'deck') { const fx = me.ax * 0.55, fz = clamp(me.az * 0.75 - 0.8, -7.5, 5.5); dl = [fx, 0, fz]; dp = [fx * 0.8, 18.5, fz - 10.5]; }
+  if (m === 'brew') { dp = [4.2, 11.5, -12.5]; dl = [4.4, 0, -1.8]; }
+  else if (m === 'automate') { dp = [-3.2, 11.5, -15.5]; dl = [-3.2, 0, -4.6]; }
   dCamPos.lerp(new THREE.Vector3(...dp), k); dCamLook.lerp(new THREE.Vector3(...dl), k);
   deckCam.position.copy(dCamPos); deckCam.lookAt(dCamLook);
 }
@@ -224,6 +280,13 @@ function render(B) {
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   mC.aspect = W / H; mC.updateProjectionMatrix();
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
+  let mainTex = rtMain.texture;
+  const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
+  if (av) {   // speed blur streaks out from the running Beast (returns the frame untouched when it is still)
+    fxFocus.set(av.x, (av.y || 0) + chase.height * 0.9, av.z);
+    mainTex = speedFX.render(renderer, rtMain, mC, fxFocus, chase.speed.blur * chase.sp01, chase.speed.trails * chase.sp01);
+  }
+  postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
@@ -268,7 +331,7 @@ let acc = 0, last = performance.now(), uiT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  sendStick();
+  sendStick(); sendAvatar();
   acc += dt; let n = 0; const t0 = performance.now();
   while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
   if (n === 5) acc = 0;   // a long stall: drop the backlog rather than fast-forward
@@ -276,8 +339,13 @@ function frame(now) {
   const alpha = acc / TICK, I = interp(alpha), m = view();
   shake = Math.max(0, shake - dt);
   if (m !== 'launch') aim = null;
-  const turretYaw = aim ? angDiff(0, Math.atan2(aim.x - S.beetle.x, aim.z - S.beetle.z) - S.beetle.h) : S.cafe.lobAim > 0 ? S.cafe.turretYaw : null;
-  outside.sync(S, I, dt, outCam, { turretYaw, launching: m === 'launch' });
+  // launcher swivel base + nozzle follow the player: the aim point when there is one, else the launch view's heading
+  const aimD = aim ? Math.hypot(aim.x - S.beetle.x, aim.z - S.beetle.z) : 0;
+  const turretYaw = aim ? angDiff(0, Math.atan2(aim.x - S.beetle.x, aim.z - S.beetle.z) - S.beetle.h)
+    : m === 'launch' ? angDiff(S.beetle.h, me.launchYaw) : S.cafe.lobAim > 0 ? S.cafe.turretYaw : null;
+  const turretPitch = aim ? lerp(0.25, 1.0, clamp(aimD / CONTENT.balance.launch.range, 0, 1)) : m === 'launch' ? 0.6 : null;
+  const ammoColor = m === 'launch' ? (CONTENT.drinks[me.ammo] || CONTENT.white).color : undefined;
+  outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' });
   deck.sync(S, dt, deckCam);
   if (m === 'brew') nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt);
   updateCameras(dt, I.beetle);
@@ -292,7 +360,8 @@ requestAnimationFrame(frame);
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; },
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world

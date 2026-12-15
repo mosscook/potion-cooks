@@ -63,6 +63,7 @@ button[disabled]{opacity:.38}
 #bUse.ready{animation:p 1.1s infinite}
 @keyframes p{50%{box-shadow:0 0 18px var(--teal)}}
 #bStir{min-width:200px;min-height:84px;font-size:26px;border-color:#c49bff}
+#bJump{min-width:200px;min-height:84px;font-size:26px;border-color:#9fb4ff;color:#9fb4ff;touch-action:none}
 #panel{position:fixed;left:50%;bottom:calc(96px + var(--sb));transform:translateX(-50%);width:min(440px,60vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px 18px}
 #panel h2{margin:0 0 8px;font-size:22px}
 #panel p{margin:4px 0 10px;color:var(--dim);font-size:15px}
@@ -111,6 +112,7 @@ button[disabled]{opacity:.38}
 <div id="pad">
   <div id="drinksWrap"><div id="drinksLbl">Serve</div><div id="drinks"></div></div>
   <button id="bStir" hidden>Stir</button>
+  <button id="bJump" hidden>Jump</button>
   <button id="bUse">Enter</button>
 </div>
 <div id="overlay"><div class="card" id="card">
@@ -124,7 +126,7 @@ button[disabled]{opacity:.38}
     <li>Glow is your fuel and health. Reach Mushroom Hollow before it runs out.</li>
   </ul>
   <button class="go" id="bStart">Start the trip</button>
-  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: WASD to move, E to enter, Q to leave, A/D to swivel the launcher view (or the right-hand swivel stick), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games.</p>
+  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: WASD to move, E to enter, Q to leave, A/D to swivel the launcher view (or the right-hand swivel stick), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games. At Steer the keys drive and the mouse looks around (click to lock the mouse, Esc frees it). Out through the Exit hatch: WASD runs, arrows look, Space jumps.</p>
 </div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>

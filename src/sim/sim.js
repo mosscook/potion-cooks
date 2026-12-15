@@ -12,6 +12,7 @@
 import { clamp, lerp, angDiff, ease } from './math.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
+import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
 export const STATE_VERSION = 2;   // 2: crowds (groups and rush hour)
@@ -27,6 +28,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
+  avatar: 'x, z (world-space wish, length 0..1), jump: drive your avatar while out through the Exit hatch',
 };
 
 // ---------------------------------------------------------------- setup
@@ -160,19 +162,25 @@ function applyCommand(S, world, c, ev) {
       break; }
     case 'brewHold': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
     case 'pickSpore': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
+    case 'avatar': { if (p.mode !== 'exit') break; let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } p.avIn = { x, z, jump: !!c.jump }; break; }
   }
 }
 function enter(S, world, p, id, ev) {
   const st = stationOf(world, id); if (!st || p.mode === id) return;
-  const other = workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
+  const other = !st.multi && workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id);
   p.mode = id; p.ax = st.x; p.az = st.z;
+  if (id === 'exit') {   // step out of the hatch as your avatar, facing away from the cafe's left flank
+    const A = world.content.balance.avatar, B = S.beetle, o = beetleToWorld(B, ...A.out);
+    p.av = newAvatar(A.kind, { x: o.x, y: world.hgt(o.x, o.z), z: o.z, heading: B.h + Math.PI / 2 }); p.avIn = { x: 0, z: 0, jump: false };
+  }
   if (id === 'launch') { if (!isAmmo(S, world, p.ammo)) p.ammo = world.content.whiteAmmo; p.launchYaw = S.beetle.h; }
   ev.push({ type: 'entered', pid: p.id, station: id });
 }
 function leave(S, pid) {
   const p = S.players[pid]; if (!p || p.mode === 'deck') return;
   if (S.cafe.brew && S.cafe.brew.by === pid) S.cafe.brew = null;
+  if (p.mode === 'exit') { delete p.av; delete p.avIn; }   // back in through the hatch
   p.mode = 'deck';
 }
 // loaded ammo is still usable: white always is, a coloured drink while the rack has one
@@ -276,7 +284,7 @@ function stepBeetle(S, world, dt, ev) {
   B.y = lerp(B.y, gy, ease(10, dt));
   const hf = world.hgt(B.x + f.x * 2, B.z + f.z * 2), hb = world.hgt(B.x - f.x * 2, B.z - f.z * 2);
   B.pitch = lerp(B.pitch, onLog ? 0 : -Math.atan2(hf - hb, 4) * 0.8, ease(5, dt));
-  B.phase += Math.abs(B.speed) * dt * 2.2;
+  B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
     const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0);
     addGlow(S, -(BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) + botCost) * dt);
@@ -438,5 +446,23 @@ function stepPlayers(S, world, dt) {
       p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;
       const e = Math.hypot(p.ax / D.rx, p.az / D.rz); if (e > 1) { p.ax /= e; p.az /= e; }
     } else if (p.mode === 'launch') p.launchYaw -= p.stick.x * 1.4 * dt;
+    else if (p.mode === 'exit' && p.av) stepOutside(S, world, p, dt);
+  }
+}
+
+// ---------------------------------------------------------------- avatars outside (the Exit hatch)
+// The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
+// around the cafe so nobody gets lost in the forest.
+function stepOutside(S, world, p, dt) {
+  const cfg = world.content.avatars[p.av.kind], A = world.content.balance.avatar, B = S.beetle, groundAt = (x, z) => world.hgt(x, z);
+  for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
+    stepAvatar(p.av, cfg, p.avIn || {}, dt / n, groundAt);
+    for (const o of world.colliders) {
+      const dx = p.av.x - o.x, dz = p.av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
+      if (d < r && d > 1e-6) { p.av.x = o.x + dx / d * r; p.av.z = o.z + dz / d * r; const vn = (p.av.vx * dx + p.av.vz * dz) / d; if (vn < 0) { p.av.vx -= vn * dx / d; p.av.vz -= vn * dz / d; } }
+    }
+    const dx = p.av.x - B.x, dz = p.av.z - B.z, d = Math.hypot(dx, dz);
+    if (d > A.leash) { p.av.x = B.x + dx / d * A.leash; p.av.z = B.z + dz / d * A.leash; }
+    if (p.av.y < groundAt(p.av.x, p.av.z)) p.av.y = groundAt(p.av.x, p.av.z);
   }
 }

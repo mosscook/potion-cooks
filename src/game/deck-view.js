@@ -1,21 +1,16 @@
-// The deck inside the beetle: station pads, bots walking to their posts, the drink rack and every player's spirit.
+// The deck inside the beetle: the cabin (art/cabin.js), players and bots at their stations' work spots, the drink rack, the Glow tank
+// and every player's spirit.
 import * as THREE from 'three';
-import { polyline, makeDeck, makeBot } from '../art/assets.js';
+import { makeCabin } from '../art/cabin.js';
+import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad } from '../sim/index.js';
 import { INK_DEFAULTS } from '../art/ink.js';
 import { inkSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
-  const { root, padRings, bots, bottles, avatar: pip, cauldronGlow, setBottle } = makeDeck(stations, rackMax); scene.add(root);
-  pip.visible = false;   // players are ink spirits now (Moss's defaults), not the deck's built-in Pip
-  // the tripled rack: three shelves of six bottles by the cauldron
-  bottles.forEach((b, i) => b.position.set(5.1 - Math.floor(i / 6) * 0.05, 1.3 + Math.floor(i / 6) * 0.7, -1.7 + (i % 6) * 0.5));
-  for (const y of [2.0, 2.7]) root.add(polyline([[5.05, y, -1.9], [5.05, y, 1.0]], 0x6f6656));
-  // Launchor lives in its own bay by the brew corner and walks up to the launcher column when on
-  const lobBay = BOTS.find(b => b.id === 'lob').bay;
-  bots.lob = makeBot(0xff6f91); bots.lob.position.set(lobBay[0], 0, lobBay[1]); root.add(bots.lob);
-  root.add(polyline([[2.2, 0, -6.9], [2.2, 2.6, -6.9], [3.6, 2.6, -6.9], [3.6, 0, -6.9]], 0x9fb4ff, { o: 0.6 }));
+  const cabin = makeCabin(stations, rackMax), { root, padRings, bots, bottles } = cabin; scene.add(root);
+  for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
   function avatarFor(p) {
     let a = avatars.get(p.id); if (a) return a;
@@ -26,34 +21,42 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
 
   function sync(S, dt, cam) {
     const C = S.cafe, t = S.time;
-    // players walk the deck (smoothed toward the sim position)
+    // players walk the deck (smoothed toward the sim position); at a station they take its work spot (cabin posts)
     for (const p of Object.values(S.players)) {
-      const { holder: ap, ink } = avatarFor(p), k = ease(14, dt);
-      ap.position.x = lerp(ap.position.x, p.ax, k); ap.position.z = lerp(ap.position.z, p.az, k);
-      const mv = Math.hypot(p.ax - ap.position.x, p.az - ap.position.z); ink.px ??= ap.position.x; ink.pz ??= ap.position.z;
+      const { holder: ap, ink } = avatarFor(p), k = ease(14, dt), post = p.mode !== 'deck' ? cabin.posts[p.mode]?.spirit : null;
+      ap.visible = p.mode !== 'exit';   // out in the world as an avatar
+      const [tx, ty, tz] = post ? post.p : [p.ax, 0, p.az], kk = post ? ease(6, dt) : k;
+      ap.position.x = lerp(ap.position.x, tx, kk); ap.position.z = lerp(ap.position.z, tz, kk); ap.position.y = lerp(ap.position.y, ty, ease(5, dt));
+      const mv = Math.hypot(tx - ap.position.x, tz - ap.position.z); ink.px ??= ap.position.x; ink.pz ??= ap.position.z;
       // the ink body steers in the avatar's own space, so feed it the avatar's motion and keep the holder at the avatar
       const vx = dt > 0 ? (ap.position.x - ink.px) / dt : 0, vz = dt > 0 ? (ap.position.z - ink.pz) / dt : 0; ink.px = ap.position.x; ink.pz = ap.position.z;
       const Bd = ink.e.body; Bd.pos.set(0, 0, 0); ink.e.drive(vx / 2.2, vz / 2.2);
-      if (mv < 0.05 && Math.hypot(vx, vz) < 0.3) { const a = Math.atan2(Math.sin(Math.PI - Bd.heading), Math.cos(Math.PI - Bd.heading)); Bd.heading += a * Math.min(1, dt * 2); }
+      const want = post ? post.face : Math.PI;   // face the work, or the camera when idle
+      if (mv < 0.05 && Math.hypot(vx, vz) < 0.3) { const a = Math.atan2(Math.sin(want - Bd.heading), Math.cos(want - Bd.heading)); Bd.heading += a * Math.min(1, dt * (post ? 4 : 2)); }
       ink.e.tick(t, dt, cam);
     }
     for (const [id, a] of avatars) if (!S.players[id]) { root.remove(a.holder); avatars.delete(id); }
-    // bots walk to their posts when switched on
+    // bots walk to their station's bot spot when switched on, back to their bay when off
     for (const b of BOTS) {
-      const bot = bots[b.id]; if (!bot) continue; const on = C.bots[b.id], [x, z] = on ? b.deck : b.bay, k = ease(2, dt);
+      const bot = bots[b.id]; if (!bot) continue; const on = C.bots[b.id], post = on ? cabin.posts[b.station]?.bot : null;
+      const [x, , z] = post ? post.p : on ? [b.deck[0], 0, b.deck[1]] : [b.bay[0], 0, b.bay[1]], k = ease(2, dt);
       bot.position.x = lerp(bot.position.x, x, k); bot.position.z = lerp(bot.position.z, z, k);
-      bot.position.y = on ? Math.abs(Math.sin(t * 4)) * 0.08 : 0; bot.rotation.y = on ? Math.sin(t * 1.3) * 0.3 : Math.PI;
+      const far = Math.hypot(x - bot.position.x, z - bot.position.z) > 0.3;   // still walking there: face the way it goes
+      const yaw = far ? Math.atan2(x - bot.position.x, z - bot.position.z) : post ? post.face : Math.PI;
+      bot.rotation.y += Math.atan2(Math.sin(yaw - bot.rotation.y), Math.cos(yaw - bot.rotation.y)) * ease(4, dt);
+      bot.position.y = far ? Math.abs(Math.sin(t * 6)) * 0.05 : 0;
+      const working = b.id === 'brew' ? !!C.botBrew : on;
+      bot.userData.act(t, working, b.id === 'lob' && C.lobAim > 0 ? 1 - C.lobAim / world.bot.lob.aimTime : 0);
     }
-    if (C.botBrew) bots.brew.rotation.y = 0.9 + Math.sin(t * 5) * 0.4;
-    if (C.bots.lob) { bots.lob.rotation.y = Math.PI * 0.85 + (C.lobAim > 0 ? Math.sin(C.lobAim * 14) * 0.5 : 0); if (C.lobAim > 0.5) bots.lob.position.y += 0.25 * Math.sin((C.lobAim - 0.5) / 0.4 * Math.PI); }
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
-    const brewing = C.brew || C.botBrew; cauldronGlow.material.color.setHex(brewing ? drinks[brewing.type].color : 0xc49bff);
+    const brewing = C.brew || C.botBrew;
+    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit') });
     // pads glow where someone stands or works
     const lit = new Set();
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
   }
-  return { scene, sync };
+  return { scene, sync, cabin };
 }

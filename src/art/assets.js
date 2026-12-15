@@ -268,9 +268,9 @@ export function makeBeetle(style = 'sleek', over = {}) {
   };
   for (const s of [1, -1]) for (let k = 0; k < 3; k++) {
     const L = (a, c, n = 4) => limb(a, c, n, C.limb, C.hull, C.wo);
-    const fem = L(0.12 * lt, 0.08 * lt), tib = k === 0 ? L(0.16 * lt ** 0.55, 0.1 * lt ** 0.55, 3) : L(0.08 * lt, 0.05 * lt), tar = L(0.045 * lt, 0.02 * lt, 3);
+    const fem = L(0.12 * lt, 0.08 * lt), tib = k === 0 ? L(0.16 * lt ** 0.55, 0.1 * lt ** 0.55, 3) : L(0.08 * lt, 0.05 * lt), tar = null;   // no foot segment (Moss 2026-12-15): the tibia reaches the ground
     if (k === 0) for (const t of [0.35, 0.6, 0.85]) { const tg = new THREE.ConeGeometry(0.04 * lt, 0.18, 3); tg.rotateZ(s * Math.PI / 2); const tooth = sw(tg); tooth.position.set(s * 0.17 * lt, t, 0); tib.add(tooth); }
-    legs.add(fem, tib, tar); legParts.push({ s, k, fem, tib, tar });
+    legs.add(fem, tib); legParts.push({ s, k, fem, tib, tar });
   }
   // phase advances with distance walked; moving is 0..1
   // ground: floor height in body space (raise it to crouch); spread: splay the knees outward (bracing)
@@ -278,10 +278,10 @@ export function makeBeetle(style = 'sleek', over = {}) {
     legParts.forEach(({ s, k, fem, tib, tar }, i) => {
       let [hip, knee, ankle, foot] = rest(k, s);
       if (ground || spread) { knee = [knee[0] * (1 + spread * 0.25 + ground * 0.25), knee[1] + ground * 0.3, knee[2]]; ankle = [ankle[0] * (1 + spread * 0.3 + ground * 0.1), ankle[1] + ground, ankle[2]]; foot = [foot[0] * (1 + spread * 0.35), foot[1] + ground, foot[2]]; }
-      if (ball && k === 2) { const push = Math.sin(phase * 2 + (s > 0 ? 0 : Math.PI)) * 0.12 * moving; span(fem, hip, knee); span(tib, knee, [ankle[0], ankle[1], ankle[2] + push]); span(tar, [ankle[0], ankle[1], ankle[2] + push], foot); return; }
+      if (ball && k === 2) { const push = Math.sin(phase * 2 + (s > 0 ? 0 : Math.PI)) * 0.12 * moving; span(fem, hip, knee); span(tib, knee, [foot[0], foot[1], foot[2] + push]); return; }
       const p = phase + (TRIPOD_A[i] ? 0 : Math.PI), sw = Math.sin(p) * 0.4 * moving * kz, lift = Math.max(0, Math.cos(p)) * 0.38 * moving;
       const kn = [knee[0], knee[1] + lift * 0.4, knee[2] + sw * 0.4], an = [ankle[0], ankle[1] + lift, ankle[2] + sw * 0.8], ft = [foot[0], foot[1] + lift * 0.6, foot[2] + sw];
-      span(fem, hip, kn); span(tib, kn, an); span(tar, an, ft);
+      span(fem, hip, kn); span(tib, kn, ft);
     });
     if (ball) { ball.rotation.x = phase * 0.55; ball.userData.core.rotation.y = phase * 0.3; }
   };
@@ -449,7 +449,7 @@ export const EMBER_PATTERNS = {
   custom: { name: 'Custom', desc: 'Your own tips, placed and shaped one by one in the tip editor.' },
 };
 export const EMBER_MOVES = {
-  legs2: { name: '2 legs', desc: 'Two stubby wire legs with little feet.' },
+  legs2: { name: '2 legs', desc: 'Two stubby wire legs.' },
   legs4: { name: '4 legs', desc: 'Four bent critter legs that trot in diagonal pairs.' },
   slither: { name: 'Slither', desc: 'A ringed wire tail that waves along the ground.' },
   hover: { name: 'Hover', desc: 'Floats over rings of light that pulse down to the ground.' },
@@ -517,8 +517,7 @@ export function makeEmber(opts = {}) {
     const sides = four ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0]];
     for (const [sx, sz] of sides) {
       const th = four ? gooLimb(0.05, 0.04) : gooLimb(0.08, 0.065), sh = four ? gooLimb(0.04, 0.025) : gooLimb(0.065, 0.05);
-      const fg = new THREE.OctahedronGeometry(1, 0); fg.scale(four ? 0.05 : 0.085, four ? 0.03 : 0.045, four ? 0.06 : 0.11);
-      const foot = goo(fg); root.add(th, sh, foot); legs.push({ sx, sz, th, sh, foot });
+      root.add(th, sh); legs.push({ sx, sz, th, sh });   // no foot blobs (Moss 2026-12-15)
     }
   } else if (o.move === 'slither') {
     lift = 0.14; const K = 8, pos = new THREE.BufferAttribute(new Float32Array(K * RING5 * 3), 3); pos.setUsage(THREE.DynamicDrawUsage);
@@ -564,7 +563,7 @@ export function makeEmber(opts = {}) {
           const p = phase + (four ? (L.sx * L.sz > 0 ? 0 : Math.PI) : (L.sx > 0 ? 0 : Math.PI)), sw = Math.sin(p) * stride * m, up = Math.max(0, Math.cos(p)) * (four ? 0.08 : 0.11) * m;
           const hz = L.sz * 0.15 * bw, hip = [L.sx * hx, ly + 0.07, hz], foot = [L.sx * (hx + (four ? 0.12 : 0.03)), 0.035 + up, hz + L.sz * (four ? 0.14 : 0) + sw];
           const knee = four ? [L.sx * (hx + 0.17), ly + 0.13 + up * 0.5, hz + L.sz * 0.1 + sw * 0.5] : [L.sx * (hx + 0.02), (hip[1] + foot[1]) / 2 + 0.02, sw * 0.5 + 0.07];
-          span(L.th, hip, knee); span(L.sh, knee, foot); L.foot.position.set(...foot); L.foot.rotation.x = -Math.cos(p) * 0.3 * m;
+          span(L.th, hip, knee); span(L.sh, knee, foot);
         }
         rig.rotation.x = 0.1 * m; rig.rotation.z = Math.sin(phase) * 0.05 * m;
       } else if (parts.tail) {

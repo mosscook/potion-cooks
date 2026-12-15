@@ -76,6 +76,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DRINKS, U, halo, wire, polyline, circlePts, makeRock, makeMushroom, makeLog, iconEdges } from './art/assets.js';
 import { makeCafe } from './art/cafe.js';
+import { makeCafeBody } from './art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS, inkPreset } from './art/ink.js';
 import { makeFlameSpirit } from './art/flames.js';
 
@@ -111,7 +112,7 @@ const PRESETS = {
 const STYLE_KEYS = Object.keys(PRESETS.night).filter(k => k !== 'name' && k !== 'desc');
 for (const id in PRESETS) if (id !== 'night') { const p = PRESETS[id]; for (const k of STYLE_KEYS) if (!(k in p)) p[k] = PRESETS.night[k]; }
 const presetVals = id => Object.fromEntries(STYLE_KEYS.map(k => [k, PRESETS[id][k]]));
-const WORLD_DEFAULTS = { spirit: 'ink', spiritFill: 1, cafe: 'beetle', cafeMode: 'cafe', base: 1 };
+const WORLD_DEFAULTS = { spirit: 'ink', spiritFill: 1, cafe: 'cozy', cafeMode: 'cafe', base: 1 };   // cozy = the game's cafe body (2026-12-15)
 const BG = { black: 0x000000, navy: 0x070b18, dusk: 0x171028, paper: 0xe6dcc6 };
 const PALS = { none: null, moon: [[0x05071a, 0x1f3a6e, 0x8fb4d9, 0xf4ecd2], 1], pocket: [[0x0f380f, 0x306230, 0x8bac0f, 0x9bbc0f], 2], warm: [[0x0d0504, 0x5a1e10, 0xe07a3a, 0xffe6b0], 1] };
 const LINE_MONO = { moon: 0xa8c4dc, ink: 0x1d1814 };
@@ -499,11 +500,16 @@ const flies = (() => {
 
 // ================================================================ the cafe (parked and serving)
 let cafe = null;
-const cafeLamps = [];
+const cafeLamps = [], COZY_K = 1.25;   // the Cozy beetle at the diorama's scale
 function buildCafe() {
   if (cafe) { scene.remove(cafe.g); dropTag('cafe'); }
   for (const l of cafeLamps) { scene.remove(l); lamps.splice(lamps.indexOf(l), 1); } cafeLamps.length = 0;
-  cafe = makeCafe({ form: S.cafe, stage: 'adult', mode: S.cafeMode, nozzle: 'lob', tank: 2, stations: 2, shell: 1, critters: ['moth', 'moss', 'canary'] });
+  if (S.cafe === 'cozy') {   // the game's Cozy beetle, parked: legs tucked while serving, a fairly full energy sac
+    const b = makeCafeBody('cozy', { size: COZY_K }), open = S.cafeMode === 'cafe';
+    b.setEnergy(110, 150); b.updateLegs(0, 0, 0, open ? 1 : 0); b.openHatch(!open);
+    cafe = { g: b.g, chassis: { g: b.body }, sockets: { flank: { o: b.body, p: b.win.position.clone() } },
+      update: (t, dt) => { b.tick(t, dt || 0); b.aim(Math.sin(t * 0.4) * 0.5, 0.55 + Math.sin(t * 0.7) * 0.08); } };
+  } else cafe = makeCafe({ form: S.cafe, stage: 'adult', mode: S.cafeMode, nozzle: 'lob', tank: 2, stations: 2, shell: 1, critters: ['moth', 'moss', 'canary'] });
   cafe.g.position.set(0, hgt(0, 0) * K, 0); scene.add(cafe.g); cafe.update(0, 0, { walk: false });
   styleTree(cafe.g, 'cafe');
   cafe.g.updateMatrixWorld(true);
@@ -654,7 +660,7 @@ const KNOBS = [
     { k: 'spirit', l: 'Spirits drawn as', o: { ink: 'Boiling ink', shell: 'Spun shell', blob: 'Blob net', slices: 'Slices', cards: 'Paper', sprite: 'Sprite', march: 'Raymarch', points: 'Embers' } },
     { k: 'spiritFill', l: 'Ink spirit fill', o: { 1: 'Dark', 0: 'See-through' } },
     { k: 'cafeMode', l: 'Cafe mode', o: { cafe: 'Serving', camp: 'Camp' } },
-    { k: 'cafe', l: 'Cafe form', o: { beetle: 'Beetle', grub: 'Grub', pill: 'Pill bug', snail: 'Snail' } },
+    { k: 'cafe', l: 'Cafe form', o: { cozy: 'Cozy beetle (game)', beetle: 'Beetle', grub: 'Grub', pill: 'Pill bug', snail: 'Snail' } },
     { k: 'base', l: 'Diorama base', o: { 1: 'On', 0: 'Off' } },
   ]],
 ];
