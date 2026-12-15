@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
 import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -199,7 +199,7 @@ function updateCameras(dt, B) {
       if (!chase) { chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), dist: 3.6 }); chase.fov = 58; }   // half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited;
-      chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, CONTENT.avatars.beast.maxSpeed);
+      chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
       if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
         const B = S.beetle, d = (s) => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - B.x, v.z - Math.cos(y) * 4 - B.z); };
         chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);

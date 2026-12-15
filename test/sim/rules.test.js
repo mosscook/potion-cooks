@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { queue, right, tick } from '../../src/sim/index.js';
+import { queue, right, tick, topSpeed } from '../../src/sim/index.js';
 
 // put spirit s in front of the window, waiting for drink `want`
 function atWindow(g, s, want, patience = 22) {
@@ -237,7 +237,8 @@ test('Exit: step out as the Beast, run outside, come back in through Leave', () 
   const away = { x: p.av.x - B.x, z: p.av.z - B.z }, l = Math.hypot(away.x, away.z);
   cmd('avatar', { x: away.x / l, z: away.z / l });
   run(secs(2));
-  assert.ok(Math.hypot(p.av.x - B.x, p.av.z - B.z) > d0 + 5, 'the avatar ran');
+  const top = topSpeed(world.content.avatars.beast);   // ground speeds are scaled (AVATARS.beast.speedScale)
+  assert.ok(Math.hypot(p.av.x - B.x, p.av.z - B.z) > d0 + top * 2 * 0.6, 'the avatar ran');
   assert.ok(Math.abs(p.av.y - world.hgt(p.av.x, p.av.z)) < 0.5, 'and stays on the ground');
   assert.equal(JSON.parse(JSON.stringify(S)).players.p1.av.kind, 'beast', 'avatar state is plain data');
   // the hatch holds more than one player
@@ -251,7 +252,7 @@ test('Exit: the leash keeps an avatar near the cafe', () => {
   const { S, run, cmd, secs, world } = setup();
   cmd('enter', { station: 'exit' });
   cmd('avatar', { x: 1, z: 0 });
-  run(secs(30));
+  run(secs(70));   // long enough to reach the leash at the scaled top speed
   const p = S.players.p1, d = Math.hypot(p.av.x - S.beetle.x, p.av.z - S.beetle.z);
   assert.ok(d <= world.content.balance.avatar.leash + 0.01, `stays within the leash (${d.toFixed(1)})`);
 });
