@@ -203,7 +203,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     for (const p of Object.values(S.players)) {
       let v = avViews.get(p.id);
       if (p.mode !== 'exit' || !p.av) { if (v) { scene.remove(v.beast.root); v.beast.dispose?.(); avViews.delete(p.id); } continue; }
-      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit } }, world.content.avatars[p.av.kind]); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: looks.player.ink.color ?? INK_DEFAULTS.color } }, world.content.avatars[p.av.kind]); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
         v = { beast, prev: { ...p.av }, cur: { ...p.av }, tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
       if (v.tick !== S.tick) { v.prev = v.cur; v.cur = { ...p.av }; v.tick = S.tick;
         if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: v.cur.speed / 10 }); }
