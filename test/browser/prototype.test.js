@@ -53,11 +53,15 @@ test('counter, launch and automate all respond', async () => {
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('counter'); });
   await P.page.waitForFunction(() => __game.S.cafe.open, null, { timeout: 3000 });
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('launch'); });
-  await P.page.waitForTimeout(800);
+  // load a drink we have, wait for the launch camera to settle, then tap the ground ahead
+  await game(() => { const i = __game.S.cafe.rack[0] ?? (__game.S.cafe.rack.push(0), 0); __game.drinkAction(i); });
+  await P.page.waitForFunction(() => __game.me.mode === 'launch', null, { timeout: 3000 });
+  await P.page.waitForTimeout(1500);
   const before = await game(() => __game.S.cafe.rack.length);
   await P.page.mouse.click(590, 330);
-  await P.page.waitForTimeout(150);
-  assert.ok(await game(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before), 'a drink flew');
+  // slow CI renderers can take a few frames to run the next tick, so wait for it rather than a fixed time
+  await P.page.waitForFunction(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before, { timeout: 5000 })
+    .catch(() => assert.fail('a drink flew'));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
   await P.page.waitForTimeout(200);
   await P.page.click('[data-bot="1"]');
