@@ -11,7 +11,7 @@
 // Everything static is batched (art/batch.js); only pads, bottles, bots, labels and the live bits are separate.
 import * as THREE from 'three';
 import { makeGolem, GOLEM_IDS } from './golems.js';
-import { wire, polyline, halo, label, circlePts, DECK_STATIONS } from './assets.js';
+import { wire, polyline, halo, label, circlePts, DECK_STATIONS, DRINKS, makeBottle } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
 
 const TAU = Math.PI * 2;
@@ -154,9 +154,11 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   const rz0 = bz + 2.2, rxx = rx * Math.sqrt(1 - ((rz0 + 1.3) / rz) ** 2) - 0.55, perShelf = Math.ceil(rackMax / 3);
   for (let r = 0; r < 3; r++) B.line([[rxx, 1.3 + r * 0.7, rz0 - 0.2], [rxx, 1.3 + r * 0.7, rz0 + perShelf * 0.46]], DIM);
   B.line([[rxx, 0, rz0 - 0.2], [rxx, 2.9, rz0 - 0.2]], WOOD_D).line([[rxx, 0, rz0 + perShelf * 0.46], [rxx, 2.9, rz0 + perShelf * 0.46]], WOOD_D);
+  // each slot holds one bottle of every drink; setBottle(slot, drinkIndex) shows the right one (-1 = empty)
   for (let i = 0; i < rackMax; i++) {
-    const b = wire(new THREE.CylinderGeometry(0.15, 0.19, 0.48, 6), 0xffffff, 0xffffff, { fo: 0.25, add: true });
-    b.position.set(rxx - 0.02, 1.55 + Math.floor(i / perShelf) * 0.7, rz0 + (i % perShelf) * 0.46); b.visible = false; root.add(b); bottles.push(b);
+    const b = new THREE.Group(); b.position.set(rxx - 0.02, 1.3 + Math.floor(i / perShelf) * 0.7, rz0 + (i % perShelf) * 0.46); b.visible = false;
+    b.userData.kinds = DRINKS.map(d => { const k = makeBottle(d.id); k.scale.setScalar(0.85); k.rotation.y = i * 1.3; k.visible = false; b.add(k); return k; });
+    root.add(b); bottles.push(b);
   }
   // a glowing feed pipe from the rack along the floor to the launcher column
   B.line([[rxx - 0.1, 0.3, rz0 + perShelf * 0.46], [rxx - 0.6, 0.06, rz0 + perShelf * 0.46 + 0.4], [lx + 1.2, 0.06, lz - 0.2], [lx + 0.7, 0.4, lz - 0.1]], ROSE);

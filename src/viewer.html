@@ -85,7 +85,7 @@ body.play #tune{top:calc(70px + var(--st));bottom:calc(210px + var(--sb));z-inde
 <script type="module">
 import * as THREE from 'three';
 import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
-  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeDeck,
+  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck, makeBottle, setBottle, BOTTLE_KINDS,
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
   makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
@@ -257,7 +257,7 @@ const ASSETS = [
     ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
   { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
-    build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => { b.visible = i < 8; const c = DRINKS[i % 3].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); });
+    build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => setBottle(b, i < 8 ? i % 3 : -1));
       // workers: a mix of spirits and golems on the stations' work spots (cabin.posts / cabin.place), the rest parked in their bays
       const bays = { nav: [-6.0, -3.6], serv: [-5.3, -5.4], brew: [-4.3, -6.9], lob: [-3.0, -8.0] };
       for (const k in bays) { d.bots[k].position.set(bays[k][0], 0, bays[k][1]); d.bots[k].rotation.y = Math.PI; }
@@ -345,8 +345,10 @@ const ASSETS = [
     ctl: () => [button('New clump', () => { V.grass++; rebuild(); })] },
   { id: 'log', group: 'Forest', name: 'Log bridge', fn: 'makeLog()', desc: 'The fallen log the beetle walks over to cross the creek. 23 long.', build() { const g = makeLog(); g.position.y = 1.2; return g; } },
   { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
-  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color)', desc: 'A drink lobbed by the launcher, spinning in flight.',
-    build() { const g = makeProjectile(DRINKS[V.want].color); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
+  { id: 'bottle', group: 'Cafe', name: 'Potion bottles', fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
+    build() { const B = BOTTLE_KINDS.map(k => { const b = makeBottle(k); b.scale.setScalar(3); return b; }); const g = new THREE.Group(); B.forEach((b, i) => { b.position.set((i % 2 - 0.5) * 2.2, 0, (Math.floor(i / 2) - 0.5) * 2.2); g.add(b); }); g.userData.tick = t => B.forEach((b, i) => { b.rotation.y = t * 0.6 + i; }); return g; } },
+  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color, kind)', desc: 'A drink lobbed by the launcher: its bottle tumbling in a glow.',
+    build() { const g = makeProjectile(DRINKS[V.want].color, DRINKS[V.want].id); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
 ];
 
 // ---------------------------------------------------------------- controls
