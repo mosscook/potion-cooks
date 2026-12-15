@@ -1,0 +1,289 @@
+// Waiter avatar rules: a nimble stick frame that runs, double jumps, roll dashes, locks on to spirits and energizes
+// them with white brew, up close with a mace and from range with a bow. Pure like the rest of the sim: the state is a
+// plain JSON-safe object (arrows included), input is plain data, randomness comes from the state's own seed.
+// It steps at AVATAR_HZ like the Beast.
+//
+//   const w = newWaiter({ seed: 7 });
+//   const events = stepWaiter(w, CONTENT.avatars.waiter, input, AVATAR_DT, { targets, groundAt });
+//
+// input: x, z      wished direction in world space, length 0..1 (move stick turned by the camera)
+//        jump      jump button held            roll    roll button held (a press starts a roll / air dash)
+//        attack    mace button held (a press swings; pressing again during a swing queues the next hit of the combo)
+//        bow       bow button held: archery mode. The arrow draws while held and looses on release.
+//        aimYaw, aimPitch   where the bow points (world yaw like heading, pitch up +), from the first-person camera
+//        lock      lock button held (a press locks the soft target, or lets go)
+//        lockId    lock this target now (a tap on a spirit)       cycle  -1 / 1 switches the lock to the next target
+// world: targets [{ id, x, y, z, r, h }] spirits that can be hit (h = height of their middle above y, r = radius)
+//        groundAt(x, z) ground height, flat 0 if left out
+// Events: jump { n, power } (n 0 = from the ground, 1+ = air jumps) | land { impact } | roll { air, dx, dz } |
+//   gait { gait } | swing { n, slam } | hit { id, by: 'mace' | 'arrow', power, x, y, z } | nock | loose { id, power, spread } |
+//   thunk { id } (arrow in the ground) | lock { id } | unlock | mode { mode } | empty (no brew to nock)
+import { clamp, lerp, angDiff } from './math.js';
+import { nextRandom } from './rng.js';
+import { speedForStick, gaitFor, speedScale, AVATAR_DT } from './avatar.js';
+
+export function newWaiter({ x = 0, y = 0, z = 0, heading = 0, seed = 1 } = {}) {
+  return {
+    kind: 'waiter', x, y, z, vx: 0, vy: 0, vz: 0, heading, yawRate: 0, speed: 0, accel: 0,
+    ground: true, rising: false, sinceGround: 0, jumpBuf: 0, airJumps: 0, airDashes: 0, gait: 'stand', t: 0,
+    held: { jump: false, roll: false, attack: false, lock: false, bow: false, cycle: 0 },
+    roll: 0, rollT: 0, rollX: 0, rollZ: 1, rollCd: 0, rollAir: false,
+    lock: null, soft: null, mode: 'mace',
+    swing: { n: -1, t: 0, queued: false, hit: [] },
+    bow: { phase: 'idle', t: 0, draw: 0, hold: 0, spread: 0, nocked: false, linger: 0 },
+    aimYaw: heading, aimPitch: 0,
+    arrows: [], nextArrow: 1, brew: 1, rng: seed | 0,
+  };
+}
+
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const rnd = s => { const [n, r] = nextRandom(s.rng); s.rng = n; return r; };
+
+// mace swing timing for combo hit n: [windup, active, recover]
+export function swingTimes(M, n) {
+  const k = n === M.combo - 1 ? M.slam : 1;
+  return [M.windup * k, M.active * (n === M.combo - 1 ? 1.25 : 1), M.recover * k];
+}
+
+// the best target in front of the frame: near, and close to where it faces (or `yaw`); null if none in range
+export function pickTarget(s, targets, L, yaw = s.heading) {
+  let best = null, bs = Infinity;
+  for (const t of targets) {
+    const dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz);
+    if (d > L.range) continue;
+    const a = Math.abs(angDiff(yaw, Math.atan2(dx, dz)));
+    if (a > L.cone && d > 1.2) continue;
+    const score = d + a * L.anglePenalty;
+    if (score < bs) { bs = score; best = t.id; }
+  }
+  return best;
+}
+
+// the next target to the right (dir 1) or left (dir -1) of the current one, as seen from behind the frame
+export function cycleTarget(s, targets, cur, dir, L) {
+  const base = Math.atan2(cur.x - s.x, cur.z - s.z);
+  let best = null, ba = Infinity, far = null, fa = -Infinity;
+  for (const t of targets) {
+    if (t.id === cur.id || Math.hypot(t.x - s.x, t.z - s.z) > L.range) continue;
+    // heading grows toward +x, which is screen left with the camera behind: right is a negative turn
+    let a = -dir * angDiff(base, Math.atan2(t.x - s.x, t.z - s.z));
+    if (a <= 0) a += Math.PI * 2;
+    if (a < ba) { ba = a; best = t.id; }
+    if (a > fa) { fa = a; far = t.id; }
+  }
+  return best ?? far ?? cur.id;
+}
+
+// does the segment a -> b pass within r of point c? returns the hit point or null
+function segHit(ax, ay, az, bx, by, bz, cx, cy, cz, r) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, l = dx * dx + dy * dy + dz * dz;
+  const u = l ? clamp(((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / l, 0, 1) : 0;
+  const px = ax + dx * u, py = ay + dy * u, pz = az + dz * u;
+  return (px - cx) ** 2 + (py - cy) ** 2 + (pz - cz) ** 2 <= r * r ? { x: px, y: py, z: pz } : null;
+}
+
+export function bowSpread(s, cfg) {
+  const B = s.bow, bc = cfg.bow, d = B.draw, e = d * d * (3 - 2 * d);
+  let sp = lerp(bc.spreadMax, bc.spreadMin, e);
+  if (d >= 1 && B.hold > bc.steady) sp = lerp(bc.spreadMin, bc.spreadLoose, clamp((B.hold - bc.steady) / bc.decay, 0, 1));
+  const top = cfg.maxSpeed * speedScale(cfg);
+  return sp + bc.moveSpread * clamp(s.speed / top, 0, 1) + (s.ground ? 0 : bc.airSpread);
+}
+
+export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
+  const ev = [], targets = world.targets || [], H = s.held;
+  const press = k => { const v = !!input[k], p = v && !H[k]; H[k] = v; return p; };
+  const jumpP = press('jump'), rollP = press('roll'), atkP = press('attack'), lockP = press('lock');
+  const bowHeld = !!input.bow, bowP = bowHeld && !H.bow, bowR = !bowHeld && H.bow; H.bow = bowHeld;
+  const cyc = Math.sign(+input.cycle || 0), cycP = cyc !== 0 && cyc !== H.cycle; H.cycle = cyc;
+  if (Number.isFinite(input.aimYaw)) s.aimYaw = wrapAngle(input.aimYaw);
+  if (Number.isFinite(input.aimPitch)) s.aimPitch = clamp(input.aimPitch, -1.3, 1.3);
+  const L = cfg.lock, M = cfg.mace, bc = cfg.bow, R = cfg.roll, B = s.bow, sw = s.swing;
+  const k = speedScale(cfg), top = cfg.maxSpeed * k, sp01 = clamp(s.speed / top, 0, 1), prevSpeed = s.speed;
+  const byId = id => targets.find(t => t.id === id) || null;
+
+  // ---- targeting: the soft target is what the mind eye is watching; lock holds one
+  s.soft = pickTarget(s, targets, L);
+  if (input.lockId != null && byId(input.lockId)) { if (s.lock !== input.lockId) ev.push({ type: 'lock', id: input.lockId }); s.lock = input.lockId; }
+  else if (lockP) {
+    if (s.lock != null) { s.lock = null; ev.push({ type: 'unlock' }); }
+    else if (s.soft != null) { s.lock = s.soft; ev.push({ type: 'lock', id: s.lock }); }
+  }
+  let tg = s.lock != null ? byId(s.lock) : null;
+  if (s.lock != null && (!tg || Math.hypot(tg.x - s.x, tg.z - s.z) > L.lose)) { s.lock = null; tg = null; ev.push({ type: 'unlock' }); }
+  if (tg && cycP) { const id = cycleTarget(s, targets, tg, cyc, L); if (id !== s.lock) { s.lock = id; tg = byId(id); ev.push({ type: 'lock', id }); } }
+
+  // ---- input direction
+  let wx = +input.x || 0, wz = +input.z || 0, m = Math.hypot(wx, wz);
+  if (m > 1) { wx /= m; wz /= m; m = 1; }
+  const dx = m > 1e-4 ? wx / m : 0, dz = m > 1e-4 ? wz / m : 0;
+
+  // ---- roll dash
+  s.rollCd = Math.max(0, s.rollCd - dt);
+  if (rollP && s.roll <= 0 && s.rollCd <= 0 && (s.ground || s.airDashes < R.airDashes)) {
+    const rx = m > 0.2 ? dx : Math.sin(s.heading), rz = m > 0.2 ? dz : Math.cos(s.heading);
+    s.roll = R.time; s.rollT = 0; s.rollX = rx; s.rollZ = rz; s.rollAir = !s.ground;
+    if (!s.ground) { s.airDashes++; s.vy = Math.max(0, s.vy) * 0.3; }
+    if (!tg) s.heading = Math.atan2(rx, rz);
+    sw.n = -1; sw.queued = false;
+    if (s.mode === 'bow') { s.mode = 'mace'; B.draw = 0; B.hold = 0; if (B.phase === 'draw') B.phase = 'ready'; ev.push({ type: 'mode', mode: 'mace' }); }
+    ev.push({ type: 'roll', air: s.rollAir, dx: rx, dz: rz });
+  }
+
+  // ---- bow: hold to enter archery mode and draw; release to loose; reload; linger, then back to the mace
+  if (bowHeld && s.mode !== 'bow' && s.roll <= 0) { s.mode = 'bow'; sw.n = -1; sw.queued = false; B.linger = 0; ev.push({ type: 'mode', mode: 'bow' }); }
+  const startNock = () => {
+    if (s.brew < bc.cost) { B.phase = 'empty'; ev.push({ type: 'empty' }); return; }
+    s.brew -= bc.cost; B.phase = 'nock'; B.t = 0; B.draw = 0; B.hold = 0; ev.push({ type: 'nock' });
+  };
+  if (s.mode === 'bow') {
+    B.t += dt;
+    if (B.phase === 'idle' || (B.phase === 'empty' && s.brew >= bc.cost && (bowP || bowHeld))) { if (B.nocked) B.phase = 'ready'; else startNock(); }
+    if (B.phase === 'nock' && B.t >= bc.nock) { B.nocked = true; B.phase = 'ready'; B.t = 0; }
+    if (B.phase === 'ready' && bowHeld) { B.phase = 'draw'; B.t = 0; B.draw = 0; B.hold = 0; }
+    if (B.phase === 'draw') {
+      if (bowHeld) { B.draw = Math.min(1, B.draw + dt / bc.draw); if (B.draw >= 1) B.hold += dt; }
+      else if (B.draw >= bc.minDraw) {
+        // loose: the arrow leaves the eye along the aim, thrown off by the current spread
+        const spread = bowSpread(s, cfg), a = spread * Math.sqrt(rnd(s)), th = rnd(s) * Math.PI * 2;
+        const yaw = s.aimYaw + a * Math.cos(th) / Math.max(0.3, Math.cos(s.aimPitch)), pitch = s.aimPitch + a * Math.sin(th);
+        const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
+        const v = lerp(bc.speedMin, bc.speedMax, B.draw ** 1.5), id = s.nextArrow++;
+        s.arrows.push({ id, x: s.x + fx * 0.3, y: s.y + cfg.eyeHeight + fy * 0.3 - 0.04, z: s.z + fz * 0.3, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
+        ev.push({ type: 'loose', id, power: B.draw, spread });
+        B.phase = 'loose'; B.t = 0; B.nocked = false; B.draw = 0; B.hold = 0;
+      } else { B.phase = 'ready'; B.draw = 0; B.hold = 0; }
+    }
+    if (B.phase === 'loose' && B.t >= bc.recover) startNock();
+    B.spread = B.phase === 'draw' ? bowSpread(s, cfg) : bc.spreadMax;
+    // back to the mace once let go for a moment with nothing left to finish
+    if (!bowHeld && (B.phase === 'ready' || B.phase === 'empty' || B.phase === 'idle')) {
+      B.linger += dt; if (B.linger >= bc.linger) { s.mode = 'mace'; ev.push({ type: 'mode', mode: 'mace' }); }
+    } else B.linger = 0;
+  } else if (B.phase === 'nock') { B.t += dt; if (B.t >= bc.nock) { B.nocked = true; B.phase = 'ready'; } }
+  if (bowR && s.mode !== 'bow' && B.phase === 'draw') B.phase = 'ready';
+
+  // ---- mace: three-hit combo, each press during a swing queues the next one
+  const startSwing = n => {
+    sw.n = n; sw.t = 0; sw.queued = false; sw.hit = [];
+    if (tg) s.heading = Math.atan2(tg.x - s.x, tg.z - s.z);
+    else if (m > 0.3) s.heading = Math.atan2(dx, dz);
+    if (s.ground) { const l = M.lunge * (n === M.combo - 1 ? 1.2 : 1); s.vx += Math.sin(s.heading) * l; s.vz += Math.cos(s.heading) * l; }
+    ev.push({ type: 'swing', n, slam: n === M.combo - 1 });
+  };
+  if (atkP && s.mode === 'mace' && s.roll <= 0) {
+    if (sw.n < 0) startSwing(0);
+    else if (sw.n < M.combo - 1) sw.queued = true;   // buffered: the next hit starts when this one connects
+  }
+  if (sw.n >= 0) {
+    sw.t += dt;
+    const [wu, ac, rc] = swingTimes(M, sw.n), slam = sw.n === M.combo - 1;
+    if (sw.t >= wu && sw.t <= wu + ac + dt) {
+      const reach = slam ? M.slamReach : M.reach, arc = slam ? 1.2 : M.arc;
+      for (const t of targets) {
+        if (sw.hit.includes(t.id)) continue;
+        const ox = t.x - s.x, oz = t.z - s.z, d = Math.hypot(ox, oz), r = t.r || 0.3;
+        if (d > reach + r || Math.abs(t.y + (t.h || 0) - s.y - 0.5) > M.height) continue;
+        if (d > r && Math.abs(angDiff(s.heading, Math.atan2(ox, oz))) > arc / 2) continue;
+        sw.hit.push(t.id);
+        const hd = Math.min(d, reach);
+        ev.push({ type: 'hit', id: t.id, by: 'mace', power: slam ? 1.5 : 1, x: s.x + ox / (d || 1) * hd, y: t.y + (t.h || 0), z: s.z + oz / (d || 1) * hd });
+      }
+    }
+    if (sw.queued && sw.t >= wu + ac) startSwing(sw.n + 1);
+    else if (sw.t >= wu + ac + rc) { sw.n = -1; sw.queued = false; }
+  }
+
+  // ---- facing: toward the stick, or the locked target (strafing), or the bow's aim
+  const swinging = sw.n >= 0;
+  let target = speedForStick(cfg, m);
+  if (s.mode === 'bow') target *= bc.moveScale;
+  else if (tg) target *= L.strafe;
+  if (swinging) target *= M.moveScale;
+  let face = null, turn = lerp(cfg.turnSlow, cfg.turnFast, sp01) * (s.ground ? 1 : cfg.airTurn);
+  if (s.mode === 'bow') { face = s.aimYaw; turn = 40; }
+  else if (tg) { face = Math.atan2(tg.x - s.x, tg.z - s.z); turn = L.turn; }
+  else if (target > 0 && !swinging) face = Math.atan2(dx, dz);
+  const h0 = s.heading;
+  if (face !== null && s.roll <= 0) { const d = angDiff(s.heading, face); s.heading = wrapAngle(s.heading + clamp(d * cfg.turnGain * dt, -turn * dt, turn * dt)); }
+  s.yawRate = angDiff(h0, s.heading) / dt;
+
+  // ---- velocity: straight toward the wished velocity (a nimble body); rolls drive it themselves
+  if (s.roll > 0) {
+    s.rollT += dt; const u = clamp(s.rollT / R.time, 0, 1), v = R.speed * (1 - 0.45 * u * u);
+    s.vx = s.rollX * v; s.vz = s.rollZ * v;
+    s.roll -= dt;
+    if (s.roll <= 0) { s.roll = 0; s.vx *= R.keep; s.vz *= R.keep; s.rollCd = R.cooldown; }
+  } else {
+    const tvx = dx * target, tvz = dz * target, ex = tvx - s.vx, ez = tvz - s.vz, el = Math.hypot(ex, ez);
+    const faster = target > s.speed + 1e-3;
+    let rate = k * (faster ? lerp(cfg.accel, cfg.accelTop, sp01) : lerp(cfg.brake, cfg.brakeTop, sp01));
+    if (!s.ground) rate *= cfg.airControl;
+    const step = rate * dt;
+    if (el > step) { s.vx += ex / el * step; s.vz += ez / el * step; } else { s.vx = tvx; s.vz = tvz; }
+  }
+  s.speed = Math.hypot(s.vx, s.vz);
+
+  // ---- jumps: buffered, coyote time, one air jump (it can change direction); jumping out of a roll goes long
+  if (jumpP) s.jumpBuf = cfg.jumpBuffer;
+  s.sinceGround = s.ground ? 0 : s.sinceGround + dt;
+  if (s.jumpBuf > 0 && !s.rising && (s.ground || s.sinceGround < cfg.coyote)) {
+    const long = s.roll > 0 && !s.rollAir;
+    s.vy = Math.sqrt(2 * cfg.gravity * lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01));
+    if (long) { s.vx *= R.longJump; s.vz *= R.longJump; s.roll = 0; s.rollCd = R.cooldown; }
+    s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote;
+    ev.push({ type: 'jump', n: 0, power: sp01, long });
+  } else if (jumpP && !s.ground && s.sinceGround >= cfg.coyote && s.airJumps < cfg.airJumps) {
+    s.airJumps++; s.vy = Math.sqrt(2 * cfg.gravity * cfg.airJumpHeight); s.rising = true; s.jumpBuf = 0;
+    if (m > 0.2 && s.roll <= 0) { const v = Math.max(s.speed * 0.85, speedForStick(cfg, m) * 0.8); s.vx = dx * v; s.vz = dz * v; s.speed = v; }
+    ev.push({ type: 'jump', n: s.airJumps, power: sp01 });
+  }
+  s.jumpBuf = Math.max(0, s.jumpBuf - dt);
+  if (!s.ground) {
+    let g = cfg.gravity * (s.vy < 0 ? cfg.fallGravity : H.jump ? 1 : cfg.cutGravity);
+    if (s.roll > 0 && s.rollAir) g *= R.airGravity;
+    s.vy -= g * dt;
+    if (s.vy <= 0) s.rising = false;
+  }
+
+  s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
+  const groundAt = world.groundAt, gy = groundAt ? groundAt(s.x, s.z) : 0;
+  if (s.y <= gy) {
+    if (!s.ground) {
+      const impact = -s.vy, kk = 1 - cfg.landSlow * clamp(impact / 25, 0, 1);
+      if (s.roll <= 0) { s.vx *= kk; s.vz *= kk; s.speed *= kk; }
+      ev.push({ type: 'land', impact });
+    }
+    s.y = gy; s.vy = 0; s.ground = true; s.rising = false; s.airJumps = 0; s.airDashes = 0;
+    if (s.rollAir) s.rollAir = false;
+  } else if (s.ground) {
+    if (s.y - gy < 0.25) s.y = gy; else s.ground = false;
+  }
+
+  // ---- arrows: fly with gravity, energize the first spirit they pass through, stick in the ground for a while
+  for (let i = s.arrows.length - 1; i >= 0; i--) {
+    const a = s.arrows[i];
+    a.t += dt;
+    if (a.stuck) { if (a.t > bc.stuck) s.arrows.splice(i, 1); continue; }
+    a.vy -= bc.gravity * dt;
+    const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt, nz = a.z + a.vz * dt;
+    let hit = null;
+    for (const t of targets) { const p = segHit(a.x, a.y, a.z, nx, ny, nz, t.x, t.y + (t.h || 0), t.z, t.r || 0.3); if (p) { hit = { t, p }; break; } }
+    if (hit) {
+      const v = Math.hypot(a.vx, a.vy, a.vz);
+      ev.push({ type: 'hit', id: hit.t.id, by: 'arrow', power: clamp(v / bc.speedMax, 0.3, 1), x: hit.p.x, y: hit.p.y, z: hit.p.z, arrow: a.id });
+      s.arrows.splice(i, 1); continue;
+    }
+    const g2 = groundAt ? groundAt(nx, nz) : 0;
+    if (ny <= g2) { a.x = nx; a.y = g2; a.z = nz; a.stuck = true; a.t = 0; ev.push({ type: 'thunk', id: a.id }); continue; }
+    a.x = nx; a.y = ny; a.z = nz;
+    if (a.t > bc.life) s.arrows.splice(i, 1);
+  }
+
+  s.brew = Math.min(cfg.brew.max, s.brew + cfg.brew.regen * dt);
+  s.accel = (s.speed - prevSpeed) / dt;
+  const gait = gaitFor(cfg, s.speed, s.gait);
+  if (gait !== s.gait) { s.gait = gait; ev.push({ type: 'gait', gait }); }
+  s.t += dt;
+  return ev;
+}

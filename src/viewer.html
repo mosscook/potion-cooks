@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Spirit cafe asset viewer</title>
-<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. The Beast avatar, a wolf-like line frame with a flame head, can be run, turned and jumped with on-screen thumbsticks in third person. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
+<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. The Beast avatar, a wolf-like line frame with a flame head, can be run, turned and jumped with on-screen thumbsticks in third person. The Waiter avatar, a tall stick frame with a brew tank, mace and bow, double jumps, rolls, locks on to practice spirits and shoots in first person. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -96,6 +96,8 @@ import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FL
 import { makeInkSpirit, makeInkHorde, INK_DEFAULTS, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
 import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
+import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
+import { makeWaiterPlay } from './game/waiter-play.js';
 import { AVATARS } from './content/avatars.js';
 import { LOOKS } from './content/looks.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
@@ -217,17 +219,21 @@ V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfr
 let liveInks = [], liveHorde = null;
 // ---------------------------------------------------------------- Beast avatar (art/beast.js + sim/avatar.js + game/avatar-play.js)
 V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush };
-let play = null, lastAsset = 'beetle';
-function startPlay() {
-  if (play) return;
+V.waiter = structuredClone(WAITER_DEFAULTS); V.wmove = structuredClone(AVATARS.waiter);
+let play = null, playKind = null, lastAsset = 'beetle';
+function startPlay(kind = 'beast') {
+  if (play && playKind === kind) return;
+  if (play) stopPlay();
   V.tune = false;
-  play = makeAvatarPlay({ scene, camera: cam, host: document.body, makeBeast, beastOpts: V.beast, cfg: V.move, props: { makeRock, makeMushroom } });
-  play.cam.speed = V.speedLook;
+  if (kind === 'waiter') play = makeWaiterPlay({ scene, camera: cam, host: document.body, makeWaiter, waiterOpts: V.waiter, cfg: V.wmove, props: { makeRock, makeMushroom },
+    spirits: { makeInkSpirit, INK_DEFAULTS: { ...INK_DEFAULTS, ...LOOKS.patrons.ink }, scale: LOOKS.patrons.scale } });
+  else { play = makeAvatarPlay({ scene, camera: cam, host: document.body, makeBeast, beastOpts: V.beast, cfg: V.move, props: { makeRock, makeMushroom } }); play.cam.speed = V.speedLook; }
+  playKind = kind;
   document.body.classList.add('play'); floor.visible = false; scene.fog.near = 14; scene.fog.far = 48; cam.clearViewOffset();
 }
 function stopPlay() {
   if (!play) return;
-  play.dispose(); play = null; post.uniforms.tDiffuse.value = rt.texture; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
+  play.dispose(); play = null; playKind = null; post.uniforms.tDiffuse.value = rt.texture; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
 }
 function inkModel(over = {}) {
   const e = makeInkSpirit({ ...V.ink, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(1.9); liveInks.push(e); let ang = 0;
@@ -251,7 +257,10 @@ const GOLEMS = {
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
     desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
-    build() { startPlay(); return new THREE.Group(); } },
+    build() { startPlay('beast'); return new THREE.Group(); } },
+  { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
+    desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
+    build() { startPlay('waiter'); return new THREE.Group(); } },
   { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
@@ -717,6 +726,59 @@ function beastPanel(el) {
   el.append(d);
   const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Keys: WASD run (1-5 pick the gait, Shift gallops, C stalks), arrows look, Space jumps. A gamepad works too.'; el.append(note);
 }
+// ---------------------------------------------------------------- Waiter panel: body, gear, movement, bow and camera tuning
+const WMOVE_RANGES = [
+  [null, 'speedScale', [0.3, 1.5, 0.01, 'Speed scale']], [null, 'accel', [8, 60, 1, 'Pick-up']], [null, 'brake', [8, 70, 1, 'Stop']],
+  [null, 'turnFast', [2, 20, 0.5, 'Turn (run)']], [null, 'jumpHeight', [0.4, 2.5, 0.05, 'Jump']], [null, 'airJumpHeight', [0, 2.5, 0.05, 'Double jump']],
+  [null, 'airControl', [0, 1, 0.02, 'Air control']], [null, 'gravity', [12, 60, 1, 'Gravity']],
+  ['roll', 'speed', [3, 16, 0.25, 'Roll speed']], ['roll', 'time', [0.15, 0.8, 0.01, 'Roll time']],
+  ['mace', 'reach', [0.5, 1.8, 0.05, 'Mace reach']], ['mace', 'lunge', [0, 6, 0.1, 'Mace lunge']], ['lock', 'range', [3, 16, 0.5, 'Lock range']],
+];
+const WBOW_RANGES = [
+  ['nock', [0.1, 1.2, 0.01, 'Reload']], ['draw', [0.2, 1.5, 0.01, 'Draw time']], ['steady', [0, 2, 0.05, 'Steady hold']], ['decay', [0.3, 4, 0.05, 'Aim loss']],
+  ['spreadMax', [0.02, 0.25, 0.005, 'Wide spread']], ['spreadMin', [0, 0.04, 0.001, 'Tight spread']], ['spreadLoose', [0.01, 0.2, 0.005, 'Lost spread']],
+  ['speedMax', [8, 45, 0.5, 'Arrow speed']], ['gravity', [0, 25, 0.5, 'Arrow drop']], ['cost', [0, 0.3, 0.01, 'Brew per arrow']],
+];
+function waiterPanel(el) {
+  const Wo = V.waiter, M = V.wmove;
+  const head = (tag, txt) => { const h = document.createElement(tag); h.textContent = txt; el.append(h); };
+  const chipRow = (lbl, items, isOn, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    const bs = items.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', isOn(v)); b.onclick = () => { pick(v); bs.forEach((x, i) => x.classList.toggle('on', isOn(items[i][0]))); }; g.append(b); return b; });
+    el.append(g); };
+  const slider = (obj, k, [min, max, step, lbl], onSet) => { const r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { obj[k] = +i.value; b.textContent = fmt(i.value, step); onSet && onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  head('h3', 'Waiter');
+  chipRow('Time', [[1, '1x'], [0.5, '½x'], [0.25, '¼x'], [0.1, '⅒x']], v => play && play.timeScale === v, v => { play.timeScale = v; });
+  chipRow('Archery view', [[true, 'First person'], [false, 'Third person']], v => play && play.firstPerson === v, v => { play.firstPerson = v; });
+  chipRow('Camera', [[true, 'Follow behind'], [false, 'Free']], v => play && play.cam.follow === v, v => { play.cam.follow = v; });
+  for (const grp of ['Body', 'Gear', 'Motion']) {
+    head('h4', grp);
+    for (const [k, r] of Object.entries(WAITER_RANGES)) if (r[4] === grp) slider(Wo, k, r, v => play && play.waiter.set({ [k]: v }));
+  }
+  head('h4', 'Movement');
+  for (const [sub, k, r] of WMOVE_RANGES) slider(sub ? M[sub] : M, k, r);
+  head('h4', 'Bow');
+  for (const [k, r] of WBOW_RANGES) slider(M.bow, k, r);
+  const sw = (lbl, get, setc) => { const g = document.createElement('div'); g.className = 'chiprow'; const s2 = document.createElement('span'); s2.textContent = lbl; g.append(s2);
+    const bs = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', lbl + ' ' + hexCss(c)); b.classList.toggle('on', get() === c);
+      b.onclick = () => { setc(c); bs.forEach(x => x.classList.toggle('on', x === b)); }; g.append(b); return b; }); el.append(g); };
+  head('h4', 'Colour');
+  sw('Frame', () => Wo.color, c => { Wo.color = c; play && play.waiter.set({ color: c }); });
+  sw('Spirit', () => Wo.spirit.color, c => { Wo.spirit = { ...Wo.spirit, color: c }; play && play.waiter.set({ spirit: { color: c } }); });
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Respawn', () => play && play.reset()),
+    button('Reset', () => { V.waiter = structuredClone(WAITER_DEFAULTS); V.wmove = structuredClone(AVATARS.waiter); stopPlay(); startPlay('waiter'); buildTune(); }),
+    button('Copy settings', () => { const r2 = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
+      const diff = (a, b) => { const out = {}; for (const [k, v] of Object.entries(a)) { if (JSON.stringify(v) === JSON.stringify(b[k])) continue;
+        out[k] = v && typeof v === 'object' && !Array.isArray(v) ? diff(v, b[k] || {}) : k === 'color' || k === 'metal' ? hexCss(v) : r2(v); } return out; };
+      const txt = JSON.stringify({ waiter: diff(V.waiter, WAITER_DEFAULTS), move: diff(V.wmove, AVATARS.waiter) });
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this waiter'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(d);
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Keys: WASD move, Space jump (again in the air to double jump), E mace (tap again for the combo), Shift or K roll, Q or Z lock on, Tab switch spirit, hold F for the bow and let go to shoot (arrows or mouse drag aim). Touch: tap a spirit to lock it. A gamepad works too.';
+  el.append(note);
+}
 $('pBack').onclick = () => select(lastAsset);
 $('pTune').onclick = () => { V.tune = !V.tune; buildTune(); };
 // ---------------------------------------------------------------- flame tuning panel (spirits)
@@ -725,6 +787,7 @@ function fmt(v, step) { return step >= 1 ? String(Math.round(v)) : (+v).toFixed(
 function buildTune() {
   const el = $('tune'); el.innerHTML = '';
   if (current.panel === 'beast') { el.hidden = !V.tune; if (!el.hidden) beastPanel(el); $('pTune').classList.toggle('on', !el.hidden); return; }
+  if (current.panel === 'waiter') { el.hidden = !V.tune; if (!el.hidden) waiterPanel(el); $('pTune').classList.toggle('on', !el.hidden); return; }
   if (current.panel === 'cafe') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) cafePanel(el); return; }
   if (current.panel === 'flamehead') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) fhPanel(el); return; }
   if (current.panel === 'ember') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) emberPanel(el); return; }
@@ -788,7 +851,7 @@ function frame(now) {
   const o = orbit, tg = o.target;
   if (play) {
     play.frame(dt, t); refSpirit.g.visible = false;
-    post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
+    post.uniforms.tilt.value = view.tilt && !play.fp ? 1 : 0; post.uniforms.focus.value = 0.5;
     renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
     post.uniforms.tDiffuse.value = play.renderFX(renderer, rt);
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
