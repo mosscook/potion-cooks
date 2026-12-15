@@ -22,8 +22,8 @@ test('beast: demo runs reach every gait', async () => {
       await page.evaluate(g => { __viewer.play.demo = g; }, g);
       await page.waitForFunction(g => __viewer.play.cur.gait === g, g, { timeout: 8000 });
     }
-    const s = await state(page);
-    assert.ok(s.speed > 8, `galloping at ${s.speed}`);
+    // the gait label turns to gallop a little before full speed; it keeps building after that
+    await page.waitForFunction(() => __viewer.play.cur.speed > 9, null, { timeout: 8000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
