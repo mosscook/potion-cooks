@@ -251,7 +251,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, BL + 0.08); pivot.add(muzzle);
 
   // ---------------------------------------------------------------- legs: single thin lines, low and splayed
-  const LEGS = 6, SEG = 5, legPos = new Float32Array(LEGS * SEG * 6);
+  const LEGS = 6, SEG = 3, legPos = new Float32Array(LEGS * SEG * 6);
   const legGeo = new THREE.BufferGeometry(); legGeo.setAttribute('position', new THREE.BufferAttribute(legPos, 3));
   const legs = new THREE.LineSegments(legGeo, new THREE.LineBasicMaterial({ color: C.limb })); legs.frustumCulled = false; body.add(legs);
   const HZ = [zP - 0.05, zD + 0.25, zD - 0.65], belly = y - ey * 0.38;
@@ -271,10 +271,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
       const ph = phase + (TRIPOD[i] ? 0 : Math.PI), swg = Math.sin(ph) * 0.32 * moving, lift = Math.max(0, Math.cos(ph)) * 0.26 * moving;
       const [hip, kn0, an0, ft0] = P;
       const kn = [kn0[0], kn0[1] + lift * 0.5 + ground * 0.2, kn0[2] + swg * 0.4], an = [an0[0], an0[1] + lift + ground, an0[2] + swg * 0.8], ft = [ft0[0], ft0[1] + lift * 0.6 + ground, ft0[2] + swg];
-      put(hip, kn); put(kn, an); put(an, ft);
-      // tiny two-toed claw (and the foreleg's digging rake)
-      put(ft, [ft[0] + s * 0.07, ft[1] + 0.02, ft[2] + 0.09]);
-      put(k === 0 ? [an[0] - s * 0.02, an[1] + 0.08, an[2]] : ft, k === 0 ? [an[0] + s * 0.12, an[1] + 0.12, an[2] + 0.06] : [ft[0] - s * 0.04, ft[1] + 0.02, ft[2] + 0.1]);
+      put(hip, kn); put(kn, an); put(an, ft);   // no claws or foot segments (Moss 2026-12-15)
     }
     legGeo.attributes.position.needsUpdate = true;
   };

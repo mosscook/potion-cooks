@@ -242,7 +242,7 @@ const GOLEMS = {
   nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
   serv: { name: 'Servor', desc: 'Squat and wide: a tabletop slab for shoulders, an apron, a tray of cups held out front.' },
   brew: { name: 'Brewor', desc: 'A round boulder with a glowing hollow belly, moss and a sprout on its head, a stone ladle arm that stirs.' },
-  lob: { name: 'Launchor', desc: 'Low and braced on wide feet, one big stacked-stone throwing arm with a sling cup.' },
+  lob: { name: 'Launchor', desc: 'Low and braced on splayed legs, one big stacked-stone throwing arm with a sling cup.' },
 };
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
@@ -645,7 +645,7 @@ function flamePanel(el) {
     sliderRow(k, FLAME_SHAPE_RANGES, E, v => { V.fshape = ''; live({ [k]: v }); }); }
   head('Legs');
   chipRow('Legs', [[1, 'Stick legs'], [0, 'Float']], v => !!E.legs === !!v, v => { live({ legs: !!v }); buildTune(); });
-  if (E.legs) for (const k of ['legLen', 'stance', 'foot', 'knee']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
+  if (E.legs) for (const k of ['legLen', 'stance', 'knee']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
   head('Colour and timing');
   const cg = document.createElement('div'); cg.className = 'chiprow'; const cs = document.createElement('span'); cs.textContent = 'Colour'; cg.append(cs);
   const sws = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', 'Colour ' + hexCss(c)); b.classList.toggle('on', E.color === c);

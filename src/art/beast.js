@@ -1,5 +1,5 @@
 // The Beast avatar: a wolf/feline line frame with the player's ink spirit riding as its head.
-// One curved line runs neck -> back -> tail; each leg is a Z of three bones plus a toe.
+// One curved line runs neck -> back -> tail; each leg is a Z of three bones, ending at the paw (no toe: Moss 2026-12-15).
 // Everything here is visual: it reads the avatar's movement state (src/sim/avatar.js) each frame and animates
 // the frame procedurally (gait cycles, spine flex, banking, a spring tail). It never changes the sim state.
 //
@@ -123,7 +123,7 @@ export function makeBeast(opts = {}, move = null) {
   const G = {}; // blended gait params
   const V = () => new THREE.Vector3();
   const S = V(), H = V(), M = V(), N = V(), Nm = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
-  const knee = V(), ankle = V(), paw = V(), toe = V(), hip = V();
+  const knee = V(), ankle = V(), paw = V(), hip = V();
   const bodyM = new THREE.Matrix4(), bodyQ = new THREE.Quaternion(), eul = new THREE.Euler(), inv = new THREE.Matrix4(), rest = V();
   const ctrl = [], samples = [], tailLocal = Array.from({ length: TAIL_N + 1 }, V);
 
@@ -242,7 +242,7 @@ export function makeBeast(opts = {}, move = null) {
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
       hip.copy(front ? S : H);
-      const l1 = h * (front ? 0.47 : 0.46) * o.legBend, l2 = h * (front ? 0.47 : 0.46) * o.legBend, l3 = h * (front ? 0.14 : 0.24), toeL = h * 0.08;
+      const l1 = h * (front ? 0.47 : 0.46) * o.legBend, l2 = h * (front ? 0.47 : 0.46) * o.legBend, l3 = h * (front ? 0.14 : 0.24);
       // ground paw (root space, unrotated)
       const nz = (front ? S.z + 0.03 * h : H.z - 0.04 * h);
       let pz, py, swingU = 0;
@@ -264,10 +264,8 @@ export function makeBeast(opts = {}, move = null) {
       ik(hip, ankle, l1, l2, front ? back : fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
       tmp.subVectors(tmp2, ankle); paw.add(tmp); ankle.copy(tmp2);
-      const tuck = swingU * 1.1;
-      toe.set(paw.x, paw.y - Math.sin(tuck) * toeL * 0.6, paw.z + Math.cos(tuck) * toeL);
       const c = col.frame;
-      legs.v(hip, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c); legs.v(paw, c); legs.v(toe, c);
+      legs.v(hip, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
     }
     legs.end();
 

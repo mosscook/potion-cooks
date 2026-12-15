@@ -1,5 +1,5 @@
 // Spirit cafe: flame-spirit lab.
-// One flame mass is head and body at once (no separate orb + tips), standing on stick-figure wire legs with bent feet.
+// One flame mass is head and body at once (no separate orb + tips), standing on stick-figure wire legs.
 // The shape is a handful of tapered capsules (belly, a curved main tongue, side licks) blended into one gooey
 // distance field. Every renderer below draws that same field a different way, so the shape settings carry over
 // when you flip technique. Coordinates: +y up, +z is the spirit's front.
@@ -22,7 +22,7 @@ export const FLAME_LOOK_DEFAULTS = { tech: 'shell', color: 0xff8a3d, heat: 0.65,
   legs: true, legLen: 0.3, stance: 0.12, foot: 0.09, knee: 0.3 };
 export const FLAME_LOOK_RANGES = {
   heat: [0, 1, 0.05, 'Core heat'], glow: [0, 1, 0.05, 'Glow'], fps: [4, 60, 1, 'Frame rate'],
-  legLen: [0.12, 0.6, 0.01, 'Leg length'], stance: [0.04, 0.26, 0.01, 'Stance'], foot: [0, 0.2, 0.01, 'Foot'], knee: [-0.6, 0.6, 0.05, 'Knee bend'],
+  legLen: [0.12, 0.6, 0.01, 'Leg length'], stance: [0.04, 0.26, 0.01, 'Stance'], knee: [-0.6, 0.6, 0.05, 'Knee bend'],
 };
 // shape presets drawn from the reference icons
 export const FLAME_SHAPES = {
@@ -479,8 +479,8 @@ export function makeFlameSpirit(opts = {}) {
   const ctx = { F, sdf, sdf2, coreSdf, coreSdf2, bounds: null, face: 0, changed: true, t: 0, tq: 0, dt: 0 };
   const glow = halo(0xffffff, 1, 1); glow.material.color = pal.outer; body.add(glow);
   const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); body.add(eye);
-  // stick legs: hip, knee, ankle, toe per leg
-  const legGeo = new THREE.BufferGeometry(), legPos = new Float32Array(2 * 3 * 2 * 3); legGeo.setAttribute('position', new THREE.BufferAttribute(legPos, 3).setUsage(THREE.DynamicDrawUsage));
+  // stick legs: hip, knee, ankle per leg (no feet, Moss 2026-12-15)
+  const legGeo = new THREE.BufferGeometry(), legPos = new Float32Array(2 * 2 * 2 * 3); legGeo.setAttribute('position', new THREE.BufferAttribute(legPos, 3).setUsage(THREE.DynamicDrawUsage));
   const legs = new THREE.LineSegments(legGeo, lineMat(pal.outer)); legs.frustumCulled = false; root.add(legs);
   let tech = null, lastQ = -1, walk = 0, phase = 0;
   const shape = () => { genPrims(o, 0, F); ctx.bounds = shapeBounds(o, F); tech && tech.resize && tech.resize(ctx); ctx.changed = true; lastQ = -1;
@@ -513,8 +513,8 @@ export function makeFlameSpirit(opts = {}) {
         for (const sx of [1, -1]) {
           const p = phase + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m, up = Math.max(0, Math.cos(p)) * 0.06 * m;
           const hip = [sx * o.stance, body.position.y + 0.03, 0], ank = [sx * (o.stance + 0.012), 0.02 + up, sw];
-          const knee = [(hip[0] + ank[0]) / 2 + sx * 0.012, (hip[1] + ank[1]) / 2, (hip[2] + ank[2]) / 2 + o.knee * o.legLen * 0.45], toe = [ank[0], Math.max(0.004, ank[1] - 0.018), ank[2] + o.foot];
-          put(hip, knee); put(knee, ank); put(ank, toe);
+          const knee = [(hip[0] + ank[0]) / 2 + sx * 0.012, (hip[1] + ank[1]) / 2, (hip[2] + ank[2]) / 2 + o.knee * o.legLen * 0.45];
+          put(hip, knee); put(knee, ank);
         }
         legGeo.attributes.position.needsUpdate = true;
       }

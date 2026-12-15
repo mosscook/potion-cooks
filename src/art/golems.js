@@ -47,12 +47,9 @@ const RUNES = {
   lob: [[[-0.15, -0.12], [0.15, 0.12]], [[0.15, 0.12], [0.02, 0.12]], [[0.15, 0.12], [0.15, 0]]],                          // an arc arrow
 };
 function rune(B, kind, color, t, s = 1) { B.segs(RUNES[kind].map(([a, b]) => [[a[0] * s, a[1] * s, 0], [b[0] * s, b[1] * s, 0]]), color, t); }
-// chunky stone legs: two stacked slabs and a foot
+// chunky stone legs: one slab each down to the ground, no feet (Moss 2026-12-15)
 function legs(B, x, y0, seed, w = 0.26) {
-  for (const s of [-1, 1]) {
-    B.wire(slab(w, y0 * 0.55, w, seed + s), STONE, FILL, { p: [s * x, y0 * 0.72, 0] });
-    B.wire(slab(w * 1.25, y0 * 0.35, w * 1.4, seed + s * 3), STONE_D, FILL, { p: [s * x, y0 * 0.18, 0.04] });
-  }
+  for (const s of [-1, 1]) B.wire(slab(w, y0 * 1.05, w, seed + s), STONE, FILL, { p: [s * x, y0 * 0.5, 0] });
 }
 
 export function makeGolem(kind = 'nav') {
@@ -103,8 +100,8 @@ export function makeGolem(kind = 'nav') {
     const belly = halo(c, 1.6, 0.4); belly.position.set(0, 1.15, 0.75); g.add(belly);
     act = (t, on) => { arm.rotation.x = on ? Math.sin(t * 5) * 0.5 : 0.1; arm.rotation.z = on ? Math.cos(t * 5) * 0.25 : 0; belly.material.opacity = on ? 0.5 + Math.sin(t * 6) * 0.15 : 0.3; };
   } else {
-    // Launchor: low, braced, wide feet; one huge throwing arm of stacked stones ending in a sling cup
-    for (const s of [-1, 1]) { B.wire(slab(0.3, 0.4, 0.5, 41 + s), STONE, FILL, { p: [s * 0.45, 0.3, 0.05] }); B.wire(slab(0.42, 0.18, 0.7, 43 + s), STONE_D, FILL, { p: [s * 0.5, 0.09, 0.1] }); }
+    // Launchor: low, braced on splayed legs; one huge throwing arm of stacked stones ending in a sling cup
+    for (const s of [-1, 1]) B.wire(slab(0.3, 0.6, 0.5, 41 + s), STONE, FILL, { p: [s * 0.45, 0.28, 0.05], r: [0, 0, s * 0.12] });   // braced, splayed legs
     B.wire(slab(1.15, 0.6, 0.75, 45), STONE, FILL, { p: [0, 0.85, 0] });
     B.wire(slab(0.55, 0.35, 0.45, 46), STONE, FILL, { p: [-0.25, 1.32, 0.05] });
     rune(B, 'lob', c, { p: [-0.25, 1.32, 0.235] });
