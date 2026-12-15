@@ -1,0 +1,12 @@
+// Cloudflare Worker for potioncooks: for now it only serves the game's pages as static files from src/
+// (the prototype at /, plus /viewer.html and /diorama.html). Workers Builds deploys it on every push to main
+// and builds a preview for each pull request. The multiplayer server (a Durable Object running src/sim)
+// will be added to this same Worker later.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "potion-cooks",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./src"
+  }
+}

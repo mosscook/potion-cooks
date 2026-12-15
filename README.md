@@ -7,6 +7,7 @@ wireframe on black with a tilt-shift miniature look.
   `/viewer.html` (asset viewer) or `/diorama.html` (style diorama). Add `?perf` to see fps and draw calls.
 - **Test**: `npm test` (game rules, fast) and `npm run test:browser` (pages in headless Chromium; needs Playwright).
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
+- **Cloudflare**: `wrangler.jsonc` serves `src/` as a static site from the `potion-cooks` Worker. Workers Builds deploys `main` on every push and builds a preview for each pull request.
 
 How it fits together, and how multiplayer will plug in: [docs/architecture.md](docs/architecture.md).
 Model and look notes: [src/README.md](src/README.md).
