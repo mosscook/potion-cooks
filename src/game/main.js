@@ -12,7 +12,7 @@ import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
-import { makeChaseCam } from './avatar-play.js';
+import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 
 const $ = id => document.getElementById(id);
@@ -89,6 +89,7 @@ swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercan
 const jumpBtn = { down: false };
 $('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(ev, () => { jumpBtn.down = false; });
+const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
   if (me.mode !== 'exit' || !chase) return;
@@ -271,6 +272,13 @@ function render(B) {
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   mC.aspect = W / H; mC.updateProjectionMatrix();
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
+  let mainTex = rtMain.texture;
+  const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
+  if (av) {   // speed blur streaks out from the running Beast (returns the frame untouched when it is still)
+    fxFocus.set(av.x, (av.y || 0) + chase.height * 0.9, av.z);
+    mainTex = speedFX.render(renderer, rtMain, mC, fxFocus, chase.speed.blur * chase.sp01, chase.speed.trails * chase.sp01);
+  }
+  postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
