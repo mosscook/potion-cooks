@@ -223,3 +223,42 @@ test('a coloured drink runs out back to white', () => {
   const B = g.S.beetle; g.cmd('fire', { x: B.x + 5, z: B.z + 12 });
   assert.equal(g.S.players.p1.ammo, g.content.whiteAmmo);
 });
+
+test('groups turn up together, already craving, mostly wanting one drink', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1, sameWant: 1 }, rush: { first: 9999 } } } } });
+  const ev = g.run(g.secs(1.2)).find(e => e.type === 'group');
+  assert.ok(ev, 'a group arrived');
+  const grp = g.S.spirits.filter(o => o.crowd === 'group');
+  assert.equal(grp.length, ev.n); assert.ok(ev.n >= 3 && ev.n <= 5);
+  assert.ok(grp.every(o => o.state === 'crave' && o.want === ev.want && o.z > g.S.beetle.z));
+});
+
+test('rush hour brings a swarm over several seconds, then thins out', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 1 } } } } });
+  const start = g.run(g.secs(1.2)).find(e => e.type === 'rush');
+  assert.ok(start, 'the rush started'); assert.ok(g.S.crowd.rush);
+  const early = g.S.spirits.filter(o => o.crowd === 'rush').length;
+  g.run(g.secs(g.content.balance.crowds.rush.over));
+  const made = g.S.spirits.filter(o => o.crowd === 'rush' || o.state === 'content').length;
+  assert.ok(early < start.n && made >= start.n - 1, `spawned gradually: ${early} then ${made} of ${start.n}`);
+  const over = g.run(g.secs(g.content.balance.crowds.rush.linger + 1)).find(e => e.type === 'rushOver');
+  assert.ok(over); assert.equal(g.S.crowd.rush, null);
+});
+
+test('Navigator stops to open the cafe for a rush and holds it while the rush arrives', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 3 } } } } });
+  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');
+  assert.equal(ev?.crowd, 'rush');
+  g.run(g.secs(g.content.balance.crowds.rush.over));   // longer than its usual minimum hold
+  assert.ok(g.S.cafe.navOpen && g.S.cafe.open, 'still open while the rush arrives');
+  assert.ok(Math.abs(g.S.beetle.speed) < 0.2);
+});
+
+test('Navigator opens the cafe for a group', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 3 }, rush: { first: 9999 } } } } });
+  g.world.bot.nav.open.groupChance = 1;   // content is a copy here, so this does not leak into other tests
+  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');
+  assert.equal(ev?.crowd, 'group');
+});

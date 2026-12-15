@@ -20,6 +20,13 @@ export const BALANCE = {
     // cafe-mode modifiers (Moss, 2026-12-15): patrons calmer while the cafe is open
     openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
   },
+  // occasional groups and 'rush hour' swarms of craving spirits (Moss, 2026-12-15); first guesses
+  crowds: {
+    notWithin: 45,                                   // no crowds this close to town
+    dropBehind: 90,                                  // crowd spirits this far behind the beetle leave
+    group: { first: 35, every: [45, 75], size: [3, 5], ahead: [28, 44], spread: 3.5, need: [30, 44], sameWant: 0.6 },
+    rush: { first: 110, every: [140, 200], size: [10, 14], over: 14, linger: 12, ahead: [-8, 48], need: [26, 44] },
+  },
   tips: { quick: 16, served: 12, impatient: 5, launch: 9, launchFeral: 5, wrongDrinkGlow: 1, quickAbove: 12 },
   launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30,
     // basic white brew (Moss, 2026-12-15: "drains smaller amounts of energy", 3 hits fulfil a spirit; balance later)

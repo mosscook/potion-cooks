@@ -29,7 +29,11 @@ export function makeUI(world, { send, onStart }) {
     switch (e.type) {
       case 'cafeOpen': toast('Cafe open: patrons queue calmly, shell braced', '#ffc070'); break;
       case 'cafeClosed': toast('Cafe closed', GREY); break;
-      case 'navStop': toast(e.big ? 'Big line! Navigator stopped to open the cafe' : 'Navigator stopped to open the cafe', '#7fe0d0'); break;
+      case 'navStop': toast(e.crowd === 'rush' ? 'Navigator stopped to open the cafe for the rush' : e.crowd === 'group' ? 'Navigator stopped to open the cafe for the group'
+        : e.big ? 'Big line! Navigator stopped to open the cafe' : 'Navigator stopped to open the cafe', '#7fe0d0'); break;
+      case 'group': toast(`A group of ${e.n} spirits is coming, mostly for ${DRINKS[e.want].name}`, DRINKS[e.want].css); break;
+      case 'rush': toast(`Rush hour! A swarm of ${e.n} spirits is coming`, '#ffd36b'); break;
+      case 'rushOver': toast('The rush is thinning out', GREY); break;
       case 'navMoveOn': toast('Navigator closed the cafe and moved on', '#7fe0d0'); break;
       case 'served': {
         const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral', white: 'Filled up on white' }[e.how] || 'Served';
@@ -67,6 +71,7 @@ export function makeUI(world, { send, onStart }) {
     const craving = S.spirits.filter(s => s.state === 'crave').length;
     const steering = Object.values(S.players).some(p => p.mode === 'steer');
     $('alerts').innerHTML = [
+      S.crowd?.rush && `<span style="color:#ffd36b">Rush hour</span>`,
       waiting && `<span style="color:#ffc070">${waiting} at the window</span>`,
       imp && `<span style="color:#ff7a7a">${imp} sipping Glow</span>`,
       craving && `<span style="color:#9ff5e6">${craving} craving</span>`,
