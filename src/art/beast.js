@@ -14,25 +14,25 @@ import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 export const BEAST_DEFAULTS = {
   height: 0.6,      // shoulder height (world units); opts.scale multiplies it (the game uses LOOKS.beast.scale)
   length: 0.8,      // shoulders to hips, as a share of height
-  neck: 0.45,       // neck length, as a share of height
-  neckUp: 0,        // neck angle above level (rad)
-  head: 1.05,       // spirit size
-  legBend: 1.02,    // leg bone length: longer bones fold into a deeper Z
-  stance: 0.17,     // half the width of shoulders and hips (legs hang from there)
-  ribs: 4,          // rib hoops each side
-  ribDepth: 0.42,   // chest depth below the back, as a share of height
+  neck: 0.2,       // neck length, as a share of height
+  neckUp: 0.8,        // neck angle above level (rad)
+  head: 1.2,       // spirit size
+  legBend: 1,    // leg bone length: longer bones fold into a deeper Z
+  stance: 0.2,     // half the width of shoulders and hips (legs hang from there)
+  ribs: 3,          // rib hoops each side
+  ribDepth: 0.4,   // chest depth below the back, as a share of height
   arch: 0.1,        // resting arch of the back
-  stride: 1,        // stride length (longer = slower, loping steps)
+  stride: 1.6,        // stride length (longer = slower, loping steps)
   bob: 2,           // body rise and fall with the footfalls
   flex: 0.95,       // gallop spine flex and stretch
   bank: 2,          // lean and curve into turns
-  sway: 1,          // walking: shoulders and hips rock side to side over the planted paw; the head follows a little
+  sway: 0.4,          // walking: shoulders and hips rock side to side over the planted paw; the head follows a little
   reach: 2,         // how far the legs stretch out in a leap
-  tail: 1.1,        // tail length, as a share of height
-  tailCurl: 0.3,    // extra curl toward the tip (+ up, - down)
+  tail: 1.4,        // tail length, as a share of height
+  tailCurl: -0.15,    // extra curl toward the tip (+ up, - down)
   tailFlow: 2.5,    // looser = more lag and whip
-  color: 0xff6f91,  // frame lines
-  spirit: { color: 0xff6f91 }, // ink spirit options over Moss's ink defaults (INK_DEFAULTS)
+  color: 0xfff1cc,  // frame lines
+  spirit: { color: 0xc49bff }, // ink spirit options over Moss's ink defaults (INK_DEFAULTS)
 };
 // [min, max, step, label, group]
 export const BEAST_RANGES = {
