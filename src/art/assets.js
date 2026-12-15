@@ -4,19 +4,11 @@
 import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
-export const DRINKS = [
-  { name: 'Ember', color: 0xff8a3d, css: '#ff8a3d' },
-  { name: 'Dew', color: 0x5cc8ff, css: '#5cc8ff' },
-  { name: 'Moss', color: 0x8be36b, css: '#8be36b' },
-];
-export const FERAL = 0x8a5ab0;
-export const DECK_STATIONS = [
-  { id: 'steer', name: 'Steer', x: 0, z: 6.6, color: 0x7fe0d0 },
-  { id: 'launch', name: 'Launch', x: 0, z: 1.4, color: 0xff6f91 },
-  { id: 'counter', name: 'Counter', x: -4.3, z: -0.6, color: 0xffc070 },
-  { id: 'brew', name: 'Brew', x: 3.6, z: -3.4, color: 0xc49bff },
-  { id: 'automate', name: 'Automate', x: -2.8, z: -6.0, color: 0x9fb4ff },
-];
+// Drinks, feral colour and deck stations are game content now (src/content); re-exported here so older imports keep working.
+import { DRINKS, FERAL } from '../content/drinks.js';
+import { DECK_STATIONS } from '../content/stations.js';
+import { BEETLE_STYLES } from '../content/beetles.js';
+export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared clock for every shader (set U.time.value each frame)
 export const U = { time: { value: 0 } };
 
@@ -157,18 +149,7 @@ export function makeGrass(A) {
 // spindly three-part legs with toothed digging forelegs. makeBeetle(style) builds any preset in BEETLE_STYLES;
 // every part is placed from the shell sizes, so presets (and later metamorphosis stages) are just numbers.
 export const SHELL = 0xd9c9a6, RIM = 0xfff1cc, LIMB = 0xc4b490, HULL = 0x07060a;
-export const BEETLE_STYLES = {
-  sleek:  { name: 'Sleek', desc: 'The long, low anime dung beetle: tapered wing covers, lantern horn, spindly legs.',
-            E: [1.6, 0.92, 1.7], eTaper: [0.2, 0.25], P: [1.5, 0.72, 0.84], y: 1.3, head: 1, horn: [0.8, 0.55], prongs: 0, legReach: 1, legThick: 1, facets: [14, 8], grooves: 2, ball: 0, gun: 1 },
-  chibi:  { name: 'Chibi', desc: 'Short and domed, a big head and stubby thick legs. Toy-like but still a dung beetle.',
-            E: [1.5, 1.22, 1.32], eTaper: [0.08, 0.12], P: [1.42, 0.86, 0.72], y: 1.08, head: 1.25, horn: [0.5, 0.35], prongs: 0, legReach: 0.84, legThick: 1.7, facets: [10, 6], grooves: 1, ball: 0, gun: 0.8 },
-  bun:    { name: 'Bun', desc: 'Nearly round, like a steamed bun on tiny legs. The most chibi of the set.',
-            E: [1.48, 1.5, 1.22], eTaper: [0, 0.04], P: [1.2, 0.78, 0.58], y: 0.98, head: 1.05, horn: [0.32, 0.15], prongs: 0, legReach: 0.74, legThick: 2.1, facets: [9, 6], grooves: 0, ball: 0, gun: 0.72 },
-  roller: { name: 'Roller', desc: 'Pushes a glowing glass brew ball with its hind legs: the cafe keeps its stock in the ball.',
-            E: [1.5, 1.05, 1.45], eTaper: [0.12, 0.18], P: [1.4, 0.78, 0.76], y: 1.18, head: 1.12, horn: [0.55, 0.45], prongs: 0, legReach: 0.92, legThick: 1.35, facets: [11, 7], grooves: 1, ball: 1.45, gun: 0.82 },
-  knight: { name: 'Knight', desc: 'A long sweeping horn and two forward prongs on a flared shield. Proud, a little dramatic.',
-            E: [1.55, 0.98, 1.75], eTaper: [0.22, 0.28], P: [1.72, 0.86, 0.96], y: 1.42, head: 1.05, horn: [1.75, 0.3], prongs: 0.62, legReach: 1.08, legThick: 1.05, facets: [14, 8], grooves: 2, ball: 0, gun: 1 },
-};
+// BEETLE_STYLES (the preset numbers) live in src/content/beetles.js.
 // an ellipsoid shell with a flattened belly; taper(uz) narrows it toward the ends
 export function shellGeo(rx, ry, rz, w, h, taper, poles = 'z') {
   const g = new THREE.SphereGeometry(1, w, h); if (poles === 'z') g.rotateX(Math.PI / 2); else if (poles === 'x') g.rotateZ(Math.PI / 2);

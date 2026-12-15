@@ -1,0 +1,6 @@
+// Public entry for the game rules: everything a client or a server needs.
+export * from './sim.js';
+export { makeWorld, cafeGeometry } from './world.js';
+export { makeTerrain } from './terrain.js';
+export * from './math.js';
+export { makeRandom } from './rng.js';
