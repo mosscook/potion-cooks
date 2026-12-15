@@ -35,18 +35,16 @@ test('beast: the left touch stick runs it and the right one turns the camera', a
     const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     await touch('touchStart', [{ x: 200, y: 600, id: 1 }]);
     for (let i = 1; i <= 8; i++) { await touch('touchMove', [{ x: 200, y: 600 - i * 10, id: 1 }]); await page.waitForTimeout(20); }
-    await page.waitForTimeout(1500);
-    const s = await state(page);
-    assert.ok(s.move.y > 0.9, 'stick pushed forward');
-    assert.ok(s.speed > 8 && Math.hypot(s.x, s.z) > 3, `ran off at ${s.speed.toFixed(1)}`);
+    // wait on the sim, not the clock: a slow runner draws fewer frames
+    await page.waitForFunction(() => { const c = __viewer.play.cur; return c.speed > 8 && Math.hypot(c.x, c.z) > 3; }, null, { timeout: 10000 });
+    assert.ok((await state(page)).move.y > 0.9, 'stick pushed forward');
     const yaw0 = await page.evaluate(() => __viewer.play.cam.yaw);
     await touch('touchStart', [{ x: 200, y: 520, id: 1 }, { x: 880, y: 600, id: 2 }]);
     for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: 200, y: 520, id: 1 }, { x: 880 + i * 10, y: 600, id: 2 }]); await page.waitForTimeout(20); }
     await page.waitForTimeout(400);
     assert.ok(Math.abs(await page.evaluate(() => __viewer.play.cam.yaw) - yaw0) > 0.3, 'camera turned');
     await touch('touchEnd', []);
-    await page.waitForTimeout(1500);
-    assert.ok((await state(page)).speed < 0.5, 'stops when the thumb lifts');
+    await page.waitForFunction(() => __viewer.play.cur.speed < 0.5, null, { timeout: 10000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
