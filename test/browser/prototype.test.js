@@ -104,6 +104,12 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   await P.page.waitForFunction(() => __game.me.mode === 'exit' && !!__game.me.av, null, { timeout: 3000 });
   assert.equal(await P.page.isVisible('#bJump'), true, 'Jump button shows');
   await P.page.waitForFunction(() => { let n = 0; __game.outside.scene.traverse(o => { if (o.name === 'beast') n++; }); return n === 1; }, null, { timeout: 3000 });   // the Beast is drawn outside
+  // the Beast stands on the terrain, not on y = 0 (its paws reach the ground under it)
+  await P.page.waitForTimeout(600);
+  const feet = await game(() => { let b; __game.outside.scene.traverse(o => { if (o.name === 'beast') b = o; });
+    const g = b.children[1].geometry, a = g.attributes.position; let lo = Infinity; for (let i = 0; i < g.drawRange.count; i++) lo = Math.min(lo, a.getY(i));
+    const av = __game.me.av; return { paw: b.position.y + lo, ground: __game.world.hgt(av.x, av.z) }; });
+  assert.ok(Math.abs(feet.paw - feet.ground) < 0.03, `paws ${feet.paw.toFixed(2)} vs ground ${feet.ground.toFixed(2)}`);
   const x0 = await game(() => __game.me.av.x);
   await P.page.keyboard.down('KeyW');
   await P.page.waitForFunction(x => Math.hypot(__game.me.av.x - x, 0) > 0.5 || __game.me.av.speed > 2, x0, { timeout: 5000 });

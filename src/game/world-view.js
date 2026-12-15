@@ -8,7 +8,7 @@ import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeGolem } from '../art/golems.js';
-import { lerp, clamp, ease, fwd, right } from '../sim/index.js';
+import { lerp, clamp, ease, fwd, right, topSpeed } from '../sim/index.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
 export function inkSpirit(color, scale, seed, over = {}) {
@@ -212,10 +212,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     for (const p of Object.values(S.players)) {
       let v = avViews.get(p.id);
       if (p.mode !== 'exit' || !p.av) { if (v) { scene.remove(v.beast.root); v.beast.dispose?.(); avViews.delete(p.id); } continue; }
-      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: looks.player.ink.color ?? INK_DEFAULTS.color } }, world.content.avatars[p.av.kind]); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: looks.player.ink.color ?? INK_DEFAULTS.color } }, world.content.avatars[p.av.kind], { groundAt: world.hgt }); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
         v = { beast, prev: { ...p.av }, cur: { ...p.av }, tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
       if (v.tick !== S.tick) { v.prev = v.cur; v.cur = { ...p.av }; v.tick = S.tick;
-        if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: v.cur.speed / 10 }); }
+        if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) }); }
       const a = clamp(alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
       for (const k of AVK) w[k] = P[k] + (C[k] - P[k]) * a;
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
