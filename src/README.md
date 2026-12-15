@@ -1,11 +1,14 @@
 # Spirit cafe source
 
-- `assets.js`: every 3D model builder (beetle, spirits, bots, deck, rocks, mushrooms, grass, log, lantern, projectile) plus shared helpers and the post shader. Both pages import it.
-- `index.html`: the game prototype. Published as the "Spirit cafe prototype" artifact together with `assets.js`.
-- `viewer.html`: the asset viewer. Published as `index.html` of the "Spirit cafe asset viewer" artifact together with `assets.js`.
+How the code is split (full write-up in `docs/architecture.md`):
 
-To change a model: edit its builder in `assets.js`, then republish `assets.js` to both artifacts.
-Three.js 0.183.2 loads from jsdelivr through an importmap. To test locally, serve this folder over http (ES modules do not load from file://).
+- `content/`: game data. Drinks, stations, bots, balance numbers, the route, beetle presets and which looks the game uses. Plain data only; change numbers here, not in code.
+- `sim/`: the game rules. Fixed 30 Hz tick over a plain JSON-safe state, seeded random, commands in, events out. No three.js, no DOM, so a server can run it as is.
+- `game/`: the prototype client. `main.js` (loop, input, cameras, render), `world-view.js`, `deck-view.js`, `nook-view.js` (draw from state) and `ui.js` (HUD, toasts).
+- `art/`: every 3D model builder. `assets.js` (beetle, spirits, bots, deck, rocks, mushrooms, grass, log, lantern, projectile, shared helpers, post shader), `cafe.js`, `flamehead.js`, `flames.js`, `ink.js`. The notes below describe these.
+- `index.html` (prototype), `viewer.html` (asset viewer), `diorama.html` (style tests): the three pages published as artifacts. `npm run build` writes each to `dist/<name>/` with only the files it imports; publish that folder.
+
+Three.js 0.183.2 loads from jsdelivr through an importmap. To try locally: `npm run serve` and open http://127.0.0.1:8080/ (ES modules do not load from file://). Add `?perf` to the prototype's URL for an fps and draw-call readout.
 
 ## Variants and flame tips (2026-12-15)
 - `makeBeetle(style)` takes a preset id from `BEETLE_STYLES` (sleek, chibi, bun, roller, knight). Every part is placed from the shell sizes, so a new preset is just numbers. Returns `sockets` (horn, back, flank, rear, head) for later accessories/enhancements.
@@ -44,7 +47,7 @@ Three.js 0.183.2 loads from jsdelivr through an importmap. To test locally, serv
 - Viewer: Spirits › Ink spirit (presets, Move chips Stand/Walk/Run/Dash, Jump/Flare/Startle/Bow, space = jump, Build panel) and Spirits › Patron horde (Patrons, Frenzy, Spread, Look, Panic wave, Calm all; stats show ms per frame). Publish `ink.js` and `flames.js` next to the viewer's `index.html`.
 
 ## Prototype uses ink spirits and the bun beetle (2026-12-15)
-- `index.html` imports `ink.js` (which imports `flames.js`): publish `index.html`, `assets.js`, `ink.js` and `flames.js` together for the prototype.
+- The prototype's spirits come from `art/ink.js` (which imports `art/flames.js`); `npm run build` gathers the files.
 - Patrons and the player are `makeInkSpirit` with `INK_DEFAULTS` (Moss's defaults); a patron's outline colour is the drink it wants, feral ones switch to purple with `INK_WILD` settings. The game moves spirits itself and feeds each frame's velocity to `e.drive()`, resetting `body.pos` so the holder group stays the source of truth (`inkSpirit` / `inkStep` in index.html).
 - The cafe is `makeBeetle('bun')`; impatient spirits stand on the shell at `SHELL_TOP`.
 
@@ -62,3 +65,4 @@ Three.js 0.183.2 loads from jsdelivr through an importmap. To test locally, serv
 - Scene: a square earth-cut slab (land built in its own units, `world.scale = K = 0.72`, so the cafe and spirits read larger). The cafe is `makeCafe` parked in serving mode (`cafeMode` switch: Serving or Camp). There are 11 patrons in line along `QPATH`, each with a drink icon, 8 frenzied lurkers at `LURK` in grass screens, and 4 player spirits with accessories (leaf cap, acorn hat, flower crown, lantern pack) and a foot ring. Everybody idles: `drive(0, 0)`.
 - Styles: a registry (`styleTree`) records every fill mesh, edge line and halo once. `applyStyle()` swaps fills between black, lit flat (Lambert, flat shading), toon and off, and it recolours lines in place (own, moon or ink). A post shader adds resolution, tilt-shift, bloom, depth outline, posterize with Bayer dither, palette ramps (moon, 4-shade, lantern), grain, vignette and fog. There are 9 presets in `PRESETS`, and `#presetId` opens one. Copy settings gives JSON for the style and world keys.
 - "Spirits drawn as" rebuilds every spirit as boiling ink or as any Flame lab technique.
+- **Counter mini view**: in Counter mode the inset renders the world from `mapCam`, an angled top-down camera behind the beetle looking over the queue (beetle shown from outside for that render only).

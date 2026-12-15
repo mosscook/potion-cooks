@@ -513,7 +513,10 @@ const INK_WILD = { flicker: 2.5, sway: 2, speed: 1.4, fps: 14, roil: 0.9, climb:
 const WILD_COLS = [0xb070ff, 0x9a5cff, 0xd05cff, 0xff3366, 0xb070ff, 0xc060ff, 0x8a5ab0, 0xff4a7a];
 const slots = [], icons = new THREE.Group(); scene.add(icons);
 const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+// spirit size against the cafe and the land (Moss: half the first size)
+const SPIRIT_K = 0.5;
 function addSlot(kind, x, z, face, opts, scale = 1.5, acc = null) {
+  scale *= SPIRIT_K;
   const s = { kind, x, z, face, opts, scale, acc, t0: R(0, 20), g: new THREE.Group(), holder: new THREE.Group(), impl: null };
   s.g.position.set(x * K, hgt(x, z) * K, z * K); s.holder.scale.setScalar(scale); s.g.add(s.holder); s.g.userData.noStyle = true; scene.add(s.g);
   if (acc) { styleTree(acc, 'acc'); s.holder.add(acc); }
@@ -532,11 +535,11 @@ function buildImpl(s) {
 }
 // the line of patrons: evenly spaced along the trail, each facing the one ahead, outline = the drink it wants
 function pathAt(d) { let acc = 0; for (let i = 0; i < QPATH.length - 1; i++) { const [ax, az] = QPATH[i], [bx, bz] = QPATH[i + 1], l = Math.hypot(bx - ax, bz - az); if (acc + l >= d) { const t = (d - acc) / l; return [lerp(ax, bx, t), lerp(az, bz, t)]; } acc += l; } return QPATH[QPATH.length - 1]; }
-const LINE_N = 11;
+const LINE_N = 16, GAP = 1.85 * SPIRIT_K * 1.15;
 for (let i = 0; i < LINE_N; i++) {
-  const [x, z] = pathAt((i * 1.85 + R(-0.1, 0.1)) / K), [ax, az] = i ? pathAt((i - 1) * 1.85 / K) : [-1.6 / K, 0];
+  const [x, z] = pathAt((i * GAP + R(-0.06, 0.06)) / K), [ax, az] = i ? pathAt((i - 1) * GAP / K) : [-1.6 / K, 0];
   const want = (i * 7 + 2) % 3, s = addSlot('patron', x, z, faceTo(x, z, ax, az), { ...INK_DEFAULTS, color: DRINKS[want].color, seed: 3 + i * 7 }, R(1.35, 1.6));
-  const ic = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: DRINKS[want].color })); ic.scale.setScalar(0.8); icons.add(ic); s.icon = ic;
+  const ic = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: DRINKS[want].color })); ic.scale.setScalar(0.8 * SPIRIT_K); icons.add(ic); s.icon = ic;
 }
 styleTree(icons, 'icons');
 // frenzied spirits lurking in the grass at the edges, all eyes on the cafe
@@ -560,11 +563,12 @@ const PLAYERS = [
 PLAYERS.forEach((p, i) => {
   p.x /= K; p.z /= K; p.look = p.look.map(v => v / K);
   const acc = accessory(p.acc, p.color), s = addSlot('player', p.x, p.z, faceTo(p.x, p.z, ...p.look), { ...inkPreset(p.preset), color: p.color, seed: 90 + i * 3, blobs: 0.4 }, 1.55, acc);
-  s.accAt = p.at; const ring = polyline(circlePts(0.62, 24), p.color, { loop: true, o: 0.7 }); ring.position.set(p.x, hgt(p.x, p.z) + 0.06, p.z); world.add(ring);
+  s.accAt = p.at; const ring = polyline(circlePts(0.62 * SPIRIT_K / K, 24), p.color, { loop: true, o: 0.7 }); ring.position.set(p.x, hgt(p.x, p.z) + 0.06, p.z); world.add(ring);
 });
 function rebuildSpirits() { for (const s of slots) buildImpl(s); }
 
 // ================================================================ apply styles
+const FULL_TAGS = new Set(['cafe', 'acc', 'icons']);
 const lineColFor = (e, mode) => mode === 'own' ? e.col : new THREE.Color(LINE_MONO[mode]);
 function applyStyle() {
   const st = S, lit = st.fill === 'lit' || st.fill === 'toon';
@@ -575,10 +579,12 @@ function applyStyle() {
   }
   for (const e of REG.glows) { if (lit) { e.m ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(e.col).multiplyScalar(0.8), side: THREE.DoubleSide }); e.o.material = e.m; } else e.o.material = e.orig; }
   for (const e of REG.lines) {
-    e.o.visible = e.vis && st.lines > 0.01; const m = e.m;
-    const vc = e.vc && st.lineCol === 'own'; if (m.vertexColors !== vc) { m.vertexColors = vc; m.needsUpdate = true; }
-    m.color.copy(e.vc ? (vc ? new THREE.Color(1, 1, 1) : lineColFor(e, st.lineCol)) : lineColFor(e, st.lineCol));
-    m.opacity = e.op * st.lines; m.transparent = e.tr || st.lines < 0.999;
+    // the cafe, accessories and drink icons stay at full brightness in their own colours, like the spirits (Moss)
+    const full = FULL_TAGS.has(e.tag), amt = full ? 1 : st.lines, mode = full ? 'own' : st.lineCol;
+    e.o.visible = e.vis && amt > 0.01; const m = e.m;
+    const vc = e.vc && mode === 'own'; if (m.vertexColors !== vc) { m.vertexColors = vc; m.needsUpdate = true; }
+    m.color.copy(e.vc ? (vc ? new THREE.Color(1, 1, 1) : lineColFor(e, mode)) : lineColFor(e, mode));
+    m.opacity = e.op * amt; m.transparent = e.tr || amt < 0.999;
   }
   for (const e of REG.halos) e.m.color.copy(e.col).multiplyScalar(st.glow);
   for (const r of ripples) { r.uniforms.op.value = st.lines; r.uniforms.col.value.set(st.lineCol === 'own' ? 0x5aa6d8 : LINE_MONO[st.lineCol]); }
@@ -603,8 +609,8 @@ function applyWorld(k) {
 const VIEWS = {
   diorama: { name: 'Diorama', pos: [-27, 24, 34], tgt: [0, 0, 1.5], fov: 32 },
   queue:   { name: 'The line', pos: [-15, 7, 20], tgt: [-3, 1.5, 5], fov: 40 },
-  ladybug: { name: 'Ladybug eye', pos: [-7.8, 1.5, 15.5], tgt: [-2.6, 2.6, 1], fov: 50 },
-  lurker:  { name: 'Over a lurker', pos: [-22.7, 3.6, 9.9], tgt: [-1, 1.2, 1], fov: 42 },
+  ladybug: { name: 'Ladybug eye', pos: [-6.4, 0.75, 11.5], tgt: [-2.6, 1.6, 1], fov: 50 },
+  lurker:  { name: 'Over a lurker', pos: [-21.2, 2.2, 9.1], tgt: [-1, 0.8, 1], fov: 42 },
   game:    { name: 'Game camera', pos: [7, 17, -21], tgt: [-1, 1, 6], fov: 38 },
   top:     { name: 'Top down', pos: [0, 86, 0.1], tgt: [0, 0, 0], fov: 40 },
 };
@@ -710,7 +716,7 @@ function frame() {
   for (const s of slots) {
     s.impl.tick(T, dt);
     if (s.acc) { const b = s.impl.belly(), tp = s.impl.top(); s.acc.position.set(0, lerp(b.y, tp.y, s.accAt) + 0.02, 0); s.acc.rotation.y = s.face; }
-    if (s.icon) { s.icon.position.set(s.x * K, s.g.position.y + s.scale * 2.0 + Math.sin(T * 2 + s.t0) * 0.12, s.z * K); s.icon.rotation.y = T * 1.2 + s.t0; }
+    if (s.icon) { s.icon.position.set(s.x * K, s.g.position.y + s.scale * 2.0 + Math.sin(T * 2 + s.t0) * 0.12 * SPIRIT_K, s.z * K); s.icon.rotation.y = T * 1.2 + s.t0; }
   }
   flies.tick(T);
   // fog follows how far the camera is from what it looks at

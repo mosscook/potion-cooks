@@ -177,6 +177,12 @@ function updateCameras(dt, B) {
   dCamPos.lerp(new THREE.Vector3(...dp), k); dCamLook.lerp(new THREE.Vector3(...dl), k);
   deckCam.position.copy(dCamPos); deckCam.lookAt(dCamLook);
 }
+// counter mini view: an angled top-down look over the cafe spot, from behind the beetle toward the queue
+const mapCam = new THREE.PerspectiveCamera(46, 1.5, 0.5, 300);
+function aimMapCam(B) {
+  const r = right(B), cx = B.x + r.x * 4, cz = B.z + r.z * 4;
+  mapCam.position.set(cx - r.x * 7, B.y + 13, cz - r.z * 7); mapCam.lookAt(cx, world.hgt(cx, cz), cz);
+}
 let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
 function resize() {
   W = innerWidth; H = innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
@@ -191,13 +197,16 @@ function resize() {
   postMain.uniforms.res.value.set(rtMain.width, rtMain.height); postInset.uniforms.res.value.set(rtInset.width, rtInset.height);
 }
 addEventListener('resize', resize);
-function render() {
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut);
-  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
+function render(B) {
+  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
+  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
+    : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   mC.aspect = W / H; mC.updateProjectionMatrix();
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
+  if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
+  if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postQuad.material = postMain; renderer.render(postScene, postCam);
@@ -207,7 +216,7 @@ function render() {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   }
   $('inset').style.display = m === 'title' ? 'none' : '';
-  $('insetLbl').textContent = outMain ? 'Inside the beetle' : 'Outside';
+  $('insetLbl').textContent = atCounter ? 'Around the cafe' : outMain ? 'Inside the beetle' : 'Outside';
 }
 
 // ---------------------------------------------------------------- loop
@@ -252,7 +261,7 @@ function frame(now) {
   if (m === 'brew') nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt);
   updateCameras(dt, I.beetle);
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
-  renderer.info.reset(); render();
+  renderer.info.reset(); render(I.beetle);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
