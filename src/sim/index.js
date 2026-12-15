@@ -4,3 +4,4 @@ export { makeWorld, cafeGeometry } from './world.js';
 export { makeTerrain } from './terrain.js';
 export * from './math.js';
 export { makeRandom } from './rng.js';
+export { AVATAR_HZ, AVATAR_DT, newAvatar, stepAvatar, speedForStick, gaitFor } from './avatar.js';

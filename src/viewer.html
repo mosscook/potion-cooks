@@ -54,6 +54,12 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 #tune .chiprow button.sw.on{border-color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%);background:var(--panel);border:2px solid var(--teal);border-radius:10px;padding:6px 12px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .3s}
 .hint{position:fixed;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);font-size:13px;color:var(--dim);pointer-events:none;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:8px}
+#playbar{position:fixed;left:calc(12px + var(--sl));right:calc(12px + var(--sr));top:calc(12px + var(--st));display:none;justify-content:space-between;align-items:flex-start;z-index:8;pointer-events:none}
+#playbar button{pointer-events:auto}
+body.play #side,body.play #info,body.play #vbar,body.play #ctl,body.play .hint{display:none!important}
+body.play #playbar{display:flex}
+body.play #tune{top:calc(70px + var(--st));bottom:calc(210px + var(--sb));z-index:8}
+#tune h4{margin:10px 0 4px;font-size:13px;color:var(--teal);font-weight:400}
 @media (max-width:820px){#side{bottom:auto;right:calc(12px + var(--sr));width:auto;max-height:none;padding:8px;display:flex;gap:8px;overflow-x:auto;align-items:center}
   #side h1,#side .sub,#side h3{display:none}#list{display:flex;gap:6px}#list button{width:auto;white-space:nowrap;margin:0}
   #info{top:auto;bottom:calc(92px + var(--sb));width:min(300px,60vw)}#ctl{left:calc(12px + var(--sl))}.hint{display:none}
@@ -69,6 +75,7 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 </nav>
 <div class="hint" id="hint">Drag to turn · pinch or scroll to zoom</div>
 <div id="vbar" hidden><button id="vPrev" aria-label="Previous variant">◀</button><span class="vn" id="vName"></span><span class="vc" id="vCount"></span><button id="vNext" aria-label="Next variant">▶</button><button id="vAll">Line up all</button></div>
+<div id="playbar"><button id="pBack">◀ Assets</button><button id="pTune">Tune</button></div>
 <div id="tune" hidden></div>
 <div id="toast"></div>
 <div id="info"><h2 id="iName"></h2><p id="iDesc"></p><p><code id="iFn"></code></p><p id="iStats"></p></div>
@@ -84,6 +91,9 @@ import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
 import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
+import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
+import { makeAvatarPlay } from './game/avatar-play.js';
+import { AVATARS } from './content/avatars.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -188,6 +198,19 @@ function flameModel(over = {}) {
 // ---------------------------------------------------------------- boiling-ink spirits + patron horde (ink.js)
 V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
 let liveInks = [], liveHorde = null;
+// ---------------------------------------------------------------- Beast avatar (art/beast.js + sim/avatar.js + game/avatar-play.js)
+V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast);
+let play = null, lastAsset = 'beetle';
+function startPlay() {
+  if (play) return;
+  V.tune = false;
+  play = makeAvatarPlay({ scene, camera: cam, host: document.body, makeBeast, beastOpts: V.beast, cfg: V.move, props: { makeRock, makeMushroom } });
+  document.body.classList.add('play'); floor.visible = false; scene.fog.near = 14; scene.fog.far = 48; cam.clearViewOffset();
+}
+function stopPlay() {
+  if (!play) return;
+  play.dispose(); play = null; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
+}
 function inkModel(over = {}) {
   const e = makeInkSpirit({ ...V.ink, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(1.9); liveInks.push(e); let ang = 0;
   // Walk / Run / Dash: lap a small circle so the flame's drag shows
@@ -203,6 +226,9 @@ function liveChips(lbl, names, key, vals, onSet) {
 }
 const BOTS = [['Navigator', 0x7fe0d0], ['Servor', 0xffc070], ['Brewor', 0xc49bff]];
 const ASSETS = [
+  { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
+    desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
+    build() { startPlay(); return new THREE.Group(); } },
   { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeBeetle(style)", desc: 'A dung beetle automaton: toothed shovel head with a lantern horn, broad pronotum, grooved wing covers, counter window on the right, brew launcher on top, digging forelegs.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
@@ -338,6 +364,7 @@ function select(id, keepZoom) {
   let [aid, vid] = String(id).split('/'); if (aid === 'player') aid = 'ember';
   const next = ASSETS.find(a => a.id === aid) || ASSETS[0];
   if (next !== current) V.lineup = false;
+  if (!next.play) { stopPlay(); lastAsset = next.id; }
   current = next;
   if (current.variants && vid && current.variants.some(v => v.id === vid) && V[current.vkey] !== vid) { V[current.vkey] = vid; current.onVariant && current.onVariant(); }
   document.querySelectorAll('#list button').forEach(b => b.classList.toggle('on', b.dataset.id === current.id));
@@ -351,7 +378,7 @@ function cycle(d) {
 }
 $('vPrev').onclick = () => cycle(-1); $('vNext').onclick = () => cycle(1);
 $('vAll').onclick = () => { V.lineup = !V.lineup; rebuild(); showInfo(); buildTune(); orbit.dist = fitR * (V.lineup ? 2.7 : 3.8) + 3; if (V.lineup) { orbit.theta = 0.3; orbit.phi = 1.1; } };
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; if (e.key === ' ' && current.id === 'ink') { e.preventDefault(); liveInks.forEach(x => x.jump()); return; } if (e.key === 'ArrowRight') { e.preventDefault(); cycle(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cycle(-1); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; if (current.play) return; if (e.key === ' ' && current.id === 'ink') { e.preventDefault(); liveInks.forEach(x => x.jump()); return; } if (e.key === 'ArrowRight') { e.preventDefault(); cycle(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cycle(-1); } });
 // ---------------------------------------------------------------- cafe builder panel
 function cafePanel(el) {
   const h = document.createElement('h3'); h.textContent = 'Build the cafe'; el.append(h);
@@ -616,11 +643,56 @@ function flamePanel(el) {
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame'), () => { window.prompt('Copy these settings', txt); }); }));
   el.append(d);
 }
+// ---------------------------------------------------------------- Beast panel: demo runs, slow motion, body + movement tuning
+const MOVE_RANGES = {
+  accel: [4, 40, 1, 'Pick-up'], accelTop: [1, 20, 0.5, 'Gallop build'], brake: [5, 50, 1, 'Stop (slow)'], brakeTop: [2, 30, 1, 'Stop (fast)'],
+  turnSlow: [3, 16, 0.5, 'Turn (slow)'], turnFast: [0.6, 6, 0.1, 'Turn (fast)'], gripFast: [1, 25, 0.5, 'Grip (fast)'],
+  jumpHeight: [0.3, 2.5, 0.05, 'Jump'], jumpHeightRun: [0.3, 3, 0.05, 'Running leap'], leapBoost: [0, 4, 0.1, 'Leap boost'],
+  gravity: [10, 60, 1, 'Gravity'], airControl: [0, 1, 0.02, 'Air control'],
+};
+function beastPanel(el) {
+  const B = V.beast, M = V.move;
+  const head = (tag, txt) => { const h = document.createElement(tag); h.textContent = txt; el.append(h); };
+  const chipRow = (lbl, items, isOn, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    const bs = items.map(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', isOn(v)); b.onclick = () => { pick(v); bs.forEach((x, i) => x.classList.toggle('on', isOn(items[i][0]))); }; g.append(b); return b; });
+    el.append(g); };
+  const slider = (obj, k, [min, max, step, lbl], onSet) => { const r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { obj[k] = +i.value; b.textContent = fmt(i.value, step); onSet && onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  head('h3', 'Beast');
+  chipRow('Demo run (laps a circle)', [[null, 'Off'], ['stalk', 'Stalk'], ['walk', 'Walk'], ['trot', 'Trot'], ['lope', 'Lope'], ['gallop', 'Gallop']], v => play && play.demo === v, v => { play.demo = v; });
+  chipRow('Time', [[1, '1x'], [0.5, '½x'], [0.25, '¼x'], [0.1, '⅒x']], v => play && play.timeScale === v, v => { play.timeScale = v; });
+  chipRow('Camera', [[true, 'Follow behind'], [false, 'Free']], v => play && play.cam.follow === v, v => { play.cam.follow = v; });
+  for (const grp of ['Body', 'Motion', 'Tail']) {
+    head('h4', grp);
+    for (const [k, r] of Object.entries(BEAST_RANGES)) if (r[4] === grp) slider(B, k, r, v => play && play.beast.set({ [k]: v }));
+  }
+  head('h4', 'Movement');
+  for (const [k, r] of Object.entries(MOVE_RANGES)) slider(M, k, r);
+  const sw = (lbl, get, setc) => { const g = document.createElement('div'); g.className = 'chiprow'; const s2 = document.createElement('span'); s2.textContent = lbl; g.append(s2);
+    const bs = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', lbl + ' ' + hexCss(c)); b.classList.toggle('on', get() === c);
+      b.onclick = () => { setc(c); bs.forEach(x => x.classList.toggle('on', x === b)); }; g.append(b); return b; }); el.append(g); };
+  head('h4', 'Colour');
+  sw('Frame', () => B.color, c => { B.color = c; play && play.beast.set({ color: c }); });
+  sw('Spirit', () => B.spirit.color ?? 0xff5a4a, c => { B.spirit = { ...B.spirit, color: c }; play && play.beast.set({ spirit: { color: c } }); });
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Respawn', () => play && play.reset()),
+    button('Reset', () => { V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); stopPlay(); startPlay(); buildTune(); }),
+    button('Copy settings', () => { const diff = (a, b) => Object.fromEntries(Object.entries(a).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(b[k])).map(([k, v]) => [k, k === 'color' ? hexCss(v) : typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
+      const txt = JSON.stringify({ beast: diff(V.beast, BEAST_DEFAULTS), move: diff(V.move, AVATARS.beast) });
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this beast'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(d);
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Keys: WASD run (1-5 pick the gait, Shift gallops, C stalks), arrows look, Space jumps. A gamepad works too.'; el.append(note);
+}
+$('pBack').onclick = () => select(lastAsset);
+$('pTune').onclick = () => { V.tune = !V.tune; buildTune(); };
 // ---------------------------------------------------------------- flame tuning panel (spirits)
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1600); }
 function fmt(v, step) { return step >= 1 ? String(Math.round(v)) : (+v).toFixed(2); }
 function buildTune() {
   const el = $('tune'); el.innerHTML = '';
+  if (current.panel === 'beast') { el.hidden = !V.tune; if (!el.hidden) beastPanel(el); $('pTune').classList.toggle('on', !el.hidden); return; }
   if (current.panel === 'cafe') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) cafePanel(el); return; }
   if (current.panel === 'flamehead') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) fhPanel(el); return; }
   if (current.panel === 'ember') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) emberPanel(el); return; }
@@ -682,6 +754,13 @@ function frame(now) {
   view.spinPause = Math.max(0, (view.spinPause || 0) - dt);
   if (view.spin && !V.lineup && !view.spinPause && !orbit.pts.size) orbit.theta += dt * 0.35;
   const o = orbit, tg = o.target;
+  if (play) {
+    play.frame(dt, t); refSpirit.g.visible = false;
+    post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
+    requestAnimationFrame(frame); return;
+  }
   cam.position.set(tg.x + Math.sin(o.theta) * Math.sin(o.phi) * o.dist, tg.y + Math.cos(o.phi) * o.dist, tg.z + Math.cos(o.theta) * Math.sin(o.phi) * o.dist); cam.lookAt(tg);
   // keep the narrow side panel from covering the model on wide screens
   cam.setViewOffset(W, H, W > 820 ? -120 : 0, 0, W, H);
@@ -697,7 +776,7 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 resize();
 select(location.hash.slice(1) || 'beetle');
 requestAnimationFrame(frame);
-window.__viewer = { select, V, view, orbit, cycle, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+window.__viewer = { select, V, view, orbit, cycle, get play() { return play; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
 </script>
 </body>
 </html>

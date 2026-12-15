@@ -1,0 +1,116 @@
+// Avatar movement rules: how a player's avatar (the Beast, for now) runs, turns and jumps.
+// Pure like the rest of the sim: state is a plain JSON-safe object, input is plain data, no three.js or DOM.
+// It steps at its own fixed rate (AVATAR_HZ) because a player-driven body needs a quicker loop than the cafe;
+// a server can run it at the same rate and clients predict their own avatar with the same code.
+//
+//   const a = newAvatar('beast');                       // at the origin, facing +z
+//   const events = stepAvatar(a, CONTENT.avatars.beast, { x, z, jump }, AVATAR_DT);
+//
+// input.x / input.z is the wished direction in world space, length 0..1 (the move stick, already turned by
+// the camera). input.jump is whether the jump button is held. Heading 0 faces +z; forward = (sin h, cos h).
+// Events: { type: 'jump', power } | { type: 'land', impact } | { type: 'gait', gait }.
+import { clamp, lerp, angDiff } from './math.js';
+
+export const AVATAR_HZ = 60, AVATAR_DT = 1 / AVATAR_HZ;
+
+export function newAvatar(kind = 'beast', { x = 0, y = 0, z = 0, heading = 0 } = {}) {
+  return { kind, x, y, z, vx: 0, vy: 0, vz: 0, heading, yawRate: 0, speed: 0, accel: 0, ground: true, rising: false,
+    sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0 };
+}
+
+// stick deflection (0..1) -> target ground speed, from the avatar's speed curve
+export function speedForStick(cfg, m) {
+  const c = cfg.speedCurve;
+  if (m < c[0][0]) return 0;
+  for (let i = 1; i < c.length; i++) if (m <= c[i][0]) { const [a, sa] = c[i - 1], [b, sb] = c[i]; return sa + (sb - sa) * (m - a) / (b - a); }
+  return c[c.length - 1][1];
+}
+
+// gait id for a speed; with prev given, a small hysteresis keeps the gait from flickering at a boundary
+const HYST = 0.15;
+export function gaitFor(cfg, speed, prev) {
+  const G = cfg.gaits; let i = 0;
+  for (let k = 0; k < G.length; k++) if (G[k].from <= speed) i = k;
+  const p = G.findIndex(g => g.id === prev);
+  if (p >= 0 && i !== p) {
+    if (i > p && speed < G[p + 1].from + HYST) i = p;
+    else if (i < p && speed > G[p].from - HYST) i = p;
+  }
+  return G[i].id;
+}
+
+const approach = (v, to, step) => v < to ? Math.min(to, v + step) : Math.max(to, v - step);
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// advance one step; mutates s and returns events. groundAt(x, z) gives the ground height (flat 0 if left out).
+export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) {
+  const ev = [];
+  let wx = +input.x || 0, wz = +input.z || 0, m = Math.hypot(wx, wz);
+  if (m > 1) { wx /= m; wz /= m; m = 1; }
+  const held = !!input.jump;
+  if (held && !s.held) s.jumpBuf = cfg.jumpBuffer;
+  s.held = held;
+  const sp01 = clamp(s.speed / cfg.maxSpeed, 0, 1), prevSpeed = s.speed;
+
+  // steering: turn toward the stick, quick when slow and wide at a gallop; ease off while facing away
+  let target = speedForStick(cfg, m), wantYaw = 0;
+  if (target > 0) {
+    const d = angDiff(s.heading, Math.atan2(wx, wz));
+    const maxTurn = lerp(cfg.turnSlow, cfg.turnFast, sp01 ** 0.8) * (s.ground ? 1 : cfg.airTurn);
+    wantYaw = clamp(d * cfg.turnGain, -maxTurn, maxTurn);
+    target *= lerp(cfg.reverseSlow, 1, (1 + Math.cos(d)) / 2);
+  }
+  const yawStep = cfg.yawAccel * dt;
+  s.yawRate += clamp(wantYaw - s.yawRate, -yawStep, yawStep);
+  s.heading = wrapAngle(s.heading + s.yawRate * dt);
+  const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+
+  // speed: builds slowly toward a gallop, and a galloping beast takes a while to stop
+  const rate = target > s.speed ? lerp(cfg.accel, cfg.accelTop, sp01) : lerp(cfg.brake, cfg.brakeTop, sp01);
+  if (s.ground) {
+    s.speed = approach(s.speed, target, rate * dt);
+    // grip pulls the velocity onto the heading; a little drift is left at speed
+    const g = 1 - Math.exp(-dt * lerp(cfg.gripSlow, cfg.gripFast, sp01));
+    s.vx += (fx * s.speed - s.vx) * g; s.vz += (fz * s.speed - s.vz) * g;
+  } else {
+    // in the air momentum is kept: only a little air control toward the wished velocity
+    const dx = fx * target - s.vx, dz = fz * target - s.vz, dl = Math.hypot(dx, dz), step = rate * cfg.airControl * dt;
+    if (dl > step) { s.vx += dx / dl * step; s.vz += dz / dl * step; } else { s.vx += dx; s.vz += dz; }
+    s.speed = Math.max(0, s.vx * fx + s.vz * fz);
+  }
+
+  // jump: buffered presses and a little coyote time; a running jump goes higher and further
+  s.sinceGround = s.ground ? 0 : s.sinceGround + dt;
+  if (s.jumpBuf > 0 && !s.rising && (s.ground || s.sinceGround < cfg.coyote)) {
+    s.vy = Math.sqrt(2 * cfg.gravity * lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01));
+    const boost = cfg.leapBoost * sp01; s.vx += fx * boost; s.vz += fz * boost; s.speed += boost;
+    s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote;
+    ev.push({ type: 'jump', power: sp01 });
+  }
+  s.jumpBuf = Math.max(0, s.jumpBuf - dt);
+  if (!s.ground) {
+    const g = cfg.gravity * (s.vy < 0 ? cfg.fallGravity : held ? 1 : cfg.cutGravity);
+    s.vy -= g * dt;
+    if (s.vy <= 0) s.rising = false;
+  }
+
+  s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
+  const gy = groundAt ? groundAt(s.x, s.z) : 0;
+  if (s.y <= gy) {
+    if (!s.ground) {
+      const impact = -s.vy, k = 1 - cfg.landSlow * clamp(impact / 25, 0, 1);
+      s.speed *= k; s.vx *= k; s.vz *= k;
+      ev.push({ type: 'land', impact });
+    }
+    s.y = gy; s.vy = 0; s.ground = true; s.rising = false;
+  } else if (s.ground) {
+    // stay on the ground down gentle slopes; leave it off a ledge
+    if (s.y - gy < 0.3) s.y = gy; else s.ground = false;
+  }
+
+  s.accel = (s.speed - prevSpeed) / dt;
+  const gait = gaitFor(cfg, s.speed, s.gait);
+  if (gait !== s.gait) { s.gait = gait; ev.push({ type: 'gait', gait }); }
+  s.t += dt;
+  return ev;
+}

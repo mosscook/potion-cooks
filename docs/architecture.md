@@ -5,7 +5,7 @@ multiplayer server, while the pages keep working as Claude artifacts.
 
 ```
 src/
-  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks     (plain data)
+  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks, avatars (plain data)
   sim/       game rules: state, commands, tick, events                                    (no three.js, no DOM)
   game/      prototype client: input -> commands, state -> drawing, HUD                   (browser)
   art/       3D model builders and their presets, shared by every page                    (browser)
@@ -39,6 +39,20 @@ scripts/     serve.mjs (local server), build-artifacts.mjs (dist/<page>/ for pub
 ticks as the clock needs, then draws. Views (`world-view.js`, `deck-view.js`, `nook-view.js`) only read state
 and react to events; positions are interpolated between the last two ticks so motion stays smooth at 60 or 120 Hz.
 Visual-only motion (ink flames, legs, bubbles, camera) lives in the views, not the sim.
+
+## Avatars
+
+Avatars are suits a player spirit inhabits outside the cafe. The first is the **Beast**, a wolf/feline line frame.
+
+- `src/content/avatars.js`: movement numbers (stick-to-speed curve, gait thresholds, acceleration, turning, jump).
+- `src/sim/avatar.js`: `newAvatar()` and `stepAvatar(state, cfg, { x, z, jump }, dt)`. Pure like the rest of the sim
+  (plain-data state, events out), but it steps at its own `AVATAR_HZ` = 60 because a player-driven body needs a
+  quicker loop than the cafe. A server can run the same code and a client can predict its own avatar with it.
+- `src/art/beast.js`: `makeBeast(opts, cfg)` draws and animates the frame from the sim state: gait cycles (stalk,
+  walk, trot, lope, gallop) blended by speed, gallop spine flex, banking, leap pose, a spring-chain tail, and the
+  ink spirit riding as the head. Purely visual.
+- `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
+  endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
 ## Content
 
