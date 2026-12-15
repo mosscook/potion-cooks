@@ -19,26 +19,26 @@ export const AVATARS = {
     ],
     maxSpeed: 10,
     // multiplies every ground speed and speed change above (curve, gait thresholds, max speed, accel/brake,
-    // leap boost). Turning, grip and jump heights are not scaled. Moss: 1/8 of the first tuning (2026-12-15).
-    speedScale: 0.125,
+    // leap boost). Turning, grip and jump heights are not scaled. Moss's tuning: 0.8 (2026-12-15).
+    speedScale: 0.8,
     accel: 15,          // speeding up, at a standstill...
     accelTop: 5,        // ...and at top speed: gallop takes about a second to build
     brake: 22,          // slowing down, at low speed...
     brakeTop: 10,       // ...and at top speed: momentum carries a galloping beast
     turnSlow: 10,       // max turn rate (rad/s) when slow: pivots almost on the spot
-    turnFast: 2.1,      // max turn rate at top speed: wide arcs
+    turnFast: 0.6,      // max turn rate at top speed: wide arcs
     turnGain: 13,       // how hard it turns toward the stick (rad/s per rad of error)
     yawAccel: 45,       // how fast the turn rate itself can change
     reverseSlow: 0.3,   // speed kept (share) while turning fully around
     gripSlow: 22,       // how fast sideways slide dies out, slow...
-    gripFast: 6,        // ...and fast (a little drift in hard turns at a gallop)
+    gripFast: 25,        // ...and fast (a little drift in hard turns at a gallop)
     gravity: 30,
     fallGravity: 1.45,  // gravity multiplier while falling: snappy arcs
     cutGravity: 2.4,    // gravity multiplier while rising with the jump button let go: short hops
     jumpHeight: 1.0,    // apex height from a stand...
-    jumpHeightRun: 1.5, // ...and from a full gallop
-    leapBoost: 0.8,     // extra forward speed on a running jump
-    airControl: 0.12,   // share of ground acceleration available in the air
+    jumpHeightRun: 3, // ...and from a full gallop
+    leapBoost: 4,     // extra forward speed on a running jump
+    airControl: 0,   // share of ground acceleration available in the air
     airTurn: 0.3,       // share of turn rate available in the air
     coyote: 0.1,        // seconds after running off an edge when jump still works
     jumpBuffer: 0.12,   // seconds a jump press waits for the ground
