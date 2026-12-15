@@ -260,7 +260,12 @@ export function makeBeast(opts = {}, move = null) {
       const nz = front ? J.z - 0.04 * h : J.z + 0.03 * h;
       let pz, py, swingU = 0;
       if (p < duty) { pz = nz + sweepK * (0.5 - p / duty); py = gy; }
-      else { const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u); swingU = Math.sin(Math.PI * u); pz = nz + sweepK * (e - 0.5); py = gy + liftH * swingU * (front ? 1 : 0.85); }
+      else {
+        const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u);
+        // hind legs snap up early in the swing (a predator's tight, quick recovery) and reach out late to plant
+        swingU = front ? Math.sin(Math.PI * u) : Math.sin(Math.PI * Math.pow(u, 0.65));
+        pz = nz + sweepK * (e - 0.5); py = gy + liftH * swingU * (front ? 1 : 1.5);
+      }
       paw.set(side * sw * (0.92 + Math.abs(A.roll) * 0.5), py, pz);
       // leap pose relative to the girdle joint: a standing hop tucks everything up (pw 0); a running leap stretches out (pw 1)
       if (A.air > 0.001) {
@@ -276,8 +281,9 @@ export function makeBeast(opts = {}, move = null) {
         legs.v(S, c); legs.v(J, c); legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(paw, c);
         continue;
       }
-      // hock above the paw; it folds so the paw trails during the swing
-      const beta = 0.32 - 1.2 * swingU;
+      // hock behind and above the paw. In the swing the hock flexes hard: the metatarsal folds up toward the shin
+      // and the paw is carried tight under the body rather than dangling (a slack, herbivore-like swing)
+      const beta = 0.32 + 0.8 * swingU;
       ankle.set(paw.x, paw.y + Math.cos(beta) * l3, paw.z - Math.sin(beta) * l3);
       ik(J, ankle, l1, l2, fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
