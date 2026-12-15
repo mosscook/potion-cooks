@@ -28,7 +28,7 @@ export const BEAST_DEFAULTS = {
   bank: 2,          // lean and curve into turns
   reach: 2,         // how far the legs stretch out in a leap
   tail: 1.1,        // tail length, as a share of height
-  tailCurl: -1,     // tip curls up
+  tailCurl: 0.3,    // extra curl toward the tip (+ up, - down)
   tailFlow: 2.5,    // looser = more lag and whip
   color: 0xff6f91,  // frame lines
   spirit: { color: 0xff6f91 }, // ink spirit options over Moss's ink defaults (INK_DEFAULTS)
@@ -40,17 +40,17 @@ export const BEAST_RANGES = {
   stance: [0.04, 0.35, 0.01, 'Stance', 'Body'], ribs: [0, 8, 1, 'Ribs', 'Body'], ribDepth: [0, 0.7, 0.02, 'Rib depth', 'Body'], arch: [-0.1, 0.25, 0.01, 'Back arch', 'Body'],
   stride: [0.6, 1.6, 0.05, 'Stride', 'Motion'], bob: [0, 2, 0.05, 'Bob', 'Motion'], flex: [0, 2, 0.05, 'Spine flex', 'Motion'],
   bank: [0, 2, 0.05, 'Banking', 'Motion'], reach: [0, 2, 0.05, 'Leap reach', 'Motion'],
-  tail: [0.3, 2, 0.05, 'Tail length', 'Tail'], tailCurl: [-1, 1.5, 0.05, 'Tip curl', 'Tail'], tailFlow: [0.3, 2.5, 0.05, 'Flow', 'Tail'],
+  tail: [0.3, 2, 0.05, 'Tail length', 'Tail'], tailCurl: [-1.5, 1.5, 0.05, 'Tip curl', 'Tail'], tailFlow: [0.3, 2.5, 0.05, 'Flow', 'Tail'],
 };
 
 // Gait poses. off = phase offset of each leg [LF, RF, LH, RH] within a stride; duty = share of the stride a paw is
 // down. Neighbouring gaits are written so their offsets blend smoothly as the speed changes.
 //   walk: lateral sequence LH LF RH RF · trot: diagonal pairs · lope (canter): LH, RH+LF, RF lead · gallop: rotary LH RH RF LF
 export const BEAST_GAITS = {
-  stand:  { off: [0.25, 0.75, 0, 0.5], duty: 0.8,  crouch: 0,    bob: 0,     lift: 0.06, neck: 0.1,   tail: -0.85, flex: 0,   ears: 0 },
+  stand:  { off: [0.25, 0.75, 0, 0.5], duty: 0.8,  crouch: 0,    bob: 0,     lift: 0.06, neck: 0.1,   tail: -0.3, flex: 0,   ears: 0 },
   stalk:  { off: [0.25, 0.75, 0, 0.5], duty: 0.8,  crouch: 0.3,  bob: 0.012, lift: 0.07, neck: -0.75, tail: -0.25, flex: 0,   ears: 0 },
-  walk:   { off: [0.25, 0.75, 0, 0.5], duty: 0.66, crouch: 0,    bob: 0.025, lift: 0.1,  neck: 0,     tail: -0.7,  flex: 0,   ears: 0 },
-  trot:   { off: [0.5, 1.0, 0, 0.5],   duty: 0.5,  crouch: 0.02, bob: 0.04,  lift: 0.14, neck: -0.2,  tail: -0.4,  flex: 0.1, ears: 0 },
+  walk:   { off: [0.25, 0.75, 0, 0.5], duty: 0.66, crouch: 0,    bob: 0.025, lift: 0.1,  neck: 0,     tail: -0.3,  flex: 0,   ears: 0 },
+  trot:   { off: [0.5, 1.0, 0, 0.5],   duty: 0.5,  crouch: 0.02, bob: 0.04,  lift: 0.14, neck: -0.2,  tail: -0.25,  flex: 0.1, ears: 0 },
   lope:   { off: [0.3, 0.55, 0, 0.3],  duty: 0.42, crouch: 0.04, bob: 0.07,  lift: 0.18, neck: -0.35, tail: -0.2,  flex: 0.55, ears: 0 },
   gallop: { off: [0.6, 0.5, 0, 0.1],   duty: 0.3,  crouch: 0.06, bob: 0.08,  lift: 0.22, neck: -0.55, tail: -0.05, flex: 1,   ears: 0 },
 };
@@ -193,7 +193,8 @@ export function makeBeast(opts = {}, move = null) {
     const baseAng = G.tail + A.air * (0.35 - A.rise * 0.5) + flexWave * -0.25 + Math.max(0, -A.acc) * 0.01;
     // slow: a strong, lazy sway; fast: stiff, straight and sleek
     const slow = (1 - sp01) ** 1.5, swayIdle = (Math.sin(t * 1.4) * 0.55 + Math.sin(t * 2.6 + 1) * 0.12) * slow;
-    const curl = o.tailCurl * (1 - 0.85 * sp01);
+    // slow: a relaxed, happy upward sweep along the whole tail; fast: it straightens out
+    const curl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.36 * slow;
     const flick = (A.gaitW.stalk || 0) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 14) * 0.5;
     const T0 = A.tail[0];
     tmp.copy(H).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
@@ -203,7 +204,7 @@ export function makeBeast(opts = {}, move = null) {
     const restPts = tailLocal;
     restPts[0].copy(H);
     for (let i = 1; i <= TAIL_N; i++) {
-      const u = i / TAIL_N; ang += (curl * 1.6 * u * u) / TAIL_N * 3 - 0.07 * (1 - sp01);
+      const u = i / TAIL_N; ang += happy * (1.2 - 0.4 * u) + curl * 0.5 * u * u;
       const side = (swayIdle + flick * u * u) * u;
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
