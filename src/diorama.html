@@ -116,11 +116,16 @@ const BG = { black: 0x000000, navy: 0x070b18, dusk: 0x171028, paper: 0xe6dcc6 };
 const PALS = { none: null, moon: [[0x05071a, 0x1f3a6e, 0x8fb4d9, 0xf4ecd2], 1], pocket: [[0x0f380f, 0x306230, 0x8bac0f, 0x9bbc0f], 2], warm: [[0x0d0504, 0x5a1e10, 0xe07a3a, 0xffe6b0], 1] };
 const LINE_MONO = { moon: 0xa8c4dc, ink: 0x1d1814 };
 
+// Landing mode (the site's front page): no panels or buttons, the "Moss 01" look, slow auto orbit,
+// nothing read from or saved to this browser. On by ?landing, or by data-landing on <html> (the Worker sets it for /).
+const LANDING = document.documentElement.hasAttribute('data-landing') || new URLSearchParams(location.search).has('landing');
 const KEY = 'spiritCafeDiorama.v1';
-let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
-const S = { ...presetVals('night'), ...WORLD_DEFAULTS, preset: 'night', view: 'diorama', orbit: 0 };
+let saved = {}; if (!LANDING) try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+const START = LANDING ? 'moss01' : 'night';
+const S = { ...presetVals(START), ...WORLD_DEFAULTS, preset: START, view: 'diorama', orbit: LANDING ? 1 : 0 };
 for (const k in saved) if (k in S && typeof saved[k] === typeof S[k]) S[k] = saved[k];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (LANDING) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+if (LANDING) { document.body.classList.add('clean'); document.title = 'Potion Cooks'; }
 
 // ================================================================ renderer + post
 const canvas = $('c');
@@ -689,7 +694,7 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(txt); $('copied').textContent = 'Copied. Paste it in the chat to keep this look.'; $('copyBox').hidden = true; }
   catch (e) { $('copied').textContent = 'Copy blocked here: select the text below.'; $('copyBox').hidden = false; $('copyBox').value = txt; $('copyBox').select(); }
 });
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (PRESETS[id] && id !== S.preset) applyPreset(id); });
+addEventListener('hashchange', () => { if (LANDING) return; const id = location.hash.slice(1); if (PRESETS[id] && id !== S.preset) applyPreset(id); });
 controls.addEventListener('start', () => { tween = null; if (S.view) { S.view = null; renderCams(); } });
 
 // ================================================================ resize + loop
@@ -735,14 +740,14 @@ function frame() {
 styleTree(world, 'world');
 buildCafe(); rebuildSpirits();
 baseG.visible = !!S.base;
-const hashId = location.hash.slice(1);
+const hashId = LANDING ? '' : location.hash.slice(1);
 if (PRESETS[hashId]) Object.assign(S, presetVals(hashId), { preset: hashId });
 renderPresets(); renderKnobs(); renderCams();
 controls.autoRotate = !!S.orbit;
 applyStyle();
 setView(S.view && VIEWS[S.view] ? S.view : 'diorama', true);
 $('loading').remove();
-window.__dio = { S, applyPreset, setView, setKnob, slots, renderer, cam, controls, REG };
+window.__dio = { LANDING, S, applyPreset, setView, setKnob, slots, renderer, cam, controls, REG };
 requestAnimationFrame(frame);
 </script>
 </body>
