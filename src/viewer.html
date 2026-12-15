@@ -210,7 +210,7 @@ function startPlay() {
 }
 function stopPlay() {
   if (!play) return;
-  play.dispose(); play = null; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
+  play.dispose(); play = null; post.uniforms.tDiffuse.value = rt.texture; document.body.classList.remove('play'); floor.visible = true; scene.fog.near = 60; scene.fog.far = 160; cam.fov = 36; cam.updateProjectionMatrix();
 }
 function inkModel(over = {}) {
   const e = makeInkSpirit({ ...V.ink, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(1.9); liveInks.push(e); let ang = 0;
@@ -777,7 +777,7 @@ function frame(now) {
   if (model && model.userData.tick) model.userData.tick(t, dt);
   refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0.6 + Math.sin(t * 2) * 0.15, rz * rd);
   refSpirit.flame.rotation.y = Math.sin(t) * 0.3; if (refSpirit.g.visible) refSpirit.tick(t);
-  post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5; post.uniforms.tDiffuse.value = rt.texture;
+  post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
   requestAnimationFrame(frame);
