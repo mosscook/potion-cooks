@@ -18,6 +18,9 @@ export const AVATARS = {
       { id: 'gallop', name: 'Gallop', from: 7.8 },
     ],
     maxSpeed: 10,
+    // multiplies every ground speed and speed change above (curve, gait thresholds, max speed, accel/brake,
+    // leap boost). Turning, grip and jump heights are not scaled. Moss: 1/8 of the first tuning (2026-12-15).
+    speedScale: 0.125,
     accel: 15,          // speeding up, at a standstill...
     accelTop: 5,        // ...and at top speed: gallop takes about a second to build
     brake: 22,          // slowing down, at low speed...

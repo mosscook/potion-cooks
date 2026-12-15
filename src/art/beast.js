@@ -128,16 +128,19 @@ export function makeBeast(opts = {}, move = null) {
 
   function update(s, dt, t, camera = null, events = []) {
     dt = Math.min(dt, 0.1);
-    const h = o.height * (o.scale ?? 1), sp = Math.hypot(s.vx, s.vz), yaw = s.yawRate || 0, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
-    blendGait(s.ground ? s.speed : Math.max(s.speed, sp));
+    // the movement's speedScale slows every gait: pose by the unscaled ("nominal") speed, step at the real one
+    const ks = move?.speedScale ?? 1, h = o.height * (o.scale ?? 1), spR = Math.hypot(s.vx, s.vz), sp = spR / ks, yaw = s.yawRate || 0;
+    const sN = s.speed / ks, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
+    blendGait(s.ground ? sN : Math.max(sN, sp));
     for (const e of events) {
       if (e.type === 'jump') { A.sqv += 2.2 * h; A.power = e.power; if (ink) ink.body.sv += 3; }
       if (e.type === 'land') { A.sqv -= Math.min(4, e.impact * 0.28) * h; if (ink) ink.body.sv -= Math.min(5, e.impact * 0.35); }
     }
     // stride: longer and quicker with speed; turning on the spot still steps
-    const eff = Math.max(s.speed, Math.abs(yaw) * 0.35 * h);
-    // stride grows with speed in body heights per second, so a small beast keeps the same cadence as a big one
-    const strideLen = h * o.stride * (0.5 + 0.3 * eff / h), freq = eff / strideLen;
+    const turnStep = Math.abs(yaw) * 0.35 * h, eff = Math.max(sN, turnStep);
+    // stride grows with speed in body heights per second, so a small beast keeps the same cadence as a big one;
+    // paws step at the real speed so they stay planted
+    const strideLen = h * o.stride * (0.5 + 0.3 * eff / h), freq = Math.max(s.speed, turnStep) / strideLen;
     if (s.ground || A.air < 0.5) A.phase = frac(A.phase + freq * dt);
     const moving = smooth(0.04, 0.35, eff);
     // air: blends the leap pose in; rise = 1 going up, 0 coming down
@@ -146,7 +149,7 @@ export function makeBeast(opts = {}, move = null) {
     // squash spring: dips on landing, stretches on take-off
     A.sqv += (-70 * A.sq - 2 * Math.sqrt(70) * 0.55 * A.sqv) * dt; A.sq += A.sqv * dt; A.sq = clamp(A.sq, -0.35 * h, 0.25 * h);
     // lean: nose up in the air with the flight path, sit back when braking, bank and curve into turns
-    A.acc += (clamp(s.accel || 0, -30, 30) - A.acc) * damp(6, dt);
+    A.acc += (clamp((s.accel || 0) / ks, -30, 30) - A.acc) * damp(6, dt);
     const airPitch = clamp(Math.atan2(s.vy, Math.max(3, sp)) * 0.6, -0.4, 0.4) * A.air;
     A.pitch += (airPitch + clamp(-A.acc * 0.012, -0.12, 0.2) * (1 - A.air) - A.pitch) * damp(10, dt);
     A.roll += (clamp(-yaw * Math.min(sp, 10) * 0.035 * o.bank, -0.4, 0.4) * (1 - A.air * 0.5) - A.roll) * damp(8, dt);

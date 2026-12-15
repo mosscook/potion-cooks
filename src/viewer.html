@@ -645,6 +645,7 @@ function flamePanel(el) {
 }
 // ---------------------------------------------------------------- Beast panel: demo runs, slow motion, body + movement tuning
 const MOVE_RANGES = {
+  speedScale: [0.05, 1, 0.005, 'Speed scale'],
   accel: [4, 40, 1, 'Pick-up'], accelTop: [1, 20, 0.5, 'Gallop build'], brake: [5, 50, 1, 'Stop (slow)'], brakeTop: [2, 30, 1, 'Stop (fast)'],
   turnSlow: [3, 16, 0.5, 'Turn (slow)'], turnFast: [0.6, 6, 0.1, 'Turn (fast)'], gripFast: [1, 25, 0.5, 'Grip (fast)'],
   jumpHeight: [0.3, 2.5, 0.05, 'Jump'], jumpHeightRun: [0.3, 3, 0.05, 'Running leap'], leapBoost: [0, 4, 0.1, 'Leap boost'],

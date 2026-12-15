@@ -18,18 +18,22 @@ export function newAvatar(kind = 'beast', { x = 0, y = 0, z = 0, heading = 0 } =
     sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0 };
 }
 
+// speedScale multiplies every ground speed; the curve, gait thresholds and accel numbers are written at scale 1
+export const speedScale = cfg => cfg.speedScale ?? 1;
+export const topSpeed = cfg => cfg.maxSpeed * speedScale(cfg);
+
 // stick deflection (0..1) -> target ground speed, from the avatar's speed curve
 export function speedForStick(cfg, m) {
-  const c = cfg.speedCurve;
+  const c = cfg.speedCurve, k = speedScale(cfg);
   if (m < c[0][0]) return 0;
-  for (let i = 1; i < c.length; i++) if (m <= c[i][0]) { const [a, sa] = c[i - 1], [b, sb] = c[i]; return sa + (sb - sa) * (m - a) / (b - a); }
-  return c[c.length - 1][1];
+  for (let i = 1; i < c.length; i++) if (m <= c[i][0]) { const [a, sa] = c[i - 1], [b, sb] = c[i]; return k * (sa + (sb - sa) * (m - a) / (b - a)); }
+  return k * c[c.length - 1][1];
 }
 
 // gait id for a speed; with prev given, a small hysteresis keeps the gait from flickering at a boundary
 const HYST = 0.15;
 export function gaitFor(cfg, speed, prev) {
-  const G = cfg.gaits; let i = 0;
+  const G = cfg.gaits; let i = 0; speed /= speedScale(cfg);
   for (let k = 0; k < G.length; k++) if (G[k].from <= speed) i = k;
   const p = G.findIndex(g => g.id === prev);
   if (p >= 0 && i !== p) {
@@ -50,7 +54,7 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
   const held = !!input.jump;
   if (held && !s.held) s.jumpBuf = cfg.jumpBuffer;
   s.held = held;
-  const sp01 = clamp(s.speed / cfg.maxSpeed, 0, 1), prevSpeed = s.speed;
+  const k = speedScale(cfg), sp01 = clamp(s.speed / (cfg.maxSpeed * k), 0, 1), prevSpeed = s.speed;
 
   // steering: turn toward the stick, quick when slow and wide at a gallop; ease off while facing away
   let target = speedForStick(cfg, m), wantYaw = 0;
@@ -66,7 +70,7 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
   const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
 
   // speed: builds slowly toward a gallop, and a galloping beast takes a while to stop
-  const rate = target > s.speed ? lerp(cfg.accel, cfg.accelTop, sp01) : lerp(cfg.brake, cfg.brakeTop, sp01);
+  const rate = k * (target > s.speed ? lerp(cfg.accel, cfg.accelTop, sp01) : lerp(cfg.brake, cfg.brakeTop, sp01));
   if (s.ground) {
     s.speed = approach(s.speed, target, rate * dt);
     // grip pulls the velocity onto the heading; a little drift is left at speed
@@ -83,7 +87,7 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
   s.sinceGround = s.ground ? 0 : s.sinceGround + dt;
   if (s.jumpBuf > 0 && !s.rising && (s.ground || s.sinceGround < cfg.coyote)) {
     s.vy = Math.sqrt(2 * cfg.gravity * lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01));
-    const boost = cfg.leapBoost * sp01; s.vx += fx * boost; s.vz += fz * boost; s.speed += boost;
+    const boost = k * cfg.leapBoost * sp01; s.vx += fx * boost; s.vz += fz * boost; s.speed += boost;
     s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote;
     ev.push({ type: 'jump', power: sp01 });
   }
