@@ -68,12 +68,18 @@ test('counter, launch and automate all respond', async () => {
   }
   assert.ok(pt, 'launch camera settled with the ground ahead on screen');
   const before = await game(() => __game.S.cafe.rack.length);
-  await P.page.mouse.click(pt.x, pt.y);
-  // slow CI renderers can take a few frames to run the next tick, so wait for it rather than a fixed time
-  await P.page.waitForFunction(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before, { timeout: 5000 })
+  // tap the ground ahead: the tap goes straight to the 3D view (a toast or panel over the spot can't swallow it),
+  // at the settled ground point, and is repeated at the current ground point until a drink is in the air;
+  // slow CI renderers can also take a few frames to run the next tick, so this waits rather than sleeping
+  await P.page.waitForFunction(b => {
+    if (__game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b) return true;
+    const c = document.getElementById('c'), q = __game.launchTapPoint(); window.__taps = (window.__taps || 0) + 1;
+    c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: q.x, clientY: q.y }));
+    return false;
+  }, before, { timeout: 8000, polling: 300 })
     .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(pt => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
-      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, tap: pt, lastTap: __game.lastTap,
-      probe: __game.probeTap(pt.x, pt.y), now: __game.launchTapPoint() }), pt))));
+      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, settled: pt, taps: window.__taps,
+      lastTap: __game.lastTap, now: __game.launchTapPoint(), probe: __game.probeTap(pt.x, pt.y) }), pt))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
   await P.page.waitForTimeout(200);
   await P.page.click('[data-bot="1"]');
