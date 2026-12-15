@@ -1,7 +1,7 @@
 // Spirit cafe: flame-head spirits.
 // One continuous flame mass is the spirit's head and body: a round-bottomed teardrop whose tip curls to one side,
 // with side licks grown out of the same surface (not stuck on), an inner core flame, and stick-figure wire legs
-// with little bent feet. Everything is plain numbers in one settings object (FLAMEHEAD_DEFAULTS), so a spirit can be
+// (no feet). Everything is plain numbers in one settings object (FLAMEHEAD_DEFAULTS), so a spirit can be
 // saved, shared, tuned in the asset viewer and later dressed with accessories (see sockets).
 // Coordinates match assets.js: +y up, +z is the front, +x is the spirit's left (screen right when it faces you).
 import * as THREE from 'three';
@@ -30,7 +30,7 @@ export const FLAMEHEAD_RANGES = {
   lickCurl: [-0.6, 1.2, 0.05, 'Curl', 'Licks'], lickWidth: [0.5, 1.6, 0.05, 'Thickness', 'Licks'], lickSeed: [1, 99, 1, 'Unevenness seed', 'Licks'],
   coreSize: [0.3, 0.85, 0.01, 'Size', 'Core'], corePush: [0, 1, 0.05, 'Push to front', 'Core'],
   sides: [5, 18, 1, 'Sides', 'Wire'], rings: [5, 22, 1, 'Rings', 'Wire'], twist: [-1.5, 1.5, 0.05, 'Twist', 'Wire'],
-  legLen: [0.15, 0.8, 0.01, 'Length', 'Legs'], stance: [0.1, 0.8, 0.01, 'Stance', 'Legs'], knee: [0, 1, 0.05, 'Knee bend', 'Legs'], foot: [0.04, 0.3, 0.01, 'Foot', 'Legs'],
+  legLen: [0.15, 0.8, 0.01, 'Length', 'Legs'], stance: [0.1, 0.8, 0.01, 'Stance', 'Legs'], knee: [0, 1, 0.05, 'Knee bend', 'Legs'],
   glow: [0, 0.6, 0.01, 'Glow', 'Look'], flicker: [0, 3, 0.05, 'Flicker', 'Look'], speed: [0, 3, 0.05, 'Speed', 'Look'],
 };
 // pick lists (name + desc) for chips
@@ -38,7 +38,7 @@ export const FLAMEHEAD_CHOICES = {
   core: { orb: { name: 'Mind eye', desc: 'A simple orb inside the flame.' }, flame: { name: 'Inner flame', desc: 'A smaller flame nested inside, like the 3D flame icons.' }, none: { name: 'None', desc: 'Just the outer flame.' } },
   lines: { grid: { name: 'Grid', desc: 'Rings and up-strokes: the classic low-poly wire.' }, rings: { name: 'Rings', desc: 'Only horizontal slices, like contour lines stacked up.' },
     streaks: { name: 'Streaks', desc: 'Only the up-strokes, like flame streaks.' }, tris: { name: 'Triangles', desc: 'Every triangle edge: the full low-poly mesh.' } },
-  legs: { 2: { name: '2 legs', desc: 'Stick-figure legs with little bent feet.' }, 4: { name: '4 legs', desc: 'Four stick legs that trot in diagonal pairs.' } },
+  legs: { 2: { name: '2 legs', desc: 'Stick-figure legs.' }, 4: { name: '4 legs', desc: 'Four stick legs that trot in diagonal pairs.' } },
 };
 export const FLAMEHEAD_PRESETS = {
   teardrop: { name: 'Teardrop', desc: 'The simplest flame: a round drop whose tip curls over, with the mind-eye orb inside.', licksL: 0, licksR: 0, lean: 0.45, hook: 0.35, width: 0.6, coreSize: 0.6 },
@@ -227,7 +227,7 @@ export function makeFlameHead(opts = {}) {
     hips = n === 2 ? [[1, 0], [-1, 0]] : [[1, 1], [-1, 1], [1, -1], [-1, -1]];
     hips = hips.map(([sx, sz]) => ({ sx, sz, x: sx * p.width * Math.sin(th) * (n === 4 ? 0.85 : 1), y: hy, z: sz * p.width * p.depth * 0.45 }));
     legPos = new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3); legPos.setUsage(THREE.DynamicDrawUsage);
-    const idx = []; for (let i = 0; i < n; i++) { const b = i * 4; idx.push(b, b + 1, b + 1, b + 2, b + 2, b + 3); }
+    const idx = []; for (let i = 0; i < n; i++) { const b = i * 4; idx.push(b, b + 1, b + 1, b + 2); }   // hip-knee-ankle; the 4th point (old toe) is unused: no feet (Moss 2026-12-15)
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', legPos); lg.setIndex(idx); lg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, lift / 2, 0), lift + 1);
     legs = new THREE.LineSegments(lg, legMat); rig.add(legs);
     body.position.y = lift; tick(lastT, 0, walk);
@@ -248,7 +248,7 @@ export function makeFlameHead(opts = {}) {
     const A = legPos.array, seg = L * (0.52 + p.knee * 0.18);
     hips.forEach((h, i) => {
       const lp = phase + (n === 4 ? (h.sx * h.sz > 0 ? 0 : Math.PI) : (h.sx > 0 ? 0 : Math.PI)), sw = Math.sin(lp) * stride * m, up = Math.max(0, Math.cos(lp)) * 0.09 * m;
-      const hip = [h.x + Math.sin(phase) * 0.05 * m * L, lift + bob + h.y, h.z], ank = [h.x * 1.08, 0.03 + up, h.z + sw - p.knee * 0.04];
+      const hip = [h.x + Math.sin(phase) * 0.05 * m * L, lift + bob + h.y, h.z], ank = [h.x * 1.08, 0.01 + up, h.z + sw - p.knee * 0.04];
       solveKnee(hip, ank, seg, K3);
       const fz = p.foot * (1 - 0.3 * up / 0.09), o = i * 12;
       A.set([...hip, ...K3, ...ank, ank[0] + h.sx * p.foot * 0.25, 0.015 + up * 0.6, ank[2] + fz], o);

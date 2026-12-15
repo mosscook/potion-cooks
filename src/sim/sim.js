@@ -12,21 +12,23 @@
 import { clamp, lerp, angDiff, ease } from './math.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
+import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
 export const STATE_VERSION = 1;
 
 // command types a player can send, with their fields
 export const COMMANDS = {
-  stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel)',
+  stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel with x)',
   use: 'enter the station whose pad you stand on, or leave the one you work',
   enter: 'station: work a station (only one player per station)',
   leave: 'go back to the deck',
-  drink: 'i: serve (Counter), load (Launch), brew (Brew), or toggle bot i (Automate)',
+  drink: 'i: serve (Counter), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
   fire: 'x, z: lob the loaded drink at a ground point (Launch)',
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
+  avatar: 'x, z (world-space wish, length 0..1), jump: drive your avatar while out through the Exit hatch',
 };
 
 // ---------------------------------------------------------------- setup
@@ -50,7 +52,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
 }
 export function addPlayer(S, world, id) {
   const [ax, az] = world.content.balance.deck.start;
-  S.players[id] ??= { id, mode: 'deck', ax, az, stick: { x: 0, y: 0 }, ammo: 0, fireCD: 0, launchYaw: 0 };
+  S.players[id] ??= { id, mode: 'deck', ax, az, stick: { x: 0, y: 0 }, ammo: world.content.whiteAmmo, fireCD: 0, launchYaw: 0 };
   return S.players[id];
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
@@ -59,7 +61,7 @@ function spawnSpirit(S, world, x, z, decor = false) {
   const { spirits: SP } = world.content.balance;
   const s = { id: S.nextId++, want: pick(S, 3), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
     need: range(S, ...SP.need), drain: range(S, ...SP.drain), state: decor ? 'decor' : 'wander', patience: SP.patience, since: 0,
-    hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, decor };
+    hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, whiteHits: 0, decor };
   S.spirits.push(s); return s;
 }
 
@@ -116,24 +118,31 @@ function applyCommand(S, world, c, ev) {
       break; }
     case 'brewHold': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
     case 'pickSpore': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
+    case 'avatar': { if (p.mode !== 'exit') break; let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } p.avIn = { x, z, jump: !!c.jump }; break; }
   }
 }
 function enter(S, world, p, id, ev) {
   const st = stationOf(world, id); if (!st || p.mode === id) return;
-  const other = workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
+  const other = !st.multi && workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id);
   p.mode = id; p.ax = st.x; p.az = st.z;
-  if (id === 'launch') { p.ammo = firstAmmo(S, p.ammo); p.launchYaw = S.beetle.h; }
+  if (id === 'exit') {   // step out of the hatch as your avatar, facing away from the cafe's left flank
+    const A = world.content.balance.avatar, B = S.beetle, o = beetleToWorld(B, ...A.out);
+    p.av = newAvatar(A.kind, { x: o.x, y: world.hgt(o.x, o.z), z: o.z, heading: B.h + Math.PI / 2 }); p.avIn = { x: 0, z: 0, jump: false };
+  }
+  if (id === 'launch') { if (!isAmmo(S, world, p.ammo)) p.ammo = world.content.whiteAmmo; p.launchYaw = S.beetle.h; }
   ev.push({ type: 'entered', pid: p.id, station: id });
 }
 function leave(S, pid) {
   const p = S.players[pid]; if (!p || p.mode === 'deck') return;
   if (S.cafe.brew && S.cafe.brew.by === pid) S.cafe.brew = null;
+  if (p.mode === 'exit') { delete p.av; delete p.avIn; }   // back in through the hatch
   p.mode = 'deck';
 }
-function firstAmmo(S, fallback) { for (let i = 0; i < 3; i++) if (S.cafe.rack.includes(i)) return i; return fallback; }
+// loaded ammo is still usable: white always is, a coloured drink while the rack has one
+function isAmmo(S, world, i) { return i === world.content.whiteAmmo || S.cafe.rack.includes(i); }
 function drinkAction(S, world, p, i, ev) {
-  if (i < 0 || (i > 2 && p.mode !== 'automate')) return;
+  if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && i === world.content.whiteAmmo))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev);
   else if (p.mode === 'launch') p.ammo = i;
   else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
@@ -147,6 +156,7 @@ function makeContent(S, s, tip, how, by, ev) {
 }
 function serveAtCounter(S, world, i, by, ev) {
   const T = world.content.balance.tips, bot = by === 'serv';
+  if (world.content.balance.counter.onlyWhenOpen && !S.cafe.open) { if (!bot) ev.push({ type: 'cafeNotOpen', pid: by }); return false; }
   const s = queue(S).find(q => q.want === i);
   if (!s) { if (!bot) ev.push({ type: 'nobodyWants', i, pid: by }); return false; }
   if (!takeDrink(S, i)) { if (!bot) ev.push({ type: 'outOf', i, pid: by }); return false; }
@@ -178,7 +188,8 @@ function finishBrew(S, world, b, ev) {
 // throw drink i from the launcher at ground point (x, z); the player and Launchor share this
 function launchDrink(S, world, i, x, z, by) {
   const L = world.content.balance.launch, B = S.beetle;
-  if (!takeDrink(S, i)) return null;
+  if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow);   // the white brew costs Glow instead of a rack drink
+  else if (!takeDrink(S, i)) return null;
   const dx = x - B.x, dz = z - B.z, d = Math.hypot(dx, dz);
   if (d > L.range) { x = B.x + dx / d * L.range; z = B.z + dz / d * L.range; }
   const ty = world.hgt(x, z), o = launcherOrigin(S, world, x, z);
@@ -190,9 +201,10 @@ function launchDrink(S, world, i, x, z, by) {
 }
 function fire(S, world, p, x, z, ev) {
   if (p.mode !== 'launch' || p.fireCD > 0 || !Number.isFinite(x) || !Number.isFinite(z)) return;
-  const i = p.ammo;
+  const i = p.ammo, L = world.content.balance.launch;
+  if (i === world.content.whiteAmmo && S.cafe.glow < L.white.glow + L.white.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   if (!launchDrink(S, world, i, x, z, p.id)) { ev.push({ type: 'noAmmo', i, pid: p.id }); return; }
-  p.fireCD = world.content.balance.launch.cooldown; if (!S.cafe.rack.includes(i)) p.ammo = firstAmmo(S, p.ammo);
+  p.fireCD = L.cooldown; if (!isAmmo(S, world, i)) p.ammo = world.content.whiteAmmo;   // out of that colour: back to white
   ev.push({ type: 'launched', i, by: p.id });
 }
 
@@ -228,7 +240,7 @@ function stepBeetle(S, world, dt, ev) {
   B.y = lerp(B.y, gy, ease(10, dt));
   const hf = world.hgt(B.x + f.x * 2, B.z + f.z * 2), hb = world.hgt(B.x - f.x * 2, B.z - f.z * 2);
   B.pitch = lerp(B.pitch, onLog ? 0 : -Math.atan2(hf - hb, 4) * 0.8, ease(5, dt));
-  B.phase += Math.abs(B.speed) * dt * 2.2;
+  B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
     const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0);
     addGlow(S, -(BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) + botCost) * dt);
@@ -362,11 +374,21 @@ function land(S, world, pr, ev) {
     if (s.decor || s.state === 'content') continue;
     if (Math.hypot(s.x - pr.tx, s.z - pr.tz) > L.splash) continue;
     hitAny = true;
+    if (pr.i === world.content.whiteAmmo) { whiteHit(S, world, s, pr.by, ev); continue; }
     if (s.want === pr.i) makeContent(S, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
     else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by: pr.by }); }
     else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
   }
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
+}
+
+// a white-brew hit: tops the spirit up a little and stuns ferals; enough hits satisfy any spirit
+function whiteHit(S, world, s, by, ev) {
+  const W = world.content.balance.launch.white, L = world.content.balance.launch;
+  s.whiteHits++; s.need = Math.min(100, s.need + W.needPerHit);
+  if (s.state === 'feral') s.stun = L.stun;
+  if (s.whiteHits >= W.hits) makeContent(S, s, W.tip, 'white', by, ev);
+  else ev.push({ type: 'whiteHit', sid: s.id, hits: s.whiteHits, of: W.hits, by });
 }
 
 // ---------------------------------------------------------------- players (walking the deck, swivelling the launcher)
@@ -379,5 +401,23 @@ function stepPlayers(S, world, dt) {
       p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;
       const e = Math.hypot(p.ax / D.rx, p.az / D.rz); if (e > 1) { p.ax /= e; p.az /= e; }
     } else if (p.mode === 'launch') p.launchYaw -= p.stick.x * 1.4 * dt;
+    else if (p.mode === 'exit' && p.av) stepOutside(S, world, p, dt);
+  }
+}
+
+// ---------------------------------------------------------------- avatars outside (the Exit hatch)
+// The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
+// around the cafe so nobody gets lost in the forest.
+function stepOutside(S, world, p, dt) {
+  const cfg = world.content.avatars[p.av.kind], A = world.content.balance.avatar, B = S.beetle, groundAt = (x, z) => world.hgt(x, z);
+  for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
+    stepAvatar(p.av, cfg, p.avIn || {}, dt / n, groundAt);
+    for (const o of world.colliders) {
+      const dx = p.av.x - o.x, dz = p.av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
+      if (d < r && d > 1e-6) { p.av.x = o.x + dx / d * r; p.av.z = o.z + dz / d * r; const vn = (p.av.vx * dx + p.av.vz * dz) / d; if (vn < 0) { p.av.vx -= vn * dx / d; p.av.vz -= vn * dz / d; } }
+    }
+    const dx = p.av.x - B.x, dz = p.av.z - B.z, d = Math.hypot(dx, dz);
+    if (d > A.leash) { p.av.x = B.x + dx / d * A.leash; p.av.z = B.z + dz / d * A.leash; }
+    if (p.av.y < groundAt(p.av.x, p.av.z)) p.av.y = groundAt(p.av.x, p.av.z);
   }
 }

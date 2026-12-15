@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { queue, right, tick } from '../../src/sim/index.js';
+import { queue, right, tick, topSpeed } from '../../src/sim/index.js';
 
 // put spirit s in front of the window, waiting for drink `want`
 function atWindow(g, s, want, patience = 22) {
@@ -29,7 +29,8 @@ test('a stopped beetle opens the cafe; driving closes it', () => {
 
 test('serving the right drink at the counter tips Glow', () => {
   const g = setup();
-  g.cmd('enter', { station: 'counter' });
+  g.cmd('enter', { station: 'counter' }); g.run(g.secs(1));   // the cafe opens a moment after the counter is manned
+  assert.equal(g.S.cafe.open, true);
   const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 1);
   const glow = g.S.cafe.glow, rack = g.S.cafe.rack.length;
   const ev = g.cmd('drink', { i: 1 }).find(e => e.type === 'served');
@@ -40,7 +41,7 @@ test('serving the right drink at the counter tips Glow', () => {
 });
 
 test('serving a drink nobody wants does nothing', () => {
-  const g = setup(); g.cmd('enter', { station: 'counter' });
+  const g = setup(); g.cmd('enter', { station: 'counter' }); g.run(g.secs(1));
   assert.deepEqual(types(g.cmd('drink', { i: 0 })).filter(t => t !== 'cafeOpen'), ['nobodyWants']);
   assert.equal(g.S.cafe.rack.length, 3);
 });
@@ -145,7 +146,7 @@ test('Navigator alone walks the whole route without getting stuck', () => {
 test('Servor serves the queue from the rack', () => {
   const g = setup(); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 1 });
   const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 0);
-  const ev = g.run(g.secs(2)).find(e => e.type === 'served');
+  const ev = g.run(g.secs(4)).find(e => e.type === 'served');   // once the stopped cafe opens
   assert.equal(ev.how, 'servor'); assert.equal(ev.sid, s.id);
 });
 
@@ -172,4 +173,86 @@ test('two players can play the same run', () => {
   g.run(g.secs(2));
   assert.equal(g.S.cafe.bots.serv, true);
   assert.ok(g.S.beetle.z > 9);
+});
+
+test('the counter only serves while the cafe is open', () => {
+  const g = setup();
+  g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 }); g.run(g.secs(2));   // walking: the cafe is shut
+  g.cmd('stick', { x: 0, y: 0 }); g.cmd('leave'); g.cmd('enter', { station: 'counter' });
+  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 1);
+  assert.equal(g.S.cafe.open, false);
+  assert.ok(types(g.cmd('drink', { i: 1 })).includes('cafeNotOpen'));
+  assert.equal(s.state, 'wait');
+  g.run(g.secs(3)); assert.equal(g.S.cafe.open, true);
+  assert.ok(g.cmd('drink', { i: 1 }).find(e => e.type === 'served'));
+});
+
+test('Servor waits for the cafe to open too', () => {
+  const g = setup();
+  g.S.cafe.bots.serv = true;
+  g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 });
+  const s = g.S.spirits.find(o => !o.decor);
+  for (let k = 0; k < g.secs(3); k++) { atWindow(g, s, 1, 22); g.run(1); }
+  assert.equal(s.state, 'wait', 'not served while walking');
+  g.cmd('stick', { x: 0, y: 0 }); g.run(g.secs(6));
+  assert.equal(s.state, 'content', 'served once open');
+});
+
+test('White brew: always loaded, costs a little Glow, three hits fill any spirit', () => {
+  const g = setup(), W = g.content.balance.launch.white;
+  g.cmd('enter', { station: 'launch' });
+  assert.equal(g.S.players.p1.ammo, g.content.whiteAmmo, 'white is the default ammo');
+  const s = g.S.spirits.find(o => !o.decor), B = g.S.beetle;
+  const rack = g.S.cafe.rack.length;
+  for (let k = 1; k <= 3; k++) {
+    Object.assign(s, { state: 'wander', x: B.x + 4, z: B.z + 10, vx: 0, vz: 0, need: 50 });
+    const glow = g.S.cafe.glow;
+    g.cmd('fire', { x: s.x, z: s.z });
+    assert.ok(g.S.cafe.glow <= glow - W.glow + 0.05, 'a white shot costs Glow');
+    const ev = g.run(g.secs(2));
+    if (k < 3) assert.equal(ev.find(e => e.type === 'whiteHit')?.hits, k);
+    else assert.equal(ev.find(e => e.type === 'served')?.how, 'white');
+  }
+  assert.equal(g.S.cafe.rack.length, rack, 'no rack drinks used');
+  assert.equal(s.state, 'content');
+});
+
+test('a coloured drink runs out back to white', () => {
+  const g = setup(); g.cmd('enter', { station: 'launch' });
+  g.cmd('drink', { i: 0 }); assert.equal(g.S.players.p1.ammo, 0);
+  const B = g.S.beetle; g.cmd('fire', { x: B.x + 5, z: B.z + 12 });
+  assert.equal(g.S.players.p1.ammo, g.content.whiteAmmo);
+});
+
+test('Exit: step out as the Beast, run outside, come back in through Leave', () => {
+  const { S, run, cmd, secs, world } = setup({ players: ['p1', 'p2'] });
+  const B = S.beetle;
+  cmd('enter', { station: 'exit' });
+  const p = S.players.p1;
+  assert.equal(p.mode, 'exit');
+  assert.ok(p.av && p.av.kind === 'beast', 'an avatar appears');
+  const d0 = Math.hypot(p.av.x - B.x, p.av.z - B.z);
+  assert.ok(d0 > 1.5 && d0 < 5, `steps out by the hatch (${d0.toFixed(2)})`);
+  // run away from the cafe for two seconds
+  const away = { x: p.av.x - B.x, z: p.av.z - B.z }, l = Math.hypot(away.x, away.z);
+  cmd('avatar', { x: away.x / l, z: away.z / l });
+  run(secs(2));
+  const top = topSpeed(world.content.avatars.beast);   // ground speeds are scaled (AVATARS.beast.speedScale)
+  assert.ok(Math.hypot(p.av.x - B.x, p.av.z - B.z) > d0 + top * 2 * 0.6, 'the avatar ran');
+  assert.ok(Math.abs(p.av.y - world.hgt(p.av.x, p.av.z)) < 0.5, 'and stays on the ground');
+  assert.equal(JSON.parse(JSON.stringify(S)).players.p1.av.kind, 'beast', 'avatar state is plain data');
+  // the hatch holds more than one player
+  cmd('enter', { station: 'exit' }, 'p2');
+  assert.equal(S.players.p2.mode, 'exit');
+  cmd('leave');
+  assert.equal(p.mode, 'deck'); assert.equal(p.av, undefined);
+});
+
+test('Exit: the leash keeps an avatar near the cafe', () => {
+  const { S, run, cmd, secs, world } = setup();
+  cmd('enter', { station: 'exit' });
+  cmd('avatar', { x: 1, z: 0 });
+  run(secs(70));   // long enough to reach the leash at the scaled top speed
+  const p = S.players.p1, d = Math.hypot(p.av.x - S.beetle.x, p.av.z - S.beetle.z);
+  assert.ok(d <= world.content.balance.avatar.leash + 0.01, `stays within the leash (${d.toFixed(1)})`);
 });

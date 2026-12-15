@@ -3,8 +3,10 @@
 // state (interpolated between ticks) and reacts to sim events with effects.
 import * as THREE from 'three';
 import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMushroom, makeLog, makeLantern,
-  pushBlade, makeGrass, makeBeetle, iconEdges, makeProjectile } from '../art/assets.js';
+  pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
+import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
+import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { lerp, clamp, ease, fwd, right } from '../sim/index.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
@@ -25,7 +27,8 @@ export function inkStep(m, x, z, dt, t, face, cam) {
 }
 function inkFade(m, op) { for (const mt of m.mats) { mt.transparent = true; mt.opacity = op; } }
 
-export function makeWorldView(world, { drinks, feral, looks }) {
+export function makeWorldView(world, { drinks, white, feral, looks }) {
+  const shotColor = i => (drinks[i] || white).color;   // coloured drinks, or the launcher's white brew
   const { hgt, sandW, creekBand, route } = world;
   const TOWN_Z = route.town.z, WATER_Y = world.WATER_Y, CZ = route.creek.z;
   const rnd = world.decorRandom, R = (a, b) => a + (b - a) * rnd();
@@ -114,7 +117,21 @@ export function makeWorldView(world, { drinks, feral, looks }) {
   })();
 
   // ---------------------------------------------------------------- the beetle + cafe mode dressing
-  const beetle = makeBeetle(looks.cafe.beetle); scene.add(beetle.g);
+  const beetle = makeCafeBody(looks.cafe.beetle); scene.add(beetle.g);
+  // riders: a player working Steer becomes the beetle's head, one working Launch sits on top of the launcher
+  const riderInk = { ...looks.player.ink, legs: false };
+  const riders = { pilot: null, gunner: null };
+  function riderFor(slot) {
+    if (riders[slot] || !beetle.seats) return riders[slot];
+    const m = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, slot === 'pilot' ? looks.cafe.pilotScale : looks.cafe.gunnerScale, slot === 'pilot' ? 11 : 12, riderInk);
+    m.g.visible = false; beetle.seats[slot].add(m.g); riders[slot] = { ...m, k: 0 }; return riders[slot];
+  }
+  function stepRider(slot, on, dt, t, cam) {
+    const r = riderFor(slot); if (!r) return 0;
+    r.k = lerp(r.k, on ? 1 : 0, ease(on ? 5 : 8, dt)); r.g.visible = r.k > 0.03;
+    if (r.g.visible) { r.g.scale.setScalar(Math.max(0.01, r.k)); r.e.drive(0, 0); r.e.body.heading = 0; r.e.tick(t, dt, cam); }
+    return r.k;
+  }
   const openG = new THREE.Group(); openG.visible = false; scene.add(openG);
   const awning = new THREE.Group(); openG.add(awning);   // local +x points out of the window, z runs along the flank
   for (let k = 0; k < 6; k++) {
@@ -179,6 +196,25 @@ export function makeWorldView(world, { drinks, feral, looks }) {
     if (v.eye) v.eye.material.color.setHex(look === 'feral' ? 0xff3355 : 0xffffff);
   }
 
+  // ---------------------------------------------------------------- avatars: players out through the Exit hatch
+  // drawn between the last two sim ticks; the player's own spirit rides as the Beast's head
+  const avViews = new Map(), AVK = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'yawRate', 'accel'];
+  function avatarViews(S, alpha, dt, t, cam) {
+    for (const p of Object.values(S.players)) {
+      let v = avViews.get(p.id);
+      if (p.mode !== 'exit' || !p.av) { if (v) { scene.remove(v.beast.root); v.beast.dispose?.(); avViews.delete(p.id); } continue; }
+      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: looks.player.ink.color ?? INK_DEFAULTS.color } }, world.content.avatars[p.av.kind]); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+        v = { beast, prev: { ...p.av }, cur: { ...p.av }, tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
+      if (v.tick !== S.tick) { v.prev = v.cur; v.cur = { ...p.av }; v.tick = S.tick;
+        if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: v.cur.speed / 10 }); }
+      const a = clamp(alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
+      for (const k of AVK) w[k] = P[k] + (C[k] - P[k]) * a;
+      w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
+      v.beast.update(w, dt, t, cam, v.events); v.events.length = 0;
+    }
+  }
+  const avatarView = pid => avViews.get(pid)?.view || null;
+
   // ---------------------------------------------------------------- drinks in flight, splashes, launcher aim
   const shots = new Map(), splashes = [];
   const reticle = new THREE.Group();
@@ -189,13 +225,24 @@ export function makeWorldView(world, { drinks, feral, looks }) {
 
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
-  function sync(S, I, dt, cam, { turretYaw, launching }) {
+  function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
     const B = I.beetle, time = S.time, live = S.phase === 'play';
     cafeVisuals(S.cafe.open, B, dt, time);
     beetle.g.position.set(B.x, B.y - 0.12 * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;
-    beetle.updateLegs(B.phase, clamp(Math.abs(S.beetle.speed) / 2, 0, 1), 0, openK * 0.5);
-    beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
+    const cozy = beetle.kind === 'cozy', players = Object.values(S.players);
+    beetle.updateLegs(B.phase, clamp(Math.abs(S.beetle.speed) / 2, 0, 1), 0, cozy ? openK : openK * 0.5);
+    if (cozy) {
+      // the launcher's swivel base follows the aim heading, the nozzle tips up for distance (Moss: synced to the player)
+      beetle.aim(turretYaw ?? Math.sin(time * 0.4) * 0.4, turretPitch ?? 0.55 + Math.sin(time * 0.7) * 0.05);
+      beetle.setEnergy(S.cafe.glow, S.cafe.max, world.content.balance.glow.max);
+      beetle.setPilot(stepRider('pilot', players.some(p => p.mode === 'steer'), dt, time, cam));
+      beetle.setGunner(stepRider('gunner', players.some(p => p.mode === 'launch'), dt, time, cam));
+      beetle.openHatch(players.some(p => p.mode === 'exit'));
+      if (ammoColor !== undefined) beetle.setAmmo(ammoColor);
+      beetle.tick(time, dt);
+    } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
+    avatarViews(S, I.alpha ?? 1, dt, time, cam);
     if (!launching) reticle.visible = false;
     // spirits
     const seen = new Set();
@@ -217,7 +264,7 @@ export function makeWorldView(world, { drinks, feral, looks }) {
     // drinks in flight
     const live2 = new Set();
     for (const p of S.projectiles) {
-      let m = shots.get(p.id); if (!m) { m = makeProjectile(drinks[p.i].color); scene.add(m); shots.set(p.id, m); }
+      let m = shots.get(p.id); if (!m) { m = makeProjectile(shotColor(p.i)); scene.add(m); shots.set(p.id, m); }
       const q = I.pos('p', p); m.position.set(q.x, q.y, q.z); m.rotation.x += dt * 6; live2.add(p.id);
     }
     for (const [id, m] of shots) if (!live2.has(id)) { scene.remove(m); shots.delete(id); }
@@ -233,7 +280,7 @@ export function makeWorldView(world, { drinks, feral, looks }) {
   // effects for sim events
   function onEvent(e) {
     const v = e.sid !== undefined ? views.get(e.sid) : null;
-    if (e.type === 'splash') { const r = polyline(circlePts(1, 40), drinks[e.i].color, { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
+    if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
     else if (e.type === 'served' && v) { v.e.act('flare'); v.e.jump(0.8); }
     else if (e.type === 'feral' && v) v.e.act('startle');
   }
@@ -243,5 +290,5 @@ export function makeWorldView(world, { drinks, feral, looks }) {
     reticle.position.set(p.x, hgt(p.x, p.z) + 0.25, p.z); reticle.visible = true;
     return p;
   }
-  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, get openK() { return openK; } };
+  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, get openK() { return openK; } };
 }

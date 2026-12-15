@@ -58,7 +58,7 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and
 later, game modes) can run with other numbers. `looks.js` says which art presets the game uses (the cafe is the
-`bun` beetle, patrons use the ink spirit defaults). Art presets themselves (`INK_PRESETS`, `FLAMEHEAD_PRESETS`,
+`cozy` beetle (art/cafe-beetle.js), patrons use the ink spirit defaults). Art presets themselves (`INK_PRESETS`, `FLAMEHEAD_PRESETS`,
 `CAFE_OPTIONS`...) still live next to their builders in `src/art`; the viewer's Copy settings JSON pastes into
 those or into `looks.js`.
 

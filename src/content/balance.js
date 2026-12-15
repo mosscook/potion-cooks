@@ -4,13 +4,14 @@ export const BALANCE = {
   glow: { start: 100, max: 150, low: 25 },
   rack: { max: 18, start: [0, 1, 2] },              // max tripled from 6 (Moss, 2026-12-15); start = drink indices
   beetle: {
-    steerSpeed: 3,                                   // slowed from 5 (Moss, 2026-12-15)
+    steerSpeed: 2.4,                                 // slowed from 5, then 3 (Moss, 2026-12-15)
     accel: 3, turnRate: 1.5, rockPad: 2.3, sideMargin: 4,
     sandSlow: 0.5, waterSlow: 0.55,
     glowPerSec: 0.42,                                // at full steer speed, x(1 + sand + 1.2 water)
   },
   cafe: { openAfter: 2.5, openAfterAtCounter: 0.3 }, // still seconds before the beetle opens for service
-  deck: { walkSpeed: 6, padRadius: 1.5, rx: 5.2, rz: 8.2, start: [0, -2] },
+  deck: { walkSpeed: 6.5, padRadius: 1.5, rx: 6.2, rz: 9.2, start: [0, -2] },   // roomier cabin (Moss, 2026-12-15)
+  avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60 },   // Exit: where the avatar steps out (beetle-local x, y, z) and how far it may roam
   spirits: {
     need: [55, 100], drain: [0.9, 1.8], craveBelow: 45,
     wanderSpeed: 0.8, activeAhead: 60,
@@ -21,7 +22,11 @@ export const BALANCE = {
     openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
   },
   tips: { quick: 16, served: 12, impatient: 5, launch: 9, launchFeral: 5, wrongDrinkGlow: 1, quickAbove: 12 },
-  launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30 },
+  launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30,
+    // basic white brew (Moss, 2026-12-15: "drains smaller amounts of energy", 3 hits fulfil a spirit; balance later)
+    white: { glow: 1, minGlowAfter: 2, hits: 3, needPerHit: 20, tip: 3 } },
+  // the Counter (and Servor) can only serve while the cafe is open (Moss, 2026-12-15)
+  counter: { onlyWhenOpen: true },
   brew: {
     cost: 6, minGlowAfter: 2, yields: [1, 2, 2, 3],  // drinks made by 0..3 good actions
     stir: { speed: 2.3, speedUp: 1.18, width: 1.15, narrow: 0.1, minWidth: 0.8 },

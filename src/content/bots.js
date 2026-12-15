@@ -1,19 +1,20 @@
 // Bots the players switch on at the Automate station. Each costs `glowPerSec` while on.
-// `deck` is where the bot stands while working, `bay` is its parking spot (deck coordinates).
+// `station` is the station it works (it stands at that station's bot spot in the cabin, art/cabin.js posts),
+// `deck` is a rough spot near it (deck coordinates), `bay` is its parking spot.
 export const BOTS = [
-  { id: 'nav', name: 'Navigator', color: 0x7fe0d0, css: '#7fe0d0', glowPerSec: 0.22, deck: [1.5, 6.8], bay: [-1.6, -7.4],
+  { id: 'nav', station: 'steer', name: 'Navigator', color: 0x7fe0d0, css: '#7fe0d0', glowPerSec: 0.22, deck: [1.6, 7.9], bay: [-6.0, -3.6],
     desc: 'Walks the beetle along the safe path when nobody steers',
     speed: 2,              // slowed from 3.2 (Moss, 2026-12-15)
     waypointReach: 4.5,
     // stops to open the cafe when a line builds up, or now and then
     open: { line: 3, nearCraving: 4, nearRadius: 35, randomEvery: 50, minHold: 8, maxHold: 24, cooldown: 16, firstCooldown: 12, minGlow: 12, notWithin: 25 } },
-  { id: 'serv', name: 'Servor', color: 0xffc070, css: '#ffc070', glowPerSec: 0.22, deck: [-4.3, 1.0], bay: [-4.0, -5.4],
+  { id: 'serv', station: 'counter', name: 'Servor', color: 0xffc070, css: '#ffc070', glowPerSec: 0.22, deck: [-4.6, 1.7], bay: [-5.3, -5.4],
     desc: 'Serves spirits at the window from the rack',
     every: 1.6 },
-  { id: 'brew', name: 'Brewor', color: 0xc49bff, css: '#c49bff', glowPerSec: 0.22, deck: [2.6, -5.9], bay: [0.8, -8.0],
+  { id: 'brew', station: 'brew', name: 'Brewor', color: 0xc49bff, css: '#c49bff', glowPerSec: 0.22, deck: [3.6, -3.4], bay: [-4.3, -6.9],
     desc: 'Brews 2 of whatever spirits want most when the rack is low',
     rackBelow: 8, batch: 2, time: 4.5, glowReserve: 10, lookAhead: 60, weights: { wait: 3, impatient: 3, crave: 2, feral: 1 } },
-  { id: 'lob', name: 'Launchor', color: 0xff6f91, css: '#ff6f91', glowPerSec: 0.22, deck: [1.3, 3.4], bay: [2.9, -6.9],
+  { id: 'lob', station: 'launch', name: 'Launchor', color: 0xff6f91, css: '#ff6f91', glowPerSec: 0.22, deck: [1.4, 3.8], bay: [-3.0, -8.0],
     desc: 'Lobs drinks at craving and feral spirits beyond the window, ferals first',
     minRange: 6, maxRange: 28, every: 2.2, retry: 0.4, aimTime: 0.9 },
 ];
