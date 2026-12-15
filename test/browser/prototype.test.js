@@ -115,6 +115,26 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   assert.deepEqual(P.errors, []);
 });
 
+test('the look stick turns and tilts the view; at Launch only the turn moves the launcher', async () => {
+  // drag the right-hand look stick from its centre by (dx, dy) and hold until `done` is true in the page
+  const drag = async (dx, dy, done, arg = null) => {
+    const r = await game(() => { const b = document.getElementById('swivel').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await P.page.mouse.move(r.x, r.y); await P.page.mouse.down(); await P.page.mouse.move(r.x + dx, r.y + dy, { steps: 4 });
+    await P.page.waitForFunction(done, arg, { timeout: 8000 }).finally(() => P.page.mouse.up());
+  };
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('launch'); });
+  await P.page.waitForFunction(() => __game.me.mode === 'launch' && !document.getElementById('swivel').classList.contains('off'), null, { timeout: 5000 });
+  const yaw0 = await game(() => __game.me.launchYaw), pitch0 = await game(() => __game.lookView.launchPitch);
+  await drag(0, -60, p0 => __game.lookView.launchPitch < p0 - 0.2, pitch0);
+  assert.ok(Math.abs(await game(() => __game.me.launchYaw) - yaw0) < 0.05, 'tilting does not swivel the launcher');
+  await drag(60, 0, y0 => Math.abs(__game.me.launchYaw - y0) > 0.2, yaw0);
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('counter'); });
+  await P.page.waitForFunction(() => __game.me.mode === 'counter' && !document.getElementById('swivel').classList.contains('off'), null, { timeout: 5000 });
+  await drag(-60, 40, () => __game.lookView.counterYaw > 0.2 && __game.lookView.counterPitch > 0.2);
+  await game(() => __game.send({ type: 'leave' }));
+  assert.deepEqual(P.errors, []);
+});
+
 for (const view of ['deck', 'steer', 'launch', 'counter', 'brew', 'automate', 'exit']) {
   test(`perf budget in the ${view} view`, async () => {
     await game(v => { __game.send({ type: 'leave' }); if (v !== 'deck') __game.enterStation(v); if (v === 'brew') __game.drinkAction(1); }, view);

@@ -75,15 +75,18 @@ stickEl.addEventListener('pointermove', e => {
 });
 const endStick = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knobEl.style.transform = ''; };
 stickEl.addEventListener('pointerup', endStick); stickEl.addEventListener('pointercancel', endStick);
-// right-hand swivel stick (Launch and Steer views, Moss 2026-12-15): left/right turns the view
-const swivel = { x: 0, id: null, cx: 0 };
+// right-hand look stick (Moss 2026-12-15): a full joystick in every outside view. Left/right turns the view,
+// up/down tilts it. At Launch the launcher itself only swivels (left/right); the tilt is the view's alone.
+const swivel = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
 const swEl = $('swivel'), swKnob = $('swKnob');
-swEl.addEventListener('pointerdown', e => { if (swivel.id !== null) return; swivel.id = e.pointerId; swEl.setPointerCapture(e.pointerId); swivel.cx = e.clientX; e.preventDefault(); e.stopPropagation(); });
+swEl.addEventListener('pointerdown', e => { if (swivel.id !== null) return; swivel.id = e.pointerId; swEl.setPointerCapture(e.pointerId); swivel.cx = e.clientX; swivel.cy = e.clientY; e.preventDefault(); e.stopPropagation(); });
 swEl.addEventListener('pointermove', e => {
   if (e.pointerId !== swivel.id) return;
-  const m = 52, dx = clamp(e.clientX - swivel.cx, -m, m); swivel.x = dx / m; swKnob.style.transform = `translateX(${dx}px)`;
+  let dx = e.clientX - swivel.cx, dy = e.clientY - swivel.cy; const l = Math.hypot(dx, dy), m = 46;
+  if (l > m) { dx *= m / l; dy *= m / l; }
+  swivel.x = dx / m; swivel.y = dy / m; swKnob.style.transform = `translate(${dx}px,${dy}px)`;
 });
-const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null; swivel.x = 0; swKnob.style.transform = ''; };
+const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null; swivel.x = swivel.y = 0; swKnob.style.transform = ''; };
 swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercancel', endSwivel);
 // Exit: the avatar runs with the move stick (relative to the chase camera), the swivel stick looks, Jump leaps
 const jumpBtn = { down: false };
@@ -97,6 +100,11 @@ function sendAvatar() {
   if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
 }
 let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
+// view tilt at Launch and the look offsets at the Counter window (client-only; reset when you enter the station)
+const LAUNCH_PITCH = 0.345, LAUNCH_PITCH_RANGE = [-0.35, 1.2], COUNTER_PITCH_RANGE = [-0.6, 0.8];
+let launchPitch = LAUNCH_PITCH, counterYaw = 0, counterPitch = 0;
+// up/down tilt from the look stick, or the arrow keys where they are not already moving something
+const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
 // Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
 // Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
 const STEER_PITCH = 0.065, STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
@@ -170,6 +178,8 @@ function onEvents(evs) {
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
+    if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
+    if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
   }
   if (changed) ui.sync(S, me);
@@ -208,7 +218,7 @@ function updateCameras(dt, B) {
       if (!chase) { chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), dist: 3.6 }); chase.fov = 58; }   // half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited;
-      chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
+      chase.update(dt, v, { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
       if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
         const B = S.beetle, d = (s) => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - B.x, v.z - Math.cos(y) * 4 - B.z); };
         chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
@@ -220,8 +230,17 @@ function updateCameras(dt, B) {
     }
   } else if (chase) chase = null;
   // the launcher view keeps its own heading (keys swivel it) so it stays steady when the cafe turns
+  if (m === 'launch') {   // orbit a point over the launcher: tilting swings the camera up and over, or down to look up
+    launchPitch = clamp(launchPitch + tiltInput(m) * 1.3 * dt, ...LAUNCH_PITCH_RANGE);
+    const P = [0, 4.46, 0], dy = -Math.sin(launchPitch), dz = Math.cos(launchPitch);
+    off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 11.7, P[2] + dz * 11.7];
+  }
+  if (m === 'counter') {
+    counterYaw -= swivel.x * 1.4 * dt + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 1.1 * dt;
+    counterPitch = clamp(counterPitch + tiltInput(m) * 1.1 * dt, ...COUNTER_PITCH_RANGE);
+  }
   if (m === 'steer') {
-    steerYaw -= swivel.x * 1.4 * dt;
+    steerYaw -= swivel.x * 1.4 * dt; steerPitch = clamp(steerPitch + swivel.y * 1.2 * dt, ...STEER_PITCH_RANGE);
     // orbit a point over the head: pitch tips the camera up and over, looking down at the path ahead
     const P = [0, 3.0, 1.5], dy = -Math.sin(steerPitch), dz = Math.cos(steerPitch);
     off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 6.5, P[2] + dz * 6.5];
@@ -231,7 +250,11 @@ function updateCameras(dt, B) {
   else { // counter: from just inside the window, looking out at the queue
     const w = outside.beetle.win.getWorldPosition(new THREE.Vector3()), r = right(B), kk = ease(6, dt);
     camPos.lerp(new THREE.Vector3(w.x - r.x * 2.6, w.y + 0.3, w.z - r.z * 2.6), kk);
-    camLook.lerp(new THREE.Vector3(w.x + r.x * 10, world.hgt(w.x + r.x * 10, w.z + r.z * 10) + 1.4, w.z + r.z * 10), kk);
+    // look out at the queue, turned (left/right) and tilted (up/down) from there by the look stick
+    const cp = new THREE.Vector3(w.x - r.x * 2.6, w.y + 0.3, w.z - r.z * 2.6);
+    const tx = w.x + r.x * 10, tz = w.z + r.z * 10, v = new THREE.Vector3(tx - cp.x, world.hgt(tx, tz) + 1.4 - cp.y, tz - cp.z);
+    const d = v.length(), a = Math.atan2(v.x, v.z) + counterYaw, el = Math.atan2(v.y, Math.hypot(v.x, v.z)) - counterPitch;
+    camLook.lerp(new THREE.Vector3(cp.x + Math.sin(a) * Math.cos(el) * d, cp.y + Math.sin(el) * d, cp.z + Math.cos(a) * Math.cos(el) * d), kk);
   }
   outCam.position.copy(camPos);
   if (shake > 0) outCam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
@@ -362,6 +385,7 @@ requestAnimationFrame(frame);
 window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
+  get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
