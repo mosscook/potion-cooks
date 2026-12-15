@@ -6,7 +6,9 @@ export const BOTS = [
     speed: 2,              // slowed from 3.2 (Moss, 2026-12-15)
     waypointReach: 4.5,
     // stops to open the cafe when a line builds up, or now and then
-    open: { line: 3, nearCraving: 4, nearRadius: 35, randomEvery: 50, minHold: 8, maxHold: 24, cooldown: 16, firstCooldown: 12, minGlow: 12, notWithin: 25 } },
+    open: { line: 3, nearCraving: 4, nearRadius: 35, randomEvery: 50, minHold: 8, maxHold: 24, cooldown: 16, firstCooldown: 12, minGlow: 12, notWithin: 25,
+      // crowds (Moss, 2026-12-15): it opens for most groups and for every rush hour, holding open until the rush thins out
+      groupChance: 0.7, rushMaxHold: 45 } },
   { id: 'serv', name: 'Servor', color: 0xffc070, css: '#ffc070', glowPerSec: 0.22, deck: [-4.3, 1.0], bay: [-4.0, -5.4],
     desc: 'Serves spirits at the window from the rack',
     every: 1.6 },
