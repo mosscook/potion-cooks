@@ -5,7 +5,7 @@
 //   const play = makeAvatarPlay({ scene, camera, host, makeBeast, beastOpts, cfg, props: { makeRock, makeMushroom } });
 //   each frame: play.frame(dt, t)   ·   play.dispose() when leaving
 import * as THREE from 'three';
-import { newAvatar, stepAvatar, speedForStick, AVATAR_DT } from '../sim/avatar.js';
+import { newAvatar, stepAvatar, speedForStick, topSpeed, AVATAR_DT } from '../sim/avatar.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -195,17 +195,18 @@ export function makeAvatarPlay({ scene, camera, host = document.body, makeBeast,
     beast.update(v, dt, t, camera, play.events); play.events.length = 0;
     field.update(v.x, v.z);
     cam.height = beast.opts.height;
-    cam.update(Math.min(0.1, dtReal), v, pad.look, pad.mouseLook, cfg.maxSpeed);
+    cam.update(Math.min(0.1, dtReal), v, pad.look, pad.mouseLook, topSpeed(cfg));
     if ((hudAcc += dtReal) > 0.1) {
       hudAcc = 0;
       hud.firstChild.textContent = c.ground ? gaitName(c.gait) : (c.vy > 0 ? 'Leap' : 'Falling');
       const m = Math.hypot(pad.move.x, pad.move.y);
-      hud.children[1].textContent = `${c.speed.toFixed(1)} u/s · stick ${Math.round(Math.min(1, m) * 100)}%` + (play.demo ? ' · demo' : '') + (play.timeScale !== 1 ? ` · ${play.timeScale}x` : '');
-      hud.querySelector('.bar i').style.width = (c.speed / cfg.maxSpeed * 100).toFixed(0) + '%';
+      hud.children[1].textContent = `${c.speed.toFixed(2)} u/s · stick ${Math.round(Math.min(1, m) * 100)}%` + (play.demo ? ' · demo' : '') + (play.timeScale !== 1 ? ` · ${play.timeScale}x` : '');
+      hud.querySelector('.bar i').style.width = (c.speed / topSpeed(cfg) * 100).toFixed(0) + '%';
     }
   };
   play.reset = () => { play.cur = newAvatar('beast'); play.prev = structuredClone(play.cur); cam.inited = false; };
   play.dispose = () => { scene.remove(root); pad.dispose(); hud.remove(); beast.dispose(); };
   play.speedForStick = m => speedForStick(cfg, m);
+  Object.defineProperty(play, 'topSpeed', { get: () => topSpeed(cfg) });
   return play;
 }

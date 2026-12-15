@@ -23,7 +23,7 @@ test('beast: demo runs reach every gait', async () => {
       await page.waitForFunction(g => __viewer.play.cur.gait === g, g, { timeout: 8000 });
     }
     // the gait label turns to gallop a little before full speed; it keeps building after that
-    await page.waitForFunction(() => __viewer.play.cur.speed > 9, null, { timeout: 8000 });
+    await page.waitForFunction(() => __viewer.play.cur.speed > 0.9 * __viewer.play.topSpeed, null, { timeout: 8000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -36,7 +36,7 @@ test('beast: the left touch stick runs it and the right one turns the camera', a
     await touch('touchStart', [{ x: 200, y: 600, id: 1 }]);
     for (let i = 1; i <= 8; i++) { await touch('touchMove', [{ x: 200, y: 600 - i * 10, id: 1 }]); await page.waitForTimeout(20); }
     // wait on the sim, not the clock: a slow runner draws fewer frames
-    await page.waitForFunction(() => { const c = __viewer.play.cur; return c.speed > 8 && Math.hypot(c.x, c.z) > 3; }, null, { timeout: 10000 });
+    await page.waitForFunction(() => { const c = __viewer.play.cur; const top = __viewer.play.topSpeed; return c.speed > 0.8 * top && Math.hypot(c.x, c.z) > 0.3 * top; }, null, { timeout: 10000 });
     assert.ok((await state(page)).move.y > 0.9, 'stick pushed forward');
     const yaw0 = await page.evaluate(() => __viewer.play.cam.yaw);
     await touch('touchStart', [{ x: 200, y: 520, id: 1 }, { x: 880, y: 600, id: 2 }]);

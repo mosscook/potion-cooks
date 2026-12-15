@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTENT } from '../../src/content/index.js';
-import { newAvatar, stepAvatar, speedForStick, gaitFor, AVATAR_HZ, AVATAR_DT } from '../../src/sim/index.js';
+import { newAvatar, stepAvatar, speedForStick, gaitFor, topSpeed, AVATAR_HZ, AVATAR_DT } from '../../src/sim/index.js';
 
-const B = CONTENT.avatars.beast;
+// the feel tests are written at speed scale 1; the scale itself is tested at the end
+const B = { ...CONTENT.avatars.beast, speedScale: 1 };
 const secs = s => Math.round(s * AVATAR_HZ);
 // run n steps with a fixed input (or a function of the step index); returns all events
 function run(a, n, input = {}, cfg = B) { const ev = []; for (let i = 0; i < n; i++) ev.push(...stepAvatar(a, cfg, typeof input === 'function' ? input(i) : input, AVATAR_DT)); return ev; }
@@ -89,4 +90,16 @@ test('avatar state is plain data and replays exactly', () => {
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   const c = JSON.parse(JSON.stringify(a)); for (let i = 600; i < 1200; i++) { stepAvatar(a, B, script(i)); stepAvatar(c, B, script(i)); }
   assert.equal(JSON.stringify(c), JSON.stringify(a));
+});
+
+test('speed scale slows every gait alike and keeps the gait order', () => {
+  const S = CONTENT.avatars.beast, k = S.speedScale;
+  assert.ok(k > 0 && k <= 1);
+  assert.equal(topSpeed(S), S.maxSpeed * k);
+  for (const m of [0.2, 0.5, 1]) assert.ok(Math.abs(speedForStick(S, m) - k * speedForStick(B, m)) < 1e-9);
+  const seen = [];
+  for (const m of [0.2, 0.4, 0.62, 0.82, 1]) { const a = newAvatar(); run(a, secs(4), fwd(m), S); seen.push(a.gait); }
+  assert.deepEqual(seen, ['stalk', 'walk', 'trot', 'lope', 'gallop']);
+  // build-up time is the same as at scale 1: a full gallop after about 1.75 s
+  const a = newAvatar(); run(a, secs(1.75), fwd(1), S); assert.ok(a.speed > topSpeed(S) * 0.97, `full gallop (${a.speed.toFixed(3)})`);
 });
