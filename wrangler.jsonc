@@ -8,5 +8,7 @@
   "compatibility_date": "2026-12-15",
   "assets": {
     "directory": "./src"
-  }
+  },
+  // pull request builds run `wrangler preview`, which needs this block (it can stay empty)
+  "previews": {}
 }

@@ -28,12 +28,14 @@ test('walk to the Steer pad with the keyboard and enter it', async () => {
   await P.page.keyboard.up('KeyW');
   await P.page.keyboard.press('KeyE');
   await P.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 2000 });
-  await P.page.keyboard.down('KeyW'); await P.page.waitForTimeout(1500); await P.page.keyboard.up('KeyW');
-  assert.ok(await game(() => __game.S.beetle.z > 10), 'beetle walked');
+  await P.page.keyboard.down('KeyW');
+  const walked = await P.page.waitForFunction(() => __game.S.beetle.z > 10, null, { timeout: 15000 }).then(() => true, () => false);
+  await P.page.keyboard.up('KeyW');
+  assert.ok(walked, 'beetle walked');
 });
 
 test('brew all three drinks with their mini games', async () => {
-  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('brew'); __game.S.cafe.glow = 140; });
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('brew'); __game.S.cafe.glow = __game.S.cafe.max; });
   await P.page.waitForTimeout(100);
   for (const i of [0, 1, 2]) {
     await game(i => __game.drinkAction(i), i);
@@ -54,14 +56,16 @@ test('counter, launch and automate all respond', async () => {
   await P.page.waitForFunction(() => __game.S.cafe.open, null, { timeout: 3000 });
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('launch'); });
   // load a drink we have, wait for the launch camera to settle, then tap the ground ahead
-  await game(() => { const i = __game.S.cafe.rack[0] ?? (__game.S.cafe.rack.push(0), 0); __game.drinkAction(i); });
+  // keep the run alive however long the slower CI renderer takes, and make sure there is a drink to throw
+  await game(() => { __game.S.cafe.glow = __game.S.cafe.max; const i = __game.S.cafe.rack[0] ?? (__game.S.cafe.rack.push(0), 0); __game.drinkAction(i); });
   await P.page.waitForFunction(() => __game.me.mode === 'launch', null, { timeout: 3000 });
   await P.page.waitForTimeout(1500);
   const before = await game(() => __game.S.cafe.rack.length);
   await P.page.mouse.click(590, 330);
   // slow CI renderers can take a few frames to run the next tick, so wait for it rather than a fixed time
   await P.page.waitForFunction(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before, { timeout: 5000 })
-    .catch(() => assert.fail('a drink flew'));
+    .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(() => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
+      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time })))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
   await P.page.waitForTimeout(200);
   await P.page.click('[data-bot="1"]');
