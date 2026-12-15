@@ -829,7 +829,7 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 resize();
 select(location.hash.slice(1) || 'beetle');
 requestAnimationFrame(frame);
-window.__viewer = { select, V, view, orbit, cycle, get play() { return play; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+window.__viewer = { select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
 </script>
 </body>
 </html>

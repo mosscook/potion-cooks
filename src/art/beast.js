@@ -61,6 +61,22 @@ const GKEYS = ['duty', 'crouch', 'bob', 'lift', 'neck', 'tail', 'flex'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// eased keyframes: key(x, [x0, x1, ...], [v0, v1, ...])
+const key = (x, xs, vs) => { if (x <= xs[0]) return vs[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return lerp(vs[i - 1], vs[i], smooth(xs[i - 1], xs[i], x)); return vs[vs.length - 1]; };
+// the leap, by flight phase f (0 take-off, 0.5 apex, 1 touch-down), from a cat's jump: push off the hind legs with the
+// forelegs tucked, stretch out at the apex, reach down with the forelegs while the hind legs swing forward under the body,
+// land front first. Paw offsets from the girdle joint in body heights (y down, z forward), for a running leap at reach 2.
+const LEAP_F = [0, 0.15, 0.5, 0.8, 1];
+const LEAP = {
+  frontY: [0.36, 0.3, 0.36, 0.6, 0.72], frontZ: [0.06, 0.16, 0.55, 0.45, 0.3],
+  hindY: [0.8, 0.62, 0.46, 0.4, 0.55], hindZ: [-0.42, -0.6, -0.55, -0.08, 0.22],
+  hindBeta: [-1.0, -1.1, -0.9, 0.5, 0.45],   // metatarsal: trailing straight back off the push, folded up as it swings forward
+  pitch: [0.32, 0.3, 0.02, -0.26, -0.36],   // nose up off the hind legs, level at the apex, nose down to land on the forelegs
+  stretch: [0.04, 0.1, 0.14, 0.02, -0.06], // back length
+  arch: [-0.04, -0.06, -0.08, 0.06, 0.1],   // back extended in the push and the stretch, rounding as the hind legs come under
+};
+// a standing hop (no run-up): everything tucked up under the body
+const HOP = { frontY: 0.42, frontZ: 0.16, hindY: 0.44, hindZ: 0.02, hindBeta: 0.7 };
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const frac = x => x - Math.floor(x);
 const TAU = Math.PI * 2, TAIL_N = 5;
@@ -108,7 +124,7 @@ export function makeBeast(opts = {}, move = null) {
   setColors();
 
   // animation state (visual only)
-  const A = { phase: 0, air: 0, rise: 0, power: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false,
+  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false,
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
   const V = () => new THREE.Vector3();
@@ -134,8 +150,8 @@ export function makeBeast(opts = {}, move = null) {
     const sN = s.speed / ks, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
     blendGait(s.ground ? sN : Math.max(sN, sp));
     for (const e of events) {
-      if (e.type === 'jump') { A.sqv += 2.2 * h; A.power = e.power; if (ink) ink.body.sv += 3; }
-      if (e.type === 'land') { A.sqv -= Math.min(4, e.impact * 0.28) * h; if (ink) ink.body.sv -= Math.min(5, e.impact * 0.35); }
+      if (e.type === 'jump') { A.sqv += 2.2 * h; A.power = e.power; A.f = 0; A.vy0 = Math.sqrt(2 * (move?.gravity ?? 30) * lerp(move?.jumpHeight ?? 1, move?.jumpHeightRun ?? 1.5, e.power)); if (ink) ink.body.sv += 3; }
+      if (e.type === 'land') { A.land = 1; A.landPw = A.power; A.sqv -= Math.min(4, e.impact * 0.28) * h; if (ink) ink.body.sv -= Math.min(5, e.impact * 0.35); }
     }
     // stride: longer and quicker with speed; turning on the spot still steps
     const turnStep = Math.abs(yaw) * 0.35 * h, eff = Math.max(sN, turnStep);
@@ -151,7 +167,11 @@ export function makeBeast(opts = {}, move = null) {
     A.sqv += (-70 * A.sq - 2 * Math.sqrt(70) * 0.55 * A.sqv) * dt; A.sq += A.sqv * dt; A.sq = clamp(A.sq, -0.35 * h, 0.25 * h);
     // lean: nose up in the air with the flight path, sit back when braking, bank and curve into turns
     A.acc += (clamp((s.accel || 0) / ks, -30, 30) - A.acc) * damp(6, dt);
-    const airPitch = clamp(Math.atan2(s.vy, Math.max(3, sp)) * 0.6, -0.4, 0.4) * A.air;
+    // flight phase from the vertical speed (rising 0 -> 0.5 at the apex -> 1 at touch-down)
+    if (!s.ground) { const vf = A.vy0 * Math.sqrt(move?.fallGravity ?? 1.45); A.f = s.vy > 0 ? 0.5 * (1 - clamp(s.vy / A.vy0, 0, 1)) : 0.5 + 0.5 * clamp(-s.vy / vf, 0, 1); }
+    A.land = Math.max(0, A.land - dt / 0.32);
+    const lpw = A.power, lf = A.f, landW = A.land * A.land * A.landPw * (1 - A.air);
+    const airPitch = key(lf, LEAP_F, LEAP.pitch) * (0.35 + 0.65 * lpw) * A.air - 0.22 * landW;
     A.pitch += (airPitch + clamp(-A.acc * 0.012, -0.12, 0.2) * (1 - A.air) - A.pitch) * damp(10, dt);
     A.roll += (clamp(-yaw * Math.min(sp, 10) * 0.035 * o.bank, -0.4, 0.4) * (1 - A.air * 0.5) - A.roll) * damp(8, dt);
     A.bend += (clamp(yaw / Math.max(1.2, sp) * 0.55 * o.bank, -0.7, 0.7) - A.bend) * damp(10, dt);
@@ -161,7 +181,7 @@ export function makeBeast(opts = {}, move = null) {
     const ph = A.phase, duty = G.duty, flexW = G.flex * o.flex;
     // gallop flex: back rounds up when gathered (hinds under the body) and stretches flat when extended
     const flexWave = Math.cos(TAU * (ph - 0.95)) * flexW * moving;
-    const L = o.length * h * (1 - 0.14 * flexWave) * (1 + 0.1 * A.air * o.reach * (A.rise * 2 - 1) * A.power);
+    const L = o.length * h * (1 - 0.14 * flexWave) * (1 + A.air * key(lf, LEAP_F, LEAP.stretch) * lpw * o.reach * 0.5);
     const crouch = h * (G.crouch + A.air * 0.05);
     // footfall load per girdle: a girdle sinks while its paws carry weight, and rises between
     const legP = i => frac(ph + G.off[i]);
@@ -170,7 +190,7 @@ export function makeBeast(opts = {}, move = null) {
     const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq, yH = h * 1.02 - crouch * 0.8 - bobA * (load(2, 3) - meanLoad) + A.sq;
     // back: withers S -> mid back T -> loin K -> croup H, a few straight bones
     S.set(0, yS, L / 2); H.set(0, yH, -L / 2);
-    const arch = (o.arch + 0.2 * flexWave + A.air * 0.16 * o.reach * (1 - 0.8 * A.rise)) * h - (G.crouch > 0.1 ? 0.04 * h : 0);
+    const arch = (o.arch + 0.2 * flexWave + A.air * lerp(0.08, key(lf, LEAP_F, LEAP.arch) * o.reach * 0.5, lpw) + 0.06 * landW) * h - (G.crouch > 0.1 ? 0.04 * h : 0);
     T.set(0, lerp(yS, yH, 0.36) + arch * 0.85, L / 2 - L * 0.36); K.set(0, lerp(yS, yH, 0.7) + arch * 0.8, L / 2 - L * 0.7);
     // body rotation (pitch + roll) about the middle of the back
     pivot.set(0, (yS + yH) / 2, 0);
@@ -208,7 +228,7 @@ export function makeBeast(opts = {}, move = null) {
     // slow: a strong, lazy sway; fast: stiff, straight and sleek
     const slow = (1 - sp01) ** 1.5, swayIdle = (Math.sin(t * 1.4) * 0.55 + Math.sin(t * 2.6 + 1) * 0.12) * slow;
     // slow: a relaxed, happy upward sweep along the whole tail; fast: it straightens out
-    const curl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.36 * slow;
+    const curl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.26 * slow;
     const flick = (A.gaitW.stalk || 0) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 14) * 0.5;
     const T0 = A.tail[0];
     tmp.copy(H).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
@@ -226,13 +246,13 @@ export function makeBeast(opts = {}, move = null) {
     const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01), floorY = root.matrixWorld.elements[13] - s.y + 0.02;
     for (let k = 0; k < sub; k++) {
       for (let i = 1; i <= TAIL_N; i++) {
-        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.82 * u * (1 - 0.7 * sp01));
+        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.62 * u * (1 - 0.7 * sp01));   // the tip stays loose enough to whip, not so loose it sags into a kink
         tmp.copy(restPts[i]).applyMatrix4(root.matrixWorld);
         // damp only the motion relative to the running body, so speed alone never drags the tail around
         const bx = s.vx * h2, by = s.vy * h2, bz = s.vz * h2, dmp = lerp(0.9, 0.7, sp01);
         const vx = (P.p.x - P.q.x) - bx, vy = (P.p.y - P.q.y) - by, vz = (P.p.z - P.q.z) - bz;
         P.q.copy(P.p);
-        P.p.x += bx + vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += by + vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 2 * h2 * h2; P.p.z += bz + vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
+        P.p.x += bx + vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += by + vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 0.4 * h2 * h2; P.p.z += bz + vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
       }
       for (let it = 0; it < 2; it++) for (let i = 1; i <= TAIL_N; i++) { const a = A.tail[i - 1].p, b = A.tail[i].p; tmp.subVectors(b, a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l); if (b.y < floorY) b.y = floorY; }
     }
@@ -267,13 +287,16 @@ export function makeBeast(opts = {}, move = null) {
         pz = nz + sweepK * (e - 0.5); py = gy + liftH * swingU * (front ? 1 : 1.5);
       }
       paw.set(side * sw * (0.92 + Math.abs(A.roll) * 0.5), py, pz);
-      // leap pose relative to the girdle joint: a standing hop tucks everything up (pw 0); a running leap stretches out (pw 1)
+      // leap pose relative to the girdle joint, keyed on the flight phase; a standing hop (pw 0) tucks everything up
+      let leapBeta = null;
       if (A.air > 0.001) {
-        const r = A.rise, R = o.reach * (0.6 + 0.6 * A.power), pw = A.power;
-        if (front) tmp.set(paw.x, J.y - h * lerp(lerp(0.45, 0.6, pw), 0.35, r), J.z + h * lerp(0.36, 0.14, r) * R);
-        else tmp.set(paw.x, J.y - h * lerp(0.42, lerp(0.42, 0.62, pw), r), J.z + h * lerp(lerp(0.05, -0.05, pw), lerp(0.1, -0.45, pw), r) * R);
-        paw.lerp(tmp, A.air); swingU = Math.max(swingU, A.air * 0.6);
+        const Rz = o.reach * 0.5 * (0.6 + 0.4 * lpw);
+        if (front) tmp.set(paw.x, J.y - h * lerp(HOP.frontY, key(lf, LEAP_F, LEAP.frontY), lpw), J.z + h * lerp(HOP.frontZ, key(lf, LEAP_F, LEAP.frontZ) * Rz, lpw));
+        else { tmp.set(paw.x, J.y - h * lerp(HOP.hindY, key(lf, LEAP_F, LEAP.hindY), lpw), J.z + h * lerp(HOP.hindZ, key(lf, LEAP_F, LEAP.hindZ) * Rz, lpw)); leapBeta = lerp(HOP.hindBeta, key(lf, LEAP_F, LEAP.hindBeta), lpw); }
+        paw.lerp(tmp, A.air);
       }
+      // just landed from a leap: the forelegs take the weight and the hind paws plant forward, under the belly
+      if (!front && landW > 0.001) { paw.z = lerp(paw.z, J.z + 0.32 * h, landW); paw.y = lerp(paw.y, gy, landW); }
       const c = col.frame;
       if (front) {
         // shoulder -> elbow -> paw: two bones, the forearm ends on the ground
@@ -283,7 +306,8 @@ export function makeBeast(opts = {}, move = null) {
       }
       // hock behind and above the paw. In the swing the hock flexes hard: the metatarsal folds up toward the shin
       // and the paw is carried tight under the body rather than dangling (a slack, herbivore-like swing)
-      const beta = 0.32 + 0.8 * swingU;
+      let beta = 0.32 + 0.8 * swingU;
+      if (leapBeta !== null) beta = lerp(beta, leapBeta, A.air);
       ankle.set(paw.x, paw.y + Math.cos(beta) * l3, paw.z - Math.sin(beta) * l3);
       ik(J, ankle, l1, l2, fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
