@@ -101,8 +101,8 @@ export function makeUI(world, { send, onStart }) {
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
       b.disabled = m === 'counter' ? n === 0 || (BAL.counter.onlyWhenOpen && !C.open) : m === 'launch' ? n === 0 : false;
     });
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit'));
-    $('swivel').querySelector('.tip').textContent = m === 'exit' ? 'Look around' : 'Swivel view';
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
+    $('swivel').querySelector('.tip').textContent = m === 'launch' ? 'Aim and look' : 'Look around';
     $('bJump').hidden = m !== 'exit';
     $('bStir').hidden = !(m === 'brew' && myBrew && myBrew.type !== 2);
     if (myBrew) $('bStir').textContent = myBrew.type === 1 ? 'Hold to pour' : BREW_GAMES[myBrew.type].verb;

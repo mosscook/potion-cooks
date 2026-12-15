@@ -8,6 +8,7 @@ import { ROUTE } from './route.js';
 import { LOOKS } from './looks.js';
 import { BEETLE_STYLES } from './beetles.js';
 import { AVATARS } from './avatars.js';
+import { PATRONS } from './patrons.js';
 
-export { DRINKS, FERAL, WHITE, WHITE_AMMO, DECK_STATIONS, BOTS, BALANCE, ROUTE, LOOKS, BEETLE_STYLES, AVATARS };
-export const CONTENT = { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_AMMO, feral: FERAL, stations: DECK_STATIONS, bots: BOTS, balance: BALANCE, route: ROUTE, looks: LOOKS, beetles: BEETLE_STYLES, avatars: AVATARS };
+export { DRINKS, FERAL, WHITE, WHITE_AMMO, DECK_STATIONS, BOTS, BALANCE, ROUTE, LOOKS, BEETLE_STYLES, AVATARS, PATRONS };
+export const CONTENT = { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_AMMO, feral: FERAL, stations: DECK_STATIONS, bots: BOTS, balance: BALANCE, route: ROUTE, looks: LOOKS, beetles: BEETLE_STYLES, avatars: AVATARS, patrons: PATRONS };

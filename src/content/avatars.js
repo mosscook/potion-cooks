@@ -44,4 +44,54 @@ export const AVATARS = {
     jumpBuffer: 0.12,   // seconds a jump press waits for the ground
     landSlow: 0.12,     // share of speed lost on the hardest landing
   },
+  // The Waiter: a tall stick frame for running around and energizing spirits with white brew. Units as above; it stands
+  // about 1 tall to the top of its spirit (a patron spirit is about 0.7), eyes at eyeHeight. Movement is a nimble platformer body (quick turns, air
+  // control, a double jump and a roll dash) rather than the Beast's heavy momentum. Combat numbers are first guesses.
+  waiter: {
+    name: 'Waiter',
+    desc: 'A tall stick frame with a brew tank on its back, a brew mace and a bow. The spirit rides on top; its mind eye floats beside it.',
+    speedCurve: [[0.12, 0.5], [0.5, 1.7], [0.51, 2.1], [0.85, 3.9], [0.86, 4.4], [1, 5]],
+    gaits: [
+      { id: 'stand', name: 'Stand', from: 0 },
+      { id: 'walk', name: 'Walk', from: 0.2 },
+      { id: 'jog', name: 'Jog', from: 1.9 },
+      { id: 'run', name: 'Run', from: 4.1 },
+    ],
+    maxSpeed: 5,
+    speedScale: 1,
+    eyeHeight: 0.84,    // arrows leave from here; the first-person camera sits here
+    accel: 34,          // speeding up, slow...
+    accelTop: 20,       // ...and near top speed
+    brake: 42,          // slowing down, slow...
+    brakeTop: 26,       // ...and near top speed
+    turnSlow: 18,       // max turn rate (rad/s) when slow
+    turnFast: 11,       // ...and at a run
+    turnGain: 20,       // how hard it turns toward the stick
+    gravity: 32,
+    fallGravity: 1.5,   // gravity multiplier while falling
+    cutGravity: 2.3,    // ...while rising with jump let go (short hops)
+    jumpHeight: 1.1,    // apex from a stand...
+    jumpHeightRun: 1.3, // ...and from a run
+    airJumps: 1,        // double jump
+    airJumpHeight: 0.95,
+    airControl: 0.55,   // share of ground acceleration in the air
+    airTurn: 0.7,
+    coyote: 0.1,
+    jumpBuffer: 0.12,
+    landSlow: 0.1,
+    // roll dash: a tucked roll on the ground, a short dash in the air (once per jump). Jump out of a roll for a long jump.
+    roll: { speed: 8.5, time: 0.42, cooldown: 0.12, keep: 0.55, airDashes: 1, airGravity: 0.2, longJump: 1.15 },
+    // targeting: the mind eye picks the best spirit in front; lock holds it, the frame faces it and strafes
+    lock: { range: 9, cone: 1.3, lose: 13, anglePenalty: 3, strafe: 0.75, turn: 20 },
+    // default applicator: a two-handed mace with a white brew orb. Three-hit combo: right sweep, left sweep, overhead slam.
+    mace: { reach: 0.95, arc: 2.6, windup: 0.09, active: 0.15, recover: 0.24, combo: 3, slam: 1.5, slamReach: 1.15, lunge: 2.4, moveScale: 0.35, height: 1.4 },
+    // ranged applicator: hold the bow button for first-person archery; the arrow draws while held and looses on release.
+    // spread (radians, half-angle) starts wide, closes to spreadMin at full draw, holds for `steady` s, then opens again
+    // over `decay` s toward spreadLoose if not released. After a shot it reloads (nock) and waits `linger` s for another.
+    bow: { nock: 0.42, draw: 0.62, minDraw: 0.2, steady: 0.75, decay: 1.8, spreadMax: 0.11, spreadMin: 0.004, spreadLoose: 0.07,
+      moveSpread: 0.03, airSpread: 0.04, recover: 0.2, linger: 0.7, speedMin: 9, speedMax: 26, gravity: 9, life: 3, stuck: 2,
+      moveScale: 0.4, cost: 0.08 },
+    // white brew in the backpack tank: arrows cost a little, it refills over time
+    brew: { max: 1, regen: 0.07 },
+  },
 };

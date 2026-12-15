@@ -54,6 +54,22 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
 - `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
+The second is the **Waiter**, a tall stick frame that energizes spirits with white brew (viewer Avatars › Waiter;
+not in the game yet).
+
+- `src/content/avatars.js` › `waiter`: movement plus `roll`, `lock`, `mace`, `bow` and `brew` numbers.
+- `src/sim/waiter.js`: `newWaiter()` and `stepWaiter(state, cfg, input, dt, { targets, groundAt })`. A nimble body
+  (velocity goes straight toward the stick), double jump, roll dash / air dash / long jump, lock-on (soft target, lock,
+  cycle, strafe), a three-hit mace combo with hit tests, and the bow (nock, draw, spread that closes, holds and opens
+  again, loose, reload). Arrows are plain data in the state and hit targets in the sim; randomness comes from
+  `state.rng`. Events out: jump, land, roll, swing, hit, nock, loose, thunk, lock, unlock, mode, empty.
+- `src/art/waiter.js`: `makeWaiter(opts, cfg)`: legs and arms all sprout from one hub under the ink spirit, a
+  six-sided brew tank across the back with a quiver tube, the mace (handle line + brew orb) and the arc bow, each
+  slung on the back while the other is in use, swing / roll / flip / bow poses, and the mind-eye fairy
+  (`api.fairy`, a world-space group) that hovers over the locked spirit.
+- `src/game/waiter-play.js`: buttons on top of the stick pad (Mace, Roll, Lock, a Bow button on each side), the lock
+  camera, first-person archery with the triangle reticle, practice spirits and arrow / hit effects.
+
 ## Content
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and
