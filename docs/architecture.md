@@ -78,19 +78,34 @@ later, game modes) can run with other numbers. `looks.js` says which art presets
 `CAFE_OPTIONS`...) still live next to their builders in `src/art`; the viewer's Copy settings JSON pastes into
 those or into `looks.js`.
 
-## Multiplayer later
+## Online play
 
-The plan is server-authoritative: a Cloudflare Durable Object per forest session runs `src/sim` unchanged,
-receives commands from each player over a WebSocket, ticks at 30 Hz and sends state (or diffs) back. Clients keep
-drawing from state exactly as now and can predict their own avatar. What is ready for that:
+Server-authoritative: one `Room` Durable Object per cafe runs `src/sim` unchanged. Only for family in the same room
+on separate iPads (Moss, 2026-12-15): no accounts, no codes to type.
 
-- the sim has no browser or clock dependencies (a test enforces this) and takes `pid` on every command
-- state is JSON-safe and small (about 2 to 10 KB for a run); a delta or quantised format can come later
-- stations already refuse a second worker, and every player has their own deck position, ammo and launcher view
+```
+iPad --(WebSocket /room/here/ws)--> Worker (worker/routes.js) --> Room Durable Object (worker/room.js)
+                                                                    RoomCore (worker/room-core.js): sim at 30 Hz
+iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
+```
 
-The `potion-cooks` Worker (`wrangler.jsonc`, `worker/index.js`) already serves `src/` and routes potioncooks.com, so the server code can be added to it as a Durable Object.
+- **Which room**: `/play/` connects to `/room/here/ws`. The Worker names the room after a hash of the caller's
+  public IP (an IPv6 address by its /64), so every device on one home Wi-Fi lands in the same cafe and nobody else
+  does. The address itself is never stored. `?room=CODE` joins a named room instead (for tests, or family on
+  different networks); `?solo` plays alone with the local sim, as the artifact and `npm run serve` always do.
+- **Players**: up to 5 (`MAX_PLAYERS`). Each gets the lowest free id (`p1`...). Anyone can start a run from the
+  title or end card, and it starts for everyone. When a player leaves, their station is simply left empty.
+- **Messages** (JSON, listed at the top of `worker/room-core.js`): clients send batches of sim commands at most
+  20 times a second, keeping only the latest stick/avatar value; the room stamps each command with the sender's
+  id, so a client can't act for someone else. The room sends the whole state plus the events since the last send.
+- **Client** (`src/game/net.js`, `main.js`): online, `send` queues commands for the room instead of the local
+  tick, and each state from the room replaces `S`; drawing interpolates between the last two states. Views are
+  unchanged. It reconnects on its own after a drop.
+- **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
+  A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 
-Not done yet: the server itself, player join/leave flow in the UI, and quantising state for the wire.
+Not done yet: predicting your own spirit's movement (deck walking follows the room, about 0.1 s behind), sending
+smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
 
 ## Tests and the iPad perf budget
 

@@ -5,12 +5,17 @@ wireframe on black with a tilt-shift miniature look.
 
 - **Play locally**: `npm install`, then `npm run serve` and open http://127.0.0.1:8080/ (prototype),
   `/viewer.html` (asset viewer) or `/diorama.html` (style diorama). Add `?perf` to see fps and draw calls.
-- **Test**: `npm test` (game rules, fast) and `npm run test:browser` (pages in headless Chromium; needs Playwright).
+- **Play online locally**: `npm run dev` (wrangler dev, the real Worker and room server) and open
+  http://127.0.0.1:8787/play/ in two windows: they join the same cafe.
+- **Test**: `npm test` (game rules and the room server, fast), `npm run test:browser` (pages in headless Chromium;
+  needs Playwright) and `npm run test:online` (two game pages sharing a cafe through `wrangler dev`).
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
-- **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/index.js` routes the site:
+- **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/routes.js` routes the site:
   - `/` is the diorama in landing mode: no panels, the Moss 01 look, slow orbit. Locally: `diorama.html?landing`.
-  - `/play/` is the game (`src/index.html`); `/play` redirects there.
+  - `/play/` is the game (`src/index.html`); `/play` redirects there. It plays online: every iPad on the same Wi-Fi
+    that opens it joins the same cafe, up to 5 players. `?solo` plays alone, `?room=CODE` joins a named room.
+  - `/room/here/ws` and `/room/CODE/ws` are the game's WebSocket into a room (the `Room` Durable Object).
   - Every other path is a plain file from `src/`, e.g. `/diorama` (with its style panels) and `/viewer`.
 
-How it fits together, and how multiplayer will plug in: [docs/architecture.md](docs/architecture.md).
+How it fits together, including online play: [docs/architecture.md](docs/architecture.md).
 Model and look notes: [src/README.md](src/README.md).

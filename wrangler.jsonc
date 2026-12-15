@@ -2,7 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "potion-cooks",
   "compatibility_date": "2026-12-15",
-  // routes / and /play/... (see the comment at the top of worker/index.js)
+  // routes /, /play/... and /room/CODE/ws (see worker/routes.js), and the Room Durable Object (worker/room.js)
   "main": "./worker/index.js",
   "assets": {
     "directory": "./src",
@@ -15,6 +15,10 @@
   "routes": [{ "pattern": "potioncooks.com", "custom_domain": true }],
   // keep potion-cooks.moss-0f3.workers.dev working alongside the custom domain
   "workers_dev": true,
-  // pull request builds run `wrangler preview`, which needs this block (it can stay empty)
-  "previews": {}
+  // one Room Durable Object per online room code
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // pull request builds run `wrangler preview`, which needs this block; each preview gets its own rooms,
+  // and the binding has to be listed again here for the preview's code to see it
+  "previews": { "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } }
 }
