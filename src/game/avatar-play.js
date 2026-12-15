@@ -103,10 +103,20 @@ export function makePad(host = document.body) {
 
 // ---------------------------------------------------------------- chase camera (Roblox-style third person)
 // The look stick turns it (rate control); with follow on it drifts back behind a running avatar.
-export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1 } = {}) {
-  const c = { yaw: 0, pitch, dist, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height };
+// Speed perspective (c.speed): at top speed the view widens by `fov` degrees, pulls back by `dist` body heights
+// (negative pushes in, which with a wider FOV gives a dolly-zoom rush) and drops `low` radians toward the ground.
+// `blur` and `trails` are for makeSpeedFX; the camera only carries them so one preset sets the whole feel.
+export const SPEED_LOOKS = {
+  calm: { fov: 8, dist: 1.4, low: 0, blur: 0, trails: 0 },
+  rush: { fov: 24, dist: 0.5, low: 0.12, blur: 0.5, trails: 0.35 },
+  warp: { fov: 44, dist: -0.9, low: 0.2, blur: 1, trails: 0.6 },
+};
+export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1, speed = SPEED_LOOKS.rush } = {}) {
+  const c = { yaw: 0, pitch, dist, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
-    const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1);
+    const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1), S = c.speed;
+    // the speed look builds mostly at the fast end, and eases so a stumble does not jolt the view
+    c.sp01 += (sp01 ** 1.6 - c.sp01) * damp(3, dt); const k = c.sp01;
     const curve = x => Math.sign(x) * Math.abs(x) ** 1.6;
     const lx = curve(look.x), ly = curve(look.y);
     c.yaw -= lx * 3.2 * dt + mouse.x * 0.006; c.pitch = clamp(c.pitch + ly * 1.8 * dt + mouse.y * 0.004, -0.15, 1.25);
@@ -117,15 +127,54 @@ export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1 } = 
     if (!c.inited) { c.focus.set(tx, ty, tz); c.yaw = v.heading; c.inited = true; }
     const kh = damp(14, dt), kv = damp(v.ground ? 10 : 5, dt);
     c.focus.x += (tx - c.focus.x) * kh; c.focus.z += (tz - c.focus.z) * kh; c.focus.y += (ty - c.focus.y) * kv;
-    const d = (c.dist + sp01 * 1.4) * h, cp = Math.cos(c.pitch);
-    camera.position.set(c.focus.x - Math.sin(c.yaw) * cp * d, c.focus.y + Math.sin(c.pitch) * d, c.focus.z - Math.cos(c.yaw) * cp * d);
+    const d = Math.max(1.2, c.dist + k * S.dist) * h, pitchNow = c.pitch - k * S.low, cp = Math.cos(pitchNow);
+    camera.position.set(c.focus.x - Math.sin(c.yaw) * cp * d, c.focus.y + Math.sin(pitchNow) * d, c.focus.z - Math.cos(c.yaw) * cp * d);
     camera.position.y = Math.max(0.25 * h, camera.position.y);
     camera.lookAt(c.focus);
-    const fov = c.fov + sp01 * 10; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * damp(4, dt); camera.updateProjectionMatrix(); }
+    const fov = c.fov + k * S.fov; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * damp(6, dt); camera.updateProjectionMatrix(); }
   };
   // move stick (x right, y up) -> world wish direction relative to the camera
   c.wish = m => { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); return { x: fx * m.y - fz * m.x, z: fz * m.y + fx * m.x }; };
   return c;
+}
+
+// ---------------------------------------------------------------- speed motion blur (a pass on the low-res frame)
+// Zoom blur that streaks outward from the avatar (it stays sharp) plus fading afterimage trails. Run it between the
+// scene render and the post pass: post.uniforms.tDiffuse.value = fx.render(renderer, rt, camera, focus, amount, trails).
+// amount / trails 0 skip the pass and hand back the scene texture, so it costs nothing at a standstill.
+const FX_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+const FX_F = `uniform sampler2D src, prev; uniform vec2 center; uniform float zoom, trail, aspect; varying vec2 vUv;
+void main(){
+  vec2 d = vUv - center; float r = length(d * vec2(aspect, 1.));
+  float w = smoothstep(0.06, 0.45, r);
+  vec3 sharp = texture2D(src, vUv).rgb, acc = vec3(0.), mx = vec3(0.);
+  for (int i = 0; i < 8; i++) { vec3 c = texture2D(src, center + d * (1. - zoom * w * float(i) / 7.)).rgb; acc += c; mx = max(mx, c * (1. - float(i) / 9.)); }
+  vec3 col = mix(sharp, max(acc / 8. * 1.6, mx * 0.55), w * clamp(zoom * 6., 0., 1.));
+  col = max(col, texture2D(prev, vUv).rgb * trail * mix(0.25, 1., w));
+  gl_FragColor = vec4(col, 1.);
+}`;
+export function makeSpeedFX() {
+  const mk = () => new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  let a = mk(), b = mk(), live = false;
+  const mat = new THREE.ShaderMaterial({ vertexShader: FX_V, fragmentShader: FX_F, depthTest: false, depthWrite: false,
+    uniforms: { src: { value: null }, prev: { value: null }, center: { value: new THREE.Vector2(0.5, 0.5) }, zoom: { value: 0 }, trail: { value: 0 }, aspect: { value: 1 } } });
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad);
+  const p = new THREE.Vector3();
+  return {
+    render(renderer, rt, camera, focus, amount, trails) {
+      if (amount < 0.005 && trails < 0.01) { live = false; return rt.texture; }
+      if (a.width !== rt.width || a.height !== rt.height) { a.setSize(rt.width, rt.height); b.setSize(rt.width, rt.height); live = false; }
+      if (!live) { for (const t of [a, b]) { renderer.setRenderTarget(t); renderer.clear(); } live = true; }
+      p.copy(focus).project(camera);
+      const u = mat.uniforms; u.src.value = rt.texture; u.prev.value = b.texture; u.center.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5);
+      u.zoom.value = 0.09 * amount; u.trail.value = Math.min(0.85, trails); u.aspect.value = rt.width / rt.height;
+      renderer.setRenderTarget(a); renderer.render(scene, cam);
+      [a, b] = [b, a];
+      return b.texture;
+    },
+    dispose() { a.dispose(); b.dispose(); mat.dispose(); },
+  };
 }
 
 // ---------------------------------------------------------------- endless test field: a grid and props that wrap around
@@ -206,8 +255,15 @@ export function makeAvatarPlay({ scene, camera, host = document.body, makeBeast,
       hud.querySelector('.bar i').style.width = (c.speed / topSpeed(cfg) * 100).toFixed(0) + '%';
     }
   };
+  // speed blur for whoever renders: amounts follow the camera's eased speed and its speed look
+  const fx = makeSpeedFX(), fxFocus = new THREE.Vector3();
+  play.renderFX = (renderer, rt) => {
+    const v = play.view, k = cam.sp01, S = cam.speed;
+    fxFocus.set(v.x, v.y + beast.opts.height * 0.9, v.z);
+    return fx.render(renderer, rt, camera, fxFocus, S.blur * k, S.trails * k);
+  };
   play.reset = () => { play.cur = newAvatar('beast'); play.prev = structuredClone(play.cur); cam.inited = false; };
-  play.dispose = () => { scene.remove(root); pad.dispose(); hud.remove(); beast.dispose(); };
+  play.dispose = () => { scene.remove(root); pad.dispose(); hud.remove(); beast.dispose(); fx.dispose(); };
   play.speedForStick = m => speedForStick(cfg, m);
   Object.defineProperty(play, 'topSpeed', { get: () => topSpeed(cfg) });
   return play;
