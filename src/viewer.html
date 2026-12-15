@@ -95,6 +95,8 @@ import { makeGolem, GOLEM_IDS } from './art/golems.js';
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
 import { makeInkSpirit, makeInkHorde, INK_DEFAULTS, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
+import { makePatron, favouriteOf, DRINK_COLORS, PATRON_MOVES } from './art/patrons.js';
+import { PATRONS, PATRON_IDS } from './content/patrons.js';
 import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { AVATARS } from './content/avatars.js';
 import { LOOKS } from './content/looks.js';
@@ -215,6 +217,25 @@ function flameModel(over = {}) {
 // ---------------------------------------------------------------- boiling-ink spirits + patron horde (ink.js)
 V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
 let liveInks = [], liveHorde = null;
+// ---------------------------------------------------------------- patron types (art/patrons.js + content/patrons.js)
+V.pkind = 'drifter'; V.pmove = 0; V.pmood = 'crave';
+let livePatrons = [];
+// shown at the game's patron size, so the spirit for scale beside it is the plain patron they all grew from
+function patronModel(kind, seed = 3) {
+  const p = makePatron(kind, { seed }), w = new THREE.Group(); w.add(p.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6); livePatrons.push(p); p.setMood(V.pmood);
+  let ang = Math.random() * 6.28;
+  // Wander: lap a loose loop around its spot, at its own pace
+  w.userData.tick = (t, dt) => { const q = p.pos;
+    if (V.pmove) { const R = p.kind === 'hollow' ? 1.4 : p.kind === 'duskwing' ? 1.8 : 1.2, sp = p.speed; ang += dt * sp / R; const tx = Math.cos(ang) * R, tz = Math.sin(ang) * R;
+      p.drive(-Math.sin(ang) * sp + (tx - q.x) * 1.5, Math.cos(ang) * sp + (tz - q.z) * 1.5); }
+    else p.drive(-q.x * 0.8, -q.z * 0.8);
+    p.tick(t, dt, cam); };
+  w.userData.p = p; return w;
+}
+const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
+const DRINK_NAMES = { ...Object.fromEntries(DRINKS.map(d => [d.id, d.name])), white: 'White' };
+function patronDesc(d) { const fav = favouriteOf(d), no = Object.keys(d.tastes).filter(k => !d.tastes[k]).map(k => DRINK_NAMES[k]);
+  return `${TIER[d.tier]} patron${d.augment ? ' in a ' + d.augment + ' suit' : ''}. Loves ${DRINK_NAMES[fav]}${no.length ? ', refuses ' + no.join(' and ') : ''}. Its profile is in the panel.`; }
 // ---------------------------------------------------------------- Beast avatar (art/beast.js + sim/avatar.js + game/avatar-play.js)
 V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush };
 let play = null, lastAsset = 'beetle';
@@ -296,6 +317,13 @@ const ASSETS = [
     variants: keysOf('critters').map(id => ({ id, ...CO.critters[id] })), vkey: 'critterId',
     build() { const mk = id => { const g = CRITTER_BUILDERS[id](); const w = new THREE.Group(); w.add(g); w.scale.setScalar(2.2); w.position.y = id === 'moth' || id === 'canary' ? 1.6 : 0; w.userData.tick = t => g.userData.tick && g.userData.tick(t, 1); return w; };
       return V.lineup ? row(keysOf('critters').map(mk), 4.2) : mk(V.critterId); } },
+  { id: 'patron', group: 'Patrons', name: 'Patrons', fn: 'makePatron(kind)', panel: 'patron', panelName: 'Profile', zoom: 0.75,
+    desc: 'Seven kinds of patron, each the base ink spirit adapted to its nature; the strong ones wear a suit. Outline = favourite drink.',
+    variants: PATRONS.map(d => ({ id: d.id, name: d.name, desc: patronDesc(d) })), vkey: 'pkind',
+    build() { livePatrons = []; if (V.lineup) return row(PATRON_IDS.map((id, i) => patronModel(id, 3 + i)), 3.6); return patronModel(V.pkind); },
+    ctl: () => [liveChips('Move', ['Stand', 'Wander'], 'pmove', [0, 1]),
+      liveChips('Mood', ['Craving', 'Content', 'Feral'], 'pmood', ['crave', 'content', 'feral'], m => livePatrons.forEach(p => p.setMood(m))),
+      button('Signature move', () => livePatrons.forEach(p => p.act('move'))), button('Startle', () => livePatrons.forEach(p => p.act('startle')))] },
   { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "The game's spirit (your spirit and the patrons): Moss's boiling-ink pick with rising licks, a true silhouette from any angle and springy physics. The older flame explorations are in the archived viewer.", zoom: 0.62,
     variants: INK_PRESET_IDS.map(id => ({ id, ...INK_PRESETS[id] })), vkey: 'ipreset', panel: 'ink', ref: false,
     onVariant() { V.ink = inkPreset(V.ipreset); },
@@ -355,7 +383,7 @@ function globalCtl() {
 }
 function buildControls() {
   const c = $('ctl'); c.innerHTML = ''; const own = current.ctl ? current.ctl() : [];
-  if (current.tune || current.panel) { const b = document.createElement('button'); const set = () => { b.classList.toggle('on', V.tune); b.textContent = current.panel ? 'Build panel' : 'Flame panel'; }; set(); b.onclick = () => { V.tune = !V.tune; set(); buildTune(); }; own.push(b); }
+  if (current.tune || current.panel) { const b = document.createElement('button'); const set = () => { b.classList.toggle('on', V.tune); b.textContent = current.panelName || (current.panel ? 'Build panel' : 'Flame panel'); }; set(); b.onclick = () => { V.tune = !V.tune; set(); buildTune(); }; own.push(b); }
   if (own.length) { const g = document.createElement('div'); g.className = 'grp'; own.forEach(x => x.classList && x.classList.contains('grp') ? c.append(x) : g.append(x)); if (g.children.length) c.append(g); }
   c.append(globalCtl());
 }
@@ -375,7 +403,7 @@ function rebuild() {
 function hashFor() { return current.id + (current.variants ? '/' + V[current.vkey] : ''); }
 function showInfo() {
   const va = current.variants && !V.lineup ? current.variants.find(v => v.id === V[current.vkey]) : null;
-  const LD = current.panel === 'ember' ? EMBER_LINE[V.eline] : current.panel === 'flamehead' ? 'Presets' : current.panel === 'flame' ? 'Techniques' : current.panel === 'ink' ? 'Presets' : LINE_DIMS[V.lineBy];
+  const LD = current.panel === 'patron' ? 'Patrons' : current.panel === 'ember' ? EMBER_LINE[V.eline] : current.panel === 'flamehead' ? 'Presets' : current.panel === 'flame' ? 'Techniques' : current.panel === 'ink' ? 'Presets' : LINE_DIMS[V.lineBy];
   const allLbl = current.panel && LD ? 'all ' + LD.toLowerCase() : 'all variants';
   $('iName').textContent = current.name + (va ? ' · ' + va.name : V.lineup && current.variants ? ' · ' + allLbl : '');
   $('iDesc').textContent = va ? va.desc : current.desc; $('iFn').textContent = current.fn.replace('style', va ? `'${va.id}'` : 'style');
@@ -722,12 +750,32 @@ $('pTune').onclick = () => { V.tune = !V.tune; buildTune(); };
 // ---------------------------------------------------------------- flame tuning panel (spirits)
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1600); }
 function fmt(v, step) { return step >= 1 ? String(Math.round(v)) : (+v).toFixed(2); }
+// ---------------------------------------------------------------- patron profile (read-only: the numbers live in content/patrons.js)
+function patronPanel(el) {
+  const add = (tag, txt, css) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (css) e.style.cssText = css; el.append(e); return e; };
+  const sub = t => add('p', t, 'color:var(--glow);margin:10px 0 2px;font-size:13px');
+  const card = (d, short) => {
+    add('h3', `${d.name} · ${TIER[d.tier]}`);
+    if (!short) add('p', d.blurb, 'font-size:13px;color:var(--dim);margin:0 0 6px');
+    const facts = [['Moves', `${d.move.kind}, ${d.move.speed} a second`], ['Temper', d.temper], ['Signature', PATRON_MOVES[d.id]], ['Servings', d.servings], ['Patience', d.patience + ' s'], ['Groups of', d.group[0] === d.group[1] ? d.group[0] : d.group.join(' to ')]];
+    if (d.augment) facts.splice(1, 0, ['Wears', d.augment]);
+    for (const [k, v] of short ? facts.slice(0, 3) : facts) { const r = add('div', '', 'display:grid;grid-template-columns:86px 1fr;gap:6px;font-size:13px'); const a = document.createElement('span'); a.style.color = 'var(--dim)'; a.textContent = k; const b = document.createElement('span'); b.textContent = v; r.append(a, b); }
+    if (!short) sub('Tastes');
+    const tr = add('div', '', 'display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin:2px 0 4px');
+    for (const [k, w] of Object.entries(d.tastes).sort((a, b) => b[1] - a[1])) { const s = document.createElement('span'); s.style.color = hexCss(DRINK_COLORS[k]); s.textContent = `${DRINK_NAMES[k]} ${w ? '●'.repeat(w) : '✕'}`; tr.append(s); }
+    if (!short) { sub('Tactics'); const ul = add('ul', '', 'margin:2px 0 0;padding-left:18px;font-size:13px'); for (const t of d.tactics) { const li = document.createElement('li'); li.textContent = t; ul.append(li); } }
+  };
+  if (V.lineup) { add('p', 'All seven side by side, left to right. Tap ◀ or ▶ to look at one up close.', 'font-size:13px;color:var(--dim)'); PATRONS.forEach(d => { card(d, true); add('div', '', 'height:8px'); }); return; }
+  card(PATRONS.find(d => d.id === V.pkind));
+  add('p', 'First guesses, kept in content/patrons.js. The game does not spawn these yet.', 'font-size:12px;color:var(--dim);margin-top:10px');
+}
 function buildTune() {
   const el = $('tune'); el.innerHTML = '';
   if (current.panel === 'beast') { el.hidden = !V.tune; if (!el.hidden) beastPanel(el); $('pTune').classList.toggle('on', !el.hidden); return; }
   if (current.panel === 'cafe') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) cafePanel(el); return; }
   if (current.panel === 'flamehead') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) fhPanel(el); return; }
   if (current.panel === 'ember') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) emberPanel(el); return; }
+  if (current.panel === 'patron') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) patronPanel(el); return; }
   if (current.panel === 'ink') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) inkPanel(el); return; }
   if (current.panel === 'flame') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) flamePanel(el); return; }
   el.hidden = !(current.tune && V.tune && !V.lineup); document.body.classList.toggle('tuning', !el.hidden);
@@ -809,7 +857,7 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 resize();
 select(location.hash.slice(1) || 'beetle');
 requestAnimationFrame(frame);
-window.__viewer = { select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+window.__viewer = { get patrons() { return livePatrons; }, select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
 </script>
 </body>
 </html>
