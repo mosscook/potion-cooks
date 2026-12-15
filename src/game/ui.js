@@ -108,7 +108,7 @@ export function makeUI(world, { send, onStart }) {
       } else if (C.botBrew) { const bb = C.botBrew, d = DRINKS[bb.type];
         html = `<h2 style="color:${d.css}">Brewor is brewing ${d.name}</h2><p>The cauldron is busy. Switch Brewor off at Automate to brew yourself.</p>
           <div class="needle"><div class="zone" style="left:0;width:${Math.round(bb.t / bb.T * 20) * 5}%;border:0"></div></div>`;
-      } else html = `<h2>Brewing station</h2><p>${C.rack.length}/${RACK_MAX} drinks in the rack. Tap a jar or a drink to brew a batch for ${BREW_COST} Glow. Ember stirs, Dew pours, Moss is picked.</p>`;
+      } else html = `<h2>Brewing station</h2><p>${C.rack.length}/${RACK_MAX} drinks in the rack. Tap a bottle on the shelf or a drink below to brew a batch for ${BREW_COST} Glow. Ember stirs, Dew pours, Moss is picked.</p>`;
     } else if (m === 'automate') {
       const cost = Math.max(...BOTS.map(b => b.glowPerSec));
       html = `<h2>Bots</h2><p>Bots cost ${cost} Glow a second each while switched on.</p>` + BOTS.map((b, i) =>
