@@ -5,7 +5,7 @@
 // Everything here is visual: it reads the avatar's movement state (src/sim/avatar.js) each frame and animates
 // the frame procedurally (gait cycles, spine flex, banking, a spring tail). It never changes the sim state.
 //
-//   const b = makeBeast(opts, CONTENT.avatars.beast);  scene.add(b.root);
+//   const b = makeBeast(opts, CONTENT.avatars.beast, { groundAt });  scene.add(b.root);   // groundAt(x, z): terrain height (flat 0 if left out)
 //   each frame: b.update(viewState, dt, t, camera, events)   // viewState: x y z heading speed vx vy vz yawRate accel ground
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
@@ -103,7 +103,7 @@ function lineBuf(strip, cap = 256) {
     end() { g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, n); }, get n() { return n; } };
 }
 
-export function makeBeast(opts = {}, move = null) {
+export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   const o = { ...BEAST_DEFAULTS, ...opts, spirit: { ...(opts.spirit || {}) } };
   const gaitFrom = Object.fromEntries((move?.gaits || [{ id: 'stand', from: 0 }, { id: 'stalk', from: 0.15 }, { id: 'walk', from: 1.3 }, { id: 'trot', from: 2.7 }, { id: 'lope', from: 5 }, { id: 'gallop', from: 7.8 }]).map(g => [g.id, g.from]));
   const root = new THREE.Group(); root.name = 'beast';
@@ -177,7 +177,10 @@ export function makeBeast(opts = {}, move = null) {
     A.bend += (clamp(yaw / Math.max(1.2, sp) * 0.55 * o.bank, -0.7, 0.7) - A.bend) * damp(10, dt);
 
     root.position.set(s.x, s.y, s.z); root.rotation.y = s.heading;
-    // ---- the spine, in root space (x left, y up, z forward; ground at y = -s.y)
+    // the ground under the body (terrain in the game, flat 0 in the viewer); the rig works relative to it
+    const floor = groundAt ? groundAt(s.x, s.z) : 0, alt = Math.max(0, s.y - floor);
+    const cosH = Math.cos(s.heading), sinH = Math.sin(s.heading);
+    // ---- the spine, in root space (x left, y up, z forward; ground at y = floor - s.y)
     const ph = A.phase, duty = G.duty, flexW = G.flex * o.flex;
     // gallop flex: back rounds up when gathered (hinds under the body) and stretches flat when extended
     const flexWave = Math.cos(TAU * (ph - 0.95)) * flexW * moving;
@@ -243,7 +246,7 @@ export function makeBeast(opts = {}, move = null) {
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
     }
-    const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01), floorY = root.matrixWorld.elements[13] - s.y + 0.02;
+    const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01), floorY = root.matrixWorld.elements[13] - alt + 0.02;
     for (let k = 0; k < sub; k++) {
       for (let i = 1; i <= TAIL_N; i++) {
         const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.62 * u * (1 - 0.7 * sp01));   // the tip stays loose enough to whip, not so loose it sags into a kink
@@ -272,19 +275,21 @@ export function makeBeast(opts = {}, move = null) {
     // Front: scapula, humerus (elbow points back), forearm; the forearm's end is the paw. Hind: pelvis, femur
     // (knee points forward), tibia, long metatarsal from the hock; the metatarsal's end is the paw. No feet.
     legs.begin();
-    const gy = -s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
+    const gy = floor - s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
       girdle(J, front, side);
       const lb = o.legBend, l1 = h * (front ? 0.36 : 0.4) * lb, l2 = h * (front ? 0.37 * lb + 0.12 : 0.4 * lb), l3 = h * 0.26;
       const nz = front ? J.z - 0.04 * h : J.z + 0.03 * h;
       let pz, py, swingU = 0;
-      if (p < duty) { pz = nz + sweepK * (0.5 - p / duty); py = gy; }
+      // each paw steps on the terrain under it (kept within reach on steep ground)
+      const px0 = side * sw, pgy = groundAt ? gy + clamp(groundAt(s.x + px0 * cosH + nz * sinH, s.z - px0 * sinH + nz * cosH) - floor, -0.35 * h, 0.35 * h) : gy;
+      if (p < duty) { pz = nz + sweepK * (0.5 - p / duty); py = pgy; }
       else {
         const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u);
         // hind legs snap up early in the swing (a predator's tight, quick recovery) and reach out late to plant
         swingU = front ? Math.sin(Math.PI * u) : Math.sin(Math.PI * Math.pow(u, 0.65));
-        pz = nz + sweepK * (e - 0.5); py = gy + liftH * swingU * (front ? 1 : 1.5);
+        pz = nz + sweepK * (e - 0.5); py = pgy + liftH * swingU * (front ? 1 : 1.5);
       }
       paw.set(side * sw * (0.92 + Math.abs(A.roll) * 0.5), py, pz);
       // leap pose relative to the girdle joint, keyed on the flight phase; a standing hop (pw 0) tucks everything up
@@ -296,7 +301,7 @@ export function makeBeast(opts = {}, move = null) {
         paw.lerp(tmp, A.air);
       }
       // just landed from a leap: the forelegs take the weight and the hind paws plant forward, under the belly
-      if (!front && landW > 0.001) { paw.z = lerp(paw.z, J.z + 0.32 * h, landW); paw.y = lerp(paw.y, gy, landW); }
+      if (!front && landW > 0.001) { paw.z = lerp(paw.z, J.z + 0.32 * h, landW); paw.y = lerp(paw.y, pgy, landW); }
       const c = col.frame;
       if (front) {
         // shoulder -> elbow -> paw: two bones, the forearm ends on the ground
@@ -334,7 +339,7 @@ export function makeBeast(opts = {}, move = null) {
 
     // ---- shadow: a ring on the ground, smaller and dimmer the higher the beast is
     shadow.begin();
-    const hs = clamp(1 - s.y / (2.2 * h), 0.25, 1), cz = 0, rx = h * 0.32 * hs, rz = o.length * h * 0.6 * hs;
+    const hs = clamp(1 - alt / (2.2 * h), 0.25, 1), cz = 0, rx = h * 0.32 * hs, rz = o.length * h * 0.6 * hs;
     col.tmp.copy(col.shadow).multiplyScalar(hs);
     for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU; shadow.v(tmp.set(Math.sin(a) * rx, gy + 0.01, cz + Math.cos(a) * rz), col.tmp); }
     shadow.end();

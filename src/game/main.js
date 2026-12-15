@@ -205,7 +205,7 @@ function updateCameras(dt, B) {
   if (m === 'exit') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
-      if (!chase) { chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), dist: 3.6 }); chase.fov = 58; }   // half-size Beast (LOOKS.beast)
+      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt });   // the viewer's framing, for the half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited;
       chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));

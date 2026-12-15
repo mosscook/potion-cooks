@@ -111,7 +111,7 @@ export const SPEED_LOOKS = {
   rush: { fov: 24, dist: 0.5, low: 0.12, blur: 0.5, trails: 0.35 },
   warp: { fov: 44, dist: -0.9, low: 0.2, blur: 1, trails: 0.6 },
 };
-export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1, speed = SPEED_LOOKS.rush } = {}) {
+export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1, speed = SPEED_LOOKS.rush, groundAt = null } = {}) {
   const c = { yaw: 0, pitch, dist, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
     const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1), S = c.speed;
@@ -129,7 +129,7 @@ export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1, spe
     c.focus.x += (tx - c.focus.x) * kh; c.focus.z += (tz - c.focus.z) * kh; c.focus.y += (ty - c.focus.y) * kv;
     const d = Math.max(1.2, c.dist + k * S.dist) * h, pitchNow = c.pitch - k * S.low, cp = Math.cos(pitchNow);
     camera.position.set(c.focus.x - Math.sin(c.yaw) * cp * d, c.focus.y + Math.sin(pitchNow) * d, c.focus.z - Math.cos(c.yaw) * cp * d);
-    camera.position.y = Math.max(0.25 * h, camera.position.y);
+    camera.position.y = Math.max((groundAt ? groundAt(camera.position.x, camera.position.z) : 0) + 0.25 * h, camera.position.y);   // never under the ground
     camera.lookAt(c.focus);
     const fov = c.fov + k * S.fov; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * damp(6, dt); camera.updateProjectionMatrix(); }
   };
