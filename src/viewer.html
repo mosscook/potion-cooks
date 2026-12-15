@@ -92,7 +92,7 @@ import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS }
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
 import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
-import { makeAvatarPlay } from './game/avatar-play.js';
+import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { AVATARS } from './content/avatars.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
@@ -199,12 +199,13 @@ function flameModel(over = {}) {
 V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
 let liveInks = [], liveHorde = null;
 // ---------------------------------------------------------------- Beast avatar (art/beast.js + sim/avatar.js + game/avatar-play.js)
-V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast);
+V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush };
 let play = null, lastAsset = 'beetle';
 function startPlay() {
   if (play) return;
   V.tune = false;
   play = makeAvatarPlay({ scene, camera: cam, host: document.body, makeBeast, beastOpts: V.beast, cfg: V.move, props: { makeRock, makeMushroom } });
+  play.cam.speed = V.speedLook;
   document.body.classList.add('play'); floor.visible = false; scene.fog.near = 14; scene.fog.far = 48; cam.clearViewOffset();
 }
 function stopPlay() {
@@ -651,6 +652,9 @@ const MOVE_RANGES = {
   jumpHeight: [0.3, 2.5, 0.05, 'Jump'], jumpHeightRun: [0.3, 5, 0.05, 'Running leap'], leapBoost: [0, 8, 0.1, 'Leap boost'],
   gravity: [10, 60, 1, 'Gravity'], airControl: [0, 1, 0.02, 'Air control'],
 };
+const SPEED_RANGES = {
+  fov: [0, 60, 1, 'Widen (deg)'], dist: [-2, 3, 0.05, 'Pull back'], low: [0, 0.4, 0.01, 'Drop low'], blur: [0, 1.5, 0.05, 'Motion blur'], trails: [0, 0.85, 0.01, 'Trails'],
+};
 function beastPanel(el) {
   const B = V.beast, M = V.move;
   const head = (tag, txt) => { const h = document.createElement(tag); h.textContent = txt; el.append(h); };
@@ -669,6 +673,10 @@ function beastPanel(el) {
     head('h4', grp);
     for (const [k, r] of Object.entries(BEAST_RANGES)) if (r[4] === grp) slider(B, k, r, v => play && play.beast.set({ [k]: v }));
   }
+  head('h4', 'Speed camera');
+  const L = V.speedLook, same = (a, b) => Object.keys(b).every(k => Math.abs(a[k] - b[k]) < 1e-6);
+  chipRow('Look', [['calm', 'Calm'], ['rush', 'Rush'], ['warp', 'Warp']], v => same(L, SPEED_LOOKS[v]), v => { Object.assign(L, SPEED_LOOKS[v]); buildTune(); });
+  for (const [k, r] of Object.entries(SPEED_RANGES)) slider(L, k, r);
   head('h4', 'Movement');
   for (const [k, r] of Object.entries(MOVE_RANGES)) slider(M, k, r);
   const sw = (lbl, get, setc) => { const g = document.createElement('div'); g.className = 'chiprow'; const s2 = document.createElement('span'); s2.textContent = lbl; g.append(s2);
@@ -679,9 +687,9 @@ function beastPanel(el) {
   sw('Spirit', () => B.spirit.color ?? 0xff5a4a, c => { B.spirit = { ...B.spirit, color: c }; play && play.beast.set({ spirit: { color: c } }); });
   const d = document.createElement('div'); d.className = 'btns';
   d.append(button('Respawn', () => play && play.reset()),
-    button('Reset', () => { V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); stopPlay(); startPlay(); buildTune(); }),
+    button('Reset', () => { V.beast = structuredClone(BEAST_DEFAULTS); V.move = structuredClone(AVATARS.beast); V.speedLook = { ...SPEED_LOOKS.rush }; stopPlay(); startPlay(); buildTune(); }),
     button('Copy settings', () => { const diff = (a, b) => Object.fromEntries(Object.entries(a).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(b[k])).map(([k, v]) => [k, k === 'color' ? hexCss(v) : typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
-      const txt = JSON.stringify({ beast: diff(V.beast, BEAST_DEFAULTS), move: diff(V.move, AVATARS.beast) });
+      const txt = JSON.stringify({ beast: diff(V.beast, BEAST_DEFAULTS), move: diff(V.move, AVATARS.beast), camera: diff(V.speedLook, SPEED_LOOKS.rush) });
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this beast'), () => { window.prompt('Copy these settings', txt); }); }));
   el.append(d);
   const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Keys: WASD run (1-5 pick the gait, Shift gallops, C stalks), arrows look, Space jumps. A gamepad works too.'; el.append(note);
@@ -759,6 +767,7 @@ function frame(now) {
     play.frame(dt, t); refSpirit.g.visible = false;
     post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
     renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+    post.uniforms.tDiffuse.value = play.renderFX(renderer, rt);
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
     requestAnimationFrame(frame); return;
   }
@@ -768,7 +777,7 @@ function frame(now) {
   if (model && model.userData.tick) model.userData.tick(t, dt);
   refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0.6 + Math.sin(t * 2) * 0.15, rz * rd);
   refSpirit.flame.rotation.y = Math.sin(t) * 0.3; if (refSpirit.g.visible) refSpirit.tick(t);
-  post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
+  post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5; post.uniforms.tDiffuse.value = rt.texture;
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
   requestAnimationFrame(frame);
