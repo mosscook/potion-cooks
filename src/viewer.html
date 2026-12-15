@@ -662,7 +662,7 @@ function beastPanel(el) {
     const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { obj[k] = +i.value; b.textContent = fmt(i.value, step); onSet && onSet(+i.value); };
     r.append(sp, i, b); el.append(r); };
   head('h3', 'Beast');
-  chipRow('Demo run (laps a circle)', [[null, 'Off'], ['stalk', 'Stalk'], ['walk', 'Walk'], ['trot', 'Trot'], ['lope', 'Lope'], ['gallop', 'Gallop']], v => play && play.demo === v, v => { play.demo = v; });
+  chipRow('Demo run (wanders)', [[null, 'Off'], ['stalk', 'Stalk'], ['walk', 'Walk'], ['trot', 'Trot'], ['lope', 'Lope'], ['gallop', 'Gallop']], v => play && play.demo === v, v => { play.demo = v; });
   chipRow('Time', [[1, '1x'], [0.5, '½x'], [0.25, '¼x'], [0.1, '⅒x']], v => play && play.timeScale === v, v => { play.timeScale = v; });
   chipRow('Camera', [[true, 'Follow behind'], [false, 'Free']], v => play && play.cam.follow === v, v => { play.cam.follow = v; });
   for (const grp of ['Body', 'Motion', 'Tail']) {

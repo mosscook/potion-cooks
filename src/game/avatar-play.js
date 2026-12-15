@@ -164,18 +164,20 @@ export function makeAvatarPlay({ scene, camera, host = document.body, makeBeast,
   const beast = makeBeast(beastOpts, cfg); root.add(beast.root);
   const pad = makePad(host), cam = makeChaseCam(camera, { height: beast.opts.height });
   const hud = document.createElement('div'); hud.className = 'ap-hud'; hud.innerHTML = '<span>Stand</span><small></small><div class="bar"><i></i></div>'; host.append(hud);
-  const play = { root, beast, pad, cam, cfg, timeScale: 1, demo: null, demoAng: 0, acc: 0, events: [],
+  const play = { root, beast, pad, cam, cfg, timeScale: 1, demo: null, wander: null, acc: 0, events: [],
     cur: newAvatar('beast'), prev: null, view: {}, steps: 0 };
   play.prev = structuredClone(play.cur);
   const gaitName = id => (cfg.gaits.find(g => g.id === id) || {}).name || id;
   let hudAcc = 1;
   play.input = () => {
     if (play.demo) {
-      // demo: lap a circle at the chosen gait so the body can be watched from any side
-      const s = play.cur, r = 9, ang = Math.atan2(s.x, s.z), m = DEMO[play.demo];
-      const tx = Math.cos(ang), tz = -Math.sin(ang), err = (Math.hypot(s.x, s.z) - r) * 0.4;
-      const wx = tx - Math.sin(ang) * err, wz = tz - Math.cos(ang) * err, l = Math.hypot(wx, wz) || 1;
-      return { x: wx / l * m, z: wz / l * m, jump: pad.jump };
+      // demo: wander at the chosen gait. The path bends by a few overlapping waves over the distance travelled, so
+      // the beast meanders in long curves with the odd tighter turn at any gait (the field is endless)
+      const s = play.cur, m = DEMO[play.demo], w = play.wander ??= { d: 0, dir: s.heading };
+      const step = speedForStick(cfg, m) * AVATAR_DT, h = beast.opts.height;
+      w.d += step / h;
+      w.dir += step / h * (0.12 * Math.sin(w.d * 0.13) + 0.16 * Math.sin(w.d * 0.37 + 2) + 0.1 * Math.sin(w.d * 0.9 + 4));
+      return { x: Math.sin(w.dir) * m, z: Math.cos(w.dir) * m, jump: pad.jump };
     }
     const w = cam.wish(pad.move); return { x: w.x, z: w.z, jump: pad.jump };
   };
