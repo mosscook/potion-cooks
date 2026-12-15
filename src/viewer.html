@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Spirit cafe asset viewer</title>
+<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.82);--glow:#ffcf6b;--teal:#7fe0d0;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+h1,h2,h3,button{font-family:"Pixelify Sans",system-ui,sans-serif}
+button{font-size:16px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button.on{border-color:var(--teal);box-shadow:0 0 12px rgba(127,224,208,.45)}
+#side{position:fixed;left:calc(12px + var(--sl));top:calc(12px + var(--st));bottom:calc(12px + var(--sb));width:230px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 12px;overflow-y:auto}
+#side h1{font-size:26px;line-height:1.05;margin:0 0 2px;color:var(--glow)}
+#side .sub{color:var(--dim);font-size:13px;margin:0 0 10px}
+#side h3{font-size:14px;color:var(--dim);margin:14px 4px 6px;font-weight:400}
+#list button{display:block;width:100%;text-align:left;margin:0 0 6px;font-size:17px}
+#list button.on{color:var(--teal)}
+#info{position:fixed;right:calc(12px + var(--sr));top:calc(12px + var(--st));width:min(300px,34vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px;pointer-events:none}
+#info h2{margin:0;font-size:24px}
+#info p{margin:4px 0;color:var(--dim);font-size:14px}
+#info code{color:var(--teal);font-size:13px}
+#ctl{position:fixed;left:calc(256px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#ctl .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px}
+#ctl .grp span{font-size:13px;color:var(--dim);padding:0 4px}
+input[type=range]{width:140px;accent-color:var(--teal);height:32px}
+#vbar{position:fixed;left:calc(256px + var(--sl));right:calc(min(300px,34vw) + 36px + var(--sr));width:fit-content;margin:0 auto;top:calc(12px + var(--st));display:flex;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px}
+#vbar .vn{font-family:"Pixelify Sans",system-ui,sans-serif;font-size:18px;min-width:120px;text-align:center;color:var(--glow)}
+#vbar .vc{font-size:13px;color:var(--dim);padding-right:4px}
+body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
+#tune{position:fixed;right:calc(12px + var(--sr));top:calc(200px + var(--st));bottom:calc(12px + var(--sb));width:min(300px,34vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px;overflow-y:auto}
+#tune h3{margin:0 0 6px;font-size:16px;color:var(--glow)}
+#tune .row{display:grid;grid-template-columns:86px 1fr 38px;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
+#tune .row input{width:100%}
+#tune .row b{color:var(--ink);font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+#tune .chiprow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 8px}
+#tune .chiprow span{width:100%;font-size:13px;color:var(--dim)}
+#tune .chiprow button{min-height:36px;font-size:14px;padding:0 9px;border-radius:10px}
+#tune .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#tune .btns button{min-height:40px;font-size:14px;padding:0 10px}
+#tune .editor{position:relative;margin:4px 0 6px}
+#tune .editor canvas{display:block;width:100%;aspect-ratio:1;background:#04070a;border:2px solid var(--line);border-radius:12px;touch-action:none}
+#tune .note{font-size:12px;color:var(--dim);margin:2px 0 8px}
+#tune .chiprow button.sw{width:34px;min-height:34px;padding:0;border-radius:50%;border-width:3px}
+#tune .chiprow button.sw.on{border-color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%);background:var(--panel);border:2px solid var(--teal);border-radius:10px;padding:6px 12px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .3s}
+.hint{position:fixed;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);font-size:13px;color:var(--dim);pointer-events:none;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:8px}
+@media (max-width:820px){#side{bottom:auto;right:calc(12px + var(--sr));width:auto;max-height:none;padding:8px;display:flex;gap:8px;overflow-x:auto;align-items:center}
+  #side h1,#side .sub,#side h3{display:none}#list{display:flex;gap:6px}#list button{width:auto;white-space:nowrap;margin:0}
+  #info{top:auto;bottom:calc(92px + var(--sb));width:min(300px,60vw)}#ctl{left:calc(12px + var(--sl))}.hint{display:none}
+  #vbar{top:calc(72px + var(--st));left:calc(12px + var(--sl));right:calc(12px + var(--sr))}#tune{top:calc(130px + var(--st));width:min(260px,70vw);bottom:calc(150px + var(--sb))}body.tuning #ctl{right:calc(12px + var(--sr))}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<nav id="side">
+  <h1>Spirit Cafe assets</h1>
+  <p class="sub">Every model here is built in <b>assets.js</b>, the same file the game uses.</p>
+  <div id="list"></div>
+</nav>
+<div class="hint" id="hint">Drag to turn · pinch or scroll to zoom</div>
+<div id="vbar" hidden><button id="vPrev" aria-label="Previous variant">◀</button><span class="vn" id="vName"></span><span class="vc" id="vCount"></span><button id="vNext" aria-label="Next variant">▶</button><button id="vAll">Line up all</button></div>
+<div id="tune" hidden></div>
+<div id="toast"></div>
+<div id="info"><h2 id="iName"></h2><p id="iDesc"></p><p><code id="iFn"></code></p><p id="iStats"></p></div>
+<div id="ctl"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
+  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck,
+  BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
+  makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './assets.js';
+import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './cafe.js';
+import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './flames.js';
+import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './ink.js';
+import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './flamehead.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setClearColor(0x000000, 1);
+const rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const post = postMat(rt.texture, 1);
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000, 60, 160);
+const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 500);
+// floor: polar grid
+const floor = new THREE.Group(); scene.add(floor);
+for (let r = 2; r <= 24; r += 2) floor.add(polyline(circlePts(r, 64), r % 6 ? 0x141c22 : 0x22303a, { loop: true }));
+for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; floor.add(polyline([[Math.cos(a) * 2, 0, Math.sin(a) * 2], [Math.cos(a) * 24, 0, Math.sin(a) * 24]], 0x141c22)); }
+const fwdMark = polyline([[0, 0.01, 2.2], [0, 0.01, 4.2], [-0.4, 0.01, 3.6], [0, 0.01, 4.2], [0.4, 0.01, 3.6]], 0x3a5560); floor.add(fwdMark);
+
+const stage = new THREE.Group(); scene.add(stage);
+const refSpirit = makeSpiritMesh(0x5cc8ff, 1.15); refSpirit.g.position.set(-5, 0.5, 0); scene.add(refSpirit.g);
+
+// ---------------------------------------------------------------- spirit look per state (mirrors the game)
+function spiritLook(m, want, state) {
+  const c = state === 'feral' ? FERAL : DRINKS[want].color;
+  for (const mat of [m.lines.material, m.fill.material, m.h.material]) mat.color.setHex(c);
+  m.fill.material.opacity = state === 'feral' ? 0.08 : state === 'content' ? 0.4 : 0.22;
+  m.orb.material.color.setHex(state === 'feral' ? 0xff3355 : 0xffffff);
+  if (m.icon) { m.icon.visible = state === 'crave'; m.icon.material.color.setHex(DRINKS[want].color); }
+}
+
+// ---------------------------------------------------------------- asset catalogue
+const V = { walk: true, aim: false, want: 0, state: 'crave', bot: 0, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
+  bstyle: 'sleek', sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
+const BEETLE_IDS = Object.keys(BEETLE_STYLES);
+// ---------------------------------------------------------------- mobile cafe builder state
+V.cafe = { ...CAFE_DEFAULTS, critters: [] }; V.mags = 0; V.cform = 'beetle'; V.lineBy = 'form'; V.nozzleId = 'squirt'; V.critterId = 'moth';
+const CO = CAFE_OPTIONS, keysOf = k => Object.keys(CO[k]);
+const LINE_DIMS = { form: 'Forms', stage: 'Stages', mode: 'Modes', loco: 'Locomotion', nozzle: 'Nozzles', palette: 'Palettes' };
+// ---------------------------------------------------------------- player ember builder state
+const emberPreset = id => { const { name, desc, ...o } = EMBER_PRESETS[id]; return { ...EMBER_DEFAULTS, ...o, custom: [] }; };
+V.epreset = 'sprout'; V.ember = emberPreset('sprout'); V.eline = 'preset'; V.etip = 0; V.ewalk = false;
+const EMBER_LINE = { preset: 'Presets', pattern: 'Tip patterns', move: 'Moves' };
+const SWATCHES = [0x9ff5e6, 0x5cc8ff, 0x8be36b, 0xff8a3d, 0xffc070, 0xff6f91, 0xc49bff, 0xfff1cc, 0xff5a4a, 0x7f9bff];
+function cafeModel(over = {}) {
+  const c = makeCafe({ ...V.cafe, ...over });
+  c.g.userData.tick = (t, dt) => c.update(t, dt, { walk: V.walk }); return c.g;
+}
+function cafeLineup() {
+  const ids = keysOf(V.lineBy), items = ids.map(id => cafeModel({ [V.lineBy]: id }));
+  const gap = V.lineBy === 'mode' ? 11 : V.lineBy === 'loco' || V.lineBy === 'stage' ? 8.5 : 8;
+  return row(items, gap);
+}
+// lay several built models out in a row, centred, each keeping its own tick
+function row(items, gap) {
+  const g = new THREE.Group(); const n = items.length;
+  items.forEach((m, i) => { m.position.x = (i - (n - 1) / 2) * gap; g.add(m); });
+  g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
+}
+function beetleModel(style) {
+  const b = makeBeetle(style);
+  b.g.userData.tick = (t, dt) => { b.updateLegs(t * 3, V.walk ? 1 : 0); b.turret.rotation.y = V.aim ? Math.sin(t * 0.8) * 1.2 : 0; b.pivot.rotation.x = V.aim ? -0.7 + Math.sin(t * 1.3) * 0.25 : -0.7; };
+  return b.g;
+}
+let liveSpirit = null;
+function spiritModel(style, flame) {
+  const m = makeSpiritMesh(DRINKS[V.want].color, 1.6, { style, flame }); m.icon = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: DRINKS[V.want].color })); m.icon.position.y = 2.6; m.g.add(m.icon);
+  spiritLook(m, V.want, V.state); m.g.position.y = 0.6; const ph = Math.random() * 6;
+  m.g.userData.tick = (t) => { const f = V.state === 'feral', k = f ? 0.8 + Math.random() * 0.2 : V.state === 'crave' ? 0.8 : 1;
+    m.flame.scale.set(k, k, k); m.flame.rotation.y = Math.sin(t * 0.9 + ph) * 0.35; m.icon.rotation.y = t * 2; m.tick(t + ph, f ? 1 : 0);
+    m.g.position.y = V.state === 'content' ? 0.6 + (t % 3) * 1.2 : 0.6 + Math.sin(t * 2 + ph) * 0.12; };
+  m.g.userData.m = m; return m;
+}
+let liveEmber = null;
+function emberModel(over = {}) {
+  const e = makeEmber({ ...V.ember, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(2.2);
+  w.userData.tick = (t, dt) => e.tick(t, dt, V.ewalk ? 1 : 0); w.userData.e = e; return w;
+}
+function emberLineup() {
+  const E = V.ember, list = V.eline === 'preset' ? EMBER_PRESET_IDS.map(emberPreset)
+    : V.eline === 'pattern' ? Object.keys(EMBER_PATTERNS).filter(k => k !== 'custom' || E.custom.length).map(k => ({ ...E, pattern: k }))
+    : Object.keys(EMBER_MOVES).map(k => ({ ...E, move: k }));
+  return row(list.map(o => emberModel(o)), 3.3 * Math.max(...list.map(o => o.size)) + 0.8);
+}
+// ---------------------------------------------------------------- flame-head spirit state
+V.fhpreset = 'twin'; V.fh = flameHeadPreset('twin'); V.fhwalk = false;
+let liveFH = null;
+function fhModel(over = {}) {
+  const f = makeFlameHead({ ...V.fh, ...over }), w = new THREE.Group(); w.add(f.root); w.scale.setScalar(1.6);
+  w.userData.tick = (t, dt) => f.tick(t, dt, V.fhwalk ? 1 : 0); w.userData.f = f; return w;
+}
+// ---------------------------------------------------------------- flame lab state (flames.js)
+const flameDefaults = () => { const tp = {}; for (const id of FLAME_TECH_IDS) tp[id] = { ...FLAME_TECHS[id].params }; const { name, desc, ...sh } = FLAME_SHAPES.twin; return { ...FLAME_SPIRIT_DEFAULTS, ...sh, tp }; };
+V.flab = flameDefaults(); V.ftech = 'shell'; V.fwalk = false; V.fshape = 'twin';
+let liveFlames = [];
+function flameModel(over = {}) {
+  const f = makeFlameSpirit({ ...V.flab, ...over }), w = new THREE.Group(); w.add(f.root); w.scale.setScalar(1.9);
+  w.userData.tick = (t, dt) => f.tick(t, dt, V.fwalk ? 1 : 0, cam); w.userData.f = f; liveFlames.push(f); return w;
+}
+// ---------------------------------------------------------------- boiling-ink spirits + patron horde (ink.js)
+V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
+let liveInks = [], liveHorde = null;
+function inkModel(over = {}) {
+  const e = makeInkSpirit({ ...V.ink, ...over }), w = new THREE.Group(); w.add(e.root); w.scale.setScalar(1.9); liveInks.push(e); let ang = 0;
+  // Walk / Run / Dash: lap a small circle so the flame's drag shows
+  w.userData.tick = (t, dt) => { const sp = V.imove, p = e.body.pos;
+    if (sp > 0) { ang += dt * sp / 1.1; const tx = Math.cos(ang) * 1.1, tz = Math.sin(ang) * 1.1; e.drive(-Math.sin(ang) * sp + (tx - p.x) * 2, Math.cos(ang) * sp + (tz - p.z) * 2); } else e.drive(0, 0);
+    e.tick(t, dt, cam); };
+  w.userData.e = e; return w;
+}
+function liveChips(lbl, names, key, vals, onSet) {
+  const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; g.append(s);
+  const bs = names.map((n, i) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V[key] === vals[i]); b.onclick = () => { V[key] = vals[i]; bs.forEach(x => x.classList.toggle('on', x === b)); onSet && onSet(vals[i]); }; g.append(b); return b; });
+  return g;
+}
+const BOTS = [['Navigator', 0x7fe0d0], ['Servor', 0xffc070], ['Brewor', 0xc49bff]];
+const ASSETS = [
+  { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeBeetle(style)", desc: 'A dung beetle automaton: toothed shovel head with a lantern horn, broad pronotum, grooved wing covers, counter window on the right, brew launcher on top, digging forelegs.',
+    variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
+    build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
+    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim')] },
+  { id: 'deck', group: 'Cafe', name: 'Deck interior', fn: 'makeDeck(stations, rackMax)', desc: 'Inside the beetle: five station pads, the cauldron, drink rack, launcher column, counter window and bot bay. Drawn at its own larger scale.',
+    build() { const d = makeDeck(DECK_STATIONS, 6); d.bottles.forEach((b, i) => { b.visible = i < 4; const c = DRINKS[i % 3].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); });
+      d.bots.nav.position.set(1.5, 0, 6.8); d.bots.serv.position.set(-4.3, 0, 1.0); d.bots.brew.position.set(2.6, 0, -5.9); d.bots.brew.rotation.y = 0.9;
+      d.root.userData.tick = t => { d.avatar.position.y = 0.45 + Math.sin(t * 3) * 0.08; }; return d.root; }, ref: false },
+  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeBot(color)', desc: 'Chibi helper bots: two stacked body segments, a big boxy head with two eye panels, an antenna. One colour per job.',
+    build() { const g = makeBot(BOTS[V.bot][1]); g.userData.tick = t => { g.position.y = Math.abs(Math.sin(t * 4)) * 0.08; }; return g; },
+    ctl: () => [chips('Job', BOTS.map(b => b[0]), 'bot')] },
+  { id: 'cafe', group: 'Mobile cafe', name: 'Cafe builder', fn: 'makeCafe(cfg)', desc: 'The mobile cafe as a modular creature: pick a base form, life stage, mode, launcher nozzle, locomotion, upgrades and the creatures living on it.',
+    variants: keysOf('form').map(id => ({ id, ...CO.form[id] })), vkey: 'cform', panel: 'cafe', gap: 8,
+    onVariant() { V.cafe.form = V.cform; },
+    build() { V.cafe.form = V.cform; return V.lineup ? cafeLineup() : cafeModel(); },
+    ctl: () => [toggle('Walk', 'walk')] },
+  { id: 'nozzle', group: 'Mobile cafe', name: 'Launcher nozzles', fn: 'makeLauncher(nozzle, mags)', desc: 'The brew launcher with each swappable nozzle, plus spare drum magazines for extra capacity.',
+    variants: keysOf('nozzle').map(id => ({ id, ...CO.nozzle[id] })), vkey: 'nozzleId',
+    build() { const mk = id => { const g = makeLauncher(id, V.mags || 0); const w = new THREE.Group(); w.add(g); w.scale.setScalar(1.6); w.userData.tick = t => g.userData.tick(t); return w; };
+      return V.lineup ? row(keysOf('nozzle').map(mk), 4.5) : mk(V.nozzleId); },
+    ctl: () => [chips('Spare mags', ['0', '1', '2'], 'mags')] },
+  { id: 'critter', group: 'Mobile cafe', name: 'Ecosystem', fn: 'makeLanternMoth() etc.', desc: 'Small creatures that live with the cafe and help it.',
+    variants: keysOf('critters').map(id => ({ id, ...CO.critters[id] })), vkey: 'critterId',
+    build() { const mk = id => { const g = CRITTER_BUILDERS[id](); const w = new THREE.Group(); w.add(g); w.scale.setScalar(2.2); w.position.y = id === 'moth' || id === 'canary' ? 1.6 : 0; w.userData.tick = t => g.userData.tick && g.userData.tick(t, 1); return w; };
+      return V.lineup ? row(keysOf('critters').map(mk), 4.2) : mk(V.critterId); } },
+  { id: 'flamehead', group: 'Spirits', name: 'Flame head', fn: 'makeFlameHead(opts)', desc: 'One flame mass is both head and body, with licks grown out of its sides, a mind-eye orb inside and stick legs.',
+    variants: FLAMEHEAD_PRESET_IDS.map(id => ({ id, ...FLAMEHEAD_PRESETS[id] })), vkey: 'fhpreset', panel: 'flamehead',
+    onVariant() { V.fh = flameHeadPreset(V.fhpreset); },
+    build() { if (V.lineup) { liveFH = null; return row(FLAMEHEAD_PRESET_IDS.map(id => fhModel(flameHeadPreset(id))), 3.4); } const w = fhModel(); liveFH = w.userData.f; return w; },
+    ctl: () => [toggle('Walk', 'fhwalk')] },
+  { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "Moss's boiling-ink pick, taken further: rising licks, a true silhouette from any angle and springy physics.", zoom: 0.62,
+    variants: INK_PRESET_IDS.map(id => ({ id, ...INK_PRESETS[id] })), vkey: 'ipreset', panel: 'ink', ref: false,
+    onVariant() { V.ink = inkPreset(V.ipreset); },
+    build() { liveInks = []; if (V.lineup) return row(INK_PRESET_IDS.map(id => inkModel(inkPreset(id))), 1.9); return inkModel(); },
+    ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]),
+      button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare'))),
+      button('Startle', () => liveInks.forEach(e => e.act('startle'))), button('Bow', () => liveInks.forEach(e => e.act('bow')))] },
+  { id: 'horde', group: 'Spirits', name: 'Patron horde', fn: 'makeInkHorde({ count, frenzy, spread })', desc: 'A crowd of ink patrons with solid black fills, drawn in three draw calls. Frenzy sets how many are wild; with Spread on it jumps to neighbours.', ref: false,
+    build() { const h = makeInkHorde({ count: V.hcount, frenzy: V.hfrenzy, spread: V.hspread, look: V.hlook }), w = new THREE.Group(); w.add(h.root); w.scale.setScalar(1.9); liveHorde = h; let acc = 0;
+      w.userData.tick = (t, dt) => { h.tick(t, dt, cam); acc += dt; if (acc > 0.5) { acc = 0; $('iStats').textContent = `${h.patrons.length} patrons · ${h.stats.lines} lines · ${h.stats.ms.toFixed(1)} ms a frame`; } };
+      return w; },
+    ctl: () => { const sl = (lbl, key, min, max, step, live) => { const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; const i = document.createElement('input');
+        Object.assign(i, { type: 'range', min, max, step, value: V[key] }); i.setAttribute('aria-label', lbl); const b = document.createElement('span'); b.textContent = V[key];
+        i.oninput = () => { V[key] = +i.value; b.textContent = i.value; if (live) live(+i.value); }; if (!live) i.onchange = () => rebuild(); g.append(s, i, b); return g; };
+      return [sl('Patrons', 'hcount', 10, 200, 10), sl('Frenzy', 'hfrenzy', 0, 1, 0.05, v => liveHorde && liveHorde.set({ frenzy: v })),
+        liveChips('Spread', ['On', 'Off'], 'hspread', [true, false], v => liveHorde && liveHorde.set({ spread: v })),
+        liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
+        button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
+  { id: 'flame', group: 'Spirits', name: 'Flame lab', fn: 'makeFlameSpirit(opts)', desc: 'One flame mass for head and body on stick legs, drawn eight ways from one shared shape.', zoom: 0.62,
+    variants: FLAME_TECH_IDS.map(id => ({ id, ...FLAME_TECHS[id] })), vkey: 'ftech', panel: 'flame', ref: false,
+    onVariant() { V.flab.tech = V.ftech; },
+    build() { liveFlames = []; V.flab.tech = V.ftech; if (V.lineup) return row(FLAME_TECH_IDS.map(id => flameModel({ tech: id })), 1.75 * Math.max(1, V.flab.width)); return flameModel(); },
+    ctl: () => [toggle('Walk', 'fwalk')] },
+  { id: 'ember', group: 'Spirits', name: 'Player ember', fn: 'makeEmber(opts)', desc: 'Your family spirit, built from parts: flame tips, how it moves, size, colour and crackle.',
+    variants: EMBER_PRESET_IDS.map(id => ({ id, ...EMBER_PRESETS[id] })), vkey: 'epreset', panel: 'ember', ref: false,
+    onVariant() { V.ember = emberPreset(V.epreset); V.etip = 0; },
+    build() { if (V.lineup) { liveEmber = null; return emberLineup(); } const w = emberModel(); liveEmber = w.userData.e; return w; },
+    ctl: () => [toggle('Walk', 'ewalk')] },
+  { id: 'spirit', group: 'Spirits', name: 'Forest spirit', fn: "makeSpiritMesh(color, scale, { style, flame })", desc: 'A gooey body with its mind-eye orb inside and a crown of flame tips. Colour is the drink it wants; the diamond shows when it craves.',
+    variants: SPIRIT_STYLE_IDS.map(id => ({ id, ...SPIRIT_STYLES[id] })), vkey: 'sstyle', tune: true,
+    onVariant() { V.flame = { ...FLAME_DEFAULTS, ...SPIRIT_STYLES[V.sstyle].flame }; },
+    build() { if (V.lineup) { liveSpirit = null; return row(SPIRIT_STYLE_IDS.map(id => spiritModel(id).g), 2.7); } liveSpirit = spiritModel(V.sstyle, V.flame); return liveSpirit.g; }, ref: false,
+    ctl: () => [chips('Wants', DRINKS.map(d => d.name), 'want'), chips('Mood', ['Wander', 'Craving', 'Feral', 'Content'], 'state', ['wander', 'crave', 'feral', 'content'])] },
+  { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
+    build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
+    ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
+  { id: 'mushroom', group: 'Forest', name: 'Mushroom', fn: 'makeMushroom(size, capColor, house)', desc: 'A glowing low-poly mushroom. With a window it becomes a house in Mushroom Hollow.',
+    build() { return makeMushroom(V.mush, V.house ? 0xff9f6b : 0x6fa8ff, V.house); },
+    ctl: () => [slider('Size', 'mush', 0.6, 3.2, 0.1), toggle('House', 'house')] },
+  { id: 'grass', group: 'Forest', name: 'Grass clump', fn: 'pushBlade() + makeGrass()', desc: 'Swaying blades 4 to 13 tall, drawn as line outlines with moonlight in the shader.',
+    build() { const A = { pos: [], aT: [], aP: [], aH: [] }; let s = V.grass * 9301; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+      for (let i = 0; i < 10; i++) pushBlade(A, (rnd() - 0.5) * 5, 0, (rnd() - 0.5) * 5, 4 + rnd() * 9, 0.35 + rnd() * 0.35, rnd); return makeGrass(A); },
+    ctl: () => [button('New clump', () => { V.grass++; rebuild(); })] },
+  { id: 'log', group: 'Forest', name: 'Log bridge', fn: 'makeLog()', desc: 'The fallen log the beetle walks over to cross the creek. 23 long.', build() { const g = makeLog(); g.position.y = 1.2; return g; } },
+  { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
+  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color)', desc: 'A drink lobbed by the launcher, spinning in flight.',
+    build() { const g = makeProjectile(DRINKS[V.want].color); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
+];
+
+// ---------------------------------------------------------------- controls
+let current = null, model = null;
+function toggle(lbl, key) { const b = document.createElement('button'); const set = () => { b.classList.toggle('on', !!V[key]); b.textContent = lbl + (V[key] ? ': on' : ': off'); }; set(); b.onclick = () => { V[key] = !V[key]; set(); rebuild(); }; return b; }
+function button(lbl, fn) { const b = document.createElement('button'); b.textContent = lbl; b.onclick = fn; return b; }
+function chips(lbl, names, key, vals) {
+  const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; g.append(s);
+  names.forEach((n, i) => { const v = vals ? vals[i] : i; const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V[key] === v); b.onclick = () => { V[key] = v; buildControls(); rebuild(); }; g.append(b); });
+  return g;
+}
+function slider(lbl, key, min, max, step) {
+  const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; const i = document.createElement('input');
+  Object.assign(i, { type: 'range', min, max, step, value: V[key] }); i.setAttribute('aria-label', lbl); i.oninput = () => { V[key] = +i.value; rebuild(); }; g.append(s, i); return g;
+}
+const view = { spin: true, tilt: true, ref: true };
+function globalCtl() {
+  const g = document.createElement('div'); g.className = 'grp';
+  for (const [k, l] of [['spin', 'Turntable'], ['tilt', 'Tilt-shift'], ['ref', 'Spirit for scale']]) {
+    const b = document.createElement('button'); const set = () => { b.classList.toggle('on', view[k]); b.textContent = l; }; set(); b.onclick = () => { view[k] = !view[k]; set(); }; g.append(b);
+  }
+  return g;
+}
+function buildControls() {
+  const c = $('ctl'); c.innerHTML = ''; const own = current.ctl ? current.ctl() : [];
+  if (current.tune || current.panel) { const b = document.createElement('button'); const set = () => { b.classList.toggle('on', V.tune); b.textContent = current.panel ? 'Build panel' : 'Flame panel'; }; set(); b.onclick = () => { V.tune = !V.tune; set(); buildTune(); }; own.push(b); }
+  if (own.length) { const g = document.createElement('div'); g.className = 'grp'; own.forEach(x => x.classList && x.classList.contains('grp') ? c.append(x) : g.append(x)); if (g.children.length) c.append(g); }
+  c.append(globalCtl());
+}
+function stats(obj) {
+  let tris = 0, edges = 0;
+  obj.traverse(o => { const g = o.geometry; if (!g) return; if (!g.attributes.position) return; const n = Math.min(g.drawRange.count, g.index ? g.index.count : g.attributes.position.count); if (o.isLineSegments) edges += n / 2; else if (o.isLine) edges += n - 1; else if (o.isMesh) tris += n / 3; });
+  return `${Math.round(tris)} faces · ${Math.round(edges)} lines`;
+}
+let fitR = 6;
+function rebuild() {
+  if (model) stage.remove(model);
+  model = current.build(); stage.add(model);
+  const box = new THREE.Box3().setFromObject(model), sph = box.getBoundingSphere(new THREE.Sphere());
+  fitR = Math.max(1.5, sph.radius); orbit.target.set(0, Math.max(0.6, sph.center.y), 0);
+  $('iStats').textContent = stats(model);
+}
+function hashFor() { return current.id + (current.variants ? '/' + V[current.vkey] : ''); }
+function showInfo() {
+  const va = current.variants && !V.lineup ? current.variants.find(v => v.id === V[current.vkey]) : null;
+  const LD = current.panel === 'ember' ? EMBER_LINE[V.eline] : current.panel === 'flamehead' ? 'Presets' : current.panel === 'flame' ? 'Techniques' : current.panel === 'ink' ? 'Presets' : LINE_DIMS[V.lineBy];
+  const allLbl = current.panel && LD ? 'all ' + LD.toLowerCase() : 'all variants';
+  $('iName').textContent = current.name + (va ? ' · ' + va.name : V.lineup && current.variants ? ' · ' + allLbl : '');
+  $('iDesc').textContent = va ? va.desc : current.desc; $('iFn').textContent = current.fn.replace('style', va ? `'${va.id}'` : 'style');
+  const vb = $('vbar'); vb.hidden = !current.variants;
+  if (current.variants) { const i = current.variants.findIndex(v => v.id === V[current.vkey]); $('vName').textContent = V.lineup ? (current.panel ? LD : 'All') : current.variants[i].name; $('vCount').textContent = V.lineup ? 'side by side' : `${i + 1} / ${current.variants.length}`; $('vAll').classList.toggle('on', V.lineup); }
+  $('hint').hidden = !!current.variants;
+  if (location.hash.slice(1) !== hashFor()) history.replaceState(null, '', '#' + hashFor());
+}
+function select(id, keepZoom) {
+  let [aid, vid] = String(id).split('/'); if (aid === 'player') aid = 'ember';
+  const next = ASSETS.find(a => a.id === aid) || ASSETS[0];
+  if (next !== current) V.lineup = false;
+  current = next;
+  if (current.variants && vid && current.variants.some(v => v.id === vid) && V[current.vkey] !== vid) { V[current.vkey] = vid; current.onVariant && current.onVariant(); }
+  document.querySelectorAll('#list button').forEach(b => b.classList.toggle('on', b.dataset.id === current.id));
+  rebuild(); buildControls(); showInfo(); buildTune();
+  if (!keepZoom) orbit.dist = (fitR * 3.8 + 3) * (current.zoom || 1);
+}
+function cycle(d) {
+  if (!current.variants) return; const vs = current.variants;
+  if (V.lineup) { V.lineup = false; } else { const i = vs.findIndex(v => v.id === V[current.vkey]); V[current.vkey] = vs[(i + d + vs.length) % vs.length].id; }
+  current.onVariant && current.onVariant(); rebuild(); showInfo(); buildTune();
+}
+$('vPrev').onclick = () => cycle(-1); $('vNext').onclick = () => cycle(1);
+$('vAll').onclick = () => { V.lineup = !V.lineup; rebuild(); showInfo(); buildTune(); orbit.dist = fitR * (V.lineup ? 2.7 : 3.8) + 3; if (V.lineup) { orbit.theta = 0.3; orbit.phi = 1.1; } };
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; if (e.key === ' ' && current.id === 'ink') { e.preventDefault(); liveInks.forEach(x => x.jump()); return; } if (e.key === 'ArrowRight') { e.preventDefault(); cycle(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cycle(-1); } });
+// ---------------------------------------------------------------- cafe builder panel
+function cafePanel(el) {
+  const h = document.createElement('h3'); h.textContent = 'Build the cafe'; el.append(h);
+  const re = () => { rebuild(); showInfo(); buildTune(); };
+  const chipRow = (lbl, key) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    for (const id of keysOf(key)) { const b = document.createElement('button'); b.textContent = CO[key][id].name; b.classList.toggle('on', V.cafe[key] === id); b.title = CO[key][id].desc || ''; b.onclick = () => { V.cafe[key] = id; re(); }; g.append(b); }
+    el.append(g); };
+  chipRow('Stage', 'stage'); chipRow('Mode', 'mode'); chipRow('Nozzle', 'nozzle'); chipRow('Moves on', 'loco'); chipRow('Shell colour', 'palette');
+  for (const [k, lbl] of Object.entries(CO.upgrades)) {
+    const max = k === 'mags' ? 2 : 3, r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min: 0, max, step: 1, value: V.cafe[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = V.cafe[k]; i.oninput = () => { V.cafe[k] = +i.value; b.textContent = i.value; rebuild(); };
+    r.append(sp, i, b); el.append(r);
+  }
+  const cr = document.createElement('div'); cr.className = 'chiprow'; const cs = document.createElement('span'); cs.textContent = 'Creatures'; cr.append(cs);
+  for (const id of keysOf('critters')) { const b = document.createElement('button'); b.textContent = CO.critters[id].name; b.title = CO.critters[id].desc; b.classList.toggle('on', V.cafe.critters.includes(id));
+    b.onclick = () => { const a = V.cafe.critters; a.includes(id) ? a.splice(a.indexOf(id), 1) : a.push(id); re(); }; cr.append(b); }
+  el.append(cr);
+  const lr = document.createElement('div'); lr.className = 'chiprow'; const ls = document.createElement('span'); ls.textContent = 'Line up all by'; lr.append(ls);
+  for (const [k, n] of Object.entries(LINE_DIMS)) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V.lineup && V.lineBy === k); b.onclick = () => { V.lineBy = k; V.lineup = true; re(); orbit.dist = fitR * 2.7 + 3; orbit.theta = 0.3; orbit.phi = 1.1; }; lr.append(b); }
+  el.append(lr);
+  const btns = document.createElement('div'); btns.className = 'btns';
+  btns.append(button('Reset', () => { V.cafe = { ...CAFE_DEFAULTS, form: V.cform, critters: [] }; re(); }),
+    button('Randomize', () => { const pick = k => { const ks = keysOf(k); return ks[Math.floor(Math.random() * ks.length)]; };
+      Object.assign(V.cafe, { stage: pick('stage'), mode: pick('mode'), nozzle: pick('nozzle'), loco: Math.random() < 0.5 ? 'native' : pick('loco'), palette: pick('palette'),
+        speed: Math.floor(Math.random() * 4), shell: Math.floor(Math.random() * 4), tank: Math.floor(Math.random() * 4), stations: Math.floor(Math.random() * 4), mags: Math.floor(Math.random() * 3),
+        critters: keysOf('critters').filter(() => Math.random() < 0.4) }); re(); }),
+    button('Copy settings', () => { const txt = JSON.stringify({ ...V.cafe, form: V.cform });
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this cafe'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(btns);
+}
+// ---------------------------------------------------------------- player ember panel + custom tip editor
+const hexCss = c => '#' + c.toString(16).padStart(6, '0');
+function emberPanel(el) {
+  const E = V.ember, re = () => { rebuild(); showInfo(); buildTune(); };
+  const live = patch => { Object.assign(E, patch); if (!(liveEmber && liveEmber.set(patch))) rebuild(); };
+  const h = document.createElement('h3'); h.textContent = 'Build your ember'; el.append(h);
+  const chipRow = (lbl, opts, key, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    for (const [id, o] of Object.entries(opts)) { const b = document.createElement('button'); b.textContent = o.name; b.title = o.desc || ''; b.classList.toggle('on', E[key] === id);
+      b.onclick = () => pick ? pick(id) : (E[key] = id, re()); g.append(b); }
+    el.append(g); return g; };
+  const sliderRow = (k, ranges, obj, onSet) => { const [min, max, step, lbl] = ranges[k], r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { b.textContent = fmt(i.value, step); onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  const btnRow = (...bs) => { const d = document.createElement('div'); d.className = 'btns'; d.append(...bs); el.append(d); };
+  chipRow('Body', SPIRIT_STYLES, 'body');
+  chipRow('Flame tips', EMBER_PATTERNS, 'pattern', id => { if (id === 'custom' && !E.custom.length) E.custom = emberCustomFrom(E); E.pattern = id; V.etip = 0; re(); });
+  if (E.pattern !== 'custom') sliderRow('count', EMBER_RANGES, E, v => live({ count: v }));
+  sliderRow('height', EMBER_RANGES, E, v => live({ height: v }));
+  if (E.pattern === 'custom') tipEditor(el, E, live, re);
+  else btnRow(button('Shuffle tips', () => live({ seed: 1 + Math.floor(Math.random() * 98) })), button('Edit these tips', () => { E.custom = emberCustomFrom(E); E.pattern = 'custom'; V.etip = 0; re(); }));
+  chipRow('Moves', EMBER_MOVES, 'move');
+  sliderRow('size', EMBER_RANGES, E, v => { live({ size: v }); });
+  // colour: swatches plus a hue slider for any colour
+  const cg = document.createElement('div'); cg.className = 'chiprow'; const cs = document.createElement('span'); cs.textContent = 'Colour'; cg.append(cs);
+  const sws = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', 'Colour ' + hexCss(c)); b.classList.toggle('on', E.color === c);
+    b.onclick = () => { live({ color: c }); sws.forEach(x => x.classList.toggle('on', x === b)); }; cg.append(b); return b; });
+  el.append(cg);
+  const hsl = {}; new THREE.Color(E.color).getHSL(hsl); const hue = { hue: Math.round(hsl.h * 360) };
+  sliderRow('hue', { hue: [0, 360, 1, 'Any hue'] }, hue, v => { const c = new THREE.Color().setHSL(v / 360, 0.9, 0.68).getHex(); live({ color: c }); sws.forEach(x => x.classList.remove('on')); });
+  sliderRow('crackle', EMBER_RANGES, E, v => live({ crackle: v }));
+  const lr = document.createElement('div'); lr.className = 'chiprow'; const ls = document.createElement('span'); ls.textContent = 'Line up all by'; lr.append(ls);
+  for (const [k, n] of Object.entries(EMBER_LINE)) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V.lineup && V.eline === k);
+    b.onclick = () => { V.eline = k; V.lineup = true; re(); orbit.dist = fitR * 2.7 + 3; orbit.theta = 0.3; orbit.phi = 1.1; }; lr.append(b); }
+  el.append(lr);
+  btnRow(button('Reset', () => { current.onVariant(); re(); }),
+    button('Randomize', () => { const pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }, r = (a, b) => a + Math.random() * (b - a);
+      Object.assign(E, { body: pick(SPIRIT_STYLES), pattern: pick(Object.fromEntries(Object.entries(EMBER_PATTERNS).filter(([k]) => k !== 'custom'))), count: Math.round(r(1, 8)), height: r(0.7, 1.5), seed: Math.round(r(1, 99)), move: pick(EMBER_MOVES),
+        size: r(0.7, 1.4), color: new THREE.Color().setHSL(Math.random(), 0.9, 0.68).getHex(), crackle: r(0, 1) });
+      re(); }),
+    button('Copy settings', () => { const k2 = v => Math.round(v * 100) / 100;
+      const out = { body: E.body, pattern: E.pattern, count: E.count, height: k2(E.height), seed: E.seed, move: E.move, size: k2(E.size), color: hexCss(E.color), crackle: k2(E.crackle) };
+      if (E.pattern === 'custom') out.custom = E.custom.map(t => Object.fromEntries(Object.entries(t).map(([a, v]) => [a, k2(v)])));
+      const txt = JSON.stringify(out);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this ember'), () => { window.prompt('Copy these settings', txt); }); }));
+}
+// top-down map of the crown: front is at the bottom, the ember's left on the right (as when it faces you)
+function tipEditor(el, E, live, re) {
+  const wrap = document.createElement('div'); wrap.className = 'editor'; const cv = document.createElement('canvas'); cv.width = cv.height = 480; cv.setAttribute('aria-label', 'Tip editor: top-down view of the flame crown'); wrap.append(cv); el.append(wrap);
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = 'Tap empty space to add a tip, drag a tip to move it, tap a tip to shape it below. Front is at the bottom.'; el.append(note);
+  const g = cv.getContext('2d'), W = 480, C = W / 2, R = W * 0.34, MAXR = 1.15, tips = E.custom;
+  if (V.etip >= tips.length) V.etip = Math.max(0, tips.length - 1);
+  const outA = t => (Math.hypot(t.x, t.z) < 0.06 ? Math.PI / 2 : Math.atan2(t.z, t.x)) + (t.turn || 0);
+  const draw = () => {
+    g.clearRect(0, 0, W, W); g.lineWidth = 2;
+    g.strokeStyle = '#1d2a31'; for (const rr of [0.5, 1]) { g.beginPath(); g.arc(C, C, rr * R, 0, Math.PI * 2); g.stroke(); }
+    g.setLineDash([6, 8]); g.beginPath(); g.arc(C, C, MAXR * R, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#3a5560'; g.beginPath(); g.moveTo(C, C + MAXR * R + 6); g.lineTo(C, W - 14); g.moveTo(C - 9, W - 24); g.lineTo(C, W - 14); g.lineTo(C + 9, W - 24); g.stroke();
+    g.fillStyle = '#5d7680'; g.font = '22px "Pixelify Sans", system-ui'; g.textAlign = 'center'; g.fillText('front', C + 46, W - 16);
+    const col = hexCss(E.color);
+    tips.forEach((t, i) => { const px = C + t.x * R, py = C + t.z * R, a = outA(t), rad = 8 + (t.w ?? 0.8) * 10 * (0.6 + 0.4 * (t.h ?? 0.8)), ln = (t.lean ?? 0.3) * (t.h ?? 0.8) * R * 0.6;
+      g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * ln, py + Math.sin(a) * ln); g.stroke();
+      g.beginPath(); g.arc(px, py, rad, 0, Math.PI * 2); g.globalAlpha = 0.25 + 0.35 * Math.min(1, t.h ?? 0.8); g.fillStyle = col; g.fill(); g.globalAlpha = 1; g.stroke();
+      if (i === V.etip) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, rad + 6, 0, Math.PI * 2); g.stroke(); } });
+  };
+  const toCrown = e => { const b = cv.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * W - C) / R, z = ((e.clientY - b.top) / b.height * W - C) / R, d = Math.hypot(x, z);
+    return d > MAXR ? [x / d * MAXR, z / d * MAXR, d] : [x, z, d]; };
+  let drag = -1, moved = false, startSel = V.etip;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const [x, z, d] = toCrown(e); startSel = V.etip; moved = false;
+    let best = -1, bd = 0.22; tips.forEach((t, i) => { const dd = Math.hypot(t.x - x, t.z - z); if (dd < bd) { bd = dd; best = i; } });
+    if (best >= 0) { drag = best; V.etip = best; }
+    else if (d < MAXR + 0.15 && tips.length < 12) { const s = tips[V.etip] || { h: 0.8, w: 0.8, lean: 0.3, curl: -0.2 };
+      tips.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, h: s.h, w: s.w, lean: s.lean, curl: s.curl, turn: 0 }); V.etip = drag = tips.length - 1; moved = true; live({ custom: tips }); }
+    draw(); });
+  cv.addEventListener('pointermove', e => { if (drag < 0) return; const [x, z] = toCrown(e); tips[drag].x = Math.round(x * 100) / 100; tips[drag].z = Math.round(z * 100) / 100; moved = true; live({ custom: tips }); draw(); });
+  const end = () => { if (drag < 0) return; drag = -1; if (V.etip !== startSel || moved) buildTune(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  draw();
+  const t = tips[V.etip];
+  if (t) {
+    const sh = document.createElement('p'); sh.className = 'note'; sh.textContent = `Tip ${V.etip + 1} of ${tips.length}`; el.append(sh);
+    for (const k of Object.keys(EMBER_TIP_RANGES)) { const [min, max, step, lbl] = EMBER_TIP_RANGES[k], r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+      const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: t[k] ?? 0 }); i.setAttribute('aria-label', 'Tip ' + lbl);
+      const b = document.createElement('b'); b.textContent = fmt(t[k] ?? 0, step); i.oninput = () => { t[k] = +i.value; b.textContent = fmt(i.value, step); live({ custom: tips }); draw(); };
+      r.append(sp, i, b); el.append(r); }
+  }
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Delete tip', () => { if (tips.length > 1) { tips.splice(V.etip, 1); V.etip = Math.max(0, V.etip - 1); live({ custom: tips }); buildTune(); } }),
+    button('Mirror right half to left', () => { const keep = tips.filter(t => t.x >= -0.04), copy = keep.filter(t => t.x > 0.04).map(t => ({ ...t, x: -t.x, turn: -(t.turn || 0) }));
+      tips.length = 0; tips.push(...keep, ...copy); V.etip = 0; live({ custom: tips }); buildTune(); }));
+  el.append(d);
+  const fr = document.createElement('div'); fr.className = 'chiprow'; const fs = document.createElement('span'); fs.textContent = 'Start over from'; fr.append(fs);
+  for (const [id, o] of Object.entries(EMBER_PATTERNS)) { if (id === 'custom') continue; const b = document.createElement('button'); b.textContent = o.name;
+    b.onclick = () => { tips.length = 0; tips.push(...emberCustomFrom({ ...E, pattern: id })); V.etip = 0; live({ custom: tips }); buildTune(); }; fr.append(b); }
+  el.append(fr);
+}
+// ---------------------------------------------------------------- flame-head panel
+const FH_GROUPS = ['Shape', 'Licks', 'Core', 'Wire', 'Legs', 'Look'];
+function fhPanel(el) {
+  const F = V.fh, re = () => { rebuild(); showInfo(); buildTune(); };
+  const live = patch => { Object.assign(F, patch); if (liveFH && !V.lineup) { liveFH.set(patch); $('iStats').textContent = stats(model); } else rebuild(); };
+  const h = document.createElement('h3'); h.textContent = 'Shape the flame head'; el.append(h);
+  if (V.lineup) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Every preset side by side, built from the same settings object. Tap ◀ or ▶ to pick one and shape it here.'; el.append(n); return; }
+  const sub = t => { const p = document.createElement('p'); p.className = 'note'; p.style.cssText = 'color:var(--glow);margin:10px 0 2px;font-size:13px'; p.textContent = t; el.append(p); };
+  const chipRow = (lbl, opts, key, conv = x => x) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    for (const [id, o] of Object.entries(opts)) { const b = document.createElement('button'); b.textContent = o.name; b.title = o.desc || ''; b.classList.toggle('on', String(F[key]) === String(id));
+      b.onclick = () => { live({ [key]: conv(id) }); buildTune(); }; g.append(b); }
+    el.append(g); };
+  const swatchRow = (lbl, list, key) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    const sws = list.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', lbl + ' ' + hexCss(c)); b.classList.toggle('on', F[key] === c);
+      b.onclick = () => { live({ [key]: c }); sws.forEach(x => x.classList.toggle('on', x === b)); }; g.append(b); return b; });
+    el.append(g); };
+  const sliderRow = (k, [min, max, step, lbl], val, onSet) => { const r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: val }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(val, step); i.oninput = () => { b.textContent = fmt(i.value, step); onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  for (const grp of FH_GROUPS) {
+    sub(grp);
+    if (grp === 'Core') { chipRow('Inside', FLAMEHEAD_CHOICES.core, 'core');
+      if (F.core !== 'none') { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = 'Core colour'; g.append(sp);
+        for (const [n, c] of [['White', 0xffffff], ['Black', 0x000000]]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', F.coreColor === c); b.onclick = () => { live({ coreColor: c }); buildTune(); }; g.append(b); }
+        el.append(g); } }
+    if (grp === 'Wire') { chipRow('Lines', FLAMEHEAD_CHOICES.lines, 'lines'); chipRow('Cut', { 0: { name: 'Smooth rings', desc: 'Rings line up.' }, 1: { name: 'Faceted', desc: 'Every other ring turns half a step: crystal triangles.' } }, 'facet', Number); }
+    if (grp === 'Legs') chipRow('Count', FLAMEHEAD_CHOICES.legs, 'legs', Number);
+    if (grp === 'Look') { swatchRow('Flame colour', SWATCHES, 'color');
+      const hsl = {}; new THREE.Color(F.color).getHSL(hsl);
+      sliderRow('hue', [0, 360, 1, 'Any hue'], Math.round(hsl.h * 360), v => live({ color: new THREE.Color().setHSL(v / 360, 0.95, 0.62).getHex() })); }
+    for (const [k, r] of Object.entries(FLAMEHEAD_RANGES)) if (r[4] === grp && !(grp === 'Core' && F.core === 'none')) sliderRow(k, r, F[k], v => live({ [k]: v }));
+  }
+  const btns = document.createElement('div'); btns.className = 'btns';
+  btns.append(button('Reset', () => { current.onVariant(); re(); }),
+    button('Randomize', () => { const R = FLAMEHEAD_RANGES, pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }, rr = k => { const [a, b, st] = R[k]; const v = a + Math.random() * (b - a); return st >= 1 ? Math.round(v) : Math.round(v / st) * st; };
+      const hue = Math.random() * 360, o = {};
+      for (const k of ['height', 'width', 'belly', 'point', 'lickSize', 'lickAt', 'lickRise', 'lickCurl', 'lickSeed', 'coreSize', 'corePush', 'twist']) o[k] = rr(k);
+      const side = Math.random() < 0.5 ? -1 : 1; o.lean = side * (0.1 + Math.random() * 0.5); o.hook = side * Math.random() * 0.5;
+      Object.assign(o, { depth: Math.random() < 0.25 ? 0.4 : 0.6 + Math.random() * 0.5, licksL: Math.floor(Math.random() * 3), licksR: Math.floor(Math.random() * 3), licksBack: Math.random() < 0.25 ? 1 : 0,
+        twist: Math.random() < 0.3 ? o.twist : 0, facet: Math.random() < 0.25 ? 1 : 0, lines: pick(FLAMEHEAD_CHOICES.lines), core: Math.random() < 0.8 ? 'orb' : pick(FLAMEHEAD_CHOICES.core),
+        color: new THREE.Color().setHSL(hue / 360, 0.95, 0.62).getHex(), coreColor: Math.random() < 0.7 ? 0xffffff : 0x000000 });
+      Object.assign(F, o); re(); }),
+    button('Copy settings', () => { const out = {};
+      for (const [k, v] of Object.entries(F)) { if (v === FLAMEHEAD_DEFAULTS[k]) continue; out[k] = k === 'color' || k === 'coreColor' ? hexCss(v) : typeof v === 'number' ? Math.round(v * 100) / 100 : v; }
+      const txt = JSON.stringify(out);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame head'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(btns);
+}
+// ---------------------------------------------------------------- ink spirit panel
+function inkPanel(el) {
+  const E = V.ink, re = () => { rebuild(); showInfo(); buildTune(); };
+  const live = patch => { Object.assign(E, patch); if (liveInks.length) liveInks.forEach(e => e.set(patch)); else rebuild(); };
+  const head = txt => { const h = document.createElement('h3'); h.textContent = txt; el.append(h); };
+  const sub = txt => { const p = document.createElement('p'); p.className = 'note'; p.style.cssText = 'color:var(--glow);margin:10px 0 2px'; p.textContent = txt; el.append(p); };
+  const sliderRow = (k, r, obj, onSet) => { const [min, max, step, lbl] = r, row = document.createElement('label'); row.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { b.textContent = fmt(i.value, step); onSet(+i.value); }; row.append(sp, i, b); el.append(row); };
+  const chipRow = (lbl, entries, isOn, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    for (const [id, name, title] of entries) { const b = document.createElement('button'); b.textContent = name; if (title) b.title = title; b.classList.toggle('on', isOn(id)); b.onclick = () => pick(id); g.append(b); }
+    el.append(g); };
+  head('Ink spirit');
+  if (V.lineup) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Every preset side by side. The Move chips and action buttons below drive all of them; ◀ ▶ picks one to shape here.'; el.append(n); return; }
+  chipRow('Start from', INK_PRESET_IDS.map(id => [id, INK_PRESETS[id].name, INK_PRESETS[id].desc]), id => V.ipreset === id, id => { V.ipreset = id; current.onVariant(); re(); });
+  chipRow('Silhouette', [[1, 'True from any angle'], [0, 'Flat card']], v => +E.view === v, v => { live({ view: v }); buildTune(); });
+  chipRow('Inside', [[0, 'See-through'], [1, 'Dark fill']], v => +E.dark === v, v => { live({ dark: v }); buildTune(); });
+  chipRow('Mind eye', [[1, 'Orb'], [0, 'None']], v => +!!E.eye === v, v => { live({ eye: !!v }); buildTune(); });
+  chipRow('Legs', [[1, 'Stick legs'], [0, 'Float']], v => +!!E.legs === v, v => { live({ legs: !!v }); buildTune(); });
+  let grp = '';
+  for (const [k, r] of Object.entries(INK_RANGES)) {
+    if (r[4] !== grp) { grp = r[4]; sub(grp);
+      if (grp === 'Colour') { const cg = document.createElement('div'); cg.className = 'chiprow';
+        const sws = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', 'Colour ' + hexCss(c)); b.classList.toggle('on', E.color === c);
+          b.onclick = () => { live({ color: c }); sws.forEach(x => x.classList.toggle('on', x === b)); }; cg.append(b); return b; });
+        el.append(cg); const hsl = {}; new THREE.Color(E.color).getHSL(hsl);
+        sliderRow('hue', [0, 360, 1, 'Any hue'], { hue: Math.round(hsl.h * 360) }, v => { live({ color: new THREE.Color().setHSL(v / 360, 0.9, 0.6).getHex() }); sws.forEach(x => x.classList.remove('on')); }); } }
+    if (grp === 'Legs' && !E.legs) continue;
+    sliderRow(k, r, E, v => live({ [k]: v }));
+  }
+  sub('Flame shape'); grp = '';
+  for (const [k, r] of Object.entries(FLAME_SHAPE_RANGES)) sliderRow(k, r, E, v => live({ [k]: v }));
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Reset', () => { current.onVariant(); re(); }),
+    button('Copy settings', () => { const k2 = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v, out = {};
+      for (const [k, v] of Object.entries(E)) out[k] = k === 'color' ? hexCss(v) : k2(v);
+      const txt = JSON.stringify(out);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this spirit'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(d);
+}
+// ---------------------------------------------------------------- flame lab panel
+function flamePanel(el) {
+  const E = V.flab, re = () => { rebuild(); showInfo(); buildTune(); };
+  const live = patch => { const { tp, ...rest } = patch; Object.assign(E, rest); if (tp) for (const id in tp) Object.assign(E.tp[id], tp[id]); if (liveFlames.length) liveFlames.forEach(f => f.set(patch)); else rebuild(); };
+  const head = txt => { const h = document.createElement('h3'); h.textContent = txt; el.append(h); };
+  const sliderRow = (k, ranges, obj, onSet) => { const [min, max, step, lbl] = ranges[k], r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: obj[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(obj[k], step); i.oninput = () => { b.textContent = fmt(i.value, step); onSet(+i.value); };
+    r.append(sp, i, b); el.append(r); };
+  const chipRow = (lbl, entries, isOn, pick) => { const g = document.createElement('div'); g.className = 'chiprow'; const sp = document.createElement('span'); sp.textContent = lbl; g.append(sp);
+    for (const [id, name, title] of entries) { const b = document.createElement('button'); b.textContent = name; if (title) b.title = title; b.classList.toggle('on', isOn(id)); b.onclick = () => pick(id); g.append(b); }
+    el.append(g); };
+  const T = FLAME_TECHS[V.ftech];
+  head('Flame lab · ' + T.name);
+  chipRow('Technique', FLAME_TECH_IDS.map(id => [id, FLAME_TECHS[id].name, FLAME_TECHS[id].desc]), id => !V.lineup && V.ftech === id, id => { V.ftech = id; V.lineup = false; current.onVariant(); re(); });
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = T.cost; el.append(note);
+  for (const [k, ch] of Object.entries(T.opts || {})) chipRow(k === 'mode' ? 'Style' : 'Inside', Object.entries(ch).map(([v, n]) => [v, n]), v => String(E.tp[V.ftech][k]) === v,
+    v => { live({ tp: { [V.ftech]: { [k]: isNaN(+v) ? v : +v } } }); buildTune(); });
+  for (const k of Object.keys(T.ranges)) sliderRow(k, T.ranges, E.tp[V.ftech], v => live({ tp: { [V.ftech]: { [k]: v } } }));
+  head('Shape');
+  chipRow('Start from', FLAME_SHAPE_IDS.map(id => [id, FLAME_SHAPES[id].name, FLAME_SHAPES[id].desc]), id => V.fshape === id, id => { const { name, desc, ...sh } = FLAME_SHAPES[id]; V.fshape = id; live(sh); buildTune(); });
+  let grp = '';
+  for (const k of Object.keys(FLAME_SHAPE_RANGES)) { const gname = FLAME_SHAPE_RANGES[k][4]; if (gname !== grp) { grp = gname; const s = document.createElement('p'); s.className = 'note'; s.textContent = gname; el.append(s); }
+    sliderRow(k, FLAME_SHAPE_RANGES, E, v => { V.fshape = ''; live({ [k]: v }); }); }
+  head('Legs');
+  chipRow('Legs', [[1, 'Stick legs'], [0, 'Float']], v => !!E.legs === !!v, v => { live({ legs: !!v }); buildTune(); });
+  if (E.legs) for (const k of ['legLen', 'stance', 'foot', 'knee']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
+  head('Colour and timing');
+  const cg = document.createElement('div'); cg.className = 'chiprow'; const cs = document.createElement('span'); cs.textContent = 'Colour'; cg.append(cs);
+  const sws = SWATCHES.map(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hexCss(c); b.setAttribute('aria-label', 'Colour ' + hexCss(c)); b.classList.toggle('on', E.color === c);
+    b.onclick = () => { live({ color: c }); sws.forEach(x => x.classList.toggle('on', x === b)); }; cg.append(b); return b; });
+  el.append(cg);
+  const hsl = {}; new THREE.Color(E.color).getHSL(hsl); const hue = { hue: Math.round(hsl.h * 360) };
+  sliderRow('hue', { hue: [0, 360, 1, 'Any hue'] }, hue, v => { live({ color: new THREE.Color().setHSL(v / 360, 0.9, 0.6).getHex() }); sws.forEach(x => x.classList.remove('on')); });
+  for (const k of ['heat', 'glow', 'fps']) sliderRow(k, FLAME_LOOK_RANGES, E, v => live({ [k]: v }));
+  chipRow('Mind eye', [[0, 'None'], [1, 'Little orb']], v => !!E.eye === !!v, v => { live({ eye: !!v }); buildTune(); });
+  const d = document.createElement('div'); d.className = 'btns';
+  d.append(button('Reset', () => { const t = V.ftech; V.flab = flameDefaults(); V.flab.tech = t; V.fshape = 'twin'; re(); }),
+    button('Random shape', () => { const r = (a, b) => a + Math.random() * (b - a), patch = {};
+      for (const [k, [min, max, step]] of Object.entries(FLAME_SHAPE_RANGES)) if (!['speed', 'goo'].includes(k)) patch[k] = step >= 1 ? Math.round(r(min, max)) : r(min, max);
+      patch.flicker = r(0.4, 1.6); patch.sway = r(0.2, 1.2); patch.core = r(0.3, 0.7); patch.width = r(0.8, 1.3); V.fshape = ''; live(patch); buildTune(); }),
+    button('Copy settings', () => { const k2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v, out = {};
+      for (const [k, v] of Object.entries(E)) if (k !== 'tp') out[k] = k === 'color' ? hexCss(v) : k2(v);
+      out.tp = { [V.ftech]: Object.fromEntries(Object.entries(E.tp[V.ftech]).map(([a, v]) => [a, k2(v)])) };
+      const txt = JSON.stringify(out);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(d);
+}
+// ---------------------------------------------------------------- flame tuning panel (spirits)
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1600); }
+function fmt(v, step) { return step >= 1 ? String(Math.round(v)) : (+v).toFixed(2); }
+function buildTune() {
+  const el = $('tune'); el.innerHTML = '';
+  if (current.panel === 'cafe') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) cafePanel(el); return; }
+  if (current.panel === 'flamehead') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) fhPanel(el); return; }
+  if (current.panel === 'ember') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) emberPanel(el); return; }
+  if (current.panel === 'ink') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) inkPanel(el); return; }
+  if (current.panel === 'flame') { el.hidden = !V.tune; document.body.classList.toggle('tuning', !el.hidden); if (!el.hidden) flamePanel(el); return; }
+  el.hidden = !(current.tune && V.tune && !V.lineup); document.body.classList.toggle('tuning', !el.hidden);
+  if (el.hidden) return;
+  const h = document.createElement('h3'); h.textContent = 'Flame tips · ' + SPIRIT_STYLES[V.sstyle].name; el.append(h);
+  for (const [k, [min, max, step, lbl]] of Object.entries(FLAME_RANGES)) {
+    const r = document.createElement('label'); r.className = 'row'; const sp = document.createElement('span'); sp.textContent = lbl;
+    const i = document.createElement('input'); Object.assign(i, { type: 'range', min, max, step, value: V.flame[k] }); i.setAttribute('aria-label', lbl);
+    const b = document.createElement('b'); b.textContent = fmt(V.flame[k], step);
+    i.oninput = () => { V.flame[k] = +i.value; b.textContent = fmt(i.value, step); if (liveSpirit) liveSpirit.setFlame({ [k]: +i.value }); };
+    r.append(sp, i, b); el.append(r);
+  }
+  const btns = document.createElement('div'); btns.className = 'btns';
+  btns.append(button('Reset', () => { current.onVariant(); rebuild(); buildTune(); }),
+    button('Randomize', () => { const r = (a, b) => a + Math.random() * (b - a);
+      Object.assign(V.flame, { count: Math.round(r(1, 7)), center: Math.random() < 0.6 ? 1 : 0, size: r(0.6, 1.4), height: r(0.7, 1.6), spread: r(0.3, 1.1), falloff: r(0, 0.6), jitter: r(0, 0.6), lean: r(-0.2, 0.9), curl: r(-1, 1), flicker: r(0.4, 1.8), speed: r(0.6, 1.6), swirl: Math.random() < 0.3 ? r(-0.6, 0.6) : 0, drips: Math.random() < 0.4 ? Math.round(r(2, 8)) : 0, seed: Math.round(r(1, 99)) });
+      rebuild(); buildTune(); }),
+    button('Copy settings', () => { const round = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+      const txt = JSON.stringify({ style: V.sstyle, flame: round(V.flame) });
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame'), () => { window.prompt('Copy these settings', txt); }); }));
+  el.append(btns);
+}
+{
+  const list = $('list'); let grp = '';
+  for (const a of ASSETS) {
+    if (a.group !== grp) { grp = a.group; const h = document.createElement('h3'); h.textContent = grp; list.append(h); }
+    const b = document.createElement('button'); b.textContent = a.name; b.dataset.id = a.id; b.onclick = () => select(a.id); list.append(b);
+  }
+}
+
+// ---------------------------------------------------------------- orbit (touch + mouse)
+const orbit = { theta: 0.7, phi: 1.05, dist: 18, target: new THREE.Vector3(), pts: new Map(), pinch: 0 };
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); orbit.pts.set(e.pointerId, [e.clientX, e.clientY]); if (orbit.pts.size === 2) { const [a, b] = [...orbit.pts.values()]; orbit.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+canvas.addEventListener('pointermove', e => {
+  const p = orbit.pts.get(e.pointerId); if (!p) return;
+  if (orbit.pts.size === 1) { orbit.theta -= (e.clientX - p[0]) * 0.008; orbit.phi = Math.min(1.5, Math.max(0.15, orbit.phi - (e.clientY - p[1]) * 0.006)); view.spinPause = 3; }
+  orbit.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (orbit.pts.size === 2) { const [a, b] = [...orbit.pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (orbit.pinch) orbit.dist = Math.min(120, Math.max(2, orbit.dist * orbit.pinch / d)); orbit.pinch = d; }
+});
+const up = e => { orbit.pts.delete(e.pointerId); orbit.pinch = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { e.preventDefault(); orbit.dist = Math.min(120, Math.max(2, orbit.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+// ---------------------------------------------------------------- render loop
+let W = 1, H = 1;
+function resize() {
+  W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
+  const sc = Math.min(1, 560 / H); rt.setSize(Math.max(4, Math.round(W * sc)), Math.max(4, Math.round(H * sc))); post.uniforms.res.value.set(rt.width, rt.height);
+  cam.aspect = W / H; cam.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+addEventListener('hashchange', () => { if (location.hash.slice(1) !== hashFor()) select(location.hash.slice(1)); });
+let last = performance.now(), t = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; U.time.value = now / 1000;
+  view.spinPause = Math.max(0, (view.spinPause || 0) - dt);
+  if (view.spin && !V.lineup && !view.spinPause && !orbit.pts.size) orbit.theta += dt * 0.35;
+  const o = orbit, tg = o.target;
+  cam.position.set(tg.x + Math.sin(o.theta) * Math.sin(o.phi) * o.dist, tg.y + Math.cos(o.phi) * o.dist, tg.z + Math.cos(o.theta) * Math.sin(o.phi) * o.dist); cam.lookAt(tg);
+  // keep the narrow side panel from covering the model on wide screens
+  cam.setViewOffset(W, H, W > 820 ? -120 : 0, 0, W, H);
+  if (model && model.userData.tick) model.userData.tick(t, dt);
+  refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0.6 + Math.sin(t * 2) * 0.15, rz * rd);
+  refSpirit.flame.rotation.y = Math.sin(t) * 0.3; if (refSpirit.g.visible) refSpirit.tick(t);
+  post.uniforms.tilt.value = view.tilt ? 1 : 0; post.uniforms.focus.value = 0.5;
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+  renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H); renderer.render(postScene, postCam);
+  requestAnimationFrame(frame);
+}
+await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+resize();
+select(location.hash.slice(1) || 'beetle');
+requestAnimationFrame(frame);
+window.__viewer = { select, V, view, orbit, cycle, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+</script>
+</body>
+</html>
