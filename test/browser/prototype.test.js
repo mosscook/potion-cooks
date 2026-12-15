@@ -85,6 +85,7 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('exit'); });
   await P.page.waitForFunction(() => __game.me.mode === 'exit' && !!__game.me.av, null, { timeout: 3000 });
   assert.equal(await P.page.isVisible('#bJump'), true, 'Jump button shows');
+  await P.page.waitForFunction(() => { let n = 0; __game.outside.scene.traverse(o => { if (o.name === 'beast') n++; }); return n === 1; }, null, { timeout: 3000 });   // the Beast is drawn outside
   const x0 = await game(() => __game.me.av.x);
   await P.page.keyboard.down('KeyW');
   await P.page.waitForFunction(x => Math.hypot(__game.me.av.x - x, 0) > 0.5 || __game.me.av.speed > 2, x0, { timeout: 5000 });

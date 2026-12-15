@@ -13,6 +13,7 @@ import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam } from './avatar-play.js';
+import { BEAST_DEFAULTS } from '../art/beast.js';
 
 const $ = id => document.getElementById(id);
 const PID = 'p1';
@@ -180,9 +181,14 @@ function updateCameras(dt, B) {
   if (m === 'exit') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
-      if (!chase) { chase = makeChaseCam(outCam, { height: 0.9, dist: 5 }); chase.fov = 58; }
+      if (!chase) { chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height, dist: 5 }); chase.fov = 58; }
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
+      const fresh = !chase.inited;
       chase.update(dt, v, { x: lx, y: 0 }, { x: 0, y: 0 }, CONTENT.avatars.beast.maxSpeed);
+      if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
+        const B = S.beetle, d = (s) => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - B.x, v.z - Math.cos(y) * 4 - B.z); };
+        chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
+      }
       camPos.copy(outCam.position); camLook.copy(chase.focus);
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
       winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
@@ -318,7 +324,7 @@ requestAnimationFrame(frame);
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; },
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
