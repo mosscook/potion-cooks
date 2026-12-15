@@ -1,0 +1,19 @@
+{
+  "name": "potion-cooks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Potion Cooks: tiny forest night spirits run a walking beetle cafe. 3D browser game for iPad.",
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test test/sim/",
+    "test:browser": "node --test test/browser/",
+    "test:all": "node --test test/",
+    "perf": "node scripts/perf.mjs",
+    "build": "node scripts/build-artifacts.mjs"
+  },
+  "devDependencies": {
+    "three": "0.183.2"
+  },
+  "engines": { "node": ">=20" }
+}

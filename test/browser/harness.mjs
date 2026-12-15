@@ -1,0 +1,34 @@
+// Shared setup for the browser tests: a static server, headless Chromium, and three.js served
+// from node_modules in place of the jsdelivr CDN (so tests run offline and pin the same version).
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { serve } from '../../scripts/serve.mjs';
+
+const require = createRequire(import.meta.url);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const THREE_DIR = join(ROOT, 'node_modules/three');
+
+export async function openBrowser() {
+  const { chromium } = require('playwright'); // repo devDependency, or the copy on NODE_PATH
+  const opts = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+  try { return await chromium.launch(opts); } catch { return chromium.launch({ ...opts, executablePath: '/opt/pw-browsers/chromium' }); }
+}
+
+// open `page` (a path under root) and collect console errors; returns { page, errors, close }
+export async function openPage(browser, root, path, { width = 1180, height = 820 } = {}) {
+  const srv = await serve(join(ROOT, root));
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, async route => {
+    const rel = route.request().url().replace(/^.*?three@[^/]+\//, '');
+    try { route.fulfill({ status: 200, contentType: 'text/javascript', body: await readFile(join(THREE_DIR, rel)) }); }
+    catch { route.fulfill({ status: 404, body: '' }); }
+  });
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${srv.port}/${path}`);
+  return { page, errors, close: async () => { await ctx.close(); await srv.close(); } };
+}

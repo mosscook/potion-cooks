@@ -74,10 +74,10 @@ body.clean #panel,body.clean #top,body.clean #cams{display:none}
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { DRINKS, U, halo, wire, polyline, circlePts, makeRock, makeMushroom, makeLog, iconEdges } from './assets.js';
-import { makeCafe } from './cafe.js';
-import { makeInkSpirit, INK_DEFAULTS, inkPreset } from './ink.js';
-import { makeFlameSpirit } from './flames.js';
+import { DRINKS, U, halo, wire, polyline, circlePts, makeRock, makeMushroom, makeLog, iconEdges } from './art/assets.js';
+import { makeCafe } from './art/cafe.js';
+import { makeInkSpirit, INK_DEFAULTS, inkPreset } from './art/ink.js';
+import { makeFlameSpirit } from './art/flames.js';
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
