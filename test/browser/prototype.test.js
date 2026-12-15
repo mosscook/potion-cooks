@@ -32,6 +32,14 @@ test('walk to the Steer pad with the keyboard and enter it', async () => {
   const walked = await P.page.waitForFunction(() => __game.S.beetle.z > 10, null, { timeout: 15000 }).then(() => true, () => false);
   await P.page.keyboard.up('KeyW');
   assert.ok(walked, 'beetle walked');
+  // desktop: the mouse looks around freely (yaw and pitch) without steering the beetle
+  await P.page.mouse.move(500, 300);
+  const h0 = await game(() => __game.S.beetle.h), v0 = await game(() => __game.steerView);
+  await P.page.mouse.move(700, 380, { steps: 8 });
+  const v1 = await game(() => __game.steerView);
+  assert.ok(v1.yaw < v0.yaw - 0.3, `mouse right turns the view right (${v0.yaw} -> ${v1.yaw})`);
+  assert.ok(v1.pitch > v0.pitch + 0.1, 'mouse down tips the view down');
+  assert.ok(Math.abs(await game(() => __game.S.beetle.h) - h0) < 0.05, 'looking does not steer');
 });
 
 test('brew all three drinks with their mini games', async () => {

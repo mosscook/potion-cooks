@@ -10,7 +10,8 @@
 //   back alcove (the abdomen): the Glow tank, which fills and drains with the real meter.
 // Everything static is batched (art/batch.js); only pads, bottles, bots, labels and the live bits are separate.
 import * as THREE from 'three';
-import { wire, polyline, halo, label, circlePts, makeBot, DECK_STATIONS } from './assets.js';
+import { makeGolem, GOLEM_IDS } from './golems.js';
+import { wire, polyline, halo, label, circlePts, DECK_STATIONS } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
 
 const TAU = Math.PI * 2;
@@ -294,7 +295,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
     },
   };
   // bots: built here, parked by deck-view from content/bots.js
-  for (const [id, c] of [['nav', 0x7fe0d0], ['serv', 0xffc070], ['brew', 0xc49bff], ['lob', 0xff6f91]]) { bots[id] = makeBot(c); root.add(bots[id]); }
+  for (const id of GOLEM_IDS) { bots[id] = makeGolem(id); root.add(bots[id]); }
   api.tick(0, 0);
   return api;
 }

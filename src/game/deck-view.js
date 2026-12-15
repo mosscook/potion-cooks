@@ -37,10 +37,11 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     for (const b of BOTS) {
       const bot = bots[b.id]; if (!bot) continue; const on = C.bots[b.id], [x, z] = on ? b.deck : b.bay, k = ease(2, dt);
       bot.position.x = lerp(bot.position.x, x, k); bot.position.z = lerp(bot.position.z, z, k);
-      bot.position.y = on ? Math.abs(Math.sin(t * 4)) * 0.08 : 0; bot.rotation.y = on ? Math.sin(t * 1.3) * 0.3 : Math.PI;
+      bot.position.y = on ? Math.abs(Math.sin(t * 3)) * 0.04 : 0; bot.rotation.y = on ? Math.sin(t * 0.9) * 0.25 : Math.PI;
+      bot.userData.act(t, on, b.id === 'lob' && C.lobAim > 0 ? 1 - C.lobAim / world.bot.lob.aimTime : 0);
     }
-    if (C.botBrew) bots.brew.rotation.y = 0.9 + Math.sin(t * 5) * 0.4;
-    if (C.bots.lob) { bots.lob.rotation.y = Math.PI * 0.85 + (C.lobAim > 0 ? Math.sin(C.lobAim * 14) * 0.5 : 0); if (C.lobAim > 0.5) bots.lob.position.y += 0.25 * Math.sin((C.lobAim - 0.5) / 0.4 * Math.PI); }
+    if (C.botBrew) { bots.brew.rotation.y = 0.9; bots.brew.userData.act(t, true); }   // stirring at the cauldron
+    if (C.bots.lob) bots.lob.rotation.y = Math.PI * 0.85;
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => { b.visible = i < C.rack.length; if (b.visible) { const c = drinks[C.rack[i]].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); } });
     const brewing = C.brew || C.botBrew;

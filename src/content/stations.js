@@ -2,7 +2,7 @@
 // -x the beetle's right side where the counter window is). Layout from the cabin overhaul (Moss, 2026-12-15): art/cabin.js.
 // A player stands on a pad and enters the station to work it. Only one player can work a station at a time.
 export const DECK_STATIONS = [
-  { id: 'steer', name: 'Steer', x: 0, z: 7.6, color: 0x7fe0d0, hint: 'Drag on the left to walk the beetle, use the right stick to look around. Leave to return to the deck.' },
+  { id: 'steer', name: 'Steer', x: 0, z: 7.6, color: 0x7fe0d0, hint: 'Drag on the left to walk the beetle, the right stick looks around. Keyboard: WASD drives and the mouse looks (click to lock it). Leave to return to the deck.' },
   { id: 'launch', name: 'Launch', x: 0, z: 2.2, color: 0xff6f91, hint: 'Tap a spirit outside to lob a drink. White is always loaded; three white hits fill any spirit. The right stick or A/D swivels the view.' },
   { id: 'counter', name: 'Counter', x: -4.6, z: 0, color: 0xffc070, hint: 'Hand the matching drink to spirits at the window. The beetle stops and opens the cafe; you can serve once it is open.' },
   { id: 'brew', name: 'Brew', x: 4.0, z: -1.4, color: 0xc49bff, hint: 'Pick a drink. Each one brews with its own little game.' },

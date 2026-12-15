@@ -96,6 +96,16 @@ function sendAvatar() {
   if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
 }
 let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
+// Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
+// Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
+const STEER_PITCH = 0.065, STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
+let steerPitch = STEER_PITCH, unlockedAt = -1e9;
+const lockedHere = () => document.pointerLockElement === canvas;
+document.addEventListener('pointerlockchange', () => { if (!lockedHere()) unlockedAt = performance.now(); });
+function steerLook(dx, dy) {
+  steerYaw -= dx * LOOK_SENS;
+  steerPitch = clamp(steerPitch + dy * LOOK_SENS * 0.8, ...STEER_PITCH_RANGE);
+}
 function inputVec() {
   let x = joy.x, y = joy.y;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
@@ -111,7 +121,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
-  else if (e.code === 'KeyQ' || e.code === 'Escape') send({ type: 'leave' });
+  else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
 });
@@ -133,9 +143,14 @@ canvas.addEventListener('pointerdown', e => {
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
   }
+  if (me.mode === 'steer' && e.pointerType === 'mouse' && !lockedHere()) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
   if (me.mode !== 'launch') return; const p = groundAt(e); if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
 });
-canvas.addEventListener('pointermove', e => { if (S.phase === 'play' && me.mode === 'launch' && e.pointerType === 'mouse') { const p = groundAt(e); if (p) aimAt(p); } });
+canvas.addEventListener('pointermove', e => {
+  if (S.phase !== 'play' || e.pointerType !== 'mouse') return;
+  if (me.mode === 'launch') { const p = groundAt(e); if (p) aimAt(p); }
+  else if (me.mode === 'steer') steerLook(e.movementX || 0, e.movementY || 0);
+});
 
 // ---------------------------------------------------------------- events from the sim
 let shake = 0, lastOut = false;
@@ -145,7 +160,7 @@ function onEvents(evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
-    if (e.type === 'entered' && e.pid === PID && e.station === 'steer') steerYaw = 0;
+    if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
   }
   if (changed) ui.sync(S, me);
@@ -196,7 +211,12 @@ function updateCameras(dt, B) {
     }
   } else if (chase) chase = null;
   // the launcher view keeps its own heading (keys swivel it) so it stays steady when the cafe turns
-  if (m === 'steer') steerYaw -= swivel.x * 1.4 * dt;
+  if (m === 'steer') {
+    steerYaw -= swivel.x * 1.4 * dt;
+    // orbit a point over the head: pitch tips the camera up and over, looking down at the path ahead
+    const P = [0, 3.0, 1.5], dy = -Math.sin(steerPitch), dz = Math.cos(steerPitch);
+    off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 6.5, P[2] + dz * 6.5];
+  } else if (lockedHere()) document.exitPointerLock();
   const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
   else { // counter: from just inside the window, looking out at the queue
@@ -325,6 +345,7 @@ requestAnimationFrame(frame);
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world

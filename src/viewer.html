@@ -85,12 +85,13 @@ body.play #tune{top:calc(70px + var(--st));bottom:calc(210px + var(--sb));z-inde
 <script type="module">
 import * as THREE from 'three';
 import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
-  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck,
+  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeDeck,
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
   makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
 import { makeCafeBody } from './art/cafe-beetle.js';
 import { makeCabin } from './art/cabin.js';
+import { makeGolem, GOLEM_IDS } from './art/golems.js';
 import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FLAME_SHAPE_RANGES, FLAME_LOOK_RANGES, FLAME_SHAPES, FLAME_SHAPE_IDS } from './art/flames.js';
 import { makeInkSpirit, makeInkHorde, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
@@ -130,7 +131,7 @@ function spiritLook(m, want, state) {
 }
 
 // ---------------------------------------------------------------- asset catalogue
-const V = { walk: true, aim: false, want: 0, state: 'crave', bot: 0, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
+const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
   bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- mobile cafe builder state
@@ -237,7 +238,12 @@ function liveChips(lbl, names, key, vals, onSet) {
   const bs = names.map((n, i) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V[key] === vals[i]); b.onclick = () => { V[key] = vals[i]; bs.forEach(x => x.classList.toggle('on', x === b)); onSet && onSet(vals[i]); }; g.append(b); return b; });
   return g;
 }
-const BOTS = [['Navigator', 0x7fe0d0], ['Servor', 0xffc070], ['Brewor', 0xc49bff]];
+const GOLEMS = {
+  nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
+  serv: { name: 'Servor', desc: 'Squat and wide: a tabletop slab for shoulders, an apron, a tray of cups held out front.' },
+  brew: { name: 'Brewor', desc: 'A round boulder with a glowing hollow belly, moss and a sprout on its head, a stone ladle arm that stirs.' },
+  lob: { name: 'Launchor', desc: 'Low and braced on wide feet, one big stacked-stone throwing arm with a sling cup.' },
+};
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
     desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
@@ -252,9 +258,12 @@ const ASSETS = [
       const bots = { nav: [1.6, 7.9], serv: [-4.6, 1.7], brew: [3.6, -3.4], lob: [-3.0, -8.0] }; for (const k in bots) d.bots[k].position.set(bots[k][0], 0, bots[k][1]);
       d.root.userData.tick = (t, dt) => d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3 }); return d.root; }, ref: false,
     ctl: () => [slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
-  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeBot(color)', desc: 'Chibi helper bots: two stacked body segments, a big boxy head with two eye panels, an antenna. One colour per job.',
-    build() { const g = makeBot(BOTS[V.bot][1]); g.userData.tick = t => { g.position.y = Math.abs(Math.sin(t * 4)) * 0.08; }; return g; },
-    ctl: () => [chips('Job', BOTS.map(b => b[0]), 'bot')] },
+  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
+    variants: GOLEM_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
+    build() {
+      const mk = id => { const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };
+      return V.lineup ? row(GOLEM_IDS.map(mk), 2.6) : mk(V.botk); },
+    ctl: () => [toggle('Working', 'gwork')] },
   { id: 'cafe', group: 'Mobile cafe', name: 'Cafe builder', fn: 'makeCafe(cfg)', desc: 'The mobile cafe as a modular creature: pick a base form, life stage, mode, launcher nozzle, locomotion, upgrades and the creatures living on it.',
     variants: keysOf('form').map(id => ({ id, ...CO.form[id] })), vkey: 'cform', panel: 'cafe', gap: 8,
     onVariant() { V.cafe.form = V.cform; },
