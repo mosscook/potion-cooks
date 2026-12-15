@@ -8,25 +8,26 @@
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 
+// Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
-  height: 0.9,      // shoulder height (world units)
-  length: 1.35,     // shoulders to hips, as a share of height
-  neck: 0.5,        // neck length, as a share of height
-  neckUp: 0.8,      // neck angle above level (rad)
-  head: 1,          // spirit size
-  legBend: 1.1,     // leg bone length: longer bones fold into a deeper Z
+  height: 0.6,      // shoulder height (world units)
+  length: 0.8,      // shoulders to hips, as a share of height
+  neck: 0.45,       // neck length, as a share of height
+  neckUp: 0,        // neck angle above level (rad)
+  head: 1.05,       // spirit size
+  legBend: 1.02,    // leg bone length: longer bones fold into a deeper Z
   stance: 0.15,     // half the distance between left and right paws
-  arch: 0.05,       // resting arch of the back
+  arch: 0.1,        // resting arch of the back
   stride: 1,        // stride length (longer = slower, loping steps)
-  bob: 1,           // body rise and fall with the footfalls
-  flex: 1,          // gallop spine flex and stretch
-  bank: 1,          // lean and curve into turns
-  reach: 1,         // how far the legs stretch out in a leap
-  tail: 1.05,       // tail length, as a share of height
-  tailCurl: 0.6,    // tip curls up
-  tailFlow: 1,      // looser = more lag and whip
-  color: 0xffb4a6,  // frame lines
-  spirit: {},       // ink spirit options over Moss's defaults (INK_DEFAULTS)
+  bob: 2,           // body rise and fall with the footfalls
+  flex: 0.95,       // gallop spine flex and stretch
+  bank: 2,          // lean and curve into turns
+  reach: 2,         // how far the legs stretch out in a leap
+  tail: 1.1,        // tail length, as a share of height
+  tailCurl: -1,     // tip curls up
+  tailFlow: 2.5,    // looser = more lag and whip
+  color: 0xff6f91,  // frame lines
+  spirit: { color: 0xff6f91 }, // ink spirit options over Moss's ink defaults (INK_DEFAULTS)
 };
 // [min, max, step, label, group]
 export const BEAST_RANGES = {
