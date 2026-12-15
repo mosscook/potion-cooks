@@ -296,12 +296,7 @@ const ASSETS = [
     variants: keysOf('critters').map(id => ({ id, ...CO.critters[id] })), vkey: 'critterId',
     build() { const mk = id => { const g = CRITTER_BUILDERS[id](); const w = new THREE.Group(); w.add(g); w.scale.setScalar(2.2); w.position.y = id === 'moth' || id === 'canary' ? 1.6 : 0; w.userData.tick = t => g.userData.tick && g.userData.tick(t, 1); return w; };
       return V.lineup ? row(keysOf('critters').map(mk), 4.2) : mk(V.critterId); } },
-  { id: 'flamehead', group: 'Spirits', name: 'Flame head', fn: 'makeFlameHead(opts)', desc: 'One flame mass is both head and body, with licks grown out of its sides, a mind-eye orb inside and stick legs.',
-    variants: FLAMEHEAD_PRESET_IDS.map(id => ({ id, ...FLAMEHEAD_PRESETS[id] })), vkey: 'fhpreset', panel: 'flamehead',
-    onVariant() { V.fh = flameHeadPreset(V.fhpreset); },
-    build() { if (V.lineup) { liveFH = null; return row(FLAMEHEAD_PRESET_IDS.map(id => fhModel(flameHeadPreset(id))), 3.4); } const w = fhModel(); liveFH = w.userData.f; return w; },
-    ctl: () => [toggle('Walk', 'fhwalk')] },
-  { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "Moss's boiling-ink pick, taken further: rising licks, a true silhouette from any angle and springy physics.", zoom: 0.62,
+  { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "The game's spirit (your spirit and the patrons): Moss's boiling-ink pick with rising licks, a true silhouette from any angle and springy physics. The older flame explorations are in the archived viewer.", zoom: 0.62,
     variants: INK_PRESET_IDS.map(id => ({ id, ...INK_PRESETS[id] })), vkey: 'ipreset', panel: 'ink', ref: false,
     onVariant() { V.ink = inkPreset(V.ipreset); },
     build() { liveInks = []; if (V.lineup) return row(INK_PRESET_IDS.map(id => inkModel(inkPreset(id))), 1.9); return inkModel(); },
@@ -319,21 +314,6 @@ const ASSETS = [
         liveChips('Spread', ['On', 'Off'], 'hspread', [true, false], v => liveHorde && liveHorde.set({ spread: v })),
         liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
         button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
-  { id: 'flame', group: 'Spirits', name: 'Flame lab', fn: 'makeFlameSpirit(opts)', desc: 'One flame mass for head and body on stick legs, drawn eight ways from one shared shape.', zoom: 0.62,
-    variants: FLAME_TECH_IDS.map(id => ({ id, ...FLAME_TECHS[id] })), vkey: 'ftech', panel: 'flame', ref: false,
-    onVariant() { V.flab.tech = V.ftech; },
-    build() { liveFlames = []; V.flab.tech = V.ftech; if (V.lineup) return row(FLAME_TECH_IDS.map(id => flameModel({ tech: id })), 1.75 * Math.max(1, V.flab.width)); return flameModel(); },
-    ctl: () => [toggle('Walk', 'fwalk')] },
-  { id: 'ember', group: 'Spirits', name: 'Player ember', fn: 'makeEmber(opts)', desc: 'Your family spirit, built from parts: flame tips, how it moves, size, colour and crackle.',
-    variants: EMBER_PRESET_IDS.map(id => ({ id, ...EMBER_PRESETS[id] })), vkey: 'epreset', panel: 'ember', ref: false,
-    onVariant() { V.ember = emberPreset(V.epreset); V.etip = 0; },
-    build() { if (V.lineup) { liveEmber = null; return emberLineup(); } const w = emberModel(); liveEmber = w.userData.e; return w; },
-    ctl: () => [toggle('Walk', 'ewalk')] },
-  { id: 'spirit', group: 'Spirits', name: 'Forest spirit', fn: "makeSpiritMesh(color, scale, { style, flame })", desc: 'A gooey body with its mind-eye orb inside and a crown of flame tips. Colour is the drink it wants; the diamond shows when it craves.',
-    variants: SPIRIT_STYLE_IDS.map(id => ({ id, ...SPIRIT_STYLES[id] })), vkey: 'sstyle', tune: true,
-    onVariant() { V.flame = { ...FLAME_DEFAULTS, ...SPIRIT_STYLES[V.sstyle].flame }; },
-    build() { if (V.lineup) { liveSpirit = null; return row(SPIRIT_STYLE_IDS.map(id => spiritModel(id).g), 2.7); } liveSpirit = spiritModel(V.sstyle, V.flame); return liveSpirit.g; }, ref: false,
-    ctl: () => [chips('Wants', DRINKS.map(d => d.name), 'want'), chips('Mood', ['Wander', 'Craving', 'Feral', 'Content'], 'state', ['wander', 'crave', 'feral', 'content'])] },
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
@@ -405,7 +385,7 @@ function showInfo() {
   if (location.hash.slice(1) !== hashFor()) history.replaceState(null, '', '#' + hashFor());
 }
 function select(id, keepZoom) {
-  let [aid, vid] = String(id).split('/'); if (aid === 'player') aid = 'ember';
+  let [aid, vid] = String(id).split('/'); if (aid === 'player' || aid === 'spirit') aid = 'ink';
   const next = ASSETS.find(a => a.id === aid) || ASSETS[0];
   if (next !== current) V.lineup = false;
   if (!next.play) { stopPlay(); lastAsset = next.id; }
