@@ -235,14 +235,14 @@ export function makeBeast(opts = {}, move = null) {
     spine.end();
 
     // ---- legs: paws follow the gait cycle on the ground, or take the leap pose in the air.
-    // Front: scapula, humerus (elbow points back), forearm, short pastern. Hind: pelvis, femur (knee points
-    // forward), tibia, long metatarsal from the hock.
+    // Front: scapula, humerus (elbow points back), forearm; the forearm's end is the paw. Hind: pelvis, femur
+    // (knee points forward), tibia, long metatarsal from the hock; the metatarsal's end is the paw. No feet.
     legs.begin();
     const gy = -s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
       girdle(J, front, side);
-      const lb = o.legBend, l1 = h * (front ? 0.36 : 0.4) * lb, l2 = h * (front ? 0.37 : 0.4) * lb, l3 = h * (front ? 0.12 : 0.26);
+      const lb = o.legBend, l1 = h * (front ? 0.36 : 0.4) * lb, l2 = h * (front ? 0.37 * lb + 0.12 : 0.4 * lb), l3 = h * 0.26;
       const nz = front ? J.z - 0.04 * h : J.z + 0.03 * h;
       let pz, py, swingU = 0;
       if (p < duty) { pz = nz + sweepK * (0.5 - p / duty); py = gy; }
@@ -255,14 +255,20 @@ export function makeBeast(opts = {}, move = null) {
         else tmp.set(paw.x, J.y - h * lerp(0.42, lerp(0.42, 0.62, pw), r), J.z + h * lerp(lerp(0.05, -0.05, pw), lerp(0.1, -0.45, pw), r) * R);
         paw.lerp(tmp, A.air); swingU = Math.max(swingU, A.air * 0.6);
       }
-      // wrist / hock above the paw; it folds so the paw trails during the swing
-      const beta = (front ? 0.3 : 0.32) - 1.2 * swingU;
+      const c = col.frame;
+      if (front) {
+        // shoulder -> elbow -> paw: two bones, the forearm ends on the ground
+        ik(J, paw, l1, l2, back, knee, tmp2); paw.copy(tmp2);
+        legs.v(S, c); legs.v(J, c); legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(paw, c);
+        continue;
+      }
+      // hock above the paw; it folds so the paw trails during the swing
+      const beta = 0.32 - 1.2 * swingU;
       ankle.set(paw.x, paw.y + Math.cos(beta) * l3, paw.z - Math.sin(beta) * l3);
-      ik(J, ankle, l1, l2, front ? back : fwd, knee, tmp2);
+      ik(J, ankle, l1, l2, fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
       tmp.subVectors(tmp2, ankle); paw.add(tmp); ankle.copy(tmp2);
-      const c = col.frame;
-      legs.v(front ? S : H, c); legs.v(J, c);
+      legs.v(H, c); legs.v(J, c);
       legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
     }
     // ---- ribs: hoops hanging down and back from the front of the back, shallower toward the belly
