@@ -1,0 +1,8 @@
+{
+  "note": "Pages published as Claude artifacts. `npm run build` writes each to dist/<name>/ with its entry renamed index.html and only the modules it imports, keeping folders. Publish the whole folder (replacing the artifact's old files).",
+  "artifacts": [
+    { "name": "prototype", "title": "Spirit cafe prototype", "entry": "src/index.html" },
+    { "name": "viewer", "title": "Spirit cafe asset viewer", "entry": "src/viewer.html" },
+    { "name": "diorama", "title": "Spirit cafe diorama", "entry": "src/diorama.html" }
+  ]
+}

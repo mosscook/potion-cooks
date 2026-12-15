@@ -1,0 +1,85 @@
+// Play the prototype headless through every station, checking that the page reacts and logs no errors,
+// then check the render side of the iPad perf budget in each view.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBrowser, openPage } from './harness.mjs';
+import { PERF_BUDGET } from '../perf-budget.js';
+
+let browser, P;
+before(async () => {
+  browser = await openBrowser();
+  P = await openPage(browser, 'src', 'index.html', PERF_BUDGET.render.viewport);
+  await P.page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+});
+after(async () => { await P?.close(); await browser?.close(); });
+const game = (fn, arg) => P.page.evaluate(fn, arg);
+
+test('title screen, then start a run', async () => {
+  assert.equal(await game(() => __game.S.phase), 'title');
+  await P.page.click('#bStart');
+  await P.page.waitForTimeout(200);
+  assert.equal(await game(() => __game.S.phase), 'play');
+  assert.equal(await P.page.isVisible('#overlay'), false);
+});
+
+test('walk to the Steer pad with the keyboard and enter it', async () => {
+  await P.page.keyboard.down('KeyW');
+  await P.page.waitForFunction(() => __game.me.az > 5.6, null, { timeout: 5000 });
+  await P.page.keyboard.up('KeyW');
+  await P.page.keyboard.press('KeyE');
+  await P.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 2000 });
+  await P.page.keyboard.down('KeyW'); await P.page.waitForTimeout(1500); await P.page.keyboard.up('KeyW');
+  assert.ok(await game(() => __game.S.beetle.z > 10), 'beetle walked');
+});
+
+test('brew all three drinks with their mini games', async () => {
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('brew'); __game.S.cafe.glow = 140; });
+  await P.page.waitForTimeout(100);
+  for (const i of [0, 1, 2]) {
+    await game(i => __game.drinkAction(i), i);
+    await P.page.waitForFunction(() => !!__game.S.cafe.brew, null, { timeout: 2000 });
+    assert.equal(await P.page.isVisible('#panel'), true);
+    // finish quickly through the sim hooks: stir taps, quick pours, or let the bulbs wilt
+    for (let k = 0; k < 40 && await game(() => !!__game.S.cafe.brew); k++) {
+      await game(i => { if (i === 0) __game.brewTap(); if (i === 1) { __game.brewHold(true); } }, i);
+      await P.page.waitForTimeout(i === 1 ? 250 : i === 2 ? 300 : 120);
+      if (i === 1) await game(() => __game.brewHold(false));
+    }
+    assert.equal(await game(() => __game.S.cafe.brew), null, `drink ${i} finished`);
+  }
+});
+
+test('counter, launch and automate all respond', async () => {
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('counter'); });
+  await P.page.waitForFunction(() => __game.S.cafe.open, null, { timeout: 3000 });
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('launch'); });
+  await P.page.waitForTimeout(800);
+  const before = await game(() => __game.S.cafe.rack.length);
+  await P.page.mouse.click(590, 330);
+  await P.page.waitForTimeout(150);
+  assert.ok(await game(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before), 'a drink flew');
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
+  await P.page.waitForTimeout(200);
+  await P.page.click('[data-bot="1"]');
+  await P.page.waitForTimeout(200);
+  assert.equal(await game(() => __game.S.cafe.bots.serv), true);
+  assert.deepEqual(P.errors, []);
+});
+
+for (const view of ['deck', 'steer', 'launch', 'counter', 'brew', 'automate']) {
+  test(`perf budget in the ${view} view`, async () => {
+    await game(v => { __game.send({ type: 'leave' }); if (v !== 'deck') __game.enterStation(v); if (v === 'brew') __game.drinkAction(1); }, view);
+    await P.page.waitForTimeout(700);
+    const p = await game(() => ({ calls: __game.perf.calls, triangles: __game.perf.triangles, lines: __game.perf.lines }));
+    const B = PERF_BUDGET.render;
+    console.log(`  ${view}: ${p.calls} draw calls, ${p.triangles} triangles, ${p.lines} lines`);
+    assert.ok(p.calls <= B.drawCalls, `${p.calls} draw calls > ${B.drawCalls}`);
+    assert.ok(p.triangles <= B.triangles, `${p.triangles} triangles > ${B.triangles}`);
+    assert.ok(p.lines <= B.lines, `${p.lines} lines > ${B.lines}`);
+  });
+}
+test('the 3D view renders at most the budgeted height', async () => {
+  const h = await game(() => __game.renderHeight);
+  assert.ok(h > 0 && h <= PERF_BUDGET.render.renderHeight, `${h}`);
+  assert.deepEqual(P.errors, []);
+});

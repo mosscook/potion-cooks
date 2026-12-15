@@ -1,0 +1,17 @@
+import { CONTENT } from '../../src/content/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK } from '../../src/sim/index.js';
+
+// a fresh game with one player. `over` deep-merges into content (e.g. { balance: { glow: { start: 999 } } })
+export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play' } = {}) {
+  const content = over ? merge(structuredClone(CONTENT), over) : CONTENT;
+  const world = makeWorld(content), S = newGame(world, { seed, phase });
+  for (const id of players) addPlayer(S, world, id);
+  const events = [];
+  // run n ticks; cmds go into the first one; returns that run's events
+  const run = (n = 1, cmds = []) => { const out = []; for (let i = 0; i < n; i++) out.push(...tick(S, world, i ? [] : cmds)); events.push(...out); return out; };
+  const cmd = (type, fields = {}, pid = players[0]) => run(1, [{ pid, type, ...fields }]);
+  const secs = s => Math.round(s / TICK);
+  return { world, S, run, cmd, secs, events, content };
+}
+function merge(a, b) { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k] ?? {}, b[k]) : b[k]; return a; }
+export const types = evs => evs.map(e => e.type);

@@ -1,0 +1,175 @@
+// Game rules, driven only through commands, the way a player (or a server) would.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, types } from './helpers.js';
+import { queue, right, tick } from '../../src/sim/index.js';
+
+// put spirit s in front of the window, waiting for drink `want`
+function atWindow(g, s, want, patience = 22) {
+  const B = g.S.beetle, r = right(B); Object.assign(s, { state: 'wait', want, patience, since: g.S.time, x: B.x + r.x * 2.9, z: B.z + r.z * 2.9, need: 50 });
+}
+
+test('steering walks the beetle forward and burns Glow', () => {
+  const g = setup();
+  g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 });
+  const z0 = g.S.beetle.z, glow0 = g.S.cafe.glow;
+  g.run(g.secs(4));
+  assert.ok(g.S.beetle.z > z0 + 5, 'moved forward');
+  assert.ok(g.S.cafe.glow < glow0, 'burned glow');
+});
+
+test('a stopped beetle opens the cafe; driving closes it', () => {
+  const g = setup();
+  g.run(g.secs(3));
+  assert.equal(g.S.cafe.open, true);
+  const ev = [...g.cmd('enter', { station: 'steer' }), ...g.cmd('stick', { x: 0, y: -1 }), ...g.run(g.secs(0.5))];
+  assert.ok(types(ev).includes('cafeClosed'));
+  assert.equal(g.S.cafe.open, false);
+});
+
+test('serving the right drink at the counter tips Glow', () => {
+  const g = setup();
+  g.cmd('enter', { station: 'counter' });
+  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 1);
+  const glow = g.S.cafe.glow, rack = g.S.cafe.rack.length;
+  const ev = g.cmd('drink', { i: 1 }).find(e => e.type === 'served');
+  assert.ok(ev, 'served'); assert.equal(ev.how, 'quick'); assert.equal(ev.tip, 16);
+  assert.ok(g.S.cafe.glow > glow + 15);
+  assert.equal(g.S.cafe.rack.length, rack - 1);
+  assert.equal(s.state, 'content');
+});
+
+test('serving a drink nobody wants does nothing', () => {
+  const g = setup(); g.cmd('enter', { station: 'counter' });
+  assert.deepEqual(types(g.cmd('drink', { i: 0 })).filter(t => t !== 'cafeOpen'), ['nobodyWants']);
+  assert.equal(g.S.cafe.rack.length, 3);
+});
+
+test('one player per station', () => {
+  const g = setup({ players: ['a', 'b'] });
+  g.cmd('enter', { station: 'steer' }, 'a');
+  const ev = g.cmd('enter', { station: 'steer' }, 'b');
+  assert.ok(types(ev).includes('stationBusy'));
+  assert.equal(g.S.players.b.mode, 'deck');
+  g.cmd('leave', {}, 'a'); g.cmd('enter', { station: 'steer' }, 'b');
+  assert.equal(g.S.players.b.mode, 'steer');
+});
+
+test('Stir: three perfect stirs brew three Ember for 6 Glow', () => {
+  const g = setup(); g.cmd('enter', { station: 'brew' });
+  const glow = g.S.cafe.glow; g.cmd('drink', { i: 0 });
+  assert.equal(g.S.cafe.brew.type, 0); assert.ok(Math.abs(g.S.cafe.glow - (glow - 6)) < 0.5);
+  let brewed;
+  for (let k = 0; k < 3; k++) { const b = g.S.cafe.brew; b.a = b.zone + 0.05; brewed = g.cmd('brewTap').find(e => e.type === 'brewed') || brewed; }
+  assert.deepEqual({ i: brewed.i, kept: brewed.kept }, { i: 0, kept: 3 });
+  assert.equal(g.S.cafe.rack.filter(r => r === 0).length, 4);
+  assert.equal(g.S.cafe.brew, null);
+});
+
+test('Pour: letting go inside the band counts, overfilling does not', () => {
+  const g = setup(); g.cmd('enter', { station: 'brew' }); g.cmd('drink', { i: 1 });
+  const b = g.S.cafe.brew;
+  g.cmd('brewHold', { on: true });
+  while (b.level < (b.band[0] + b.band[1]) / 2) g.run(1);
+  assert.ok(g.cmd('brewHold', { on: false }).find(e => e.type === 'brewStep').good);
+  g.cmd('brewHold', { on: true });
+  while (b.level <= b.band[1] + 0.02) g.run(1);
+  const ev = g.cmd('brewHold', { on: false }).find(e => e.type === 'brewStep');
+  assert.equal(ev.good, false); assert.equal(ev.kind, 'overfilled');
+});
+
+test('Pick: ignoring every bulb wilts them all and still brews one', () => {
+  const g = setup(); g.cmd('enter', { station: 'brew' }); g.cmd('drink', { i: 2 });
+  const ev = g.run(g.secs(8));
+  assert.equal(ev.filter(e => e.type === 'brewStep' && e.kind === 'wilted').length, 3);
+  assert.equal(ev.find(e => e.type === 'brewed').kept, 1);
+});
+
+test('Pick: picking a ripe bulb counts', () => {
+  const g = setup(); g.cmd('enter', { station: 'brew' }); g.cmd('drink', { i: 2 });
+  const b = g.S.cafe.brew, s = b.spores[0];
+  while (b.t < s.born + s.grow + 0.1) g.run(1);
+  assert.ok(g.cmd('pickSpore', { k: 0 }).find(e => e.type === 'brewStep').good);
+});
+
+test('leaving the brew station drops the batch', () => {
+  const g = setup(); g.cmd('enter', { station: 'brew' }); g.cmd('drink', { i: 0 });
+  g.cmd('leave'); assert.equal(g.S.cafe.brew, null);
+});
+
+test('a full rack cannot brew', () => {
+  const g = setup(); g.S.cafe.rack = Array(18).fill(0);
+  g.cmd('enter', { station: 'brew' });
+  assert.ok(types(g.cmd('drink', { i: 1 })).includes('rackFull'));
+});
+
+test('ferals hit for 5, or 2 while the cafe is open', () => {
+  const g = setup(); g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -0.01 });
+  const f = g.S.spirits.find(o => !o.decor); Object.assign(f, { state: 'feral', need: 0, x: g.S.beetle.x + 1, z: g.S.beetle.z, hitCD: 0 });
+  let hit = g.run(1).find(e => e.type === 'feralHit');
+  assert.deepEqual([hit.dmg, hit.braced], [5, false]);
+  const g2 = setup(); g2.run(g2.secs(3)); assert.ok(g2.S.cafe.open);
+  const f2 = g2.S.spirits.find(o => !o.decor); Object.assign(f2, { state: 'feral', need: 0, x: g2.S.beetle.x + 1, z: g2.S.beetle.z, hitCD: 0 });
+  hit = g2.run(1).find(e => e.type === 'feralHit');
+  assert.deepEqual([hit.dmg, hit.braced], [2, true]);
+});
+
+test('a launched drink that lands on a spirit that wants it serves it', () => {
+  const g = setup(); g.cmd('enter', { station: 'launch' });
+  const s = g.S.spirits.find(o => !o.decor), B = g.S.beetle;
+  Object.assign(s, { state: 'wander', want: 2, x: B.x + 3, z: B.z + 15, need: 90, drain: 0, vx: 0, vz: 0 });
+  g.S.cafe.rack = [2, 2]; g.cmd('drink', { i: 2 });
+  g.cmd('fire', { x: s.x, z: s.z });
+  assert.equal(g.S.projectiles.length, 1);
+  const ev = g.run(g.secs(2));
+  const served = ev.find(e => e.type === 'served');
+  assert.ok(served, 'served'); assert.equal(served.how, 'bullseye'); assert.equal(served.sid, s.id);
+});
+
+test('reaching the town wins; running out of Glow loses; then commands stop', () => {
+  const g = setup(); g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 });
+  g.S.beetle.z = g.world.route.town.z - 0.5; g.S.beetle.x = 0; g.S.beetle.h = 0;
+  assert.ok(types(g.run(g.secs(2))).includes('won')); assert.equal(g.S.phase, 'won');
+  g.cmd('leave'); assert.equal(g.S.players.p1.mode, 'steer', 'commands ignored after the run ends');
+  const l = setup(); l.S.cafe.glow = 0.01; l.cmd('enter', { station: 'steer' }); l.cmd('stick', { x: 0, y: -1 });
+  assert.ok(types(l.run(g.secs(1))).includes('lost'));
+});
+
+test('Navigator alone walks the whole route without getting stuck', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 } } } });
+  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  g.run(g.secs(600));
+  assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)}`);
+});
+
+test('Servor serves the queue from the rack', () => {
+  const g = setup(); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 1 });
+  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 0);
+  const ev = g.run(g.secs(2)).find(e => e.type === 'served');
+  assert.equal(ev.how, 'servor'); assert.equal(ev.sid, s.id);
+});
+
+test('Brewor tops up a low rack', () => {
+  const g = setup(); g.S.cafe.rack = [];
+  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 2 });
+  const ev = g.run(g.secs(5)).find(e => e.type === 'brewed');
+  assert.equal(ev.by, 'brew'); assert.equal(ev.kept, 2);
+});
+
+test('impatient spirits climb on the shell and sip Glow', () => {
+  const g = setup(); g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -0.01 });
+  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 0, 0.01);
+  assert.ok(types(g.run(2)).includes('impatient'));
+  const glow = g.S.cafe.glow; g.run(g.secs(1));
+  assert.ok(g.S.cafe.glow < glow - 1);
+  assert.ok(queue(g.S).includes(s));
+});
+
+test('two players can play the same run', () => {
+  const g = setup({ players: ['a', 'b'] });
+  g.run(1, [{ pid: 'a', type: 'enter', station: 'steer' }, { pid: 'b', type: 'enter', station: 'automate' }]);
+  g.run(1, [{ pid: 'a', type: 'stick', x: 0, y: -1 }, { pid: 'b', type: 'drink', i: 1 }]);
+  g.run(g.secs(2));
+  assert.equal(g.S.cafe.bots.serv, true);
+  assert.ok(g.S.beetle.z > 9);
+});

@@ -29,6 +29,7 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.setClearColor(0x000000, 1);
+renderer.info.autoReset = false;   // count draw calls over a whole frame (main view, inset, post passes)
 const rtOpts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true };
 const rtMain = new THREE.WebGLRenderTarget(4, 4, rtOpts), rtInset = new THREE.WebGLRenderTarget(4, 4, rtOpts);
 const postMain = postMat(rtMain.texture, 1), postInset = postMat(rtInset.texture, 0.5);
@@ -216,7 +217,23 @@ function startGame() {
 }
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
-const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0 };
+// frame stats for the perf budget (test/perf-budget.js); add ?perf to the URL to see them on the device
+const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0, calls: 0, triangles: 0, lines: 0, points: 0, maxFrameMs: 0, recent: [] };
+const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perfHud' }) : null;
+if (perfHud) Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
+  color: '#9ff5e6', background: 'rgba(0,0,0,.7)', border: '1px solid #2b3a40', borderRadius: '6px', zIndex: 9, pointerEvents: 'none' });
+let hudT = 0;
+function perfFrame(dt, n, simMs, drawMs) {
+  const r = renderer.info.render;
+  perf.frames++; perf.ticks += n; perf.simMs += simMs; perf.drawMs += drawMs;
+  Object.assign(perf, { calls: r.calls, triangles: r.triangles, lines: r.lines, points: r.points });
+  perf.recent.push(dt * 1000); if (perf.recent.length > 120) perf.recent.shift();
+  if (perf.frames > 30) perf.maxFrameMs = Math.max(perf.maxFrameMs, simMs + drawMs);
+  if (perfHud && (hudT -= dt) <= 0) {
+    hudT = 0.5; const avg = perf.recent.reduce((a, b) => a + b, 0) / perf.recent.length;
+    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}`;
+  }
+}
 let acc = 0, last = performance.now(), uiT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -235,9 +252,8 @@ function frame(now) {
   if (m === 'brew') nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt);
   updateCameras(dt, I.beetle);
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
-  render();
-  const t2 = performance.now();
-  perf.frames++; perf.ticks += n; perf.simMs += t1 - t0; perf.drawMs += t2 - t1;
+  renderer.info.reset(); render();
+  perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
 newRun('title');
@@ -246,7 +262,7 @@ requestAnimationFrame(frame);
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf,
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   brewTap: () => send({ type: 'brewTap' }), brewHold: on => send({ type: 'brewHold', on }), pickSpore: k => send({ type: 'pickSpore', k }),

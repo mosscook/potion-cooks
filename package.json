@@ -6,9 +6,9 @@
   "description": "Potion Cooks: tiny forest night spirits run a walking beetle cafe. 3D browser game for iPad.",
   "scripts": {
     "serve": "node scripts/serve.mjs",
-    "test": "node --test test/sim/",
-    "test:browser": "node --test test/browser/",
-    "test:all": "node --test test/",
+    "test": "node --test \"test/sim/*.test.js\"",
+    "test:browser": "node --test --test-concurrency=1 \"test/browser/*.test.js\"",
+    "test:all": "npm test && npm run test:browser",
     "perf": "node scripts/perf.mjs",
     "build": "node scripts/build-artifacts.mjs"
   },
