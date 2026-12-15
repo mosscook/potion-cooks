@@ -15,7 +15,7 @@ import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;   // 2: crowds (groups and rush hour)
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -44,6 +44,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
       brew: null, botBrew: null,
     },
     players: {}, spirits: [], projectiles: [],
+    crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null },
   };
   const P = RT.patrons;
   for (let i = 0; i < P.count; i++) { const z = P.firstZ + i * P.every + rand(S) * P.jitterZ, x = (rand(S) - 0.5) * P.spreadX; spawnSpirit(S, world, x, z); }
@@ -57,12 +58,54 @@ export function addPlayer(S, world, id) {
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
 
-function spawnSpirit(S, world, x, z, decor = false) {
+function spawnSpirit(S, world, x, z, decor = false, o = {}) {
   const { spirits: SP } = world.content.balance;
-  const s = { id: S.nextId++, want: pick(S, 3), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
-    need: range(S, ...SP.need), drain: range(S, ...SP.drain), state: decor ? 'decor' : 'wander', patience: SP.patience, since: 0,
+  const s = { id: S.nextId++, want: o.want ?? pick(S, 3), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
+    need: o.need ?? range(S, ...SP.need), drain: range(S, ...SP.drain), state: decor ? 'decor' : 'wander', patience: SP.patience, since: 0,
     hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, whiteHits: 0, decor };
+  if (o.crowd) { s.crowd = o.crowd; if (s.need < SP.craveBelow) s.state = 'crave'; }
   S.spirits.push(s); return s;
+}
+
+// ---------------------------------------------------------------- crowds: occasional groups and rush hour swarms
+// A group is a few spirits that turn up together, already craving, most wanting the same drink. Rush hour is a
+// swarm that arrives over several seconds. The Navigator bot stops to open the cafe for most groups and every rush.
+function stepCrowds(S, world, dt, ev) {
+  const K = world.content.balance.crowds, B = S.beetle, X = S.crowd, half = world.route.halfWidth;
+  const room = B.z < world.route.town.z - K.notWithin;
+  const at = (dz, dx) => ({ x: clamp(B.x + dx, -half + 3, half - 3), z: B.z + dz });
+  X.groupT -= dt; if (!X.rush) X.rushT -= dt;
+  // crowd spirits left far behind wander off (keeps the state small on long runs)
+  for (let i = S.spirits.length - 1; i >= 0; i--) { const o = S.spirits[i]; if (o.crowd && o.z < B.z - K.dropBehind) S.spirits.splice(i, 1); }
+  if (X.groupT <= 0 && room && !X.rush) {
+    const G = K.group; X.groupT = range(S, ...G.every);
+    const n = G.size[0] + pick(S, G.size[1] - G.size[0] + 1), want = pick(S, 3), c = at(range(S, ...G.ahead), range(S, -half * 0.6, half * 0.6));
+    for (let k = 0; k < n; k++) spawnSpirit(S, world, c.x + range(S, -G.spread, G.spread), c.z + range(S, -G.spread, G.spread), false,
+      { crowd: 'group', need: range(S, ...G.need), want: rand(S) < G.sameWant ? want : pick(S, 3) });
+    ev.push({ type: 'group', n, want });
+    navCrowd(S, world, 'group', ev);
+  }
+  if (!X.rush && X.rushT <= 0 && room) {
+    const R = K.rush; X.rush = { t: 0, n: R.size[0] + pick(S, R.size[1] - R.size[0] + 1), made: 0 };
+    ev.push({ type: 'rush', n: X.rush.n });
+    navCrowd(S, world, 'rush', ev);
+  }
+  if (X.rush) {
+    const R = K.rush, r = X.rush; r.t += dt;
+    while (r.made < r.n && r.made < r.n * r.t / R.over) {
+      const p = at(range(S, ...R.ahead), range(S, -half, half)); r.made++;
+      spawnSpirit(S, world, p.x, p.z, false, { crowd: 'rush', need: range(S, ...R.need) });
+    }
+    if (r.made >= r.n && r.t > R.over + R.linger) { X.rush = null; X.rushT = range(S, ...R.every); ev.push({ type: 'rushOver' }); }
+  }
+}
+// the Navigator opens the cafe for a crowd (if it is on, nobody is steering or serving, and there is Glow to spare)
+function navCrowd(S, world, why, ev) {
+  const C = S.cafe, O = world.bot.nav.open;
+  if (!isLive(S) || !C.bots.nav || workerAt(S, 'steer') || workerAt(S, 'counter') || C.glow < O.minGlow) return;
+  if (C.navOpen) { if (why === 'rush') C.navOpen.crowd = 'rush'; return; }
+  if (why === 'group' && rand(S) >= O.groupChance) return;
+  C.navOpen = { t: 0, crowd: why }; ev.push({ type: 'navStop', big: false, crowd: why });
 }
 
 // ---------------------------------------------------------------- queries (pure; the client uses them too)
@@ -88,6 +131,7 @@ export function tick(S, world, commands = [], dt = TICK) {
   const ev = [];
   for (const c of commands) applyCommand(S, world, c, ev);
   S.tick++; S.time += dt;
+  if (isLive(S)) stepCrowds(S, world, dt, ev);
   stepBeetle(S, world, dt, ev);
   stepSpirits(S, world, dt, ev);
   stepBots(S, world, dt, ev);
@@ -253,7 +297,8 @@ function navOpenStep(S, world, dt, ev) {
   C.navOpenCD -= dt;
   if (C.navOpen) {
     C.navOpen.t += dt;
-    if (C.navOpen.t > O.maxHold || (C.navOpen.t > O.minHold && line <= 1 && near <= 1) || C.glow < O.minGlow) { C.navOpen = null; C.navOpenCD = O.cooldown; ev.push({ type: 'navMoveOn' }); return false; }
+    const rush = C.navOpen.crowd === 'rush', busy = rush && !!S.crowd.rush;   // hold open while the rush is still arriving
+    if (C.navOpen.t > (rush ? O.rushMaxHold : O.maxHold) || (C.navOpen.t > O.minHold && !busy && line <= 1 && near <= 1) || C.glow < O.minGlow) { C.navOpen = null; C.navOpenCD = O.cooldown; ev.push({ type: 'navMoveOn' }); return false; }
     return true;
   }
   if (C.navOpenCD > 0 || B.z > world.route.town.z - O.notWithin) return false;
