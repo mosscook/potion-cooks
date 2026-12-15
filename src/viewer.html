@@ -134,7 +134,7 @@ function spiritLook(m, want, state) {
 
 // ---------------------------------------------------------------- asset catalogue
 const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
-  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
+  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- mobile cafe builder state
 V.cafe = { ...CAFE_DEFAULTS, critters: [] }; V.mags = 0; V.cform = 'beetle'; V.lineBy = 'form'; V.nozzleId = 'squirt'; V.critterId = 'moth';
@@ -168,7 +168,8 @@ function beetleModel(style) {
     const rider = (seat, k, seed) => { const e = makeInkSpirit({ ...inkPreset('moss'), seed, legs: false }), h = new THREE.Group(); h.scale.setScalar(k); h.add(e.root); seat.add(h); e.drive(0, 0); e.tick(0, 1 / 60, cam); riders.push(e); };
     if (V.bpilot) rider(b.seats.pilot, 0.5, 11);
     if (V.bgun) rider(b.seats.gunner, 0.42, 12);
-    b.setPilot(V.bpilot ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
+    if (V.bcounter) rider(b.seats.counter, 0.45, 13);
+    b.setPilot(V.bpilot ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.setCounter(V.bcounter ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
     b.g.userData.tick = (t, dt) => { b.updateLegs(t * 2.2, V.walk && !V.bopen ? 1 : 0, 0, V.bopen ? 1 : 0); b.g.position.y = V.bopen ? -0.12 : 0;
       b.aim(V.aim ? Math.sin(t * 0.8) * 1.2 : 0, V.aim ? 0.6 + Math.sin(t * 1.3) * 0.3 : 0.55); b.tick(t, dt); riders.forEach(e => { e.drive(0, 0); e.tick(t, dt, cam); }); };
     return b.g;
@@ -254,7 +255,7 @@ const ASSETS = [
   { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
-    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Hatch', 'bhatch'),
+    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
   { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
     build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => { b.visible = i < 8; const c = DRINKS[i % 3].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); });

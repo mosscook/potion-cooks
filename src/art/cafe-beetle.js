@@ -2,8 +2,9 @@
 //
 //   const b = makeCafeBeetle(BEETLE_STYLES.cozy);   scene.add(b.g);
 //   each frame: b.updateLegs(phase, moving, 0, tuck)   b.aim(yaw, pitch)   b.setEnergy(glow, max)   b.tick(t, dt)
-//   riders:     b.seats.pilot / b.seats.gunner are groups to hold a player's spirit; b.setPilot(k) fades the
-//               head shell away (k 0..1) so the spirit becomes the head; b.setGunner(k) opens the launcher seat.
+//   riders:     b.seats.pilot / b.seats.gunner / b.seats.counter are groups to hold a player's spirit (or a bot);
+//               b.setPilot(k) fades the head shell away (k 0..1) so the spirit becomes the head; b.setGunner(k)
+//               opens the launcher seat; b.setCounter(k) lights the serving window for whoever works the counter.
 //
 // Parts (Moss, 2026-12-15):
 // - body: a big round wing-cover dome on a short pronotum, an ellipsoid head (no eyes; the pilot's orb is its mind)
@@ -38,6 +39,7 @@ export const COZY_DEFAULTS = {
   headLift: 0.16,          // head raised over the pronotum (Moss 2026-12-15)
   abdLift: 0.16,           // energy sac raised (Moss 2026-12-15)
   lumber: 1,               // how much the body plods, rolls and nods with the steps
+  twist: 1,                // how far the roll and sway lag from head to abdomen (a twisting wave, Moss 2026-12-15)
 };
 
 // segments of an ellipse ring (rx, rz at height y) as polyline points
@@ -161,6 +163,8 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   B.line([[0, -0.07, -0.06], [0, -0.07, 0.06], [0, 0.05, 0.07], [0, 0.05, -0.07], [0, -0.07, -0.06]], WARM, { t: { p: [wx - 0.38, awY - 0.25, sgZ] } });
   B.line([[0, 0.02, 0.07], [0, 0.0, 0.11], [0, -0.04, 0.07]], WARM, { t: { p: [wx - 0.38, awY - 0.25, sgZ] } });
   const winGlow = halo(AMBER, 2.6, 0.45); winGlow.position.set(wx - 0.15, wy, wz); body.add(winGlow);
+  // whoever works the counter shows in the opening, leaning on the ledge and facing out (Moss 2026-12-15)
+  const counterSeat = new THREE.Group(); counterSeat.position.set(wx - 0.12, ledgeY + 0.03, wz - 0.12); counterSeat.rotation.y = -Math.PI / 2; body.add(counterSeat);
   // a vine trailing off the awning, with a spider on a thread (it bobs: see tick)
   { const v = []; for (let i = 0; i <= 8; i++) v.push([wx - 0.42 - Math.sin(i * 0.6) * 0.04, awY - i * 0.07, wz - WL / 2 - 0.08 + Math.sin(i * 0.9) * 0.05]); B.line(v, MOSS_D);
     for (let i = 1; i < 8; i += 2) B.edges(new THREE.TetrahedronGeometry(0.04, 0), MOSS, { p: v[i] }); }
@@ -294,15 +298,21 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   let walking = 0;   // last leg speed, so the hatch can stay shut while walking
   // the plodding lumber (Moss 2026-12-15): a heavy dip on every tripod footfall, a slow side-to-side roll once per
   // stride and a nod of the head; feet are counter-moved so they stay planted
-  const lum = { dy: 0, roll: 0, nod: 0, sway: 0 };
+  const lum = { dy: 0, roll: 0, yaw: 0, nod: 0, sway: 0 };
   const updateLegs = (phase, moving, ground = 0, tuck = 0) => {
     walking = moving;
     const L = S.lumber * moving, step = Math.abs(Math.cos(phase));   // 1 at each footfall (two per stride)
-    lum.dy = L * (0.075 * step * step - 0.05); lum.roll = L * 0.045 * Math.sin(phase); lum.nod = L * 0.07 * Math.sin(phase * 2 + 0.7); lum.sway = L * Math.sin(phase - 0.5);
-    body.position.y = lum.dy; body.rotation.z = lum.roll; head.rotation.x = lum.nod; head.rotation.z = -lum.roll * 0.8;
-    abd.rotation.z = -lum.roll * 1.6; abd.rotation.x = -lum.nod * 0.5;
-    const cr = Math.cos(-lum.roll), sr = Math.sin(-lum.roll);
-    const plant = (q, f) => { const x = q[0], yv = q[1] - lum.dy * f; return [x * (f ? cr : 1) - yv * (f ? sr : 0), x * (f ? sr : 0) + yv * (f ? cr : 1), q[2]]; };
+    // the roll and a slight yaw sway travel down the body as a wave: the head leads, the shell follows, the
+    // abdomen trails and swings widest, so the segments twist against each other (Moss 2026-12-15)
+    const tw = S.twist, rollAt = (amp, lag) => L * 0.05 * amp * Math.sin(phase - lag * tw), yawAt = (amp, lag) => L * 0.032 * amp * Math.sin(phase - 0.4 - lag * tw);
+    lum.dy = L * (0.075 * step * step - 0.05); lum.roll = rollAt(1, 0); lum.yaw = yawAt(1, 0); lum.nod = L * 0.07 * Math.sin(phase * 2 + 0.7); lum.sway = L * Math.sin(phase - 0.5);
+    body.position.y = lum.dy; body.rotation.z = lum.roll; body.rotation.y = lum.yaw;
+    head.rotation.x = lum.nod; head.rotation.z = rollAt(0.45, -0.75) - lum.roll; head.rotation.y = yawAt(-0.7, -0.6) - lum.yaw;
+    abd.rotation.z = rollAt(1.5, 1.05) - lum.roll; abd.rotation.y = yawAt(-1.6, 1.2) - lum.yaw; abd.rotation.x = -lum.nod * 0.5;
+    // feet stay planted: undo the body's dip, yaw and roll (rotation order YXZ) on the lower leg points
+    const cr = Math.cos(-lum.roll), sr = Math.sin(-lum.roll), cy = Math.cos(-lum.yaw), sy = Math.sin(-lum.yaw);
+    const plant = (q, f) => { const yv = q[1] - lum.dy * f, x = q[0] * cy + q[2] * sy, z = q[2] * cy - q[0] * sy;
+      return [x * cr - yv * sr, x * sr + yv * cr, z]; };
     let o = 0; const put = (a, b) => { legPos[o++] = a[0]; legPos[o++] = a[1]; legPos[o++] = a[2]; legPos[o++] = b[0]; legPos[o++] = b[1]; legPos[o++] = b[2]; };
     let i = 0;
     for (const s of [1, -1]) for (let k = 0; k < 3; k++, i++) {
@@ -318,11 +328,11 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   body.add(B.build({ glassOpacity: 0.4 }));
 
   // ---------------------------------------------------------------- live state
-  let energy = 0.7, cap = 1, pilotK = 0, gunK = 0, hatchK = 0, hatchTo = 0;
+  let energy = 0.7, cap = 1, pilotK = 0, gunK = 0, cntK = 0, hatchK = 0, hatchTo = 0;
   const api = {
     g, body, turret, pivot, legs, win, ball: null, head, abdomen: abd, hatch, style: 'cozy', kind: 'cozy', colors: C,
     launcher: { base: turret, nozzle: pivot, seat: gunSeat, muzzle },
-    seats: { pilot: pilotSeat, gunner: gunSeat },
+    seats: { pilot: pilotSeat, gunner: gunSeat, counter: counterSeat },
     updateLegs,
     // swivel base yaw (radians, 0 = forward) and nozzle pitch (radians up)
     aim(yaw, pitch) { if (yaw !== undefined && yaw !== null) turret.rotation.y = yaw; if (pitch !== undefined && pitch !== null) pivot.rotation.x = -pitch; },
@@ -331,6 +341,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     get energy() { return energy; },
     setPilot(k) { pilotK = k; },
     setGunner(k) { gunK = k; },
+    setCounter(k) { cntK = k; },
     setAmmo(color) { ammo.userData.lines.material.color.setHex(color); ammo.userData.fill.material.color.setHex(color); },
     openHatch(on) { hatchTo = on ? 1 : 0; },
     tick(t, dt) {
@@ -352,7 +363,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
       // the pilot's spirit replaces the head shell
       for (const m of headMats) m.opacity = 1 - pilotK * (m === headMats[0] ? 0.82 : 1);
       pilotGlow.material.opacity = pilotK * 0.35;
-      seatGlow.material.opacity = gunK * 0.4;
+      seatGlow.material.opacity = gunK * 0.4; winGlow.material.opacity = 0.45 + cntK * 0.25;
       // hatch door swings open while an avatar is out (or leaving)
       // ...but stays shut, ladder tucked, while the cafe walks (Moss 2026-12-15)
       hatchK += ((walking > 0.08 ? 0 : hatchTo) - hatchK) * k; door.rotation.y = hatchK * 1.7; hatchGlow.material.opacity = hatchK * 0.6;

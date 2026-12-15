@@ -7,6 +7,7 @@ import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMush
 import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
+import { makeGolem } from '../art/golems.js';
 import { lerp, clamp, ease, fwd, right } from '../sim/index.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
@@ -123,7 +124,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const riders = { pilot: null, gunner: null };
   function riderFor(slot) {
     if (riders[slot] || !beetle.seats) return riders[slot];
-    const m = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, slot === 'pilot' ? looks.cafe.pilotScale : looks.cafe.gunnerScale, slot === 'pilot' ? 11 : 12, riderInk);
+    const m = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.cafe[slot + 'Scale'] ?? 0.45, { pilot: 11, gunner: 12, counter: 13 }[slot], riderInk);
     m.g.visible = false; beetle.seats[slot].add(m.g); riders[slot] = { ...m, k: 0 }; return riders[slot];
   }
   function stepRider(slot, on, dt, t, cam) {
@@ -131,6 +132,14 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     r.k = lerp(r.k, on ? 1 : 0, ease(on ? 5 : 8, dt)); r.g.visible = r.k > 0.03;
     if (r.g.visible) { r.g.scale.setScalar(Math.max(0.01, r.k)); r.e.drive(0, 0); r.e.body.heading = 0; r.e.tick(t, dt, cam); }
     return r.k;
+  }
+  // the Servor golem minds the serving window when no player works the counter
+  const servor = beetle.seats ? (() => { const g = makeGolem('serv'), h = new THREE.Group(); h.add(g); h.visible = false; h.position.y = -0.38; beetle.seats.counter.add(h); return { h, g, k: 0 }; })() : null;
+  function stepServor(on, dt, t) {
+    if (!servor) return 0;
+    servor.k = lerp(servor.k, on ? 1 : 0, ease(on ? 4 : 8, dt)); servor.h.visible = servor.k > 0.03;
+    if (servor.h.visible) { servor.h.scale.setScalar(Math.max(0.01, servor.k) * looks.cafe.servorScale); servor.g.userData.act(t, true); }
+    return servor.k;
   }
   const openG = new THREE.Group(); openG.visible = false; scene.add(openG);
   const awning = new THREE.Group(); openG.add(awning);   // local +x points out of the window, z runs along the flank
@@ -237,6 +246,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       beetle.setEnergy(S.cafe.glow, S.cafe.max, world.content.balance.glow.max);
       beetle.setPilot(stepRider('pilot', players.some(p => p.mode === 'steer'), dt, time, cam));
       beetle.setGunner(stepRider('gunner', players.some(p => p.mode === 'launch'), dt, time, cam));
+      const atCounter = players.some(p => p.mode === 'counter');   // the counter worker shows in the window (Moss 2026-12-15)
+      beetle.setCounter(Math.max(stepRider('counter', atCounter, dt, time, cam), stepServor(!atCounter && S.cafe.bots.serv, dt, time)));
       beetle.openHatch(players.some(p => p.mode === 'exit'));
       if (ammoColor !== undefined) beetle.setAmmo(ammoColor);
       beetle.tick(time, dt);
