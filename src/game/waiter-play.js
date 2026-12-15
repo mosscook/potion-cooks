@@ -89,7 +89,7 @@ export function makeWaiterPad(host = document.body) {
   // keys: E mace, Shift or K roll, Q or Z lock, Tab switch target, F (hold) bow; mouse drag aims while the bow is up
   const keys = new Set();
   const kd = e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; const k = e.key.toLowerCase();
-    if (['e', 'k', 'q', 'z', 'f', 'tab', 'shift'].includes(k)) { if (k !== 'shift') e.preventDefault(); keys.add(k); pad.source = 'keys'; } };
+    if (['e', 'k', 'q', 'z', 'f', 'tab', 'shift'].includes(k)) { if (k !== 'shift') e.preventDefault(); if (!e.repeat) st.latch['key:' + k] = true; keys.add(k); pad.source = 'keys'; } };
   const ku = e => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
 
@@ -97,7 +97,8 @@ export function makeWaiterPad(host = document.body) {
   out.read = () => {
     pad.read();
     out.move = pad.move; out.look = pad.look; out.jump = pad.jump || !!st.latch.jump;
-    const L = st.latch; out.mace = st.mace || !!L.mace || keys.has('e'); out.roll = st.roll || !!L.roll || keys.has('k') || keys.has('shift'); out.lock = st.lock || !!L.lock || keys.has('q') || keys.has('z');
+    const L = st.latch, kh = k => keys.has(k) || !!L['key:' + k];
+    out.mace = st.mace || !!L.mace || kh('e'); out.roll = st.roll || !!L.roll || kh('k') || kh('shift'); out.lock = st.lock || !!L.lock || kh('q') || kh('z');
     st.latch = {};
     out.bow = st.bow || keys.has('f'); out.bowSide = st.bow ? st.bowSide : (keys.has('f') ? 'K' : null);
     out.cycle = keys.has('tab') ? 1 : 0;
@@ -170,7 +171,8 @@ function makeSpirits({ makeInkSpirit, INK_DEFAULTS, scale = 0.75 }, n = 7) {
     root, list,
     // sim targets in world units
     targets() {
-      return list.map(p => { const B = p.e.body; return { id: p.id, x: B.pos.x * scale, y: B.y * scale, z: B.pos.z * scale, r: 0.27, h: 0.42 }; });
+      return list.map(p => { const B = p.e.body; return { id: p.id, x: B.pos.x * scale, y: B.y * scale, z: B.pos.z * scale, r: 0.27, h: 0.42 }; })
+        .filter(q => Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z));
     },
     pos(id, out) { const p = list.find(q => q.id === id); if (!p) return null; const B = p.e.body; return out.set(B.pos.x * scale, (B.y + 0.42 / scale) * scale, B.pos.z * scale); },
     hit(id, power, from) {
@@ -186,7 +188,7 @@ function makeSpirits({ makeInkSpirit, INK_DEFAULTS, scale = 0.75 }, n = 7) {
         p.timer -= dt; p.flee -= dt;
         // stay near the player on the endless field: anyone left far behind reappears ahead
         const wx = B.pos.x * scale, wz = B.pos.z * scale;
-        if (Math.hypot(wx - px, wz - pz) > 15) { const a = rnd() * Math.PI * 2; B.pos.set((px + Math.sin(a) * 8) * k, 0, (pz + Math.cos(a) * 8) * k); p.tx = B.pos.x; p.tz = B.pos.z; }
+        if (!(Math.hypot(wx - px, wz - pz) <= 15)) { const a = rnd() * Math.PI * 2; B.pos.set((px + Math.sin(a) * 8) * k, 0, (pz + Math.cos(a) * 8) * k); p.tx = B.pos.x; p.tz = B.pos.z; }
         if (p.content > 0) {
           // energized: bright and bouncy, staying put, then it fades back to normal
           p.content -= dt; p.hop -= dt; if (p.hop <= 0) { p.e.jump(0.7); p.hop = 0.7; }
@@ -264,7 +266,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
   const hud = document.createElement('div'); hud.className = 'ap-hud'; hud.innerHTML = '<span>Stand</span><small></small><div class="bar"><i></i></div>'; host.append(hud);
   const flash = document.createElement('div'); flash.className = 'wp-flash'; host.append(flash);
   const play = { root, waiter, spirits, shots, pad, cam, cfg, timeScale: 1, acc: 0, events: [], firstPerson: true, fpK: 0, aimYaw: 0, aimPitch: 0,
-    cur: newWaiter({ seed: 7 }), prev: null, view: {}, steps: 0, hits: 0, pendingLock: null, lastTargets: [] };
+    cur: newWaiter({ seed: 7 }), prev: null, view: {}, steps: 0, frames: 0, hits: 0, pendingLock: null, lastTargets: [], pend: { jump: false, roll: false, mace: false, lock: false } };
   play.prev = structuredClone(play.cur);
   const gaitName = id => (cfg.gaits.find(g => g.id === id) || {}).name || id;
   const tPos = new THREE.Vector3(), softPos = new THREE.Vector3(), lockPos = new THREE.Vector3(), eye = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), proj = new THREE.Vector3(), look = new THREE.Vector3();
@@ -290,11 +292,15 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     const lockId = play.pendingLock; play.pendingLock = null;
     // locked and not aiming: flicking the look stick sideways switches spirits
     let cycle = P.cycle; if (!cycle && s.lock != null && !inBow && P.bowSide !== 'L') cycle = P.look.x > 0.75 ? 1 : P.look.x < -0.75 ? -1 : 0;
-    return { x: w.x, z: w.z, jump: P.jump, roll: P.roll, attack: P.mace, bow: P.bow, lock: P.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch };
+    // a press seen in a frame that ran no sim step is kept for the next step, so no tap is lost
+    const q = play.pend; play.pend = { jump: false, roll: false, mace: false, lock: false };
+    return { x: w.x, z: w.z, jump: P.jump || q.jump, roll: P.roll || q.roll, attack: P.mace || q.mace, bow: P.bow, lock: P.lock || q.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch };
   };
 
   play.frame = (dtReal, t) => {
+    dtReal = Number.isFinite(dtReal) ? Math.max(0, dtReal) : 0; play.frames++;
     pad.read();
+    { const q = play.pend; q.jump ||= pad.jump; q.roll ||= pad.roll; q.mace ||= pad.mace; q.lock ||= pad.lock; }
     for (const tap of pad.taps()) { const id = pickAt(tap.x, tap.y); if (id) play.pendingLock = id; }
     const dt = Math.min(0.1, dtReal) * play.timeScale, s = play.cur;
     // aim: follows the camera until the bow comes up; then drags, sticks, keys and the mouse move it.
