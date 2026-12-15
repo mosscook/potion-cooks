@@ -21,7 +21,11 @@ export const BALANCE = {
     openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
   },
   tips: { quick: 16, served: 12, impatient: 5, launch: 9, launchFeral: 5, wrongDrinkGlow: 1, quickAbove: 12 },
-  launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30 },
+  launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30,
+    // basic white brew (Moss, 2026-12-15: "drains smaller amounts of energy", 3 hits fulfil a spirit; balance later)
+    white: { glow: 1, minGlowAfter: 2, hits: 3, needPerHit: 20, tip: 3 } },
+  // the Counter (and Servor) can only serve while the cafe is open (Moss, 2026-12-15)
+  counter: { onlyWhenOpen: true },
   brew: {
     cost: 6, minGlowAfter: 2, yields: [1, 2, 2, 3],  // drinks made by 0..3 good actions
     stir: { speed: 2.3, speedUp: 1.18, width: 1.15, narrow: 0.1, minWidth: 0.8 },

@@ -16,7 +16,7 @@ import { makeUI } from './ui.js';
 const $ = id => document.getElementById(id);
 const PID = 'p1';
 const world = makeWorld(CONTENT);
-const opts = { drinks: CONTENT.drinks, feral: CONTENT.feral, stations: CONTENT.stations, bots: CONTENT.bots, looks: CONTENT.looks };
+const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.feral, stations: CONTENT.stations, bots: CONTENT.bots, looks: CONTENT.looks };
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
@@ -73,6 +73,17 @@ stickEl.addEventListener('pointermove', e => {
 });
 const endStick = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knobEl.style.transform = ''; };
 stickEl.addEventListener('pointerup', endStick); stickEl.addEventListener('pointercancel', endStick);
+// right-hand swivel stick (Launch and Steer views, Moss 2026-12-15): left/right turns the view
+const swivel = { x: 0, id: null, cx: 0 };
+const swEl = $('swivel'), swKnob = $('swKnob');
+swEl.addEventListener('pointerdown', e => { if (swivel.id !== null) return; swivel.id = e.pointerId; swEl.setPointerCapture(e.pointerId); swivel.cx = e.clientX; e.preventDefault(); e.stopPropagation(); });
+swEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== swivel.id) return;
+  const m = 52, dx = clamp(e.clientX - swivel.cx, -m, m); swivel.x = dx / m; swKnob.style.transform = `translateX(${dx}px)`;
+});
+const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null; swivel.x = 0; swKnob.style.transform = ''; };
+swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercancel', endSwivel);
+let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
 function inputVec() {
   let x = joy.x, y = joy.y;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
@@ -81,7 +92,7 @@ function inputVec() {
   return { x, y };
 }
 let sentStick = { x: 0, y: 0 };
-function sendStick() { const v = inputVec(); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
+function sendStick() { const v = inputVec(); if (me.mode === 'launch') v.x = clamp(v.x + swivel.x, -1, 1); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
 const holdOff = () => send({ type: 'brewHold', on: false });
 const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
@@ -122,6 +133,7 @@ function onEvents(evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
+    if (e.type === 'entered' && e.pid === PID && e.station === 'steer') steerYaw = 0;
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
   }
   if (changed) ui.sync(S, me);
@@ -155,7 +167,8 @@ function updateCameras(dt, B) {
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
   // the launcher view keeps its own heading (keys swivel it) so it stays steady when the cafe turns
-  const yaw = m === 'launch' ? me.launchYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
+  if (m === 'steer') steerYaw -= swivel.x * 1.4 * dt;
+  const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
   else { // counter: from just inside the window, looking out at the queue
     const w = outside.beetle.win.getWorldPosition(new THREE.Vector3()), r = right(B), kk = ease(6, dt);
@@ -274,5 +287,10 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; },
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
+  // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
+  launchTapPoint(lx = 0, lz = 12) {
+    const B = S.beetle, p = beetleToWorld(B, lx, 0, lz, me.launchYaw), v = new THREE.Vector3(p.x, world.hgt(p.x, p.z), p.z).project(outCam);
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, onScreen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 };
+  },
   brewTap: () => send({ type: 'brewTap' }), brewHold: on => send({ type: 'brewHold', on }), pickSpore: k => send({ type: 'pickSpore', k }),
 };
