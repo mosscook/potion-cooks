@@ -7,7 +7,10 @@ wireframe on black with a tilt-shift miniature look.
   `/viewer.html` (asset viewer) or `/diorama.html` (style diorama). Add `?perf` to see fps and draw calls.
 - **Test**: `npm test` (game rules, fast) and `npm run test:browser` (pages in headless Chromium; needs Playwright).
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
-- **Cloudflare**: `wrangler.jsonc` serves `src/` as a static site from the `potion-cooks` Worker. Workers Builds deploys `main` on every push and builds a preview for each pull request.
+- **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/index.js` routes the site:
+  - `/` is the diorama in landing mode: no panels, the Moss 01 look, slow orbit. Locally: `diorama.html?landing`.
+  - `/play/` is the game (`src/index.html`); `/play` redirects there.
+  - Every other path is a plain file from `src/`, e.g. `/diorama` (with its style panels) and `/viewer`.
 
 How it fits together, and how multiplayer will plug in: [docs/architecture.md](docs/architecture.md).
 Model and look notes: [src/README.md](src/README.md).

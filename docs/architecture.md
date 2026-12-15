@@ -58,7 +58,7 @@ drawing from state exactly as now and can predict their own avatar. What is read
 - state is JSON-safe and small (about 2 to 10 KB for a run); a delta or quantised format can come later
 - stations already refuse a second worker, and every player has their own deck position, ammo and launcher view
 
-The `potion-cooks` Worker (`wrangler.jsonc`) already serves `src/` as static files, so the server code can be added to it as a Durable Object.
+The `potion-cooks` Worker (`wrangler.jsonc`, `worker/index.js`) already serves `src/` and routes potioncooks.com, so the server code can be added to it as a Durable Object.
 
 Not done yet: the server itself, player join/leave flow in the UI, and quantising state for the wire.
 
