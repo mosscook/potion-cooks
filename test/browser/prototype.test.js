@@ -71,8 +71,9 @@ test('counter, launch and automate all respond', async () => {
   await P.page.mouse.click(pt.x, pt.y);
   // slow CI renderers can take a few frames to run the next tick, so wait for it rather than a fixed time
   await P.page.waitForFunction(b => __game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b, before, { timeout: 5000 })
-    .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(() => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
-      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, tap: pt })))));
+    .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(pt => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
+      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, tap: pt, lastTap: __game.lastTap,
+      probe: __game.probeTap(pt.x, pt.y), now: __game.launchTapPoint() }), pt))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
   await P.page.waitForTimeout(200);
   await P.page.click('[data-bot="1"]');

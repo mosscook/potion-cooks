@@ -114,14 +114,16 @@ let aim = null;   // local launcher aim (preview only; the sim aims when the dri
 function toNdc(e) { return ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); }
 function groundAt(e) { ray.setFromCamera(toNdc(e), outCam); const hit = ray.intersectObject(outside.terrainFill)[0]; return hit ? hit.point : null; }
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range); }
+let lastTap = null;   // the last tap on the 3D view, for test diagnostics
 canvas.addEventListener('pointerdown', e => {
+  lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };
   if (S.phase !== 'play') return;
   if (me.mode === 'brew') {
     const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
   }
-  if (me.mode !== 'launch') return; const p = groundAt(e); if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
+  if (me.mode !== 'launch') return; const p = groundAt(e); lastTap.ground = !!p; if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
 });
 canvas.addEventListener('pointermove', e => { if (S.phase === 'play' && me.mode === 'launch' && e.pointerType === 'mouse') { const p = groundAt(e); if (p) aimAt(p); } });
 
@@ -288,6 +290,9 @@ window.__game = {
   send, stepTicks, startGame,
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
+  get lastTap() { return lastTap; },
+  // what a tap at CSS px (x, y) would hit: the element on top, and whether the ray meets the ground
+  probeTap(x, y) { const el = document.elementFromPoint(x, y); return { el: el ? (el.id || el.tagName) : null, ground: !!groundAt({ clientX: x, clientY: y }) }; },
   launchTapPoint(lx = 0, lz = 12) {
     const B = S.beetle, p = beetleToWorld(B, lx, 0, lz, me.launchYaw), v = new THREE.Vector3(p.x, world.hgt(p.x, p.z), p.z).project(outCam);
     return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, onScreen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 };
