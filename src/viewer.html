@@ -3,12 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<script>
+// iPad Safari ignores user-scalable=no, so block page pinch-zoom by cancelling its gesture events.
+// Pointer events (sticks, camera pinch) still run. Double-tap zoom is off via touch-action.
+(() => {
+  const stop = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+})();
+</script>
 <title>Spirit cafe asset viewer</title>
 <meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. The Beast avatar, a wolf-like line frame with a flame head, can be run, turned and jumped with on-screen thumbsticks in third person. The Waiter avatar, a tall stick frame with a brew tank, mace and bow, double jumps, rolls, locks on to practice spirits and shoots in first person. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
 :root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.82);--glow:#ffcf6b;--teal:#7fe0d0;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}

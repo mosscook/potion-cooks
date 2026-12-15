@@ -3,12 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<script>
+// iPad Safari ignores user-scalable=no, so block page pinch-zoom by cancelling its gesture events.
+// Pointer events (sticks, camera pinch) still run. Double-tap zoom is off via touch-action.
+(() => {
+  const stop = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+})();
+</script>
 <title>Spirit cafe prototype</title>
 <meta name="claude:search" content="A playable 3D browser game prototype about tiny forest night spirits running a walking beetle cafe. Steer the beetle down a moonlit forest corridor, run between stations inside it to brew, serve and launch drinks to craving spirits, and keep the shared Glow meter from running out. Drawn as crisp glowing wireframe on black with a tilt-shift miniature look, made for iPad touch controls.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
 :root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.78);--glow:#ffcf6b;--ember:#ff8a3d;--dew:#5cc8ff;--moss:#8be36b;--teal:#7fe0d0;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
