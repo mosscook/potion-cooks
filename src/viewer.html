@@ -345,7 +345,7 @@ function slider(lbl, key, min, max, step) {
   const g = document.createElement('div'); g.className = 'grp'; const s = document.createElement('span'); s.textContent = lbl; const i = document.createElement('input');
   Object.assign(i, { type: 'range', min, max, step, value: V[key] }); i.setAttribute('aria-label', lbl); i.oninput = () => { V[key] = +i.value; rebuild(); }; g.append(s, i); return g;
 }
-const view = { spin: true, tilt: true, ref: true };
+const view = { spin: false, tilt: true, ref: true };   // turntable off by default (Moss 2026-12-15)
 function globalCtl() {
   const g = document.createElement('div'); g.className = 'grp';
   for (const [k, l] of [['spin', 'Turntable'], ['tilt', 'Tilt-shift'], ['ref', 'Spirit for scale']]) {
