@@ -45,3 +45,15 @@ test('route: path heads to town, looks point at real presets', () => {
   assert.ok(R.path.at(-1)[1] >= R.town.z, 'path reaches the town');
   assert.ok(CONTENT.beetles[CONTENT.looks.cafe.beetle], 'cafe beetle preset exists');
 });
+
+test('patrons: unique ids, tastes name real drinks, each has a favourite', () => {
+  const P = CONTENT.patrons, ids = [...CONTENT.drinks.map(d => d.id), CONTENT.white.id];
+  assert.equal(new Set(P.map(p => p.id)).size, P.length);
+  for (const p of P) {
+    assert.ok(['common', 'augmented', 'boss'].includes(p.tier), p.id);
+    assert.deepEqual(Object.keys(p.tastes).sort(), [...ids].sort(), `${p.id} rates every drink`);
+    assert.ok(Math.max(...Object.values(p.tastes)) > 0, `${p.id} likes something`);
+    assert.ok(p.servings >= 1 && p.patience > 0 && p.group[0] <= p.group[1], p.id);
+    assert.equal(!!p.augment, p.tier !== 'common', `${p.id}: augmented and boss patrons wear an augment`);
+  }
+});
