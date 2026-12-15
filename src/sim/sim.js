@@ -240,7 +240,7 @@ function stepBeetle(S, world, dt, ev) {
   B.y = lerp(B.y, gy, ease(10, dt));
   const hf = world.hgt(B.x + f.x * 2, B.z + f.z * 2), hb = world.hgt(B.x - f.x * 2, B.z - f.z * 2);
   B.pitch = lerp(B.pitch, onLog ? 0 : -Math.atan2(hf - hb, 4) * 0.8, ease(5, dt));
-  B.phase += Math.abs(B.speed) * dt * 2.2;
+  B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
     const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0);
     addGlow(S, -(BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) + botCost) * dt);

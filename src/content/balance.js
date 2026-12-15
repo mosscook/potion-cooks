@@ -4,7 +4,7 @@ export const BALANCE = {
   glow: { start: 100, max: 150, low: 25 },
   rack: { max: 18, start: [0, 1, 2] },              // max tripled from 6 (Moss, 2026-12-15); start = drink indices
   beetle: {
-    steerSpeed: 3,                                   // slowed from 5 (Moss, 2026-12-15)
+    steerSpeed: 2.4,                                 // slowed from 5, then 3 (Moss, 2026-12-15)
     accel: 3, turnRate: 1.5, rockPad: 2.3, sideMargin: 4,
     sandSlow: 0.5, waterSlow: 0.55,
     glowPerSec: 0.42,                                // at full steer speed, x(1 + sand + 1.2 water)

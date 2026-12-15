@@ -169,7 +169,7 @@ function beetleModel(style) {
     if (V.bpilot) rider(b.seats.pilot, 0.5, 11);
     if (V.bgun) rider(b.seats.gunner, 0.42, 12);
     b.setPilot(V.bpilot ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
-    b.g.userData.tick = (t, dt) => { b.updateLegs(t * 3, V.walk && !V.bopen ? 1 : 0, 0, V.bopen ? 1 : 0); b.g.position.y = V.bopen ? -0.12 : 0;
+    b.g.userData.tick = (t, dt) => { b.updateLegs(t * 2.2, V.walk && !V.bopen ? 1 : 0, 0, V.bopen ? 1 : 0); b.g.position.y = V.bopen ? -0.12 : 0;
       b.aim(V.aim ? Math.sin(t * 0.8) * 1.2 : 0, V.aim ? 0.6 + Math.sin(t * 1.3) * 0.3 : 0.55); b.tick(t, dt); riders.forEach(e => { e.drive(0, 0); e.tick(t, dt, cam); }); };
     return b.g;
   }

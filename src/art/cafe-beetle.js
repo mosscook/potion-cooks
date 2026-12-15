@@ -35,6 +35,9 @@ export const COZY_DEFAULTS = {
   legReach: 1,             // how far the feet splay out
   launcher: 0.82,          // launcher size
   decor: 1,                // 0 hides the creatures and cafe trim (for metamorphosis stages later)
+  headLift: 0.16,          // head raised over the pronotum (Moss 2026-12-15)
+  abdLift: 0.16,           // energy sac raised (Moss 2026-12-15)
+  lumber: 1,               // how much the body plods, rolls and nods with the steps
 };
 
 // segments of an ellipse ring (rx, rz at height y) as polyline points
@@ -46,7 +49,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const C = { shell: SHELL, rim: RIM, limb: LIMB, hull: HULL, groove: 0x8f8468, ...(over.colors || {}) };
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.rotation.order = 'YXZ'; body.scale.setScalar(S.size);
   const [ex, ey, ez] = S.dome, [px, py, pz] = S.pro, [hx, hy, hz] = S.head, y = S.y;
-  const zD = -0.35, zP = zD + ez * 0.98, zH = zP + pz * 0.72 + hz * 0.42, yH = y - 0.04;
+  const zD = -0.35, zP = zD + ez * 0.98, zH = zP + pz * 0.72 + hz * 0.42, yH = y - 0.04 + S.headLift;
   const domeTop = y + ey;
   const B = makeBatch();
   const sw = (geo, t, line = C.shell, fill = C.hull) => B.wire(geo, line, fill, t);
@@ -82,10 +85,29 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
 
   // ---------------------------------------------------------------- abdomen: the energy sac (swells with Glow)
   // hinged at the back edge of the wing covers, so it grows backward and down
-  const abd = new THREE.Group(); abd.position.set(0, y - 0.05, zD - ez * 0.72); body.add(abd);
+  const abd = new THREE.Group(); abd.position.set(0, y - 0.05 + S.abdLift, zD - ez * 0.72); body.add(abd);
   const sac = new THREE.Group(); abd.add(sac);
   const AR = [1.0, 0.78, 0.92].map(v => v * S.abdomen), AZ = -AR[2] * 0.62;
-  const membrane = wire(ellipsoid(AR[0], AR[1], AR[2], 12, 8).translate(0, -0.05, AZ), 0x9fd8c8, 0x041210, { fo: 0.92 }); sac.add(membrane);
+  const membrane = wire(ellipsoid(AR[0], AR[1], AR[2], 12, 8).translate(0, -0.05, AZ), 0x9fd8c8, 0x041210, { fo: 0.6 }); sac.add(membrane);
+  membrane.userData.fill.material.depthWrite = false;   // see the Glow liquid through the skin
+  // the stored Glow as a liquid you can read: a cap of the sac filled to the energy level, its surface tilting and
+  // sloshing with the lumbering walk (Moss 2026-12-15). Built in a unit sphere (tilt inside it), then scaled to the sac.
+  const liqS = new THREE.Group(); liqS.position.set(0, -0.05, AZ); liqS.scale.set(AR[0] * 0.95, AR[1] * 0.95, AR[2] * 0.95); sac.add(liqS);
+  const liqT = new THREE.Group(); liqS.add(liqT);
+  const liqFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const liqTop = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.95 }));
+  const liqRings = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: GLOW, transparent: true, opacity: 0.5 }));
+  for (const m of [liqFill, liqTop, liqRings]) { m.renderOrder = 3; m.frustumCulled = false; liqT.add(m); }
+  let liqLevel = -1;
+  const buildLiquid = (lvl) => {   // lvl 0..1 of the sac's height
+    const ys = -0.98 + 1.96 * lvl, th0 = Math.acos(Math.max(-0.999, Math.min(0.999, ys)));
+    liqFill.geometry.dispose(); liqFill.geometry = new THREE.SphereGeometry(1, 14, 7, 0, TAU, th0, Math.PI - th0);
+    const r = Math.sin(th0), top = []; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; top.push(Math.cos(a) * r, ys, Math.sin(a) * r); }
+    liqTop.geometry.dispose(); liqTop.geometry = new THREE.BufferGeometry(); liqTop.geometry.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
+    const rs = []; for (let k = 1; k <= 3; k++) { const yy = ys - (ys + 1) * k / 4, rr = Math.sqrt(Math.max(0, 1 - yy * yy)); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, b = (i + 1) / 16 * TAU; rs.push(Math.cos(a) * rr, yy, Math.sin(a) * rr, Math.cos(b) * rr, yy, Math.sin(b) * rr); } }
+    liqRings.geometry.dispose(); liqRings.geometry = new THREE.BufferGeometry(); liqRings.geometry.setAttribute('position', new THREE.Float32BufferAttribute(rs, 3));
+  };
+  const slosh = { x: 0, z: 0, vx: 0, vz: 0 };
   // segment bands: loops across the sac like a firefly's lantern belly
   const bands = new THREE.Group(); sac.add(bands);
   for (let k = 0; k < 4; k++) {
@@ -270,8 +292,17 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const TRIPOD = [true, false, true, false, true, false];
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   let walking = 0;   // last leg speed, so the hatch can stay shut while walking
+  // the plodding lumber (Moss 2026-12-15): a heavy dip on every tripod footfall, a slow side-to-side roll once per
+  // stride and a nod of the head; feet are counter-moved so they stay planted
+  const lum = { dy: 0, roll: 0, nod: 0, sway: 0 };
   const updateLegs = (phase, moving, ground = 0, tuck = 0) => {
     walking = moving;
+    const L = S.lumber * moving, step = Math.abs(Math.cos(phase));   // 1 at each footfall (two per stride)
+    lum.dy = L * (0.075 * step * step - 0.05); lum.roll = L * 0.045 * Math.sin(phase); lum.nod = L * 0.07 * Math.sin(phase * 2 + 0.7); lum.sway = L * Math.sin(phase - 0.5);
+    body.position.y = lum.dy; body.rotation.z = lum.roll; head.rotation.x = lum.nod; head.rotation.z = -lum.roll * 0.8;
+    abd.rotation.z = -lum.roll * 1.6; abd.rotation.x = -lum.nod * 0.5;
+    const cr = Math.cos(-lum.roll), sr = Math.sin(-lum.roll);
+    const plant = (q, f) => { const x = q[0], yv = q[1] - lum.dy * f; return [x * (f ? cr : 1) - yv * (f ? sr : 0), x * (f ? sr : 0) + yv * (f ? cr : 1), q[2]]; };
     let o = 0; const put = (a, b) => { legPos[o++] = a[0]; legPos[o++] = a[1]; legPos[o++] = a[2]; legPos[o++] = b[0]; legPos[o++] = b[1]; legPos[o++] = b[2]; };
     let i = 0;
     for (const s of [1, -1]) for (let k = 0; k < 3; k++, i++) {
@@ -279,7 +310,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
       const ph = phase + (TRIPOD[i] ? 0 : Math.PI), swg = Math.sin(ph) * 0.32 * moving, lift = Math.max(0, Math.cos(ph)) * 0.26 * moving;
       const [hip, kn0, an0, ft0] = P;
       const kn = [kn0[0], kn0[1] + lift * 0.5 + ground * 0.2, kn0[2] + swg * 0.4], an = [an0[0], an0[1] + lift + ground, an0[2] + swg * 0.8], ft = [ft0[0], ft0[1] + lift * 0.6 + ground, ft0[2] + swg];
-      put(hip, kn); put(kn, an); put(an, ft);   // no claws or foot segments (Moss 2026-12-15)
+      put(hip, kn); put(kn, plant(an, 0.6)); put(plant(an, 0.6), plant(ft, 1));   // no claws or foot segments (Moss 2026-12-15)
     }
     legGeo.attributes.position.needsUpdate = true;
   };
@@ -310,6 +341,13 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
       coreG.scale.setScalar(0.35 + 0.75 * energy); core.rotation.y = t * 0.5; core.rotation.x = t * 0.3;
       core.material.opacity = 0.35 + 0.6 * energy; coreHalo.material.opacity = 0.12 + 0.5 * energy; sparks.material.opacity = 0.2 + 0.8 * energy;
       sparks.rotation.y = t * 0.4; conduitMat.opacity = 0.25 + 0.7 * energy * (0.8 + 0.2 * Math.sin(t * 3));
+      // Glow liquid: level follows the meter, the surface sloshes against the lumber (a damped spring driven by the roll)
+      const lv = Math.round(Math.max(0.03, energy) * 50) / 50; if (lv !== liqLevel) { liqLevel = lv; buildLiquid(lv); }
+      const kd = Math.min(dt, 0.05);
+      slosh.vx += (-(slosh.x) * 18 - slosh.vx * 2.2 + lum.nod * 30) * kd; slosh.vz += (-(slosh.z) * 14 - slosh.vz * 1.8 - lum.roll * 26) * kd;
+      slosh.x += slosh.vx * kd; slosh.z += slosh.vz * kd;
+      liqT.rotation.set(slosh.x * 0.6 - abd.rotation.x, 0, slosh.z * 0.6 - abd.rotation.z - body.rotation.z);   // stays roughly level, then sloshes
+      liqFill.material.opacity = 0.12 + 0.22 * energy; liqTop.material.color.setHex(energy < 0.18 ? (Math.sin(t * 8) > 0 ? 0xff6f91 : 0xe9fffb) : 0xe9fffb);
       membrane.userData.lines.material.color.setHex(energy < 0.18 ? (Math.sin(t * 8) > 0 ? 0xff6f91 : 0x9fd8c8) : 0x9fd8c8);
       // the pilot's spirit replaces the head shell
       for (const m of headMats) m.opacity = 1 - pilotK * (m === headMats[0] ? 0.82 : 1);
