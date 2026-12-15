@@ -47,6 +47,11 @@ button[disabled]{opacity:.38}
 #knobBase{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid var(--line);background:rgba(127,224,208,.06);left:calc(110px + var(--sl));top:calc(100% - 120px - var(--sb))}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(127,224,208,.25);border:2px solid var(--teal)}
 #stick .tip{position:absolute;left:calc(44px + var(--sl));bottom:calc(14px + var(--sb));font-size:13px;color:var(--dim)}
+#swivel{position:fixed;right:calc(40px + var(--sr));bottom:calc(214px + var(--sb));width:200px;height:96px;touch-action:none;display:flex;align-items:center;justify-content:center}
+#swivel.off{display:none}
+#swTrack{position:absolute;left:14px;right:14px;top:50%;height:44px;margin-top:-22px;border-radius:22px;border:2px solid var(--line);background:rgba(127,224,208,.06)}
+#swKnob{position:relative;width:58px;height:58px;border-radius:50%;background:rgba(127,224,208,.25);border:2px solid var(--teal);pointer-events:none}
+#swivel .tip{position:absolute;bottom:-4px;width:100%;text-align:center;font-size:13px;color:var(--dim)}
 #pad{position:fixed;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 #drinksWrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #drinksLbl{font:600 15px "Pixelify Sans",system-ui;color:var(--dim)}
@@ -100,6 +105,7 @@ button[disabled]{opacity:.38}
 </div>
 <div id="toasts"></div>
 <div id="stick"><div id="knobBase"><div id="knob"></div></div><div class="tip">Drag to move</div></div>
+<div id="swivel" class="off"><div id="swTrack"></div><div id="swKnob"></div><div class="tip">Swivel view</div></div>
 <div id="panel" hidden></div>
 <div id="station"><div id="stName">Deck</div><div id="stHint"></div></div>
 <div id="pad">
@@ -118,7 +124,7 @@ button[disabled]{opacity:.38}
     <li>Glow is your fuel and health. Reach Mushroom Hollow before it runs out.</li>
   </ul>
   <button class="go" id="bStart">Start the trip</button>
-  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: WASD to move, E to enter, Q to leave, A/D to swivel the launcher view, 1 2 3 for drinks (4 for Launchor at Automate), Space for the brewing games.</p>
+  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: WASD to move, E to enter, Q to leave, A/D to swivel the launcher view (or the right-hand swivel stick), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games.</p>
 </div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>

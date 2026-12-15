@@ -6,10 +6,11 @@ const $ = id => document.getElementById(id);
 const GREY = '#8ea3a6';
 
 export function makeUI(world, { send, onStart }) {
-  const { drinks: DRINKS, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
+  const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
   const drinksEl = $('drinks'), panel = $('panel');
-  drinksEl.innerHTML = DRINKS.map((d, i) => `<button class="drink" data-i="${i}" style="color:${d.css};border-color:${d.css}">${d.name}<small></small></button>`).join('');
+  // the white brew button (launcher only) comes first; coloured drinks keep their indices
+  drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) => `<button class="drink" data-i="${i}" style="color:${d.css};border-color:${d.css}">${d.name}<small></small></button>`).join('');
   drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
   $('bUse').addEventListener('click', () => send({ type: 'use' }));
   $('bStart').addEventListener('click', onStart);
@@ -24,21 +25,23 @@ export function makeUI(world, { send, onStart }) {
   // sim events -> toasts. Events that carry a pid are only shown to that player.
   function onEvent(e, me) {
     if (e.pid && me && e.pid !== me.id && !['brewStep', 'brewed'].includes(e.type)) return;
-    const d = e.i !== undefined ? DRINKS[e.i] : null;
+    const d = e.i !== undefined ? (DRINKS[e.i] || WHITE) : null;
     switch (e.type) {
       case 'cafeOpen': toast('Cafe open: patrons queue calmly, shell braced', '#ffc070'); break;
       case 'cafeClosed': toast('Cafe closed', GREY); break;
       case 'navStop': toast(e.big ? 'Big line! Navigator stopped to open the cafe' : 'Navigator stopped to open the cafe', '#7fe0d0'); break;
       case 'navMoveOn': toast('Navigator closed the cafe and moved on', '#7fe0d0'); break;
       case 'served': {
-        const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral' }[e.how] || 'Served';
+        const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral', white: 'Filled up on white' }[e.how] || 'Served';
         toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip} Glow`, DRINKS[e.want].css); break; }
       case 'nobodyWants': toast(`Nobody at the window wants ${d.name}`, d.css); break;
       case 'outOf': toast(`No ${d.name} in the rack. Brew some!`, d.css); break;
       case 'noAmmo': toast(`No ${d.name} loaded. Brew some!`, d.css); break;
       case 'cauldronBusy': toast('Brewor is using the cauldron', '#c49bff'); break;
       case 'rackFull': toast('The rack is full'); break;
-      case 'lowGlow': toast('Not enough Glow to brew', '#ff7a7a'); break;
+      case 'lowGlow': toast(me?.mode === 'launch' ? 'Not enough Glow for a white shot' : 'Not enough Glow to brew', '#ff7a7a'); break;
+      case 'whiteHit': if (e.by === me?.id) toast(`White hit ${e.hits}/${e.of}`, WHITE.css); break;
+      case 'cafeNotOpen': toast('Wait for the cafe to open', '#ffc070'); break;
       case 'stationBusy': toast(`Someone is already at ${STATIONS.find(s => s.id === e.station)?.name}`, GREY); break;
       case 'brewStep': if (e.pid === me?.id) toast({ perfectStir: 'Perfect stir', sloppyStir: 'Sloppy stir', onTheLine: 'Right on the line', notEnough: 'Not enough dew',
         overfilled: 'Overfilled', pickedRipe: 'Picked it ripe', tooEarly: 'Too early, bruised it', wilted: 'Too late, it wilted' }[e.kind], e.good ? DRINKS[e.game].css : GREY); break;
@@ -86,12 +89,14 @@ export function makeUI(world, { send, onStart }) {
     const showDrinks = ['counter', 'launch'].includes(m) || (m === 'brew' && !C.brew && !C.botBrew);
     $('drinksWrap').hidden = !showDrinks;
     $('drinksLbl').textContent = m === 'counter' ? 'Serve' : m === 'launch' ? 'Load the launcher' : `Brew a batch (${BREW_COST} Glow)`;
-    drinksEl.querySelectorAll('.drink').forEach((b, i) => {
-      const n = rackCount(S, i);
-      b.querySelector('small').textContent = m === 'brew' ? '' : `×${n}`;
+    drinksEl.querySelectorAll('.drink').forEach(b => {
+      const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i);
+      b.hidden = white && m !== 'launch';
+      b.querySelector('small').textContent = m === 'brew' ? '' : white ? `${BAL.launch.white.glow} Glow` : `×${n}`;
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
-      b.disabled = m === 'counter' ? n === 0 : false;
+      b.disabled = m === 'counter' ? n === 0 || (BAL.counter.onlyWhenOpen && !C.open) : m === 'launch' ? n === 0 : false;
     });
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer'));
     $('bStir').hidden = !(m === 'brew' && myBrew && myBrew.type !== 2);
     if (myBrew) $('bStir').textContent = myBrew.type === 1 ? 'Hold to pour' : BREW_GAMES[myBrew.type].verb;
     // panel
@@ -103,13 +108,14 @@ export function makeUI(world, { send, onStart }) {
       } else if (C.botBrew) { const bb = C.botBrew, d = DRINKS[bb.type];
         html = `<h2 style="color:${d.css}">Brewor is brewing ${d.name}</h2><p>The cauldron is busy. Switch Brewor off at Automate to brew yourself.</p>
           <div class="needle"><div class="zone" style="left:0;width:${Math.round(bb.t / bb.T * 20) * 5}%;border:0"></div></div>`;
-      } else html = `<h2>Brewing station</h2><p>${C.rack.length}/${RACK_MAX} drinks in the rack. Tap a jar or a drink to brew a batch for ${BREW_COST} Glow. Ember stirs, Dew pours, Moss is picked.</p>`;
+      } else html = `<h2>Brewing station</h2><p>${C.rack.length}/${RACK_MAX} drinks in the rack. Tap a bottle on the shelf or a drink below to brew a batch for ${BREW_COST} Glow. Ember stirs, Dew pours, Moss is picked.</p>`;
     } else if (m === 'automate') {
       const cost = Math.max(...BOTS.map(b => b.glowPerSec));
       html = `<h2>Bots</h2><p>Bots cost ${cost} Glow a second each while switched on.</p>` + BOTS.map((b, i) =>
         `<div class="row"><div><b style="color:${b.css}">${b.name}</b><small>${b.desc}</small></div><button data-bot="${i}" class="${C.bots[b.id] ? 'on' : ''}">${C.bots[b.id] ? 'On' : 'Off'}</button></div>`).join('');
     } else if (m === 'counter') {
-      html = `<h2 style="color:#ffc070">At the window</h2><div class="queue">${q.map(s => `<span class="${s.state === 'impatient' || s.patience < 7 ? 'hot' : ''}" style="color:${DRINKS[s.want].css}"></span>`).join('') || '<p>Nobody waiting yet.</p>'}</div>`;
+      const shut = BAL.counter.onlyWhenOpen && !C.open;
+      html = `<h2 style="color:#ffc070">At the window</h2>${shut ? '<p>Opening the cafe… you can serve once it is open.</p>' : ''}<div class="queue">${q.map(s => `<span class="${s.state === 'impatient' || s.patience < 7 ? 'hot' : ''}" style="color:${DRINKS[s.want].css}"></span>`).join('') || '<p>Nobody waiting yet.</p>'}</div>`;
     }
     if (html !== lastPanel) { panel.innerHTML = html; lastPanel = html; }
     panel.hidden = !html; panel.classList.toggle('side', m === 'brew');

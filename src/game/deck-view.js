@@ -7,10 +7,10 @@ import { inkSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
-  const { root, padRings, bots, bottles, avatar: pip, cauldronGlow } = makeDeck(stations, rackMax); scene.add(root);
+  const { root, padRings, bots, bottles, avatar: pip, cauldronGlow, setBottle } = makeDeck(stations, rackMax); scene.add(root);
   pip.visible = false;   // players are ink spirits now (Moss's defaults), not the deck's built-in Pip
   // the tripled rack: three shelves of six bottles by the cauldron
-  bottles.forEach((b, i) => b.position.set(5.1 - Math.floor(i / 6) * 0.05, 1.55 + Math.floor(i / 6) * 0.7, -1.7 + (i % 6) * 0.5));
+  bottles.forEach((b, i) => b.position.set(5.1 - Math.floor(i / 6) * 0.05, 1.3 + Math.floor(i / 6) * 0.7, -1.7 + (i % 6) * 0.5));
   for (const y of [2.0, 2.7]) root.add(polyline([[5.05, y, -1.9], [5.05, y, 1.0]], 0x6f6656));
   // Launchor lives in its own bay by the brew corner and walks up to the launcher column when on
   const lobBay = BOTS.find(b => b.id === 'lob').bay;
@@ -47,7 +47,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     if (C.botBrew) bots.brew.rotation.y = 0.9 + Math.sin(t * 5) * 0.4;
     if (C.bots.lob) { bots.lob.rotation.y = Math.PI * 0.85 + (C.lobAim > 0 ? Math.sin(C.lobAim * 14) * 0.5 : 0); if (C.lobAim > 0.5) bots.lob.position.y += 0.25 * Math.sin((C.lobAim - 0.5) / 0.4 * Math.PI); }
     // rack bottles and cauldron colour
-    bottles.forEach((b, i) => { b.visible = i < C.rack.length; if (b.visible) { const c = drinks[C.rack[i]].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); } });
+    bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
     const brewing = C.brew || C.botBrew; cauldronGlow.material.color.setHex(brewing ? drinks[brewing.type].color : 0xc49bff);
     // pads glow where someone stands or works
     const lit = new Set();

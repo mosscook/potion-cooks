@@ -78,7 +78,7 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 <script type="module">
 import * as THREE from 'three';
 import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
-  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck,
+  pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck, makeBottle, setBottle, BOTTLE_KINDS,
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
   makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
@@ -208,7 +208,7 @@ const ASSETS = [
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
     ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim')] },
   { id: 'deck', group: 'Cafe', name: 'Deck interior', fn: 'makeDeck(stations, rackMax)', desc: 'Inside the beetle: five station pads, the cauldron, drink rack, launcher column, counter window and bot bay. Drawn at its own larger scale.',
-    build() { const d = makeDeck(DECK_STATIONS, 6); d.bottles.forEach((b, i) => { b.visible = i < 4; const c = DRINKS[i % 3].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); });
+    build() { const d = makeDeck(DECK_STATIONS, 6); d.bottles.forEach((b, i) => setBottle(b, i < 5 ? i % 3 : -1));
       d.bots.nav.position.set(1.5, 0, 6.8); d.bots.serv.position.set(-4.3, 0, 1.0); d.bots.brew.position.set(2.6, 0, -5.9); d.bots.brew.rotation.y = 0.9;
       d.root.userData.tick = t => { d.avatar.position.y = 0.45 + Math.sin(t * 3) * 0.08; }; return d.root; }, ref: false },
   { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeBot(color)', desc: 'Chibi helper bots: two stacked body segments, a big boxy head with two eye panels, an antenna. One colour per job.',
@@ -278,8 +278,10 @@ const ASSETS = [
     ctl: () => [button('New clump', () => { V.grass++; rebuild(); })] },
   { id: 'log', group: 'Forest', name: 'Log bridge', fn: 'makeLog()', desc: 'The fallen log the beetle walks over to cross the creek. 23 long.', build() { const g = makeLog(); g.position.y = 1.2; return g; } },
   { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
-  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color)', desc: 'A drink lobbed by the launcher, spinning in flight.',
-    build() { const g = makeProjectile(DRINKS[V.want].color); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
+  { id: 'bottle', group: 'Cafe', name: 'Potion bottles', fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
+    build() { const B = BOTTLE_KINDS.map(k => { const b = makeBottle(k); b.scale.setScalar(3); return b; }); const g = new THREE.Group(); B.forEach((b, i) => { b.position.set((i % 2 - 0.5) * 2.2, 0, (Math.floor(i / 2) - 0.5) * 2.2); g.add(b); }); g.userData.tick = t => B.forEach((b, i) => { b.rotation.y = t * 0.6 + i; }); return g; } },
+  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color, kind)', desc: 'A drink lobbed by the launcher: its bottle tumbling in a glow.',
+    build() { const g = makeProjectile(DRINKS[V.want].color, DRINKS[V.want].id); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
 ];
 
 // ---------------------------------------------------------------- controls

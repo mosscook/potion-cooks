@@ -18,11 +18,11 @@ export const STATE_VERSION = 1;
 
 // command types a player can send, with their fields
 export const COMMANDS = {
-  stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel)',
+  stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel with x)',
   use: 'enter the station whose pad you stand on, or leave the one you work',
   enter: 'station: work a station (only one player per station)',
   leave: 'go back to the deck',
-  drink: 'i: serve (Counter), load (Launch), brew (Brew), or toggle bot i (Automate)',
+  drink: 'i: serve (Counter), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
   fire: 'x, z: lob the loaded drink at a ground point (Launch)',
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
@@ -50,7 +50,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
 }
 export function addPlayer(S, world, id) {
   const [ax, az] = world.content.balance.deck.start;
-  S.players[id] ??= { id, mode: 'deck', ax, az, stick: { x: 0, y: 0 }, ammo: 0, fireCD: 0, launchYaw: 0 };
+  S.players[id] ??= { id, mode: 'deck', ax, az, stick: { x: 0, y: 0 }, ammo: world.content.whiteAmmo, fireCD: 0, launchYaw: 0 };
   return S.players[id];
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
@@ -59,7 +59,7 @@ function spawnSpirit(S, world, x, z, decor = false) {
   const { spirits: SP } = world.content.balance;
   const s = { id: S.nextId++, want: pick(S, 3), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
     need: range(S, ...SP.need), drain: range(S, ...SP.drain), state: decor ? 'decor' : 'wander', patience: SP.patience, since: 0,
-    hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, decor };
+    hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, whiteHits: 0, decor };
   S.spirits.push(s); return s;
 }
 
@@ -123,7 +123,7 @@ function enter(S, world, p, id, ev) {
   const other = workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id);
   p.mode = id; p.ax = st.x; p.az = st.z;
-  if (id === 'launch') { p.ammo = firstAmmo(S, p.ammo); p.launchYaw = S.beetle.h; }
+  if (id === 'launch') { if (!isAmmo(S, world, p.ammo)) p.ammo = world.content.whiteAmmo; p.launchYaw = S.beetle.h; }
   ev.push({ type: 'entered', pid: p.id, station: id });
 }
 function leave(S, pid) {
@@ -131,9 +131,10 @@ function leave(S, pid) {
   if (S.cafe.brew && S.cafe.brew.by === pid) S.cafe.brew = null;
   p.mode = 'deck';
 }
-function firstAmmo(S, fallback) { for (let i = 0; i < 3; i++) if (S.cafe.rack.includes(i)) return i; return fallback; }
+// loaded ammo is still usable: white always is, a coloured drink while the rack has one
+function isAmmo(S, world, i) { return i === world.content.whiteAmmo || S.cafe.rack.includes(i); }
 function drinkAction(S, world, p, i, ev) {
-  if (i < 0 || (i > 2 && p.mode !== 'automate')) return;
+  if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && i === world.content.whiteAmmo))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev);
   else if (p.mode === 'launch') p.ammo = i;
   else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
@@ -147,6 +148,7 @@ function makeContent(S, s, tip, how, by, ev) {
 }
 function serveAtCounter(S, world, i, by, ev) {
   const T = world.content.balance.tips, bot = by === 'serv';
+  if (world.content.balance.counter.onlyWhenOpen && !S.cafe.open) { if (!bot) ev.push({ type: 'cafeNotOpen', pid: by }); return false; }
   const s = queue(S).find(q => q.want === i);
   if (!s) { if (!bot) ev.push({ type: 'nobodyWants', i, pid: by }); return false; }
   if (!takeDrink(S, i)) { if (!bot) ev.push({ type: 'outOf', i, pid: by }); return false; }
@@ -178,7 +180,8 @@ function finishBrew(S, world, b, ev) {
 // throw drink i from the launcher at ground point (x, z); the player and Launchor share this
 function launchDrink(S, world, i, x, z, by) {
   const L = world.content.balance.launch, B = S.beetle;
-  if (!takeDrink(S, i)) return null;
+  if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow);   // the white brew costs Glow instead of a rack drink
+  else if (!takeDrink(S, i)) return null;
   const dx = x - B.x, dz = z - B.z, d = Math.hypot(dx, dz);
   if (d > L.range) { x = B.x + dx / d * L.range; z = B.z + dz / d * L.range; }
   const ty = world.hgt(x, z), o = launcherOrigin(S, world, x, z);
@@ -190,9 +193,10 @@ function launchDrink(S, world, i, x, z, by) {
 }
 function fire(S, world, p, x, z, ev) {
   if (p.mode !== 'launch' || p.fireCD > 0 || !Number.isFinite(x) || !Number.isFinite(z)) return;
-  const i = p.ammo;
+  const i = p.ammo, L = world.content.balance.launch;
+  if (i === world.content.whiteAmmo && S.cafe.glow < L.white.glow + L.white.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   if (!launchDrink(S, world, i, x, z, p.id)) { ev.push({ type: 'noAmmo', i, pid: p.id }); return; }
-  p.fireCD = world.content.balance.launch.cooldown; if (!S.cafe.rack.includes(i)) p.ammo = firstAmmo(S, p.ammo);
+  p.fireCD = L.cooldown; if (!isAmmo(S, world, i)) p.ammo = world.content.whiteAmmo;   // out of that colour: back to white
   ev.push({ type: 'launched', i, by: p.id });
 }
 
@@ -362,11 +366,21 @@ function land(S, world, pr, ev) {
     if (s.decor || s.state === 'content') continue;
     if (Math.hypot(s.x - pr.tx, s.z - pr.tz) > L.splash) continue;
     hitAny = true;
+    if (pr.i === world.content.whiteAmmo) { whiteHit(S, world, s, pr.by, ev); continue; }
     if (s.want === pr.i) makeContent(S, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
     else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by: pr.by }); }
     else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
   }
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
+}
+
+// a white-brew hit: tops the spirit up a little and stuns ferals; enough hits satisfy any spirit
+function whiteHit(S, world, s, by, ev) {
+  const W = world.content.balance.launch.white, L = world.content.balance.launch;
+  s.whiteHits++; s.need = Math.min(100, s.need + W.needPerHit);
+  if (s.state === 'feral') s.stun = L.stun;
+  if (s.whiteHits >= W.hits) makeContent(S, s, W.tip, 'white', by, ev);
+  else ev.push({ type: 'whiteHit', sid: s.id, hits: s.whiteHits, of: W.hits, by });
 }
 
 // ---------------------------------------------------------------- players (walking the deck, swivelling the launcher)

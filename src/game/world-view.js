@@ -25,7 +25,8 @@ export function inkStep(m, x, z, dt, t, face, cam) {
 }
 function inkFade(m, op) { for (const mt of m.mats) { mt.transparent = true; mt.opacity = op; } }
 
-export function makeWorldView(world, { drinks, feral, looks }) {
+export function makeWorldView(world, { drinks, white, feral, looks }) {
+  const shotColor = i => (drinks[i] || white).color;   // coloured drinks, or the launcher's white brew
   const { hgt, sandW, creekBand, route } = world;
   const TOWN_Z = route.town.z, WATER_Y = world.WATER_Y, CZ = route.creek.z;
   const rnd = world.decorRandom, R = (a, b) => a + (b - a) * rnd();
@@ -217,7 +218,7 @@ export function makeWorldView(world, { drinks, feral, looks }) {
     // drinks in flight
     const live2 = new Set();
     for (const p of S.projectiles) {
-      let m = shots.get(p.id); if (!m) { m = makeProjectile(drinks[p.i].color); scene.add(m); shots.set(p.id, m); }
+      let m = shots.get(p.id); if (!m) { m = makeProjectile(shotColor(p.i), (drinks[p.i] || white).id); scene.add(m); shots.set(p.id, m); }
       const q = I.pos('p', p); m.position.set(q.x, q.y, q.z); m.rotation.x += dt * 6; live2.add(p.id);
     }
     for (const [id, m] of shots) if (!live2.has(id)) { scene.remove(m); shots.delete(id); }
@@ -233,7 +234,7 @@ export function makeWorldView(world, { drinks, feral, looks }) {
   // effects for sim events
   function onEvent(e) {
     const v = e.sid !== undefined ? views.get(e.sid) : null;
-    if (e.type === 'splash') { const r = polyline(circlePts(1, 40), drinks[e.i].color, { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
+    if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
     else if (e.type === 'served' && v) { v.e.act('flare'); v.e.jump(0.8); }
     else if (e.type === 'feral' && v) v.e.act('startle');
   }

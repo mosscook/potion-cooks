@@ -2,7 +2,7 @@
 // The games' rules live in src/sim/brew.js; this draws them (extrapolated between ticks so the ladle and the
 // dew level move smoothly) and turns taps on jars and moss bulbs into commands.
 import * as THREE from 'three';
-import { halo, wire, polyline, circlePts, makeBot } from '../art/assets.js';
+import { halo, wire, polyline, circlePts, makeBot, makeBottle } from '../art/assets.js';
 import { INK_DEFAULTS } from '../art/ink.js';
 import { lerp, clamp, ease, TICK } from '../sim/index.js';
 import { inkSpirit, inkStep } from './world-view.js';
@@ -25,13 +25,12 @@ export function makeNookView({ drinks, looks }) {
   for (let x = -9; x <= 9; x += 1.3) { const zz = Math.sqrt(Math.max(0, 100 - x * x)); g.add(polyline([[x, 0, -zz], [x, 0, Math.min(zz, 5)]], 0x1b2026)); }
   for (const [y, k] of [[0, 1], [2.6, 0.93], [5.2, 0.75], [7.2, 0.5]]) g.add(polyline(arcPts(8.6 * k, y, Math.PI * 1.05, Math.PI * 1.95, 24), y ? 0x4a4438 : 0xd9c9a6));
   for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.05 + 0.9 * i / 8); g.add(polyline([[0, 0, 1], [0.93, 2.6, 1], [0.75, 5.2, 1], [0.5, 7.2, 1]].map(([k, y]) => [Math.cos(a) * 8.6 * k, y, Math.sin(a) * 8.6 * k]), 0x3a3530)); }
-  // shelf with the three ingredient jars (tap one to brew it)
+  // shelf with a big bottle of each drink (tap one to brew it)
   const shelf = wire(new THREE.BoxGeometry(6.4, 0.14, 0.9), 0x6f6656, 0x07060a); shelf.position.set(0, 3.4, -4.6); g.add(shelf);
   for (const x of [-2.9, 2.9]) g.add(polyline([[x, 3.33, -4.3], [x, 2.7, -4.9]], 0x6f6656));
   const jars = drinks.map((d, i) => {
     const j = new THREE.Group(); j.position.set(-1.9 + i * 1.9, 3.47, -4.6);
-    const body = wire(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 6), d.color, d.color, { fo: 0.22, add: true }); body.position.y = 0.45; j.add(body);
-    const cap = wire(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 6), 0xd9c9a6, 0x07060a); cap.position.y = 1.0; j.add(cap);
+    const body = makeBottle(d.id); body.scale.setScalar(2.1); body.rotation.y = 0.5 - i * 0.5; j.add(body);
     const h = halo(d.color, 2.2, 0.35); h.position.y = 0.5; j.add(h);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.5; hit.userData.jar = i; j.add(hit);
     g.add(j); return { g: j, h, hit };
@@ -166,7 +165,7 @@ export function makeNookView({ drinks, looks }) {
     if (e.type === 'brewStep' && mine) { N.flash = e.good ? 1 : 0.35; if (e.good) { ink.e.act('flare'); ink.e.jump(0.5); } else ink.e.act('startle'); }
     if (e.type === 'brewed' && e.by !== 'brew') {
       for (let k = 0; k < e.kept; k++) {
-        const m = wire(new THREE.CylinderGeometry(0.2, 0.25, 0.55, 6), drinks[e.i].color, drinks[e.i].color, { fo: 0.3, add: true });
+        const m = makeBottle(drinks[e.i].id); m.scale.setScalar(1.2);
         m.add(halo(drinks[e.i].color, 1.2, 0.5)); m.position.set(0, levelAt(0.6).y, 0); g.add(m);
         fly.push({ m, t: -k * 0.18, to: new THREE.Vector3(-1.9 + e.i * 1.9 + (k - 1) * 0.45, 3.8, -4.4) });
       }
