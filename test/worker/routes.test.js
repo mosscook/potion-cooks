@@ -1,7 +1,7 @@
 // The Worker's routes (worker/index.js), run in Node with a fake asset layer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../../worker/index.js';
+import worker from '../../worker/routes.js';
 
 // stand-in for Cloudflare's HTMLRewriter: records the attributes set on <html>
 globalThis.HTMLRewriter = class {
@@ -45,4 +45,32 @@ test('tidy-up redirects stay inside /play', async () => {
 test('other paths are plain files', async () => {
   assert.equal(await (await get('/diorama')).text(), 'diorama page');
   assert.equal((await get('/nothing-here')).status, 404);
+});
+
+// online rooms: /room/here/ws is the cafe for the caller's network, /room/CODE/ws a named room
+const roomsEnv = () => { const calls = []; return { calls, ...env, ROOMS: { getByName: name => ({ fetch: async () => { calls.push(name); return new Response('room ' + name); } }) } }; };
+const ws = (path, ip) => new Request('https://potioncooks.com' + path, { headers: { Upgrade: 'websocket', ...(ip ? { 'CF-Connecting-IP': ip } : {}) } });
+
+test('a room needs a WebSocket upgrade', async () => {
+  assert.equal((await worker.fetch(new Request('https://potioncooks.com/room/here/ws'), roomsEnv())).status, 426);
+});
+
+test('devices on one network share a cafe, other networks get their own', async () => {
+  const e = roomsEnv();
+  await worker.fetch(ws('/room/here/ws', '203.0.113.7'), e);
+  await worker.fetch(ws('/room/here/ws', '203.0.113.7'), e);
+  await worker.fetch(ws('/room/here/ws', '198.51.100.2'), e);
+  await worker.fetch(ws('/room/here/ws', '2001:db8:1:2::a'), e);
+  await worker.fetch(ws('/room/here/ws', '2001:db8:1:2:ffff::b'), e);   // same home network (/64), another device
+  const [a, b, c, d, f] = e.calls;
+  assert.equal(a, b); assert.notEqual(a, c); assert.equal(d, f); assert.notEqual(a, d);
+  assert.ok(e.calls.every(n => n.startsWith('home:') && !n.includes('203.0') && !n.includes('2001')), 'the address is not in the name');
+});
+
+test('named rooms ignore case; bad room paths are 404', async () => {
+  const e = roomsEnv();
+  await worker.fetch(ws('/room/abcd/ws'), e); await worker.fetch(ws('/room/ABCD/ws'), e);
+  assert.deepEqual(e.calls, ['code:ABCD', 'code:ABCD']);
+  assert.equal((await worker.fetch(ws('/room/a/ws'), e)).status, 404);
+  assert.equal((await worker.fetch(ws('/room/../ws'), e)).status, 404);
 });

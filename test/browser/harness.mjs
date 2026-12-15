@@ -17,8 +17,13 @@ export async function openBrowser() {
 }
 
 // open `page` (a path under root) and collect console errors; returns { page, errors, close }
-export async function openPage(browser, root, path, { width = 1180, height = 820 } = {}) {
+export async function openPage(browser, root, path, opts) {
   const srv = await serve(join(ROOT, root));
+  const o = await openUrl(browser, `http://127.0.0.1:${srv.port}/${path}`, opts);
+  return { ...o, close: async () => { await o.close(); await srv.close(); } };
+}
+// open any URL (e.g. a `wrangler dev` server) with the same setup; returns { page, errors, close }
+export async function openUrl(browser, url, { width = 1180, height = 820 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, async route => {
     const rel = route.request().url().replace(/^.*?three@[^/]+\//, '');
@@ -31,6 +36,6 @@ export async function openPage(browser, root, path, { width = 1180, height = 820
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`http://127.0.0.1:${srv.port}/${path}`);
-  return { page, errors, close: async () => { await ctx.close(); await srv.close(); } };
+  await page.goto(url);
+  return { page, errors, close: () => ctx.close() };
 }

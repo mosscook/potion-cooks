@@ -1,0 +1,72 @@
+// Online play end to end: the real Worker and Room Durable Object under `wrangler dev`, and two game pages
+// as two iPads on the same Wi-Fi. Run with `npm run test:online` (needs Playwright, like test:browser).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { openBrowser, openUrl } from '../browser/harness.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const PORT = 8790 + Math.floor(Math.random() * 100);
+let dev, browser;
+
+before(async () => {
+  dev = spawn(join(ROOT, 'node_modules/.bin/wrangler'), ['dev', '--port', String(PORT), '--ip', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  await new Promise((ok, fail) => {
+    const t = setTimeout(() => fail(new Error('wrangler dev did not start:\n' + log)), 60000);
+    const on = d => { log += d; if (/Ready on/.test(log)) { clearTimeout(t); ok(); } };
+    dev.stdout.on('data', on); dev.stderr.on('data', on);
+    dev.on('exit', c => fail(new Error(`wrangler dev exited (${c}):\n${log}`)));
+  });
+  browser = await openBrowser();
+});
+after(async () => { await browser?.close(); dev?.kill(); });
+
+const ipad = async () => {
+  const o = await openUrl(browser, `http://127.0.0.1:${PORT}/play/`);
+  await o.page.waitForFunction(() => window.__game?.online?.status === 'open' && !!window.__game.S.players[window.__game.pid], null, { timeout: 30000 });
+  return o;
+};
+const g = (o, f, a) => o.page.evaluate(f, a);
+
+test('two iPads on one Wi-Fi share a cafe', async () => {
+  const A = await ipad(), B = await ipad();
+  try {
+    const [pa, pb] = [await g(A, () => __game.pid), await g(B, () => __game.pid)];
+    assert.notEqual(pa, pb);
+    await A.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
+    assert.match(await g(A, () => document.getElementById('roomLine').textContent), /2 of 5 spirits here/);
+
+    // one player starts the run for both
+    await g(A, () => __game.startGame());
+    await B.page.waitForFunction(() => __game.S.phase === 'play' && document.getElementById('overlay').classList.contains('off'), null, { timeout: 5000 });
+
+    // B steers, A sees the beetle walk and can't take Steer
+    await g(B, () => { __game.enterStation('steer'); __game.send({ type: 'stick', x: 0, y: -1 }); });
+    await A.page.waitForFunction(pb => __game.S.players[pb]?.mode === 'steer' && __game.S.beetle.z > 4, pb, { timeout: 8000 });
+    await g(A, () => __game.enterStation('steer'));
+    await A.page.waitForTimeout(600);
+    assert.equal(await g(A, () => __game.me.mode), 'deck');
+
+    // B leaves: the station is left empty, and A can take it
+    await B.close();
+    await A.page.waitForFunction(pb => !__game.S.players[pb], pb, { timeout: 8000 });
+    assert.equal(await g(A, () => Object.values(__game.S.cafe.bots).some(Boolean)), false);
+    await g(A, () => __game.enterStation('steer'));
+    await A.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 3000 });
+    assert.deepEqual([...A.errors, ...B.errors], []);
+  } finally { await A.close(); await B.close().catch(() => {}); }
+});
+
+test('?solo plays alone without the server', async () => {
+  const o = await openUrl(browser, `http://127.0.0.1:${PORT}/play/?solo`);
+  try {
+    await o.page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
+    assert.equal(await g(o, () => __game.online), null);
+    await g(o, () => __game.startGame());
+    assert.equal(await g(o, () => __game.S.phase), 'play');
+    assert.deepEqual(o.errors, []);
+  } finally { await o.close(); }
+});

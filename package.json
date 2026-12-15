@@ -8,12 +8,17 @@
     "serve": "node scripts/serve.mjs",
     "test": "node --test \"test/sim/*.test.js\" \"test/worker/*.test.js\"",
     "test:browser": "node --test --test-concurrency=1 \"test/browser/*.test.js\"",
-    "test:all": "npm test && npm run test:browser",
+    "test:all": "npm test && npm run test:browser && npm run test:online",
     "perf": "node scripts/perf.mjs",
-    "build": "node scripts/build-artifacts.mjs"
+    "build": "node scripts/build-artifacts.mjs",
+    "dev": "wrangler dev",
+    "test:online": "node --test --test-concurrency=1 \"test/online/*.test.js\""
   },
   "devDependencies": {
-    "three": "0.183.2"
+    "three": "0.183.2",
+    "wrangler": "^4.173.1"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

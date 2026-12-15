@@ -2,8 +2,8 @@
 //
 //   input -> commands -> sim tick (src/sim, 30 Hz) -> state + events -> views (interpolated, every frame)
 //
-// Multiplayer later swaps the local `tick` for a server that runs the same sim and sends state back; the views
-// only ever read state and events, so they stay as they are.
+// Online (served from /play/, see net.js) the room server runs the same sim: commands go to it instead of the local tick,
+// and its state comes back 10 times a second. The views only ever read state and events, so they work either way.
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
@@ -14,16 +14,26 @@ import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
+import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 
 const $ = id => document.getElementById(id);
-const PID = 'p1';
+let PID = 'p1';   // online, the room gives us our id
 const world = makeWorld(CONTENT);
 const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.feral, stations: CONTENT.stations, bots: CONTENT.bots, looks: CONTENT.looks };
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => pending.push({ pid: PID, ...cmd });
+const send = cmd => net ? net.cmd(cmd) : pending.push({ pid: PID, ...cmd });
 function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; }
+
+// ---------------------------------------------------------------- online room (null when playing alone)
+const ROOM = onlinePossible() ? roomFromUrl() : null;
+let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
+function takeState(next, events) {
+  prev = S ? snapshot() : null; S = next; netAt = performance.now();
+  me = S.players[PID] || me;
+  if (events?.length) onEvents(events);
+}
 let prev = null;   // last tick's positions, for drawing between ticks
 
 // ---------------------------------------------------------------- renderer + post
@@ -171,6 +181,10 @@ function onEvents(evs) {
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
+    // online room events
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); ui.toast('Walk to the Steer pad to get moving', '#7fe0d0'); }
+    if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined the cafe · ${e.players} here`, '#7fe0d0');
+    if (e.type === 'left') ui.toast(`A spirit left the cafe · ${e.players} here`, '#8ea3a6');
   }
   if (changed) ui.sync(S, me);
 }
@@ -305,11 +319,12 @@ function render(B) {
 
 // ---------------------------------------------------------------- loop
 function startGame() {
+  if (net) { net.start(); return; }   // the room starts a run for everyone; 'roomStart' arrives with the next state
   newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
   ui.toast('Walk to the Steer pad to get moving', '#7fe0d0');
 }
 // advance n ticks now (tests and tools); returns the events
-function stepTicks(n = 1) { const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
+function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
 // frame stats for the perf budget (test/perf-budget.js); add ?perf to the URL to see them on the device
 const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0, calls: 0, triangles: 0, lines: 0, points: 0, maxFrameMs: 0, recent: [] };
 const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perfHud' }) : null;
@@ -332,11 +347,16 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
   sendStick(); sendAvatar();
-  acc += dt; let n = 0; const t0 = performance.now();
-  while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
-  if (n === 5) acc = 0;   // a long stall: drop the backlog rather than fast-forward
+  let n = 0; const t0 = performance.now();
+  if (net) net.flush(now);
+  else {
+    acc += dt;
+    while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
+    if (n === 5) acc = 0;   // a long stall: drop the backlog rather than fast-forward
+  }
   const t1 = performance.now();
-  const alpha = acc / TICK, I = interp(alpha), m = view();
+  // online, draw between the last two states from the room
+  const alpha = net ? clamp((performance.now() - netAt) * netHz / 1000, 0, 1) : acc / TICK, I = interp(alpha), m = view();
   shake = Math.max(0, shake - dt);
   if (m !== 'launch') aim = null;
   // launcher swivel base + nozzle follow the player: the aim point when there is one, else the launch view's heading
@@ -356,13 +376,42 @@ function frame(now) {
 }
 newRun('title');
 resize(); ui.sync(S, me);
+if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------- online: the family cafe
+// Served from /play/, the game joins the cafe for this Wi-Fi: other iPads on it that open the same page land in
+// the same cafe. ?solo plays alone, ?room=CODE joins a named room.
+function setupRoom() {
+  if (!ROOM) return;
+  const box = Object.assign(document.createElement('div'), { id: 'roomBox', className: 'room' });
+  box.innerHTML = `<p class="sub" id="roomLine"></p>`;
+  $('bStart').after(box);
+  net = connectRoom(ROOM, {
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onState: m => { takeState(m.S, m.ev); roomLine(); },
+    onStatus: st => {
+      netStatus = st; roomLine();
+      if (st === 'full') ui.toast('This cafe already has 5 spirits', '#c08aff');
+      if (st === 'reconnecting') ui.toast('Lost the cafe, reconnecting…', '#8ea3a6');
+    },
+  });
+  roomLine();
+}
+function roomLine() {
+  const el = $('roomLine'); if (!el) return;
+  const n = Object.keys(S.players).length, where = ROOM === 'here' ? 'Family cafe' : `Cafe <b>${ROOM}</b>`;
+  const html = netStatus === 'open'
+    ? `${where} · <b>${n} of 5</b> spirit${n === 1 ? '' : 's'} here. Other iPads on this Wi-Fi that open this page join in.`
+    : `${where} · ${netStatus === 'full' ? 'full' : netStatus + '…'}`;
+  if (html !== lastRoomLine) { el.innerHTML = html; lastRoomLine = html; }
+}
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
-  send, stepTicks, startGame,
+  send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; },
