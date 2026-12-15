@@ -112,7 +112,13 @@ $('bStir').addEventListener('pointerdown', e => { e.preventDefault(); brewPress(
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let aim = null;   // local launcher aim (preview only; the sim aims when the drink is thrown)
 function toNdc(e) { return ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); }
-function groundAt(e) { ray.setFromCamera(toNdc(e), outCam); const hit = ray.intersectObject(outside.terrainFill)[0]; return hit ? hit.point : null; }
+// the ground under a tap: the terrain mesh, or past its edges (the far sides and the horizon of a swivelled launch
+// view) a level plane at the beetle's height, so a tap anywhere below the horizon lobs a drink (the sim caps the range)
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), planeHit = new THREE.Vector3();
+function groundAt(e) {
+  ray.setFromCamera(toNdc(e), outCam); const hit = ray.intersectObject(outside.terrainFill)[0]; if (hit) return hit.point;
+  groundPlane.constant = -S.beetle.y; return ray.ray.intersectPlane(groundPlane, planeHit) ? planeHit.clone() : null;
+}
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
 canvas.addEventListener('pointerdown', e => {
@@ -295,7 +301,7 @@ window.__game = {
   probeTap(x, y) { const el = document.elementFromPoint(x, y); return { el: el ? (el.id || el.tagName) : null, ground: !!groundAt({ clientX: x, clientY: y }) }; },
   launchTapPoint(lx = 0, lz = 12) {
     const B = S.beetle, p = beetleToWorld(B, lx, 0, lz, me.launchYaw), v = new THREE.Vector3(p.x, world.hgt(p.x, p.z), p.z).project(outCam);
-    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, onScreen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1 };
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, onScreen: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1, frame: perf.frames };
   },
   brewTap: () => send({ type: 'brewTap' }), brewHold: on => send({ type: 'brewHold', on }), pickSpore: k => send({ type: 'pickSpore', k }),
 };
