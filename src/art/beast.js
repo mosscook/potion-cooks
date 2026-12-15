@@ -26,6 +26,7 @@ export const BEAST_DEFAULTS = {
   bob: 2,           // body rise and fall with the footfalls
   flex: 0.95,       // gallop spine flex and stretch
   bank: 2,          // lean and curve into turns
+  sway: 1,          // walking: shoulders and hips rock side to side over the planted paw; the head follows a little
   reach: 2,         // how far the legs stretch out in a leap
   tail: 1.1,        // tail length, as a share of height
   tailCurl: 0.3,    // extra curl toward the tip (+ up, - down)
@@ -39,7 +40,7 @@ export const BEAST_RANGES = {
   neckUp: [0, 1.4, 0.05, 'Neck angle', 'Body'], head: [0.5, 2, 0.05, 'Head size', 'Body'], legBend: [0.95, 1.4, 0.01, 'Leg Z', 'Body'],
   stance: [0.04, 0.35, 0.01, 'Stance', 'Body'], ribs: [0, 8, 1, 'Ribs', 'Body'], ribDepth: [0, 0.7, 0.02, 'Rib depth', 'Body'], arch: [-0.1, 0.25, 0.01, 'Back arch', 'Body'],
   stride: [0.6, 1.6, 0.05, 'Stride', 'Motion'], bob: [0, 2, 0.05, 'Bob', 'Motion'], flex: [0, 2, 0.05, 'Spine flex', 'Motion'],
-  bank: [0, 2, 0.05, 'Banking', 'Motion'], reach: [0, 2, 0.05, 'Leap reach', 'Motion'],
+  bank: [0, 2, 0.05, 'Banking', 'Motion'], sway: [0, 3, 0.05, 'Walk sway', 'Motion'], reach: [0, 2, 0.05, 'Leap reach', 'Motion'],
   tail: [0.3, 2, 0.05, 'Tail length', 'Tail'], tailCurl: [-1.5, 1.5, 0.05, 'Tip curl', 'Tail'], tailFlow: [0.3, 2.5, 0.05, 'Flow', 'Tail'],
 };
 
@@ -113,7 +114,7 @@ export function makeBeast(opts = {}, move = null) {
   const V = () => new THREE.Vector3();
   const S = V(), H = V(), T = V(), K = V(), N = V(), Nm = V(), J = V(), B = V(), r1 = V(), r2 = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
   const knee = V(), ankle = V(), paw = V();
-  const bodyM = new THREE.Matrix4(), bodyQ = new THREE.Quaternion(), eul = new THREE.Euler(), inv = new THREE.Matrix4(), rest = V();
+  const bodyM = new THREE.Matrix4(), bodyQ = new THREE.Quaternion(), qS = new THREE.Quaternion(), qH = new THREE.Quaternion(), eul = new THREE.Euler(), inv = new THREE.Matrix4(), rest = V();
   const ctrl = [], tailLocal = Array.from({ length: TAIL_N + 1 }, V);
 
   // blend the gait table by speed: each gait fades in across a short zone around where it starts
@@ -176,6 +177,14 @@ export function makeBeast(opts = {}, move = null) {
     eul.set(-A.pitch, 0, A.roll, 'YXZ'); bodyQ.setFromEuler(eul);
     const rot = v => v.sub(pivot).applyQuaternion(bodyQ).add(pivot);
     rot(S); rot(H); rot(T); rot(K);
+    // walking rock: each girdle tilts up on the side of its planted paw and shifts over it (the hips less)
+    const stanceOf = i => { const p = legP(i); return p < duty ? Math.sin(Math.PI * p / duty) : 0; };
+    const rockW = o.sway * moving * (1 - A.air) * ((A.gaitW.walk || 0) + 0.7 * (A.gaitW.stalk || 0) + 0.35 * (A.gaitW.trot || 0));
+    const rockS = rockW * (stanceOf(0) - stanceOf(1)), rockH = rockW * (stanceOf(2) - stanceOf(3)) * 0.6;
+    eul.set(-A.pitch, 0, A.roll + 0.28 * rockS, 'YXZ'); qS.setFromEuler(eul);
+    eul.set(-A.pitch, 0, A.roll + 0.28 * rockH, 'YXZ'); qH.setFromEuler(eul);
+    const shiftS = 0.09 * h * rockS, shiftH = 0.09 * h * rockH;
+    S.x += shiftS; H.x += shiftH; T.x += lerp(shiftS, shiftH, 0.36); K.x += lerp(shiftS, shiftH, 0.7);
     // curve into a turn: head and tail swing toward the inside
     const bendAt = v => { v.x += A.bend * (v.z * v.z) / Math.max(0.5, h); return v; };
     bendAt(S); bendAt(H); bendAt(T); bendAt(K);
@@ -183,12 +192,14 @@ export function makeBeast(opts = {}, move = null) {
     const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3, nl = o.neck * h;
     N.set(0, Math.sin(nAng) * nl, Math.cos(nAng) * nl).applyQuaternion(bodyQ).add(S);
     bendAt(N);
+    // the neck soaks up most of the shoulders' sway; the head keeps some of it
+    N.x -= shiftS * 0.55;
     if (A.neckY === null) A.neckY = N.y;
     A.neckY += (N.y - A.neckY) * damp(s.ground ? 18 : 30, dt); N.y = lerp(N.y, A.neckY, 0.6);
     Nm.lerpVectors(S, N, 0.5); Nm.y += nl * 0.12; Nm.z -= nl * 0.06;
     // girdle joints, offset to each side: shoulder joint below-forward of the withers, hip joint below-behind the croup
     const sw = o.stance * h;
-    const girdle = (out, front, side) => { out.set(side * sw, front ? -0.25 * h : -0.16 * h, front ? 0.11 * h : -0.09 * h).applyQuaternion(bodyQ).add(front ? S : H); return bendAt(out); };
+    const girdle = (out, front, side) => { out.set(side * sw, front ? -0.25 * h : -0.16 * h, front ? 0.11 * h : -0.09 * h).applyQuaternion(front ? qS : qH).add(front ? S : H); return bendAt(out); };
 
     // ---- tail: spring chain in world space so it lags, streams and whips
     root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
@@ -298,13 +309,14 @@ export function makeBeast(opts = {}, move = null) {
     for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU; shadow.v(tmp.set(Math.sin(a) * rx, gy + 0.01, cz + Math.cos(a) * rz), col.tmp); }
     shadow.end();
 
-    // ---- head: the ink spirit, its belly on the neck tip; it feels the run as drag
-    const sc = o.head * h * 0.62;
-    headMount.position.copy(N); headMount.scale.setScalar(sc);
+    // ---- head: the ink spirit, just in front of the neck tip (its back touches the tip); it feels the run as drag
+    const sc = o.head * h * 0.62, rH = (ink?.body.F.rB || 0.1) * sc;
+    tmp.subVectors(N, Nm).normalize();
+    headMount.position.copy(N).addScaledVector(tmp, rH * 1.05); headMount.scale.setScalar(sc);
     headMount.rotation.set(-A.pitch * 0.4, 0, A.roll * 0.5);
     if (ink) {
       const B = ink.body, rB = B.F.rB || 0.1;
-      headOff.position.set(0, -rB * 0.9, -rB * 0.2);
+      headOff.position.set(0, -rB, 0);
       const k = 0.1 / Math.max(0.3, sc), lx = s.vx * Math.cos(s.heading) - s.vz * Math.sin(s.heading), lz = s.vx * Math.sin(s.heading) + s.vz * Math.cos(s.heading);
       ink.drive(clamp(-lx * k + A.bend * 0.6, -2.5, 2.5), clamp(lz * k, -2.5, 2.5));
       B.pos.set(0, 0, 0); B.heading = 0;
