@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { wire, polyline, halo, shellGeo, rimLine, shellLine, makeBeetle, BEETLE_STYLES, SHELL, RIM, LIMB, HULL } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
+const lerp = (a, b, k) => a + (b - a) * k;
 
 const TAU = Math.PI * 2;
 const WARM = 0xffc070, AMBER = 0xffa040, GLOW = 0x9ff5e6, TEAL = 0x7fe0d0, ROSE = 0xff6f91, ROSE_D = 0x0a0508, WOOD = 0x8a7a60;
@@ -166,8 +167,13 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const door = new THREE.Group(); door.position.z = -0.3; hatch.add(door);   // hinged on the back edge
   const doorW = wire(new THREE.CircleGeometry(0.32, 10).scale(1, 1.13, 1).rotateY(Math.PI / 2).translate(0, 0, 0.3), 0x9fb4ff, 0x05060a); door.add(doorW);
   door.add(polyline([[0.01, 0, 0.5], [0.01, 0, 0.56]], 0x9fb4ff));
-  B.line([[hxx + 0.04, hyy - 0.36, hzz - 0.3], [hxx + 0.6, 0.02, hzz - 0.34], [hxx + 0.6, 0.02, hzz + 0.26], [hxx + 0.04, hyy - 0.36, hzz + 0.3]], WOOD);
-  for (let i = 1; i < 4; i++) { const k = i / 4; B.line([[hxx + 0.04 + 0.56 * k, hyy - 0.36 - (hyy - 0.38) * k, hzz - 0.3], [hxx + 0.04 + 0.56 * k, hyy - 0.36 - (hyy - 0.38) * k, hzz + 0.28]], WOOD); }
+  // the ladder hinges under the door: folded short and flat against the hull while walking or shut (Moss 2026-12-15),
+  // swung down to the ground when the hatch opens. Built along local -y, rotated about the hinge (z).
+  const rampLen = Math.hypot(0.56, hyy - 0.38), rampOut = Math.atan2(0.56, hyy - 0.38);
+  const ramp = new THREE.Group(); ramp.position.set(hxx + 0.04, hyy - 0.36, hzz); body.add(ramp);
+  const rp = [[0, 0, -0.3], [0, -rampLen, -0.32], [0, -rampLen, 0.28], [0, 0, 0.3]].map(([x, y, z]) => [x, y, z]);
+  const rungs = [rp]; for (let i = 1; i < 4; i++) { const y = -rampLen * i / 4; rungs.push([[0, y, -0.3], [0, y, 0.28]]); }
+  rungs.forEach(r => ramp.add(polyline(r, WOOD)));
   const hatchGlow = halo(0x9fb4ff, 1.4, 0); hatchGlow.position.set(hxx + 0.1, hyy, hzz); body.add(hatchGlow);
   // stove chimney out of the dome's upper back left, puffing smoke rings
   const chim = [ex * 0.42, y + ey * 0.83, zD - ez * 0.32];
@@ -263,7 +269,9 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     return [[s * 0.82, belly + 0.08, z], [s * 1.3, belly - 0.08, z + dz * 0.5], [s * 1.55, 0.12, z + dz], [s * 1.62, 0, z + dz * 1.25]]; };
   const TRIPOD = [true, false, true, false, true, false];
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  let walking = 0;   // last leg speed, so the hatch can stay shut while walking
   const updateLegs = (phase, moving, ground = 0, tuck = 0) => {
+    walking = moving;
     let o = 0; const put = (a, b) => { legPos[o++] = a[0]; legPos[o++] = a[1]; legPos[o++] = a[2]; legPos[o++] = b[0]; legPos[o++] = b[1]; legPos[o++] = b[2]; };
     let i = 0;
     for (const s of [1, -1]) for (let k = 0; k < 3; k++, i++) {
@@ -308,7 +316,9 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
       pilotGlow.material.opacity = pilotK * 0.35;
       seatGlow.material.opacity = gunK * 0.4;
       // hatch door swings open while an avatar is out (or leaving)
-      hatchK += (hatchTo - hatchK) * k; door.rotation.y = hatchK * 1.7; hatchGlow.material.opacity = hatchK * 0.6;
+      // ...but stays shut, ladder tucked, while the cafe walks (Moss 2026-12-15)
+      hatchK += ((walking > 0.08 ? 0 : hatchTo) - hatchK) * k; door.rotation.y = hatchK * 1.7; hatchGlow.material.opacity = hatchK * 0.6;
+      const rk = Math.max(0, Math.min(1, hatchK * 1.4 - 0.2)); ramp.rotation.z = lerp(-0.12, rampOut, rk); ramp.scale.y = lerp(0.3, 1, rk);
       // chimney smoke rings rise and fade
       smoke.forEach((r, i) => { const u = (t * 0.35 + i / smoke.length) % 1; r.position.set(smokeTop.x + u * 0.25 + Math.sin(t + i) * 0.05, smokeTop.y + u * 1.1, smokeTop.z - u * 0.2); r.scale.setScalar(0.6 + u * 1.6); r.material.opacity = 0.55 * (1 - u) * Math.min(1, u * 6); });
       // moths loop around the lantern, wings flapping
