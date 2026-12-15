@@ -30,6 +30,7 @@ export function makeWorld(content) {
 // and where drinks leave the launcher, both in the beetle's local frame
 export function cafeGeometry(content) {
   const st = content.beetles[content.looks.cafe.beetle] || content.beetles.sleek;
+  if (st.sim) return { shellTop: st.sim.shellTop, launcher: { ...st.sim.launcher } };   // bodies that state their own numbers (cozy)
   const { E, y } = st, gun = st.gun ?? 1, zE = -0.8 * E[2] / 1.7;
   return {
     shellTop: y + E[1] * Math.sqrt(Math.max(0, 1 - (0.9 / E[0]) ** 2)),

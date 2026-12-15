@@ -1,21 +1,15 @@
-// The deck inside the beetle: station pads, bots walking to their posts, the drink rack and every player's spirit.
+// The deck inside the beetle: the cabin (art/cabin.js), bots walking to their posts, the drink rack, the Glow tank
+// and every player's spirit.
 import * as THREE from 'three';
-import { polyline, makeDeck, makeBot } from '../art/assets.js';
+import { makeCabin } from '../art/cabin.js';
 import { lerp, ease, clamp, nearPad } from '../sim/index.js';
 import { INK_DEFAULTS } from '../art/ink.js';
 import { inkSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
-  const { root, padRings, bots, bottles, avatar: pip, cauldronGlow } = makeDeck(stations, rackMax); scene.add(root);
-  pip.visible = false;   // players are ink spirits now (Moss's defaults), not the deck's built-in Pip
-  // the tripled rack: three shelves of six bottles by the cauldron
-  bottles.forEach((b, i) => b.position.set(5.1 - Math.floor(i / 6) * 0.05, 1.55 + Math.floor(i / 6) * 0.7, -1.7 + (i % 6) * 0.5));
-  for (const y of [2.0, 2.7]) root.add(polyline([[5.05, y, -1.9], [5.05, y, 1.0]], 0x6f6656));
-  // Launchor lives in its own bay by the brew corner and walks up to the launcher column when on
-  const lobBay = BOTS.find(b => b.id === 'lob').bay;
-  bots.lob = makeBot(0xff6f91); bots.lob.position.set(lobBay[0], 0, lobBay[1]); root.add(bots.lob);
-  root.add(polyline([[2.2, 0, -6.9], [2.2, 2.6, -6.9], [3.6, 2.6, -6.9], [3.6, 0, -6.9]], 0x9fb4ff, { o: 0.6 }));
+  const cabin = makeCabin(stations, rackMax), { root, padRings, bots, bottles } = cabin; scene.add(root);
+  for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
   function avatarFor(p) {
     let a = avatars.get(p.id); if (a) return a;
@@ -29,6 +23,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     // players walk the deck (smoothed toward the sim position)
     for (const p of Object.values(S.players)) {
       const { holder: ap, ink } = avatarFor(p), k = ease(14, dt);
+      ap.visible = p.mode !== 'exit';   // out in the world as an avatar
       ap.position.x = lerp(ap.position.x, p.ax, k); ap.position.z = lerp(ap.position.z, p.az, k);
       const mv = Math.hypot(p.ax - ap.position.x, p.az - ap.position.z); ink.px ??= ap.position.x; ink.pz ??= ap.position.z;
       // the ink body steers in the avatar's own space, so feed it the avatar's motion and keep the holder at the avatar
@@ -48,12 +43,13 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     if (C.bots.lob) { bots.lob.rotation.y = Math.PI * 0.85 + (C.lobAim > 0 ? Math.sin(C.lobAim * 14) * 0.5 : 0); if (C.lobAim > 0.5) bots.lob.position.y += 0.25 * Math.sin((C.lobAim - 0.5) / 0.4 * Math.PI); }
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => { b.visible = i < C.rack.length; if (b.visible) { const c = drinks[C.rack[i]].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); } });
-    const brewing = C.brew || C.botBrew; cauldronGlow.material.color.setHex(brewing ? drinks[brewing.type].color : 0xc49bff);
+    const brewing = C.brew || C.botBrew;
+    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit') });
     // pads glow where someone stands or works
     const lit = new Set();
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
   }
-  return { scene, sync };
+  return { scene, sync, cabin };
 }

@@ -80,7 +80,7 @@ export function makeUI(world, { send, onStart }) {
     $('stName').style.color = st ? '#' + st.color.toString(16) : '';
     $('stHint').textContent = st ? st.hint : m === 'deck' ? (np ? `Tap Enter to work the ${np.name} station` : 'Walk to a glowing pad') : '';
     // controls
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer'));
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
     const use = $('bUse');
     use.hidden = m === 'title' || m === 'end';
     if (m === 'deck') { use.textContent = np ? `Enter ${np.name}` : 'Enter'; use.disabled = !np; use.classList.toggle('ready', !!np); }
@@ -96,7 +96,9 @@ export function makeUI(world, { send, onStart }) {
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
       b.disabled = m === 'counter' ? n === 0 || (BAL.counter.onlyWhenOpen && !C.open) : m === 'launch' ? n === 0 : false;
     });
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer'));
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit'));
+    $('swivel').querySelector('.tip').textContent = m === 'exit' ? 'Look around' : 'Swivel view';
+    $('bJump').hidden = m !== 'exit';
     $('bStir').hidden = !(m === 'brew' && myBrew && myBrew.type !== 2);
     if (myBrew) $('bStir').textContent = myBrew.type === 1 ? 'Hold to pour' : BREW_GAMES[myBrew.type].verb;
     // panel
