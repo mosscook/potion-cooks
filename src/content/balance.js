@@ -20,6 +20,8 @@ export const BALANCE = {
     feralChase: 70, feralSpeed: 4.6, feralReach: 2.9, feralHitEvery: 2.4, feralHit: 5, feralHitOpen: 2, feralCalmAt: 36,
     // cafe-mode modifiers (Moss, 2026-12-15): patrons calmer while the cafe is open
     openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
+    // patron kinds (content/patrons.js) spawn next to the plain patron by weight; this is the plain one's weight
+    plainWeight: 3,
   },
   // occasional groups and 'rush hour' swarms of craving spirits (Moss, 2026-12-15); first guesses
   crowds: {

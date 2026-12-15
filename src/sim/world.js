@@ -23,7 +23,8 @@ export function makeWorld(content) {
   // collision circles are a touch smaller than the drawn rock
   const colliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
   const bot = Object.fromEntries(content.bots.map(b => [b.id, b]));
-  return { content, route, ...T, rocks, colliders, bot, decorRandom: rnd, cafe: cafeGeometry(content) };
+  const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
+  return { content, route, ...T, rocks, colliders, bot, patrons, decorRandom: rnd, cafe: cafeGeometry(content) };
 }
 
 // numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,

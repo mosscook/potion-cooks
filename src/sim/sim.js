@@ -13,9 +13,10 @@ import { clamp, lerp, angDiff, ease } from './math.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
+import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 2;   // 2: crowds (groups and rush hour)
+export const STATE_VERSION = 3;   // 2: crowds (groups and rush hour); 3: patron kinds
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -40,11 +41,11 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
     cafe: {
       glow: BAL.glow.start, max: BAL.glow.max, rack: [...BAL.rack.start], served: 0, ferals: 0,
       open: false, stillT: 0, navIdx: 1, navOpen: null, navOpenCD: nav.open.firstCooldown,
-      bots: Object.fromEntries(bots.map(b => [b.id, false])), servT: 0, lobT: 0, lobAim: 0, turretYaw: 0,
+      bots: Object.fromEntries(bots.map(b => [b.id, false])), servT: 0, lobT: 0, lobAim: 0, turretYaw: 0, cling: 0, stumble: 0,
       brew: null, botBrew: null,
     },
     players: {}, spirits: [], projectiles: [],
-    crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null },
+    crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
   };
   const P = RT.patrons;
   for (let i = 0; i < P.count; i++) { const z = P.firstZ + i * P.every + rand(S) * P.jitterZ, x = (rand(S) - 0.5) * P.spreadX; spawnSpirit(S, world, x, z); }
@@ -58,11 +59,14 @@ export function addPlayer(S, world, id) {
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
 
+// kind: a patron id from content/patrons.js, or PLAIN; picked by weight for the spot's route progress unless given
 function spawnSpirit(S, world, x, z, decor = false, o = {}) {
-  const { spirits: SP } = world.content.balance;
-  const s = { id: S.nextId++, want: o.want ?? pick(S, 3), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
+  const { spirits: SP } = world.content.balance, RT = world.route;
+  const kind = o.kind ?? pickKind(S, world, decor ? 0.1 : clamp((z - RT.start.z) / (RT.town.z - RT.start.z), 0, 1));
+  const s = { id: S.nextId++, kind, want: o.want ?? pickWant(S, world, kind), seed: 1 + pick(S, 98), x, z, y: world.hgt(x, z), vx: 0, vz: 0, wvx: 0, wvz: 0,
     need: o.need ?? range(S, ...SP.need), drain: range(S, ...SP.drain), state: decor ? 'decor' : 'wander', patience: SP.patience, since: 0,
     hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, whiteHits: 0, decor };
+  initPatron(S, world, s);
   if (o.crowd) { s.crowd = o.crowd; if (s.need < SP.craveBelow) s.state = 'crave'; }
   S.spirits.push(s); return s;
 }
@@ -79,10 +83,10 @@ function stepCrowds(S, world, dt, ev) {
   for (let i = S.spirits.length - 1; i >= 0; i--) { const o = S.spirits[i]; if (o.crowd && o.z < B.z - K.dropBehind) S.spirits.splice(i, 1); }
   if (X.groupT <= 0 && room && !X.rush) {
     const G = K.group; X.groupT = range(S, ...G.every);
-    const n = G.size[0] + pick(S, G.size[1] - G.size[0] + 1), want = pick(S, 3), c = at(range(S, ...G.ahead), range(S, -half * 0.6, half * 0.6));
+    const kind = pickKind(S, world, routeProgress(S, world)), n = G.size[0] + pick(S, G.size[1] - G.size[0] + 1), want = pickWant(S, world, kind), c = at(range(S, ...G.ahead), range(S, -half * 0.6, half * 0.6));
     for (let k = 0; k < n; k++) spawnSpirit(S, world, c.x + range(S, -G.spread, G.spread), c.z + range(S, -G.spread, G.spread), false,
-      { crowd: 'group', need: range(S, ...G.need), want: rand(S) < G.sameWant ? want : pick(S, 3) });
-    ev.push({ type: 'group', n, want });
+      { crowd: 'group', kind, need: range(S, ...G.need), want: rand(S) < G.sameWant ? want : pickWant(S, world, kind) });
+    ev.push({ type: 'group', n, want, kind });
     navCrowd(S, world, 'group', ev);
   }
   if (!X.rush && X.rushT <= 0 && room) {
@@ -97,6 +101,13 @@ function stepCrowds(S, world, dt, ev) {
       spawnSpirit(S, world, p.x, p.z, false, { crowd: 'rush', need: range(S, ...R.need) });
     }
     if (r.made >= r.n && r.t > R.over + R.linger) { X.rush = null; X.rushT = range(S, ...R.every); ev.push({ type: 'rushOver' }); }
+  }
+  // the boss, Old Hollow, walks in once, partway along the route
+  const BO = world.patrons.hollow?.sim.boss;
+  if (BO && !X.boss && room && routeProgress(S, world) >= BO.at) {
+    X.boss = true; const p = at(BO.ahead, range(S, -half * 0.4, half * 0.4));
+    const s = spawnSpirit(S, world, p.x, p.z, false, { kind: 'hollow', crowd: 'boss', need: range(S, ...K.group.need) });
+    ev.push({ type: 'boss', sid: s.id, kind: 'hollow' });
   }
 }
 // the Navigator opens the cafe for a crowd (if it is on, nobody is steering or serving, and there is Glow to spare)
@@ -194,9 +205,15 @@ function drinkAction(S, world, p, i, ev) {
 }
 function takeDrink(S, i) { const k = S.cafe.rack.indexOf(i); if (k < 0) return false; S.cafe.rack.splice(k, 1); return true; }
 function addGlow(S, v) { S.cafe.glow = clamp(S.cafe.glow + v, 0, S.cafe.max); }
-function makeContent(S, s, tip, how, by, ev) {
-  s.state = 'content'; s.fade = 0; addGlow(S, tip); S.cafe.served++;
-  ev.push({ type: 'served', sid: s.id, want: s.want, tip, how, by });
+// a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
+function makeContent(S, world, s, tip, how, by, ev) {
+  const want = s.want; addGlow(S, tip); S.cafe.served++;
+  const full = servedOne(S, world, s);
+  ev.push({ type: 'served', sid: s.id, want, tip, how, by, left: s.left });
+  if (full) { s.state = 'content'; s.fade = 0; return; }
+  if (s.state === 'impatient') s.state = 'wait';
+  if (s.state === 'wait') s.patience = patienceOf(world, s);
+  else s.state = 'crave';   // a feral one calms down for the next drink
 }
 function serveAtCounter(S, world, i, by, ev) {
   const T = world.content.balance.tips, bot = by === 'serv';
@@ -206,7 +223,7 @@ function serveAtCounter(S, world, i, by, ev) {
   if (!takeDrink(S, i)) { if (!bot) ev.push({ type: 'outOf', i, pid: by }); return false; }
   const quick = s.patience > T.quickAbove;
   const tip = s.state === 'impatient' ? T.impatient : quick ? T.quick : T.served;
-  makeContent(S, s, tip, bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', by, ev);
+  makeContent(S, world, s, tip, bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', by, ev);
   return true;
 }
 function startBrew(S, world, p, i, ev) {
@@ -273,7 +290,7 @@ function stepBeetle(S, world, dt, ev) {
   if (!C.open && C.stillT > (counter ? BAL.cafe.openAfterAtCounter : BAL.cafe.openAfter)) { C.open = true; ev.push({ type: 'cafeOpen', by: C.navOpen ? 'nav' : null }); }
   else if (C.open && (Math.abs(target) > 0.1 || Math.abs(turn) > 0.1)) { C.open = false; ev.push({ type: 'cafeClosed' }); }
   const sand = world.sandW(B.x, B.z), water = world.onLog(B.x, B.z) ? 0 : world.creekBand(B.z);
-  const slow = 1 - sand * BAL.beetle.sandSlow - water * BAL.beetle.waterSlow;
+  const slow = (1 - sand * BAL.beetle.sandSlow - water * BAL.beetle.waterSlow) * (1 - Math.min(0.7, C.cling));   // feral inchlings clinging to the legs
   B.speed = lerp(B.speed, target * slow, ease(BAL.beetle.accel, dt));
   B.h += turn * BAL.beetle.turnRate * dt * (0.35 + Math.min(1, Math.abs(B.speed) / 3));
   const f = fwd(B); B.x += f.x * B.speed * dt; B.z += f.z * B.speed * dt;
@@ -308,58 +325,96 @@ function navOpenStep(S, world, dt, ev) {
 }
 
 // ---------------------------------------------------------------- spirits
+// One state machine for every patron: wander -> crave -> wait (in line) -> impatient (on the shell, sipping Glow),
+// or feral; content and leave fade out. Each kind's own tricks come from patrons.js (see there for the fields).
 function stepSpirits(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, SP = world.content.balance.spirits, live = isLive(S), open = C.open;
   const r = right(B), f = fwd(B), cpx = B.x + r.x * 2.9, cpz = B.z + r.z * 2.9, half = world.route.halfWidth;
-  const q = queue(S), waiting = q.filter(o => o.state === 'wait').length; let qi = 0, ii = 0; C.ferals = 0;
+  const q = queue(S), waiting = q.filter(o => o.state === 'wait').length; let qi = 0, ii = 0; C.ferals = 0; C.cling = 0;
+  // a content Old Hollow calms the patrons around it
+  const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
     const ox = s.x, oz = s.z; s.t += dt; s.hitCD -= dt; s.stun = Math.max(0, s.stun - dt);
-    const dB = Math.hypot(s.x - B.x, s.z - B.z), active = live && Math.abs(s.z - B.z) < SP.activeAhead;
+    const dB = Math.hypot(s.x - B.x, s.z - B.z), active = live && Math.abs(s.z - B.z) < SP.activeAhead, K = patronOf(world, s)?.sim;
+    patronTick(S, world, s, dt, open, dB);
+    let calmK = 1; for (const h of hollows) if (h !== s && Math.hypot(h.x - s.x, h.z - s.z) < HO.calmRadius) { calmK = HO.calmPatience; break; }
     let tx = s.x, tz = s.z, sp = 0, ty = world.hgt(s.x, s.z);
     switch (s.state) {
       case 'decor': s.need = 100; break;
       case 'content': s.fade += dt / 3; ty = s.y + dt * 2.2; s.y = ty; if (s.fade >= 1) { S.spirits.splice(S.spirits.indexOf(s), 1); continue; } break;
+      case 'leave': s.fade += dt / 2.5; if (s.fade >= 1) { S.spirits.splice(S.spirits.indexOf(s), 1); continue; } tx = s.x + s.vx * 3; tz = s.z - 3; sp = SP.wanderSpeed; break;   // drifted off hungry
       case 'wander':
         if (active) { s.need -= s.drain * dt; if (s.need < SP.craveBelow) s.state = 'crave'; }
         s.vx += (rand(S) - 0.5) * dt * 2; s.vz += (rand(S) - 0.5) * dt * 2; s.vx *= 0.98; s.vz *= 0.98;
         tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; break;
-      case 'crave':
+      case 'crave': {
         s.need -= s.drain * dt * (open ? SP.openDrain : 1);
-        if (dB < (open ? SP.craveRadiusOpen : SP.craveRadius)) { tx = cpx; tz = cpz; sp = open ? SP.craveSpeedOpen : SP.craveSpeed; } else { tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; }
-        if (Math.hypot(s.x - cpx, s.z - cpz) < SP.queueRadius + waiting * SP.queueSpacing) { s.state = 'wait'; s.since = S.time; s.patience = SP.patience; }
-        if (s.need <= 0) { s.state = 'feral'; ev.push({ type: 'feral', sid: s.id }); }
-        break;
+        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
+        if (near && s.kind === 'duskwing' && s.alt > 0.5) {   // circles the cafe lights, drinking their Glow
+          const a = s.t * 0.5 + s.seed; tx = B.x + Math.cos(a) * K.circle; tz = B.z + Math.sin(a) * K.circle; sp = csp;
+          if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt);
+        } else if (near && s.kind === 'strider') {           // too tall for the window: stands off where the launcher can reach it
+          const side = (s.seed % 7 - 3) * 1.2; tx = B.x + r.x * K.standOff + f.x * side; tz = B.z + r.z * K.standOff + f.z * side; sp = csp;
+        } else if (near) { tx = cpx; tz = cpz; sp = csp; } else { tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; }
+        if (s.kind !== 'strider' && !(s.kind === 'duskwing' && s.alt > 0.5) && Math.hypot(s.x - cpx, s.z - cpz) < SP.queueRadius + waiting * SP.queueSpacing) {
+          s.state = 'wait'; s.since = s.kind === 'hopper' ? S.time - 60 : S.time; s.patience = patienceOf(world, s);   // a hopper hops the queue
+        }
+        if (s.need <= 0) {
+          if (s.kind === 'drifter') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id }); }   // never feral: just fades away
+          else { s.state = 'feral'; ev.push({ type: 'feral', sid: s.id, kind: s.kind }); if (s.kind === 'hollow') stomp(S, world, s, ev, true); }
+        }
+        break; }
       case 'wait': {
-        s.need = Math.max(1, s.need - s.drain * 0.3 * dt); s.patience -= dt * (open ? SP.openPatience : 1);
-        const k = qi++, side = k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5 : 0; // the queue fans out in front of the window
+        s.need = Math.max(1, s.need - s.drain * 0.3 * dt); s.patience -= dt * (open ? SP.openPatience : 1) * calmK;
+        const k = qi; qi += K?.queueSlots || 1;   // an inchling takes up more of the line
+        const side = k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5 : 0; // the queue fans out in front of the window
         tx = cpx + r.x * (k * 0.9) + f.x * side; tz = cpz + r.z * (k * 0.9) + f.z * side; sp = 7;
-        if (s.patience <= 0) { s.state = 'impatient'; ev.push({ type: 'impatient', sid: s.id, want: s.want }); }
+        if (s.patience <= 0) {
+          if (s.kind === 'drifter') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id }); }
+          else { s.state = 'impatient'; ev.push({ type: 'impatient', sid: s.id, want: s.want }); if (s.kind === 'hollow') stomp(S, world, s, ev, false); }
+        }
         break; }
       case 'impatient': {
         if (live) { addGlow(S, -SP.impatientSipPerSec * dt * (open ? SP.openSip : 1)); s.need += SP.impatientRefill * dt; }
         const k = ii++; tx = B.x + r.x * 0.9 + f.x * (-1.2 + k * 0.9); tz = B.z + r.z * 0.9 + f.z * (-1.2 + k * 0.9); ty = B.y + world.cafe.shellTop; sp = 12;
         if (s.need >= 100) { s.state = 'content'; s.fade = 0; ev.push({ type: 'leftFull', sid: s.id }); }
         break; }
-      case 'feral':
+      case 'feral': {
         C.ferals++;
         if (live && dB < SP.feralChase && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
+        const close = dB < SP.feralReach * 1.3;
+        if (s.kind === 'inchling') { s.cling = live && close ? 1 : 0; if (s.cling) C.cling += K.clingSlow; }    // hangs on a beetle leg
+        if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + world.cafe.shellTop; tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
         if (live && dB < SP.feralReach && s.hitCD <= 0) {
-          s.hitCD = SP.feralHitEvery; const dmg = open ? SP.feralHitOpen : SP.feralHit; addGlow(S, -dmg); s.need += 12;
-          ev.push({ type: 'feralHit', sid: s.id, dmg, braced: open });
-          if (s.need >= SP.feralCalmAt) { s.state = 'crave'; ev.push({ type: 'calmed', sid: s.id }); }
+          s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1); addGlow(S, -dmg); s.need += 12;
+          ev.push({ type: 'feralHit', sid: s.id, dmg, braced: open, kind: s.kind });
+          if (s.kind === 'pillbug' && dB > 0.01) { s.x += (s.x - B.x) / dB * K.bounce; s.z += (s.z - B.z) / dB * K.bounce; }   // rams, then bounces off
+          if (s.kind === 'hollow') stomp(S, world, s, ev, false);
+          if (s.need >= SP.feralCalmAt) { s.state = 'crave'; s.cling = s.kind === 'inchling' || s.kind === 'hopper' ? 0 : s.cling; ev.push({ type: 'calmed', sid: s.id }); }
         }
-        break;
+        break; }
     }
-    if (sp) { const dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, sp * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
+    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
     s.x = clamp(s.x, -half + 2, half - 2);
     if (dt > 0) { s.wvx = (s.x - ox) / dt; s.wvz = (s.z - oz) / dt; }
     if (s.state !== 'content') s.y = lerp(s.y, ty, ease(8, dt));
   }
 }
+// Old Hollow stomps: bots stumble for a moment; turning feral, its frenzy spreads to everyone around it
+function stomp(S, world, s, ev, frenzy) {
+  const H = world.patrons.hollow.sim; S.cafe.stumble = H.stumble;
+  if (frenzy) for (const o of S.spirits) {
+    if (o === s || o.decor || o.state === 'content' || o.state === 'leave' || Math.hypot(o.x - s.x, o.z - s.z) > H.stompRadius) continue;
+    o.need -= H.stompNeed; if (o.state === 'wander' && o.need < world.content.balance.spirits.craveBelow) o.state = 'crave';
+    if (o.state === 'wait') o.patience -= H.stompNeed * 0.3;
+  }
+  ev.push({ type: 'stomp', sid: s.id, x: s.x, z: s.z, frenzy });
+}
 
 // ---------------------------------------------------------------- bots
 function stepBots(S, world, dt, ev) {
   const C = S.cafe, live = isLive(S), { serv, brew } = world.bot, BAL = world.content.balance;
+  if (C.stumble > 0) { C.stumble = Math.max(0, C.stumble - dt); return; }   // Old Hollow's stomp knocked the bots over
   // Servor
   if (live && C.bots.serv) { C.servT -= dt; if (C.servT <= 0) { C.servT = serv.every; for (const s of queue(S)) if (C.rack.includes(s.want)) { serveAtCounter(S, world, s.want, 'serv', ev); break; } } }
   // Brewor: brews 2 of whatever is wanted most when the rack runs low
@@ -390,7 +445,7 @@ function launchorStep(S, world, dt, ev) {
   const atWindow = queue(S).map(s => s.want);
   let best = null, bs = 1e9;
   for (const s of S.spirits) {
-    if (s.decor || (s.state !== 'crave' && s.state !== 'feral')) continue;
+    if (s.decor || (s.state !== 'crave' && s.state !== 'feral') || (s.curl > 0 && s.state !== 'feral')) continue;   // not at a curled-up pillbug
     const d = Math.hypot(s.x - B.x, s.z - B.z); if (d < L.minRange || d > L.maxRange) continue;
     const have = rackCount(S, s.want);
     if (!have || (atWindow.includes(s.want) && have < 2)) continue;                              // keep one back for the window
@@ -406,23 +461,38 @@ function launchorStep(S, world, dt, ev) {
 
 // ---------------------------------------------------------------- projectiles
 function stepProjectiles(S, world, dt, ev) {
+  const DW = world.patrons.duskwing?.sim, wings = DW && S.projectiles.length ? S.spirits.filter(s => flying(s) && (s.state === 'crave' || s.state === 'wander' || s.state === 'feral')) : [];
   for (const p of [...S.projectiles]) {
     p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const w = p.t > 0.15 && wings.find(s => Math.hypot(s.x - p.x, s.y + s.alt * DW.altitude - p.y, s.z - p.z) < DW.snatch);
+    if (w) { snatch(S, world, w, p, ev); S.projectiles.splice(S.projectiles.indexOf(p), 1); continue; }
     if (p.t >= p.T) { land(S, world, p, ev); S.projectiles.splice(S.projectiles.indexOf(p), 1); }
   }
+}
+// a flying duskwing catches a drink: its own drink serves it, white tops it up, anything else it gulps anyway
+function snatch(S, world, s, p, ev) {
+  const T = world.content.balance.tips, L = world.content.balance.launch;
+  ev.push({ type: 'snatched', sid: s.id, i: p.i, by: p.by, x: p.x, y: p.y, z: p.z });
+  if (p.i === world.content.whiteAmmo) whiteHit(S, world, s, p.by, ev);
+  else if (p.i === s.want) makeContent(S, world, s, s.state === 'feral' ? T.launchFeral : T.launch, 'snatched', p.by, ev);
+  else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); ev.push({ type: 'notTheirs', sid: s.id, by: p.by }); }
 }
 function land(S, world, pr, ev) {
   const L = world.content.balance.launch, T = world.content.balance.tips, bot = pr.by === 'lob';
   ev.push({ type: 'splash', x: pr.tx, y: world.hgt(pr.tx, pr.tz), z: pr.tz, i: pr.i });
   let hitAny = false;
   for (const s of S.spirits) {
-    if (s.decor || s.state === 'content') continue;
+    if (s.decor || s.state === 'content' || s.state === 'leave' || flying(s)) continue;   // a flying duskwing is out of reach
     if (Math.hypot(s.x - pr.tx, s.z - pr.tz) > L.splash) continue;
     hitAny = true;
+    const K = patronOf(world, s)?.sim;
+    if (s.kind === 'pillbug' && s.curl > 0 && s.state !== 'feral') { ev.push({ type: 'deflected', sid: s.id, by: pr.by }); continue; }   // bounces off the shell
     if (pr.i === world.content.whiteAmmo) { whiteHit(S, world, s, pr.by, ev); continue; }
-    if (s.want === pr.i) makeContent(S, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
+    if (s.want === pr.i) makeContent(S, world, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
+    else if (s.kind === 'drifter' && world.content.drinks[pr.i]?.id === 'ember') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id, startled: true }); }
     else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by: pr.by }); }
     else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
+    if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== pr.i) s.curl = K.curl;   // a wrong drink makes it curl up
   }
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
 }
@@ -430,9 +500,10 @@ function land(S, world, pr, ev) {
 // a white-brew hit: tops the spirit up a little and stuns ferals; enough hits satisfy any spirit
 function whiteHit(S, world, s, by, ev) {
   const W = world.content.balance.launch.white, L = world.content.balance.launch;
+  if (refusesWhite(world, s)) { ev.push({ type: 'refused', sid: s.id, by }); return; }   // a strider snob
   s.whiteHits++; s.need = Math.min(100, s.need + W.needPerHit);
   if (s.state === 'feral') s.stun = L.stun;
-  if (s.whiteHits >= W.hits) makeContent(S, s, W.tip, 'white', by, ev);
+  if (s.whiteHits >= W.hits) makeContent(S, world, s, W.tip, 'white', by, ev);
   else ev.push({ type: 'whiteHit', sid: s.id, hits: s.whiteHits, of: W.hits, by });
 }
 

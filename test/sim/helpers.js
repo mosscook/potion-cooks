@@ -15,3 +15,7 @@ export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play' 
 }
 function merge(a, b) { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k] ?? {}, b[k]) : b[k]; return a; }
 export const types = evs => evs.map(e => e.type);
+// the first non-decor spirit, made a plain patron (no kind tricks), for tests of the basic rules
+export function plainSpirit(S, pick = o => !o.decor) {
+  const s = S.spirits.find(pick); s.kind = 'spirit'; s.left = 1; for (const k of ['hop', 'curl', 'alt', 'cling']) delete s[k]; return s;
+}
