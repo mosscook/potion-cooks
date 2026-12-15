@@ -1,0 +1,253 @@
+// The prototype client: runs the sim locally at a fixed tick, turns touch/keys into commands, and draws.
+//
+//   input -> commands -> sim tick (src/sim, 30 Hz) -> state + events -> views (interpolated, every frame)
+//
+// Multiplayer later swaps the local `tick` for a server that runs the same sim and sends state back; the views
+// only ever read state and events, so they stay as they are.
+import * as THREE from 'three';
+import { U, postMat, halo, wire, polyline } from '../art/assets.js';
+import { CONTENT } from '../content/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld } from '../sim/index.js';
+import { makeWorldView } from './world-view.js';
+import { makeDeckView } from './deck-view.js';
+import { makeNookView } from './nook-view.js';
+import { makeUI } from './ui.js';
+
+const $ = id => document.getElementById(id);
+const PID = 'p1';
+const world = makeWorld(CONTENT);
+const opts = { drinks: CONTENT.drinks, feral: CONTENT.feral, stations: CONTENT.stations, bots: CONTENT.bots, looks: CONTENT.looks };
+
+// ---------------------------------------------------------------- game state + commands
+let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
+const send = cmd => pending.push({ pid: PID, ...cmd });
+function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; }
+let prev = null;   // last tick's positions, for drawing between ticks
+
+// ---------------------------------------------------------------- renderer + post
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setClearColor(0x000000, 1);
+const rtOpts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true };
+const rtMain = new THREE.WebGLRenderTarget(4, 4, rtOpts), rtInset = new THREE.WebGLRenderTarget(4, 4, rtOpts);
+const postMain = postMat(rtMain.texture, 1), postInset = postMat(rtInset.texture, 0.5);
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQuad.frustumCulled = false; postScene.add(postQuad);
+
+await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
+const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(45, 1, 0.3, 200);
+const ui = makeUI(world, { send, onStart: startGame });
+
+// ---------------------------------------------------------------- interpolation between ticks
+function snapshot() {
+  const B = S.beetle, pos = new Map();
+  for (const s of S.spirits) pos.set('s' + s.id, [s.x, s.y, s.z]);
+  for (const p of S.projectiles) pos.set('p' + p.id, [p.x, p.y, p.z]);
+  return { beetle: { x: B.x, z: B.z, y: B.y, h: B.h, pitch: B.pitch, phase: B.phase }, pos };
+}
+function interp(alpha) {
+  const B = S.beetle, P = prev;
+  const beetle = !P ? { ...B } : { x: lerp(P.beetle.x, B.x, alpha), z: lerp(P.beetle.z, B.z, alpha), y: lerp(P.beetle.y, B.y, alpha),
+    h: P.beetle.h + angDiff(P.beetle.h, B.h) * alpha, pitch: lerp(P.beetle.pitch, B.pitch, alpha), phase: lerp(P.beetle.phase, B.phase, alpha) };
+  return { beetle, pos: (kind, o) => { const a = P && P.pos.get(kind + o.id); return a ? { x: lerp(a[0], o.x, alpha), y: lerp(a[1], o.y, alpha), z: lerp(a[2], o.z, alpha) } : o; } };
+}
+
+// ---------------------------------------------------------------- input
+const keys = new Set();
+const joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
+const stickEl = $('stick'), baseEl = $('knobBase'), knobEl = $('knob');
+stickEl.addEventListener('pointerdown', e => {
+  if (joy.id !== null) return; joy.id = e.pointerId; stickEl.setPointerCapture(e.pointerId);
+  const r = stickEl.getBoundingClientRect(); joy.cx = e.clientX; joy.cy = e.clientY;
+  baseEl.style.left = (e.clientX - r.left) + 'px'; baseEl.style.top = (e.clientY - r.top) + 'px'; knobEl.style.transform = '';
+  e.preventDefault();
+});
+stickEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy), m = 56;
+  if (l > m) { dx *= m / l; dy *= m / l; }
+  joy.x = dx / m; joy.y = dy / m; knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const endStick = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knobEl.style.transform = ''; };
+stickEl.addEventListener('pointerup', endStick); stickEl.addEventListener('pointercancel', endStick);
+function inputVec() {
+  let x = joy.x, y = joy.y;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) y -= 1; if (keys.has('KeyS') || keys.has('ArrowDown')) y += 1;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  return { x, y };
+}
+let sentStick = { x: 0, y: 0 };
+function sendStick() { const v = inputVec(); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
+const holdOff = () => send({ type: 'brewHold', on: false });
+const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
+addEventListener('keydown', e => {
+  if (e.repeat) return; keys.add(e.code);
+  if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
+  if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
+  else if (e.code === 'KeyQ' || e.code === 'Escape') send({ type: 'leave' });
+  else if (e.code === 'Space') { e.preventDefault(); brewPress(); }
+  else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
+});
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') holdOff(); });
+addEventListener('blur', () => { keys.clear(); holdOff(); });
+addEventListener('pointerup', holdOff); addEventListener('pointercancel', holdOff);
+$('bStir').addEventListener('pointerdown', e => { e.preventDefault(); brewPress(); });
+
+// taps on the 3D view: launch at the ground, or tap jars and moss bulbs in the brew nook
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let aim = null;   // local launcher aim (preview only; the sim aims when the drink is thrown)
+function toNdc(e) { return ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); }
+function groundAt(e) { ray.setFromCamera(toNdc(e), outCam); const hit = ray.intersectObject(outside.terrainFill)[0]; return hit ? hit.point : null; }
+function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range); }
+canvas.addEventListener('pointerdown', e => {
+  if (S.phase !== 'play') return;
+  if (me.mode === 'brew') {
+    const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+    const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
+    return;
+  }
+  if (me.mode !== 'launch') return; const p = groundAt(e); if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
+});
+canvas.addEventListener('pointermove', e => { if (S.phase === 'play' && me.mode === 'launch' && e.pointerType === 'mouse') { const p = groundAt(e); if (p) aimAt(p); } });
+
+// ---------------------------------------------------------------- events from the sim
+let shake = 0, lastOut = false;
+function onEvents(evs) {
+  let changed = false;
+  for (const e of evs) {
+    changed = true;
+    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
+    if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
+    if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
+  }
+  if (changed) ui.sync(S, me);
+}
+
+// ---------------------------------------------------------------- cameras + render
+const OUT_MAIN = ['steer', 'counter', 'launch', 'title'];
+const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : 'end';
+const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
+const dCamPos = new THREE.Vector3(0, 15.5, -13.5), dCamLook = new THREE.Vector3(0, 0, 0.5);
+const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winRig);
+{ // the inside wall around the window, its frame and a sill, all held at a fixed distance in front of the counter camera
+  const frame = new THREE.Group(); frame.name = 'frame'; frame.position.z = -1; winRig.add(frame);
+  const W2 = 0.46, H2 = 0.27, Y0 = 0.03, path = [[-W2, -H2], [W2, -H2], [W2, H2 * 0.55], [W2 * 0.7, H2], [-W2 * 0.7, H2], [-W2, H2 * 0.55]].map(([x, y]) => [x, y + Y0]);
+  const wall = new THREE.Shape(); wall.moveTo(-3, -3); wall.lineTo(3, -3); wall.lineTo(3, 3); wall.lineTo(-3, 3); wall.lineTo(-3, -3);
+  const hole = new THREE.Path(); path.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y)); hole.closePath(); wall.holes.push(hole);
+  const wallM = new THREE.Mesh(new THREE.ShapeGeometry(wall), new THREE.MeshBasicMaterial({ color: 0x07060a, depthTest: false })); wallM.renderOrder = 20; frame.add(wallM);
+  const ring = (k, c) => { const l = polyline(path.map(([x, y]) => [x * k, (y - Y0) * k + Y0, 0.001]), c, { loop: true }); l.material.depthTest = false; l.renderOrder = 21; frame.add(l); };
+  ring(1, 0xffc070); ring(1.04, 0x8a6a48); ring(1.09, 0x4a3a28);
+  for (let k = 0; k < 7; k++) { const x = -0.62 + k * 0.2, l = polyline([[x, -0.5, 0.001], [x + 0.04, 0.5, 0.001]], 0x1b1610); l.material.depthTest = false; l.renderOrder = 21; frame.add(l); }
+  const sill = wire(new THREE.BoxGeometry(1.0, 0.025, 0.12), 0xffc070, 0x0a0805); sill.position.set(0, -H2 + Y0 - 0.012, 0.05); frame.add(sill);
+  sill.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = 22; } });
+  for (const x of [-W2 - 0.03, W2 + 0.03]) { const h = halo(0xffb050, 0.3, 0.55); h.position.set(x, 0.12, 0.01); h.material.depthTest = false; h.renderOrder = 22; frame.add(h); }
+}
+function updateCameras(dt, B) {
+  const m = view();
+  // a low, wide lens close behind the beetle makes the forest loom (Moss, 2026-12-15)
+  let off = [0, 3.6, -7.5], look = [0, 2.6, 8], fov = 62;
+  if (m === 'launch') { off = [0, 7.5, -8.5]; look = [0, 0.5, 11]; fov = 58; }
+  else if (m === 'counter') { off = null; fov = 58; }
+  else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
+  const k = ease(3.5, dt);
+  // the launcher view keeps its own heading (keys swivel it) so it stays steady when the cafe turns
+  const yaw = m === 'launch' ? me.launchYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
+  if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
+  else { // counter: from just inside the window, looking out at the queue
+    const w = outside.beetle.win.getWorldPosition(new THREE.Vector3()), r = right(B), kk = ease(6, dt);
+    camPos.lerp(new THREE.Vector3(w.x - r.x * 2.6, w.y + 0.3, w.z - r.z * 2.6), kk);
+    camLook.lerp(new THREE.Vector3(w.x + r.x * 10, world.hgt(w.x + r.x * 10, w.z + r.z * 10) + 1.4, w.z + r.z * 10), kk);
+  }
+  outCam.position.copy(camPos);
+  if (shake > 0) outCam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+  outCam.lookAt(camLook);
+  outCam.fov = lerp(outCam.fov, fov, k); outCam.aspect = W / H; outCam.updateProjectionMatrix();
+  // counter view: hide the beetle and hold the window frame in front of the camera
+  const counter = m === 'counter';
+  winRig.visible = counter; outside.beetle.g.visible = !counter; outside.awning.visible = !counter;
+  if (counter) { winRig.position.copy(outCam.position); winRig.quaternion.copy(outCam.quaternion);
+    const hw = Math.tan(THREE.MathUtils.degToRad(outCam.fov / 2)) * W / H; winRig.getObjectByName('frame').scale.set(hw * 0.84 / 0.46, 1, 1); }
+  let dp = [0, 15.5, -13.5], dl = [0, 0, 0.5];
+  if (m === 'brew') { dp = [3.2, 11, -13.5]; dl = [3.4, 0, -1.5]; }
+  else if (m === 'automate') { dp = [-2.6, 11, -14.5]; dl = [-2.6, 0, -3.5]; }
+  dCamPos.lerp(new THREE.Vector3(...dp), k); dCamLook.lerp(new THREE.Vector3(...dl), k);
+  deckCam.position.copy(dCamPos); deckCam.lookAt(dCamLook);
+}
+let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
+function resize() {
+  W = innerWidth; H = innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
+  const pxScale = Math.min(1, 560 / H);
+  rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
+  const iw = Math.round(clamp(W * 0.3, 200, 380)), ih = Math.round(iw * 0.66);
+  const top = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0);
+  inset = { x: W - iw - 14, y: H - ih - top, w: iw, h: ih, top };
+  rtInset.setSize(Math.max(4, Math.round(iw * pxScale)), Math.max(4, Math.round(ih * pxScale)));
+  Object.assign($('inset').style, { left: inset.x + 'px', top: top + 'px', width: iw + 'px', height: ih + 'px' });
+  postMain.uniforms.res.value.set(rtMain.width, rtMain.height); postInset.uniforms.res.value.set(rtInset.width, rtInset.height);
+}
+addEventListener('resize', resize);
+function render() {
+  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut);
+  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
+  mC.aspect = W / H; mC.updateProjectionMatrix();
+  renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
+  iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
+  renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
+  outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
+  renderer.setRenderTarget(null);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postQuad.material = postMain; renderer.render(postScene, postCam);
+  if (m !== 'title') {
+    renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
+    postQuad.material = postInset; renderer.render(postScene, postCam);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+  }
+  $('inset').style.display = m === 'title' ? 'none' : '';
+  $('insetLbl').textContent = outMain ? 'Inside the beetle' : 'Outside';
+}
+
+// ---------------------------------------------------------------- loop
+function startGame() {
+  newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
+  ui.toast('Walk to the Steer pad to get moving', '#7fe0d0');
+}
+// advance n ticks now (tests and tools); returns the events
+function stepTicks(n = 1) { const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
+const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0 };
+let acc = 0, last = performance.now(), uiT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  U.time.value = now / 1000;
+  sendStick();
+  acc += dt; let n = 0; const t0 = performance.now();
+  while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
+  if (n === 5) acc = 0;   // a long stall: drop the backlog rather than fast-forward
+  const t1 = performance.now();
+  const alpha = acc / TICK, I = interp(alpha), m = view();
+  shake = Math.max(0, shake - dt);
+  if (m !== 'launch') aim = null;
+  const turretYaw = aim ? angDiff(0, Math.atan2(aim.x - S.beetle.x, aim.z - S.beetle.z) - S.beetle.h) : S.cafe.lobAim > 0 ? S.cafe.turretYaw : null;
+  outside.sync(S, I, dt, outCam, { turretYaw, launching: m === 'launch' });
+  deck.sync(S, dt, deckCam);
+  if (m === 'brew') nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt);
+  updateCameras(dt, I.beetle);
+  uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
+  render();
+  const t2 = performance.now();
+  perf.frames++; perf.ticks += n; perf.simMs += t1 - t0; perf.drawMs += t2 - t1;
+  requestAnimationFrame(frame);
+}
+newRun('title');
+resize(); ui.sync(S, me);
+requestAnimationFrame(frame);
+
+// test and tooling hooks (headless tests drive the game through these)
+window.__game = {
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf,
+  send, stepTicks, startGame,
+  enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
+  brewTap: () => send({ type: 'brewTap' }), brewHold: on => send({ type: 'brewHold', on }), pickSpore: k => send({ type: 'pickSpore', k }),
+};

@@ -1,0 +1,247 @@
+// The outside world, drawn from the sim state: terrain, creek, rocks, grass, decor, the beetle cafe and its
+// cafe-mode dressing, patron spirits, thrown drinks and splashes. It never changes game rules; it only reads
+// state (interpolated between ticks) and reacts to sim events with effects.
+import * as THREE from 'three';
+import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMushroom, makeLog, makeLantern,
+  pushBlade, makeGrass, makeBeetle, iconEdges, makeProjectile } from '../art/assets.js';
+import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
+import { lerp, clamp, ease, fwd, right } from '../sim/index.js';
+
+// an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
+export function inkSpirit(color, scale, seed, over = {}) {
+  const e = makeInkSpirit({ ...INK_DEFAULTS, ...over, color: color ?? INK_DEFAULTS.color, seed }), g = new THREE.Group(), flame = new THREE.Group();
+  flame.scale.setScalar(scale); flame.add(e.root); g.add(flame);
+  const mats = []; let eye = null;
+  e.root.traverse(o => { if (o.material) mats.push(o.material); if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') eye = o; });
+  return { g, flame, e, mats, eye, scale };
+}
+// drive the ink body from the game's own movement: hand it this frame's velocity, keep its position at the holder
+export function inkStep(m, x, z, dt, t, face, cam) {
+  const B = m.e.body;
+  const vx = dt > 0 && m.px !== undefined ? (x - m.px) / dt : 0, vz = dt > 0 && m.pz !== undefined ? (z - m.pz) / dt : 0; m.px = x; m.pz = z;
+  const ks = 1 / m.flame.scale.x; B.pos.set(0, 0, 0); m.e.drive(vx * ks, vz * ks);
+  if (Math.hypot(vx, vz) < 0.3 && face !== undefined) { const a = Math.atan2(Math.sin(face - B.heading), Math.cos(face - B.heading)); B.heading += a * Math.min(1, dt * 3); }
+  m.e.tick(t, dt, cam);
+}
+function inkFade(m, op) { for (const mt of m.mats) { mt.transparent = true; mt.opacity = op; } }
+
+export function makeWorldView(world, { drinks, feral, looks }) {
+  const { hgt, sandW, creekBand, route } = world;
+  const TOWN_Z = route.town.z, WATER_Y = world.WATER_Y, CZ = route.creek.z;
+  const rnd = world.decorRandom, R = (a, b) => a + (b - a) * rnd();
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x000000, 38, 125);
+
+  // ---------------------------------------------------------------- terrain
+  let terrainFill;
+  {
+    const gx = 56, gz = 240;
+    const geo = new THREE.PlaneGeometry(112, 480, gx, gz); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 205);
+    const p = geo.attributes.position, n = p.count, sand = new Float32Array(n), wet = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, hgt(x, z)); sand[i] = sandW(x, z); wet[i] = creekBand(z); }
+    geo.setAttribute('sand', new THREE.BufferAttribute(sand, 1)); geo.setAttribute('wet', new THREE.BufferAttribute(wet, 1));
+    const V = `attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
+      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+    const fillF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
+      void main(){ float m = moon(vW.xz, time);
+        vec3 c = vec3(0.012,0.016,0.022) + m * vec3(0.03,0.045,0.06);
+        c = mix(c, vec3(0.05,0.04,0.024) * (0.7 + m), vS * 0.85);
+        gl_FragColor = vec4(c * (1.0 - smoothstep(40.0, 125.0, vD)), 1.0); }`;
+    const lineF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
+      void main(){ float m = moon(vW.xz, time);
+        vec3 c = mix(vec3(0.05,0.075,0.1), vec3(0.5,0.62,0.7), m);
+        c = mix(c, vec3(0.42,0.34,0.2) * (0.55 + m), vS);
+        c = mix(c, vec3(0.1,0.22,0.35) * (0.6 + m), vWet * 0.8);
+        gl_FragColor = vec4(c * (1.0 - smoothstep(38.0, 125.0, vD)), 1.0); }`;
+    terrainFill = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    scene.add(terrainFill);
+    const idx = [];
+    for (let iz = 0; iz <= gz; iz++) for (let ix = 0; ix <= gx; ix++) { const a = iz * (gx + 1) + ix; if (ix < gx) idx.push(a, a + 1); if (iz < gz) idx.push(a, a + gx + 1); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', p); lg.setAttribute('sand', geo.attributes.sand); lg.setAttribute('wet', geo.attributes.wet); lg.setIndex(idx);
+    scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time } })));
+  }
+  // creek water + log bridge
+  {
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(112, 16), new THREE.MeshBasicMaterial({ color: 0x03101b, transparent: true, opacity: 0.88, depthWrite: false }));
+    fill.rotation.x = -Math.PI / 2; fill.position.set(0, WATER_Y - 0.05, CZ); scene.add(fill);
+    const pos = [], ph = [];
+    for (let k = 0; k < 11; k++) { const z = CZ - 7.5 + k * 1.5; for (let i = 0; i < 56; i++) { const x0 = -56 + i * 2; pos.push(x0, WATER_Y, z, x0 + 2, WATER_Y, z); ph.push(k, k); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
+    scene.add(new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time },
+      vertexShader: `attribute float ph; uniform float time; varying float vD; varying vec3 vW;
+        void main(){ vec3 p = position; p.y += sin(p.x*0.35 + time*1.8 + ph*1.7) * 0.09; p.x += sin(time*0.6+ph)*0.6;
+          vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float time; varying float vD; varying vec3 vW; ${GL_NOISE}
+        void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.08,0.2,0.32), vec3(0.45,0.75,0.95), m);
+          gl_FragColor = vec4(c * (1.0 - smoothstep(38.0,125.0,vD)), 1.0); }` })));
+    const log = makeLog(); log.position.set(route.log.x, -0.6, route.log.z); scene.add(log);
+  }
+  // rocks (placed by the sim's world generator, so collisions match what you see)
+  for (const o of world.rocks) { const m = makeRock(o.r, o.x * 0.37 + o.z); m.position.set(o.x, hgt(o.x, o.z) + o.r * 0.2, o.z); m.rotation.y = o.rot; scene.add(m); }
+  // grass
+  {
+    const A = { pos: [], aT: [], aP: [], aH: [] }, solid = world.colliders;
+    const blade = (x, z, height, w) => pushBlade(A, x, hgt(x, z), z, height, w, rnd);
+    for (let c = 0; c < 110; c++) {
+      let cx, cz, tries = 0;
+      do { cx = rnd() < 0.62 ? (rnd() < 0.5 ? -1 : 1) * R(15, 33) : R(-26, 26); cz = R(-20, 440); tries++; }
+      while (tries < 20 && (world.pathDist(cx, cz) < 6 || Math.abs(cz - CZ) < 8 || solid.some(o => Math.hypot(o.x - cx, o.z - cz) < o.r + 1)));
+      const n = 4 + Math.floor(R(0, 9));
+      for (let i = 0; i < n; i++) blade(cx + R(-2.6, 2.6), cz + R(-2.6, 2.6), R(4, 13), R(0.35, 0.7));
+    }
+    scene.add(makeGrass(A));
+  }
+  // mushrooms, town
+  {
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 ? 1 : -1, x = side * R(18, 28), z = R(20, 390);
+      if (Math.abs(z - CZ) < 10) continue;
+      const m = makeMushroom(R(0.8, 1.6), [0x6fa8ff, 0x9ff5e6, 0xc49bff][i % 3]); m.position.set(x, hgt(x, z), z); m.rotation.y = R(0, 6); scene.add(m);
+    }
+    for (const [x, z] of route.town.houses) { const m = makeMushroom(R(2.4, 3.2), [0xff9f6b, 0xc49bff, 0x6fa8ff][Math.floor(R(0, 3))], true); m.position.set(x, hgt(x, z), z); m.lookAt(0, m.position.y, TOWN_Z + 18); scene.add(m); }
+    for (let x = -24; x <= 24; x += 4) { const lan = makeLantern(); lan.position.set(x, hgt(x, TOWN_Z), TOWN_Z); scene.add(lan); }
+    const string = []; for (let x = -24; x <= 24; x += 1) string.push([x, hgt(x, TOWN_Z) + 2.4 + Math.cos(x / 4 * Math.PI) * 0.25, TOWN_Z]);
+    scene.add(polyline(string, 0x6a5a48));
+    const sign = label(route.town.name, 0xffcf6b); sign.material.depthTest = true; sign.scale.multiplyScalar(2.6); sign.position.set(0, hgt(0, TOWN_Z) + 6, TOWN_Z + 2); scene.add(sign);
+  }
+  // drifting motes
+  const motes = (() => {
+    const n = 260, p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { p[i * 3] = R(-30, 30); p[i * 3 + 1] = R(0.5, 9); p[i * 3 + 2] = R(-30, 60); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9fc8c8, size: 2, sizeAttenuation: false, transparent: true, opacity: 0.55 }));
+    pts.frustumCulled = false; scene.add(pts); return pts;
+  })();
+
+  // ---------------------------------------------------------------- the beetle + cafe mode dressing
+  const beetle = makeBeetle(looks.cafe.beetle); scene.add(beetle.g);
+  const openG = new THREE.Group(); openG.visible = false; scene.add(openG);
+  const awning = new THREE.Group(); openG.add(awning);   // local +x points out of the window, z runs along the flank
+  for (let k = 0; k < 6; k++) {
+    const sl = wire(new THREE.PlaneGeometry(1.9, 0.55), k % 2 ? 0xffc070 : 0xfff1cc, k % 2 ? 0x3a2410 : 0x0a0805); sl.rotation.x = -Math.PI / 2; sl.position.x = 0.95;
+    const w = new THREE.Group(); w.add(sl); w.rotation.z = -0.38; w.position.z = (k - 2.5) * 0.55; awning.add(w);
+  }
+  awning.add(polyline([[1.75, -0.68, -1.65], [1.75, -0.68, 1.65]], 0xffc070));
+  for (const z of [-1.65, 1.65]) awning.add(polyline([[1.75, -0.68, z], [1.75, -2.6, z]], 0x8a7a60));
+  const openLamps = [0, 1].map(() => { const lp = new THREE.Group(); lp.add(polyline([[0, 0, 0], [0, 1.9, 0], [0.4, 2.05, 0]], 0x8a7a60));
+    lp.add(wire(new THREE.OctahedronGeometry(0.2, 0).translate(0.4, 1.8, 0), 0xffd27a, 0xffa040, { fo: 0.5, add: true }));
+    const h = halo(0xffd27a, 2.6, 0.5); h.position.set(0.4, 1.8, 0); lp.add(h); openG.add(lp); return lp; });
+  const bulbs = Array.from({ length: 9 }, (_, k) => { const h = halo([0xff9f6b, 0x6fc8ff, 0x8be36b][k % 3], 0.9, 0.7); openG.add(h); return h; });
+  const lightLine = polyline(Array.from({ length: 11 }, () => [0, 0, 0]), 0x6a5a48, { o: 1 }); openG.add(lightLine);
+  const sign = new THREE.Group(); openG.add(sign);
+  sign.add(polyline([[-0.5, 0, -0.3], [0, 1.4, 0], [0.5, 0, -0.3]], 0x8a7a60), polyline([[-0.5, 0, 0.3], [0, 1.4, 0], [0.5, 0, 0.3]], 0x8a7a60));
+  const signLbl = label('Open', 0xffc070); signLbl.scale.multiplyScalar(0.55); signLbl.position.y = 1.05; sign.add(signLbl);
+  const stools = drinks.map(d => { const st = wire(new THREE.CylinderGeometry(0.42, 0.3, 0.7, 6).translate(0, 0.35, 0), d.color, 0x07060a); openG.add(st); return st; });
+  const openLane = polyline([[0, 0, 0], [0, 0, 0]], 0xffc070, { o: 0.5 }); openG.add(openLane);
+  let openK = 0, wasOpen = false;
+  function placeCafeDressing(B) {
+    const r = right(B), f = fwd(B), w = beetle.win.getWorldPosition(new THREE.Vector3());
+    const at = (along, out) => { const x = B.x + r.x * out + f.x * along, z = B.z + r.z * out + f.z * along; return [x, hgt(x, z), z]; };
+    awning.position.set(w.x + r.x * 0.1, w.y + 0.75, w.z + r.z * 0.1); awning.rotation.y = Math.atan2(-r.z, r.x);
+    openLamps.forEach((lp, k) => { const [x, y, z] = at(k ? -3.2 : 3.2, 6.5); lp.position.set(x, y, z); lp.rotation.y = Math.atan2(r.z, -r.x); });
+    const up = new THREE.Vector3(0, 2, 0), p0 = new THREE.Vector3(...at(3.2, 6.5)).add(up), p1 = new THREE.Vector3(...at(-3.2, 6.5)).add(up);
+    const lp = lightLine.geometry.attributes.position;
+    for (let k = 0; k <= 10; k++) { const u = k / 10, q = p0.clone().lerp(p1, u); q.y -= Math.sin(u * Math.PI) * 0.6; lp.setXYZ(k, q.x, q.y, q.z); if (k && k < 10) { bulbs[k - 1].position.copy(q); bulbs[k - 1].position.y -= 0.12; } }
+    lp.needsUpdate = true;
+    { const [x, y, z] = at(4.6, 4.2); sign.position.set(x, y, z); sign.rotation.y = B.h + 0.5; }
+    stools.forEach((st, k) => { const [x, y, z] = at(-4.4 + k * 0.3, 3.8 + k * 1.3); st.position.set(x, y, z); });
+    const a0 = at(0, 3.2), a1 = at(0, 12), pa = openLane.geometry.attributes.position;
+    pa.setXYZ(0, a0[0], a0[1] + 0.15, a0[2]); pa.setXYZ(1, a1[0], a1[1] + 0.15, a1[2]); pa.needsUpdate = true;
+  }
+  function cafeVisuals(open, B, dt, time) {
+    if (open && !wasOpen) { beetle.g.updateMatrixWorld(true); placeCafeDressing(B); }
+    wasOpen = open;
+    openK = lerp(openK, open ? 1 : 0, ease(open ? 3 : 6, dt));
+    const k = openK; openG.visible = k > 0.02;
+    if (!openG.visible) return;
+    awning.scale.set(Math.max(0.01, k), 1, 1);
+    openLamps.forEach(lp => lp.scale.setScalar(Math.max(0.01, k)));
+    bulbs.forEach((b, i) => { b.material.opacity = k * (0.45 + 0.3 * Math.sin(time * 3 + i * 1.7)); });
+    lightLine.material.opacity = k;
+    sign.scale.setScalar(Math.max(0.01, k)); stools.forEach(st => st.scale.setScalar(Math.max(0.01, k)));
+    openLane.material.opacity = 0.5 * k;
+  }
+
+  // ---------------------------------------------------------------- spirits
+  const P = looks.patrons, calm = Object.fromEntries(Object.keys(P.wild).map(k => [k, INK_DEFAULTS[k]]));
+  const views = new Map();
+  function spiritView(s) {
+    let v = views.get(s.id); if (v) return v;
+    const m = inkSpirit(drinks[s.want].color, (s.decor ? P.decorScale : 1) * P.scale, s.seed, P.ink);
+    m.e.body.heading = (s.seed * 2.39996) % 6.28;
+    const icon = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: drinks[s.want].color })); icon.position.y = 1.5; icon.scale.setScalar(0.7); icon.visible = false; m.g.add(icon);
+    const sip = polyline([[0, 0, 0], [0, 1, 0]], drinks[s.want].color, { o: 0.8 }); sip.visible = false; sip.frustumCulled = false; scene.add(sip);
+    v = { ...m, icon, sip, look: 'calm' }; m.g.position.set(s.x, s.y, s.z); scene.add(m.g); views.set(s.id, v); return v;
+  }
+  function setLook(v, s) {
+    const look = s.state === 'feral' ? 'feral' : 'calm'; if (look === v.look) return; v.look = look;
+    v.e.set({ color: look === 'feral' ? feral : drinks[s.want].color, ...(look === 'feral' ? P.wild : calm) });
+    if (v.eye) v.eye.material.color.setHex(look === 'feral' ? 0xff3355 : 0xffffff);
+  }
+
+  // ---------------------------------------------------------------- drinks in flight, splashes, launcher aim
+  const shots = new Map(), splashes = [];
+  const reticle = new THREE.Group();
+  reticle.add(polyline(circlePts(1.3, 32), 0xff6f91, { loop: true }), polyline([[-1.8, 0, 0], [-0.7, 0, 0]], 0xff6f91), polyline([[0.7, 0, 0], [1.8, 0, 0]], 0xff6f91),
+    polyline([[0, 0, -1.8], [0, 0, -0.7]], 0xff6f91), polyline([[0, 0, 0.7], [0, 0, 1.8]], 0xff6f91));
+  reticle.visible = false; scene.add(reticle);
+  const rangeRing = polyline(circlePts(world.content.balance.launch.range, 96), 0xff6f91, { loop: true, o: 0.35 }); rangeRing.visible = false; scene.add(rangeRing);
+
+  // ---------------------------------------------------------------- per-frame sync
+  // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
+  function sync(S, I, dt, cam, { turretYaw, launching }) {
+    const B = I.beetle, time = S.time, live = S.phase === 'play';
+    cafeVisuals(S.cafe.open, B, dt, time);
+    beetle.g.position.set(B.x, B.y - 0.12 * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;
+    beetle.updateLegs(B.phase, clamp(Math.abs(S.beetle.speed) / 2, 0, 1), 0, openK * 0.5);
+    beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
+    rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
+    if (!launching) reticle.visible = false;
+    // spirits
+    const seen = new Set();
+    for (const s of S.spirits) {
+      const v = spiritView(s), p = I.pos('s', s); seen.add(s.id);
+      v.g.position.set(p.x, p.y, p.z);
+      setLook(v, s);
+      const lifeK = s.state === 'feral' ? 1.1 : 0.8 + 0.2 * clamp(s.need / 100, 0, 1);  // shrink a little as they go hungry; ferals swell
+      v.flame.scale.setScalar(v.scale * lifeK);
+      if (Math.abs(p.z - B.z) < 90) inkStep(v, p.x, p.z, dt, s.t, Math.atan2(B.x - p.x, B.z - p.z), cam);
+      if (s.state === 'content') inkFade(v, 1 - s.fade);
+      v.icon.rotation.y += dt * 2;
+      const blink = (s.state === 'wait' && s.patience < 7) || s.state === 'impatient';
+      v.icon.visible = ['crave', 'wait', 'impatient'].includes(s.state) && (!blink || Math.sin(time * 14) > -0.2);
+      v.sip.visible = s.state === 'impatient' && live;
+      if (v.sip.visible) { const a = v.sip.geometry.attributes.position; a.setXYZ(0, p.x, p.y + 0.3, p.z); a.setXYZ(1, B.x, B.y + 2.2, B.z); a.needsUpdate = true; }
+    }
+    for (const [id, v] of views) if (!seen.has(id)) { scene.remove(v.g); scene.remove(v.sip); views.delete(id); }
+    // drinks in flight
+    const live2 = new Set();
+    for (const p of S.projectiles) {
+      let m = shots.get(p.id); if (!m) { m = makeProjectile(drinks[p.i].color); scene.add(m); shots.set(p.id, m); }
+      const q = I.pos('p', p); m.position.set(q.x, q.y, q.z); m.rotation.x += dt * 6; live2.add(p.id);
+    }
+    for (const [id, m] of shots) if (!live2.has(id)) { scene.remove(m); shots.delete(id); }
+    for (const sp of [...splashes]) { sp.t += dt; sp.m.scale.setScalar(1 + sp.t * 7); sp.m.material.opacity = 1 - sp.t / 0.6; if (sp.t > 0.6) { scene.remove(sp.m); splashes.splice(splashes.indexOf(sp), 1); } }
+    // motes follow the beetle
+    const mp = motes.geometry.attributes.position;
+    for (let i = 0; i < mp.count; i++) {
+      let x = mp.getX(i) + Math.sin(time * 0.3 + i) * 0.01, y = mp.getY(i) + Math.sin(time * 0.5 + i * 1.7) * 0.005, z = mp.getZ(i);
+      if (z < B.z - 30) z += 90; if (z > B.z + 60) z -= 90; mp.setXYZ(i, x, y, z);
+    }
+    mp.needsUpdate = true;
+  }
+  // effects for sim events
+  function onEvent(e) {
+    const v = e.sid !== undefined ? views.get(e.sid) : null;
+    if (e.type === 'splash') { const r = polyline(circlePts(1, 40), drinks[e.i].color, { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
+    else if (e.type === 'served' && v) { v.e.act('flare'); v.e.jump(0.8); }
+    else if (e.type === 'feral' && v) v.e.act('startle');
+  }
+  function aimAt(p, B, range) {
+    const dx = p.x - B.x, dz = p.z - B.z, d = Math.hypot(dx, dz);
+    if (d > range) { p.x = B.x + dx / d * range; p.z = B.z + dz / d * range; }
+    reticle.position.set(p.x, hgt(p.x, p.z) + 0.25, p.z); reticle.visible = true;
+    return p;
+  }
+  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, get openK() { return openK; } };
+}
