@@ -1,0 +1,31 @@
+// Balance numbers for the cafe run. First guesses unless a note says Moss set them.
+// Times are seconds, distances are world units (the beetle is about 3 long), Glow is the shared fuel/health meter.
+export const BALANCE = {
+  glow: { start: 100, max: 150, low: 25 },
+  rack: { max: 18, start: [0, 1, 2] },              // max tripled from 6 (Moss, 2026-12-15); start = drink indices
+  beetle: {
+    steerSpeed: 3,                                   // slowed from 5 (Moss, 2026-12-15)
+    accel: 3, turnRate: 1.5, rockPad: 2.3, sideMargin: 4,
+    sandSlow: 0.5, waterSlow: 0.55,
+    glowPerSec: 0.42,                                // at full steer speed, x(1 + sand + 1.2 water)
+  },
+  cafe: { openAfter: 2.5, openAfterAtCounter: 0.3 }, // still seconds before the beetle opens for service
+  deck: { walkSpeed: 6, padRadius: 1.5, rx: 5.2, rz: 8.2, start: [0, -2] },
+  spirits: {
+    need: [55, 100], drain: [0.9, 1.8], craveBelow: 45,
+    wanderSpeed: 0.8, activeAhead: 60,
+    craveRadius: 50, craveRadiusOpen: 75, craveSpeed: 4.6, craveSpeedOpen: 5.6,
+    queueRadius: 2.4, queueSpacing: 1.5, patience: 22, impatientSipPerSec: 1.8, impatientRefill: 6,
+    feralChase: 70, feralSpeed: 4.6, feralReach: 2.9, feralHitEvery: 2.4, feralHit: 5, feralHitOpen: 2, feralCalmAt: 36,
+    // cafe-mode modifiers (Moss, 2026-12-15): patrons calmer while the cafe is open
+    openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
+  },
+  tips: { quick: 16, served: 12, impatient: 5, launch: 9, launchFeral: 5, wrongDrinkGlow: 1, quickAbove: 12 },
+  launch: { range: 30, splash: 3.4, cooldown: 0.45, gravity: -20, flightPerUnit: 1 / 15, flight: [0.55, 1.7], stun: 1.2, wrongDrinkNeed: 30 },
+  brew: {
+    cost: 6, minGlowAfter: 2, yields: [1, 2, 2, 3],  // drinks made by 0..3 good actions
+    stir: { speed: 2.3, speedUp: 1.18, width: 1.15, narrow: 0.1, minWidth: 0.8 },
+    pour: { start: 0.12, rate: 0.3, rateUp: 1.15, bands: [0.22, 0.48, 0.74], bandJitter: 0.06, bandAbove: 0.14, bandW: 0.13, bandShrink: 0.015 },
+    pick: { slots: [0.55, 1.1, 1.65, 2.2, 2.75], first: 0.35, every: 1.05, grow: 0.9, ripe: 0.8, ripeShrink: 0.1, wilt: 0.6 },
+  },
+};

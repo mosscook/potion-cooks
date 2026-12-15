@@ -1,0 +1,39 @@
+// The static world of a route: terrain functions plus the rocks, generated from route.worldSeed.
+// Nothing here changes during a run, so it is rebuilt from content on every machine instead of being sent around.
+// genWorld keeps the original prototype's random order, so the client can continue the same generator
+// (world.decorRandom) for grass and decor and the forest looks exactly as before.
+import { makeTerrain } from './terrain.js';
+import { makeRandom } from './rng.js';
+
+export function makeWorld(content) {
+  const route = content.route, T = makeTerrain(route);
+  const rnd = makeRandom(route.worldSeed), R = (a, b) => a + (b - a) * rnd();
+  const rocks = [];   // every rock, for drawing: { x, z, r, rot, collide }
+  const add = (x, z, r, collide = true) => rocks.push({ x, z, r, rot: R(0, 6.28), collide });
+  const solid = () => rocks.filter(o => o.collide);
+  for (const [x, z, r] of route.rocks.fixed) add(x, z, r);
+  const cz = route.creek.z;
+  for (let i = 0; i < 140 && solid().length < route.rocks.random; i++) {
+    const x = R(-27, 27), z = R(30, 392), r = R(2.2, 4.2);
+    if (T.pathDist(x, z) < r + 5.5 || Math.abs(z - cz) < 12 || solid().some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + r + 3)) continue;
+    add(x, z, r);
+  }
+  for (let z = 0; z < 450; z += R(7, 11)) for (const s of [-1, 1]) add(s * R(31, 37), z, R(4, 7));
+  for (let i = 0; i < 90; i++) { const x = R(-28, 28), z = R(5, 440); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9) add(x, z, R(0.3, 0.8), false); }
+  // collision circles are a touch smaller than the drawn rock
+  const colliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
+  const bot = Object.fromEntries(content.bots.map(b => [b.id, b]));
+  return { content, route, ...T, rocks, colliders, bot, decorRandom: rnd, cafe: cafeGeometry(content) };
+}
+
+// numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,
+// and where drinks leave the launcher, both in the beetle's local frame
+export function cafeGeometry(content) {
+  const st = content.beetles[content.looks.cafe.beetle] || content.beetles.sleek;
+  const { E, y } = st, gun = st.gun ?? 1, zE = -0.8 * E[2] / 1.7;
+  return {
+    shellTop: y + E[1] * Math.sqrt(Math.max(0, 1 - (0.9 / E[0]) ** 2)),
+    // turret sits on the wing covers; the barrel tip is 2.2 out along a pivot tipped up 0.7 rad
+    launcher: { y: y + E[1] * 0.98 + gun * (0.22 + 2.2 * Math.sin(0.7)), z: zE, reach: gun * 2.2 * Math.cos(0.7) },
+  };
+}

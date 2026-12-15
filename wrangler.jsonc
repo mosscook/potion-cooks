@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "potion-cooks",
+  "compatibility_date": "2026-12-15",
+  // routes / and /play/... (see the comment at the top of worker/index.js)
+  "main": "./worker/index.js",
+  "assets": {
+    "directory": "./src",
+    "binding": "ASSETS",
+    // index.html (the game) exists at /, so / has to reach the Worker before the asset layer answers it
+    "run_worker_first": ["/", "/play", "/play/*"]
+  },
+  // potioncooks.com is a zone in the same Cloudflare account; deploying attaches it to this Worker
+  // (Cloudflare adds the DNS record and certificate; it fails if the apex already has a CNAME record)
+  "routes": [{ "pattern": "potioncooks.com", "custom_domain": true }],
+  // keep potion-cooks.moss-0f3.workers.dev working alongside the custom domain
+  "workers_dev": true,
+  // pull request builds run `wrangler preview`, which needs this block (it can stay empty)
+  "previews": {}
+}

@@ -1,0 +1,46 @@
+// Content configs are plain data and internally consistent.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTENT } from '../../src/content/index.js';
+
+test('content is plain JSON-safe data', () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(CONTENT)), CONTENT);
+});
+
+test('drinks: three, unique ids, each has a brewing game', () => {
+  assert.equal(CONTENT.drinks.length, 3);
+  assert.equal(new Set(CONTENT.drinks.map(d => d.id)).size, 3);
+  for (const d of CONTENT.drinks) {
+    assert.ok(['stir', 'pour', 'pick'].includes(d.game), d.id);
+    assert.equal(d.css, '#' + d.color.toString(16).padStart(6, '0'), `${d.id} css matches color`);
+  }
+});
+
+test('stations: the five the game needs, pads on the deck and apart', () => {
+  const S = CONTENT.stations, D = CONTENT.balance.deck;
+  assert.deepEqual(S.map(s => s.id).sort(), ['automate', 'brew', 'counter', 'launch', 'steer']);
+  for (const s of S) assert.ok((s.x / D.rx) ** 2 + (s.z / D.rz) ** 2 <= 1, `${s.id} pad is on the deck`);
+  for (const a of S) for (const b of S) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > D.padRadius * 2, `${a.id} and ${b.id} pads overlap`);
+});
+
+test('bots: the four the sim knows, posts on the deck', () => {
+  const D = CONTENT.balance.deck;
+  assert.deepEqual(CONTENT.bots.map(b => b.id), ['nav', 'serv', 'brew', 'lob']);
+  for (const b of CONTENT.bots) for (const [x, z] of [b.deck, b.bay]) assert.ok((x / 6) ** 2 + (z / 9) ** 2 <= 1, `${b.id} stands inside the deck`);
+});
+
+test('balance: yields, rack and glow make sense', () => {
+  const B = CONTENT.balance;
+  assert.equal(B.brew.yields.length, 4);
+  for (let i = 1; i < 4; i++) assert.ok(B.brew.yields[i] >= B.brew.yields[i - 1], 'more hits never make fewer drinks');
+  assert.ok(B.rack.start.length <= B.rack.max);
+  assert.ok(B.glow.start <= B.glow.max);
+  assert.equal(B.brew.pour.bands.length, 3);
+});
+
+test('route: path heads to town, looks point at real presets', () => {
+  const R = CONTENT.route;
+  assert.ok(R.town.z > R.start.z);
+  assert.ok(R.path.at(-1)[1] >= R.town.z, 'path reaches the town');
+  assert.ok(CONTENT.beetles[CONTENT.looks.cafe.beetle], 'cafe beetle preset exists');
+});
