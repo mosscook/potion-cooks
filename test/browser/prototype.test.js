@@ -59,24 +59,35 @@ test('counter, launch and automate all respond', async () => {
   // keep the run alive however long the slower CI renderer takes, and make sure there is a drink to throw
   await game(() => { __game.S.cafe.glow = __game.S.cafe.max; const i = __game.S.cafe.rack[0] ?? (__game.S.cafe.rack.push(0), 0); __game.drinkAction(i); });
   await P.page.waitForFunction(() => __game.me.mode === 'launch', null, { timeout: 3000 });
-  await P.page.waitForTimeout(1500);
+  // tap the ground 12 units ahead in the launch heading, once the camera has stopped moving (slow CI renderers
+  // can take seconds to blend the camera over from the counter's window view)
+  let pt = null;
+  for (let k = 0; k < 60; k++) {
+    const a = await game(() => __game.launchTapPoint()); await P.page.waitForTimeout(150); const b = await game(() => __game.launchTapPoint());
+    // compare across rendered frames: on a slow software renderer two reads 150 ms apart can fall between the same two frames
+    if (b.onScreen && b.frame >= a.frame + 2 && Math.hypot(a.x - b.x, a.y - b.y) < 2) { pt = b; break; }
+  }
+  assert.ok(pt, 'launch camera settled with the ground ahead on screen');
   const before = await game(() => __game.S.cafe.rack.length);
   // tap the ground ahead: the tap goes straight to the 3D view (a toast or panel over the spot can't swallow it),
-  // and is repeated lower down the screen until a drink is in the air, in case the camera is still swinging round;
+  // at the settled ground point, and is repeated at the current ground point until a drink is in the air;
   // slow CI renderers can also take a few frames to run the next tick, so this waits rather than sleeping
   await P.page.waitForFunction(b => {
     if (__game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b) return true;
-    const c = document.getElementById('c'), n = (window.__taps = (window.__taps || 0) + 1);
-    c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: innerWidth / 2, clientY: innerHeight * (0.55 + 0.05 * (n % 6)) }));
+    const c = document.getElementById('c'), q = __game.launchTapPoint(); window.__taps = (window.__taps || 0) + 1;
+    c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: q.x, clientY: q.y }));
     return false;
   }, before, { timeout: 8000, polling: 300 })
-    .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(() => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
-      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time })))));
+    .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(pt => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
+      fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, settled: pt, taps: window.__taps,
+      lastTap: __game.lastTap, now: __game.launchTapPoint(), probe: __game.probeTap(pt.x, pt.y) }), pt))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
-  await P.page.waitForTimeout(200);
+  // the bot buttons only appear once a tick has moved us to Automate, and the toggle only lands on the next tick,
+  // so wait for each rather than sleeping (a slow CI renderer can go several hundred ms between frames)
+  await P.page.waitForFunction(() => __game.me.mode === 'automate', null, { timeout: 5000 });
   await P.page.click('[data-bot="1"]');
-  await P.page.waitForTimeout(200);
-  assert.equal(await game(() => __game.S.cafe.bots.serv), true);
+  await P.page.waitForFunction(() => __game.S.cafe.bots.serv === true, null, { timeout: 5000 })
+    .catch(async () => assert.fail('Servor did not switch on: ' + JSON.stringify(await game(() => ({ mode: __game.me.mode, bots: __game.S.cafe.bots, time: __game.S.time })))));
   assert.deepEqual(P.errors, []);
 });
 
