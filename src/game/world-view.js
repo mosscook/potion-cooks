@@ -275,7 +275,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     // drinks in flight
     const live2 = new Set();
     for (const p of S.projectiles) {
-      let m = shots.get(p.id); if (!m) { m = makeProjectile(shotColor(p.i)); scene.add(m); shots.set(p.id, m); }
+      let m = shots.get(p.id); if (!m) { m = makeProjectile(shotColor(p.i), (drinks[p.i] || white).id); scene.add(m); shots.set(p.id, m); }
       const q = I.pos('p', p); m.position.set(q.x, q.y, q.z); m.rotation.x += dt * 6; live2.add(p.id);
     }
     for (const [id, m] of shots) if (!live2.has(id)) { scene.remove(m); shots.delete(id); }

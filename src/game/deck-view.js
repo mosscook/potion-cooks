@@ -2,6 +2,7 @@
 // and every player's spirit.
 import * as THREE from 'three';
 import { makeCabin } from '../art/cabin.js';
+import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad } from '../sim/index.js';
 import { INK_DEFAULTS } from '../art/ink.js';
 import { inkSpirit } from './world-view.js';
@@ -48,7 +49,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
       bot.userData.act(t, working, b.id === 'lob' && C.lobAim > 0 ? 1 - C.lobAim / world.bot.lob.aimTime : 0);
     }
     // rack bottles and cauldron colour
-    bottles.forEach((b, i) => { b.visible = i < C.rack.length; if (b.visible) { const c = drinks[C.rack[i]].color; b.userData.lines.material.color.setHex(c); b.userData.fill.material.color.setHex(c); } });
+    bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
     const brewing = C.brew || C.botBrew;
     cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit') });
     // pads glow where someone stands or works
