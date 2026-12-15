@@ -6,4 +6,5 @@ export const LOOKS = {
   patrons: { ink: {}, scale: 0.75, decorScale: 0.85,      // ink overrides on top of INK_DEFAULTS; scale halved from 1.5 (Moss)
     wild: { flicker: 2.5, sway: 2, speed: 1.4, fps: 14, roil: 0.9, climb: 0.8, jitter: 0.012 } },
   player: { ink: {}, deckScale: 2.2, nookScale: 2.0 },
+  beast: { scale: 0.5 },                                  // Beast avatar in the game: half the viewer size (Moss, 2026-12-15); makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast })
 };

@@ -1,5 +1,7 @@
 // The Beast avatar: a wolf/feline line frame with the player's ink spirit riding as its head.
-// One curved line runs neck -> back -> tail; each leg is a Z of three bones plus a toe.
+// The spine and tail are one angular line of a few bones (neck, back, tail); scapula and pelvis hang the legs off
+// the shoulders and hips; front and hind legs each have their own Z of three bones, ending at the paw (no toe: Moss
+// 2026-12-15). A few rib hoops give the chest some depth. Proportions follow Moss's skeleton sketch of 2026-12-15.
 // Everything here is visual: it reads the avatar's movement state (src/sim/avatar.js) each frame and animates
 // the frame procedurally (gait cycles, spine flex, banking, a spring tail). It never changes the sim state.
 //
@@ -10,13 +12,15 @@ import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 
 // Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
-  height: 0.6,      // shoulder height (world units)
+  height: 0.6,      // shoulder height (world units); opts.scale multiplies it (the game uses LOOKS.beast.scale)
   length: 0.8,      // shoulders to hips, as a share of height
   neck: 0.45,       // neck length, as a share of height
   neckUp: 0,        // neck angle above level (rad)
   head: 1.05,       // spirit size
   legBend: 1.02,    // leg bone length: longer bones fold into a deeper Z
-  stance: 0.15,     // half the distance between left and right paws
+  stance: 0.17,     // half the width of shoulders and hips (legs hang from there)
+  ribs: 4,          // rib hoops each side
+  ribDepth: 0.42,   // chest depth below the back, as a share of height
   arch: 0.1,        // resting arch of the back
   stride: 1,        // stride length (longer = slower, loping steps)
   bob: 2,           // body rise and fall with the footfalls
@@ -33,7 +37,7 @@ export const BEAST_DEFAULTS = {
 export const BEAST_RANGES = {
   height: [0.6, 1.6, 0.05, 'Height', 'Body'], length: [0.8, 2, 0.05, 'Length', 'Body'], neck: [0.2, 0.9, 0.05, 'Neck', 'Body'],
   neckUp: [0, 1.4, 0.05, 'Neck angle', 'Body'], head: [0.5, 2, 0.05, 'Head size', 'Body'], legBend: [0.95, 1.4, 0.01, 'Leg Z', 'Body'],
-  stance: [0.04, 0.3, 0.01, 'Stance', 'Body'], arch: [-0.1, 0.25, 0.01, 'Back arch', 'Body'],
+  stance: [0.04, 0.35, 0.01, 'Stance', 'Body'], ribs: [0, 8, 1, 'Ribs', 'Body'], ribDepth: [0, 0.7, 0.02, 'Rib depth', 'Body'], arch: [-0.1, 0.25, 0.01, 'Back arch', 'Body'],
   stride: [0.6, 1.6, 0.05, 'Stride', 'Motion'], bob: [0, 2, 0.05, 'Bob', 'Motion'], flex: [0, 2, 0.05, 'Spine flex', 'Motion'],
   bank: [0, 2, 0.05, 'Banking', 'Motion'], reach: [0, 2, 0.05, 'Leap reach', 'Motion'],
   tail: [0.3, 2, 0.05, 'Tail length', 'Tail'], tailCurl: [-1, 1.5, 0.05, 'Tip curl', 'Tail'], tailFlow: [0.3, 2.5, 0.05, 'Flow', 'Tail'],
@@ -58,22 +62,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const frac = x => x - Math.floor(x);
-const TAU = Math.PI * 2, TAIL_N = 9;
-
-// Catmull-Rom through pts (array of Vector3), `sub` samples per span, into out (array of Vector3, reused)
-function spline(pts, sub, out) {
-  let k = 0; const n = pts.length;
-  for (let i = 0; i < n - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
-    for (let j = 0; j < sub; j++) {
-      const t = j / sub, t2 = t * t, t3 = t2 * t, o = out[k] || (out[k] = new THREE.Vector3());
-      for (const c of ['x', 'y', 'z']) o[c] = 0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3);
-      k++;
-    }
-  }
-  (out[k] || (out[k] = new THREE.Vector3())).copy(pts[n - 1]);
-  return k + 1;
-}
+const TAU = Math.PI * 2, TAIL_N = 5;
 
 // two-bone IK: from a toward t with bone lengths l1, l2, knee bending toward `hint`. Writes knee and end.
 const _d = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -101,7 +90,7 @@ export function makeBeast(opts = {}, move = null) {
   const o = { ...BEAST_DEFAULTS, ...opts, spirit: { ...(opts.spirit || {}) } };
   const gaitFrom = Object.fromEntries((move?.gaits || [{ id: 'stand', from: 0 }, { id: 'stalk', from: 0.15 }, { id: 'walk', from: 1.3 }, { id: 'trot', from: 2.7 }, { id: 'lope', from: 5 }, { id: 'gallop', from: 7.8 }]).map(g => [g.id, g.from]));
   const root = new THREE.Group(); root.name = 'beast';
-  const spine = lineBuf(true, 160), legs = lineBuf(false, 64), shadow = lineBuf(true, 40);
+  const spine = lineBuf(true, 32), legs = lineBuf(false, 192), shadow = lineBuf(true, 40);
   shadow.obj.material.transparent = true; shadow.obj.material.opacity = 0.6;
   root.add(spine.obj, legs.obj, shadow.obj);
   // the spirit rides as the head
@@ -122,10 +111,10 @@ export function makeBeast(opts = {}, move = null) {
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
   const V = () => new THREE.Vector3();
-  const S = V(), H = V(), M = V(), N = V(), Nm = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
-  const knee = V(), ankle = V(), paw = V(), toe = V(), hip = V();
+  const S = V(), H = V(), T = V(), K = V(), N = V(), Nm = V(), J = V(), B = V(), r1 = V(), r2 = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
+  const knee = V(), ankle = V(), paw = V();
   const bodyM = new THREE.Matrix4(), bodyQ = new THREE.Quaternion(), eul = new THREE.Euler(), inv = new THREE.Matrix4(), rest = V();
-  const ctrl = [], samples = [], tailLocal = Array.from({ length: TAIL_N + 1 }, V);
+  const ctrl = [], tailLocal = Array.from({ length: TAIL_N + 1 }, V);
 
   // blend the gait table by speed: each gait fades in across a short zone around where it starts
   function blendGait(speed) {
@@ -139,7 +128,7 @@ export function makeBeast(opts = {}, move = null) {
 
   function update(s, dt, t, camera = null, events = []) {
     dt = Math.min(dt, 0.1);
-    const h = o.height, sp = Math.hypot(s.vx, s.vz), yaw = s.yawRate || 0;
+    const h = o.height * (o.scale ?? 1), sp = Math.hypot(s.vx, s.vz), yaw = s.yawRate || 0, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
     blendGait(s.ground ? s.speed : Math.max(s.speed, sp));
     for (const e of events) {
       if (e.type === 'jump') { A.sqv += 2.2 * h; A.power = e.power; if (ink) ink.body.sv += 3; }
@@ -147,7 +136,8 @@ export function makeBeast(opts = {}, move = null) {
     }
     // stride: longer and quicker with speed; turning on the spot still steps
     const eff = Math.max(s.speed, Math.abs(yaw) * 0.35 * h);
-    const strideLen = h * o.stride * (0.5 + 0.3 * eff), freq = eff / strideLen;
+    // stride grows with speed in body heights per second, so a small beast keeps the same cadence as a big one
+    const strideLen = h * o.stride * (0.5 + 0.3 * eff / h), freq = eff / strideLen;
     if (s.ground || A.air < 0.5) A.phase = frac(A.phase + freq * dt);
     const moving = smooth(0.04, 0.35, eff);
     // air: blends the leap pose in; rise = 1 going up, 0 coming down
@@ -174,30 +164,36 @@ export function makeBeast(opts = {}, move = null) {
     const load = (i, j) => { let l = 0; for (const k of [i, j]) { const p = legP(k); if (p < duty) l += Math.sin(Math.PI * p / duty); } return l; };
     const meanLoad = 4 * duty / Math.PI, bobA = G.bob * o.bob * h * moving * (1 - A.air);
     const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq, yH = h * 1.02 - crouch * 0.8 - bobA * (load(2, 3) - meanLoad) + A.sq;
+    // back: withers S -> mid back T -> loin K -> croup H, a few straight bones
     S.set(0, yS, L / 2); H.set(0, yH, -L / 2);
     const arch = (o.arch + 0.2 * flexWave + A.air * 0.16 * o.reach * (1 - 0.8 * A.rise)) * h - (G.crouch > 0.1 ? 0.04 * h : 0);
-    M.set(0, (yS + yH) / 2 + arch, 0);
+    T.set(0, lerp(yS, yH, 0.36) + arch * 0.85, L / 2 - L * 0.36); K.set(0, lerp(yS, yH, 0.7) + arch * 0.8, L / 2 - L * 0.7);
     // body rotation (pitch + roll) about the middle of the back
     pivot.set(0, (yS + yH) / 2, 0);
     eul.set(-A.pitch, 0, A.roll, 'YXZ'); bodyQ.setFromEuler(eul);
     const rot = v => v.sub(pivot).applyQuaternion(bodyQ).add(pivot);
-    rot(S); rot(H); rot(M);
+    rot(S); rot(H); rot(T); rot(K);
     // curve into a turn: head and tail swing toward the inside
     const bendAt = v => { v.x += A.bend * (v.z * v.z) / Math.max(0.5, h); return v; };
-    bendAt(S); bendAt(H); bendAt(M);
-    // neck: lower in fast gaits and stalking, level-ish in a leap; the head stays steadier than the body
+    bendAt(S); bendAt(H); bendAt(T); bendAt(K);
+    // neck: two bones; lower in fast gaits and stalking, level-ish in a leap; the head stays steadier than the body
     const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3, nl = o.neck * h;
     N.set(0, Math.sin(nAng) * nl, Math.cos(nAng) * nl).applyQuaternion(bodyQ).add(S);
     bendAt(N);
     if (A.neckY === null) A.neckY = N.y;
     A.neckY += (N.y - A.neckY) * damp(s.ground ? 18 : 30, dt); N.y = lerp(N.y, A.neckY, 0.6);
-    Nm.lerpVectors(S, N, 0.5); Nm.y += nl * 0.08; Nm.z -= nl * 0.05;
+    Nm.lerpVectors(S, N, 0.5); Nm.y += nl * 0.12; Nm.z -= nl * 0.06;
+    // girdle joints, offset to each side: shoulder joint below-forward of the withers, hip joint below-behind the croup
+    const sw = o.stance * h;
+    const girdle = (out, front, side) => { out.set(side * sw, front ? -0.25 * h : -0.16 * h, front ? 0.11 * h : -0.09 * h).applyQuaternion(bodyQ).add(front ? S : H); return bendAt(out); };
 
     // ---- tail: spring chain in world space so it lags, streams and whips
     root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
     const tailLen = o.tail * h, seg = tailLen / TAIL_N;
     const baseAng = G.tail + A.air * (0.35 - A.rise * 0.5) + flexWave * -0.25 + Math.max(0, -A.acc) * 0.01;
-    const swayIdle = Math.sin(t * 1.3) * 0.25 * (1 - moving) + Math.sin(t * 2.1 + 1) * 0.06;
+    // slow: a strong, lazy sway; fast: stiff, straight and sleek
+    const slow = (1 - sp01) ** 1.5, swayIdle = (Math.sin(t * 1.4) * 0.55 + Math.sin(t * 2.6 + 1) * 0.12) * slow;
+    const curl = o.tailCurl * (1 - 0.85 * sp01);
     const flick = (A.gaitW.stalk || 0) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 14) * 0.5;
     const T0 = A.tail[0];
     tmp.copy(H).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
@@ -207,67 +203,81 @@ export function makeBeast(opts = {}, move = null) {
     const restPts = tailLocal;
     restPts[0].copy(H);
     for (let i = 1; i <= TAIL_N; i++) {
-      const u = i / TAIL_N; ang += (o.tailCurl * 1.6 * u * u) / TAIL_N * 3 - 0.04;
+      const u = i / TAIL_N; ang += (curl * 1.6 * u * u) / TAIL_N * 3 - 0.07 * (1 - sp01);
       const side = (swayIdle + flick * u * u) * u;
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
     }
-    const stiff = 220 / (o.tailFlow * o.tailFlow), floorY = root.matrixWorld.elements[13] - s.y + 0.02;
+    const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01), floorY = root.matrixWorld.elements[13] - s.y + 0.02;
     for (let k = 0; k < sub; k++) {
       for (let i = 1; i <= TAIL_N; i++) {
-        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.82 * u);
+        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.82 * u * (1 - 0.7 * sp01));
         tmp.copy(restPts[i]).applyMatrix4(root.matrixWorld);
-        const vx = (P.p.x - P.q.x), vy = (P.p.y - P.q.y), vz = (P.p.z - P.q.z), dmp = 0.9;
+        // damp only the motion relative to the running body, so speed alone never drags the tail around
+        const bx = s.vx * h2, by = s.vy * h2, bz = s.vz * h2, dmp = lerp(0.9, 0.7, sp01);
+        const vx = (P.p.x - P.q.x) - bx, vy = (P.p.y - P.q.y) - by, vz = (P.p.z - P.q.z) - bz;
         P.q.copy(P.p);
-        P.p.x += vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 2 * h2 * h2; P.p.z += vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
+        P.p.x += bx + vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += by + vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 2 * h2 * h2; P.p.z += bz + vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
       }
       for (let it = 0; it < 2; it++) for (let i = 1; i <= TAIL_N; i++) { const a = A.tail[i - 1].p, b = A.tail[i].p; tmp.subVectors(b, a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l); if (b.y < floorY) b.y = floorY; }
     }
     for (let i = 0; i <= TAIL_N; i++) tailLocal[i].copy(A.tail[i].p).applyMatrix4(inv);
 
-    // ---- draw the spine + tail as one line: neck tip -> shoulders -> back -> hips -> tail tip
-    ctrl.length = 0; ctrl.push(N, Nm, S, M, H); for (let i = 1; i <= TAIL_N; i++) ctrl.push(tailLocal[i]);
-    const n = spline(ctrl, 5, samples);
+    // ---- draw the spine + tail as one angular line: neck tip -> withers -> back -> croup -> tail tip
+    ctrl.length = 0; ctrl.push(N, Nm, S, T, K, H); for (let i = 1; i <= TAIL_N; i++) ctrl.push(tailLocal[i]);
     spine.begin();
-    for (let i = 0; i < n; i++) {
-      const u = i / (n - 1), c = col.tmp;
-      if (u < 0.12) c.copy(col.spirit).lerp(col.frame, u / 0.12); else if (u > 0.6) c.copy(col.frame).lerp(col.tip, (u - 0.6) / 0.4); else c.copy(col.frame);
-      spine.v(samples[i], c);
+    for (let i = 0; i < ctrl.length; i++) {
+      const u = i / (ctrl.length - 1), c = col.tmp;
+      if (u < 0.15) c.copy(col.spirit).lerp(col.frame, u / 0.15); else if (u > 0.5) c.copy(col.frame).lerp(col.tip, (u - 0.5) / 0.5); else c.copy(col.frame);
+      spine.v(ctrl[i], c);
     }
     spine.end();
 
-    // ---- legs: paws follow the gait cycle on the ground, or take the leap pose in the air
+    // ---- legs: paws follow the gait cycle on the ground, or take the leap pose in the air.
+    // Front: scapula, humerus (elbow points back), forearm, short pastern. Hind: pelvis, femur (knee points
+    // forward), tibia, long metatarsal from the hock.
     legs.begin();
-    const gy = -s.y, sweepK = moving * duty * strideLen, liftH = h * G.lift * moving;
+    const gy = -s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
-      hip.copy(front ? S : H);
-      const l1 = h * (front ? 0.47 : 0.46) * o.legBend, l2 = h * (front ? 0.47 : 0.46) * o.legBend, l3 = h * (front ? 0.14 : 0.24), toeL = h * 0.08;
-      // ground paw (root space, unrotated)
-      const nz = (front ? S.z + 0.03 * h : H.z - 0.04 * h);
+      girdle(J, front, side);
+      const lb = o.legBend, l1 = h * (front ? 0.36 : 0.4) * lb, l2 = h * (front ? 0.37 : 0.4) * lb, l3 = h * (front ? 0.12 : 0.26);
+      const nz = front ? J.z - 0.04 * h : J.z + 0.03 * h;
       let pz, py, swingU = 0;
       if (p < duty) { pz = nz + sweepK * (0.5 - p / duty); py = gy; }
       else { const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u); swingU = Math.sin(Math.PI * u); pz = nz + sweepK * (e - 0.5); py = gy + liftH * swingU * (front ? 1 : 0.85); }
-      paw.set(side * o.stance * h * (1 + Math.abs(A.roll) * 0.6), py, pz);
-      // leap pose relative to the hip: fores tuck then reach to land, hinds push back then tuck
+      paw.set(side * sw * (0.92 + Math.abs(A.roll) * 0.5), py, pz);
+      // leap pose relative to the girdle joint: a standing hop tucks everything up (pw 0); a running leap stretches out (pw 1)
       if (A.air > 0.001) {
-        const r = A.rise, R = o.reach * (0.6 + 0.6 * A.power);
-        // a standing hop tucks everything up (pw 0); a running leap stretches out (pw 1)
-        const pw = A.power;
-        if (front) tmp.set(paw.x, hip.y - h * lerp(lerp(0.6, 0.75, pw), 0.45, r), hip.z + h * lerp(0.42, 0.18, r) * R);
-        else tmp.set(paw.x, hip.y - h * lerp(0.5, lerp(0.5, 0.72, pw), r), hip.z + h * lerp(lerp(0.05, -0.05, pw), lerp(0.12, -0.55, pw), r) * R);
+        const r = A.rise, R = o.reach * (0.6 + 0.6 * A.power), pw = A.power;
+        if (front) tmp.set(paw.x, J.y - h * lerp(lerp(0.45, 0.6, pw), 0.35, r), J.z + h * lerp(0.36, 0.14, r) * R);
+        else tmp.set(paw.x, J.y - h * lerp(0.42, lerp(0.42, 0.62, pw), r), J.z + h * lerp(lerp(0.05, -0.05, pw), lerp(0.1, -0.45, pw), r) * R);
         paw.lerp(tmp, A.air); swingU = Math.max(swingU, A.air * 0.6);
       }
-      // ankle (wrist / hock) above the paw; it folds so the paw trails during the swing
-      const beta = (front ? 0.25 : 0.32) - 1.25 * swingU;
+      // wrist / hock above the paw; it folds so the paw trails during the swing
+      const beta = (front ? 0.3 : 0.32) - 1.2 * swingU;
       ankle.set(paw.x, paw.y + Math.cos(beta) * l3, paw.z - Math.sin(beta) * l3);
-      ik(hip, ankle, l1, l2, front ? back : fwd, knee, tmp2);
+      ik(J, ankle, l1, l2, front ? back : fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
       tmp.subVectors(tmp2, ankle); paw.add(tmp); ankle.copy(tmp2);
-      const tuck = swingU * 1.1;
-      toe.set(paw.x, paw.y - Math.sin(tuck) * toeL * 0.6, paw.z + Math.cos(tuck) * toeL);
       const c = col.frame;
-      legs.v(hip, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c); legs.v(paw, c); legs.v(toe, c);
+      legs.v(front ? S : H, c); legs.v(J, c);
+      legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
+    }
+    // ---- ribs: hoops hanging down and back from the front of the back, shallower toward the belly
+    const nr = Math.round(o.ribs), breathe = 1 + 0.035 * Math.sin(t * 2.2) * (1 - moving * 0.5);
+    for (let k = 0; k < nr; k++) {
+      const u = (k + 0.5) / nr, q = u * 1.45;
+      if (q < 1) B.lerpVectors(S, T, q); else B.lerpVectors(T, K, q - 1);
+      const d = o.ribDepth * h * (1 - 0.5 * u * u) * breathe, w = sw * 1.15 * (1 - 0.2 * u);
+      col.tmp.copy(col.frame).multiplyScalar(0.7);
+      for (const side of [1, -1]) {
+        // three straight bones per rib: out from the spine, down the flank, in toward the breastbone
+        r1.set(side * w * 0.85, -0.22 * d, -0.06 * d).applyQuaternion(bodyQ).add(B);
+        r2.set(side * w, -0.62 * d, -0.2 * d).applyQuaternion(bodyQ).add(B);
+        J.set(side * w * 0.4, -d, -0.34 * d).applyQuaternion(bodyQ).add(B);
+        legs.v(B, col.tmp); legs.v(r1, col.tmp); legs.v(r1, col.tmp); legs.v(r2, col.tmp); legs.v(r2, col.tmp); legs.v(J, col.tmp);
+      }
     }
     legs.end();
 
