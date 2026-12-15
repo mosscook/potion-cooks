@@ -17,8 +17,8 @@ async function open() {
 }
 // wait on the sim, not the clock: slow CI runners step the page a few times slower. On a timeout, say what the page
 // was doing (frame rate, sim state, any NaN in the scene) so a failure on CI can be read from its log.
-async function until(page, fn, label, timeout = 15000) {
-  try { await page.waitForFunction(fn, null, { timeout }); }
+async function until(page, fn, label, timeout = 15000, arg = null) {
+  try { await page.waitForFunction(fn, arg, { timeout }); }
   catch (e) { throw new Error(`${label}: ${e.message}\n${JSON.stringify(await diag(page))}`); }
 }
 const diag = page => page.evaluate(() => {
@@ -58,7 +58,11 @@ test('waiter: Mace swings and energizes a spirit, Lock holds it, Roll and double
     await page.evaluate(() => { const p = __viewer.play, f = p.frame; window.__maxAir = 0; p.frame = (...a) => { f(...a); __maxAir = Math.max(__maxAir, p.cur.airJumps); }; });
     await page.keyboard.down(' ');
     await until(page, () => !__viewer.play.cur.ground && __viewer.play.cur.vy < 3, 'first jump nears its top');
-    await page.keyboard.up(' '); await page.keyboard.down(' ');
+    // let the page see the release for a frame before pressing again (a slow runner can fold both into one frame)
+    await page.keyboard.up(' ');
+    const f0 = await page.evaluate(() => __viewer.play.frames);
+    await until(page, f => __viewer.play.frames > f + 1 || __viewer.play.cur.ground, 'a frame sees the release', 15000, f0);
+    await page.keyboard.down(' ');
     await until(page, () => window.__maxAir === 1, 'second jump in the air');
     await page.keyboard.up(' ');
     await until(page, () => __viewer.play.cur.ground, 'lands');
