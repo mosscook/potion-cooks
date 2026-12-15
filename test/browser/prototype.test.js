@@ -82,10 +82,12 @@ test('counter, launch and automate all respond', async () => {
       fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, settled: pt, taps: window.__taps,
       lastTap: __game.lastTap, now: __game.launchTapPoint(), probe: __game.probeTap(pt.x, pt.y) }), pt))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
-  await P.page.waitForTimeout(200);
+  // the bot buttons only appear once a tick has moved us to Automate, and the toggle only lands on the next tick,
+  // so wait for each rather than sleeping (a slow CI renderer can go several hundred ms between frames)
+  await P.page.waitForFunction(() => __game.me.mode === 'automate', null, { timeout: 5000 });
   await P.page.click('[data-bot="1"]');
-  await P.page.waitForTimeout(200);
-  assert.equal(await game(() => __game.S.cafe.bots.serv), true);
+  await P.page.waitForFunction(() => __game.S.cafe.bots.serv === true, null, { timeout: 5000 })
+    .catch(async () => assert.fail('Servor did not switch on: ' + JSON.stringify(await game(() => ({ mode: __game.me.mode, bots: __game.S.cafe.bots, time: __game.S.time })))));
   assert.deepEqual(P.errors, []);
 });
 
