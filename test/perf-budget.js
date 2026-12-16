@@ -13,7 +13,8 @@ export const PERF_BUDGET = {
     msPerTick: 0.5,          // baseline about 0.04 ms (36 spirits) on a dev container
     crowdSpirits: 300,       // a big horde, for later milestones
     msPerTickCrowd: 4,       // baseline about 0.5 ms
-    stateBytes: 16 * 1024,   // JSON size of the whole state; baseline about 2.5 KB
+    stateBytes: 20 * 1024,   // JSON size of the whole state after a minute with every bot; main was at 16.3 KB of 16 (2026-12-16), most of it
+                             // the spirits alive at that moment, which shifts with any gameplay change
   },
   render: {
     viewport: { width: 1180, height: 820 },   // iPad Air landscape, CSS pixels

@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **The bots play as a team.** The Navigator follows Map markers, stops for the Foragor when the pantry runs low, rests and hides in hollows, waits for avatars outside and stops for molts. The Servor rescues the line first and steps back for a person at the Counter, the Brewor brews for the ticket rail, and the Launchor guards avatars and towers. Bots doze while the cafe rests. See [Bots](bots).
 - **Eight players.** A family cafe now takes up to eight spirits. See [Playing together](playing-together).
 - **Back after a drop.** An iPad that drops out mid-run comes back as the same spirit, and picks between its old spot (station, or avatar where it stood) and the ship. A dropped iPad no longer leaves a copy of its spirit stuck at a station. See [Coming back after a drop](playing-together#coming-back-after-a-drop).
 - **Pause for everyone.** A :pause: Pause button up in the top bar, out of the thumbs' way, pauses the family cafe on every iPad. Anyone can pause and anyone can carry on. See [Pausing](playing-together#pausing).
