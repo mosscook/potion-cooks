@@ -12,7 +12,7 @@ async function open() {
   const o = await openPage(browser, 'src', 'viewer.html#waiter');
   await o.page.waitForFunction(() => window.__viewer && window.__viewer.play && window.__viewer.play.waiter, null, { timeout: 20000 });
   // park the practice spirits: one just ahead, the rest far away, all standing still
-  await o.page.evaluate(() => { const p = __viewer.play, k = 0.75; p.__t0 = performance.now(); p.__f0 = p.frames; p.spirits.list.forEach((q, i) => { q.e.body.pos.set(i ? 40 / k : 0, 0, i ? 40 / k : 1.3 / k); q.sp = 0; q.timer = 1e9; }); });
+  await o.page.evaluate(() => { const p = __viewer.play, k = 0.75; p.__t0 = performance.now(); p.__f0 = p.frames; p.spirits.list.forEach((q, i) => { q.e.body.pos.set(i ? 40 / k : 0, 0, i ? 40 / k : 0.8 / k); q.sp = 0; q.timer = 1e9; }); });
   return o;
 }
 // wait on the sim, not the clock: slow CI runners step the page a few times slower. On a timeout, say what the page

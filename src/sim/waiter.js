@@ -91,7 +91,7 @@ export function bowSpread(s, cfg) {
 }
 
 export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
-  const ev = [], targets = world.targets || [], H = s.held;
+  const ev = [], targets = world.targets || [], H = s.held, K = cfg.scale ?? 1;   // K: body size (eyes, mace reach)
   const press = k => { const v = !!input[k], p = v && !H[k]; H[k] = v; return p; };
   const jumpP = press('jump'), rollP = press('roll'), atkP = press('attack'), lockP = press('lock');
   const bowHeld = !!input.bow, bowP = bowHeld && !H.bow, bowR = !bowHeld && H.bow; H.bow = bowHeld;
@@ -149,7 +149,7 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
         const yaw = s.aimYaw + a * Math.cos(th) / Math.max(0.3, Math.cos(s.aimPitch)), pitch = s.aimPitch + a * Math.sin(th);
         const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
         const v = lerp(bc.speedMin, bc.speedMax, B.draw ** 1.5), id = s.nextArrow++;
-        s.arrows.push({ id, x: s.x + fx * 0.3, y: s.y + cfg.eyeHeight + fy * 0.3 - 0.04, z: s.z + fz * 0.3, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
+        s.arrows.push({ id, x: s.x + fx * 0.3 * K, y: s.y + (cfg.eyeHeight + fy * 0.3 - 0.04) * K, z: s.z + fz * 0.3 * K, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
         ev.push({ type: 'loose', id, power: B.draw, spread });
         B.phase = 'loose'; B.t = 0; B.nocked = false; B.draw = 0; B.hold = 0;
       } else { B.phase = 'ready'; B.draw = 0; B.hold = 0; }
@@ -179,11 +179,11 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     sw.t += dt;
     const [wu, ac, rc] = swingTimes(M, sw.n), slam = sw.n === M.combo - 1;
     if (sw.t >= wu && sw.t <= wu + ac + dt) {
-      const reach = slam ? M.slamReach : M.reach, arc = slam ? 1.2 : M.arc;
+      const reach = (slam ? M.slamReach : M.reach) * K, arc = slam ? 1.2 : M.arc;
       for (const t of targets) {
         if (sw.hit.includes(t.id)) continue;
         const ox = t.x - s.x, oz = t.z - s.z, d = Math.hypot(ox, oz), r = t.r || 0.3;
-        if (d > reach + r || Math.abs(t.y + (t.h || 0) - s.y - 0.5) > M.height) continue;
+        if (d > reach + r || Math.abs(t.y + (t.h || 0) - s.y - 0.5 * K) > M.height) continue;
         if (d > r && Math.abs(angDiff(s.heading, Math.atan2(ox, oz))) > arc / 2) continue;
         sw.hit.push(t.id);
         const hd = Math.min(d, reach);

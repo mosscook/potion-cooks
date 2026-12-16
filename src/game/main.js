@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant } from '../sim/index.js';
 import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -17,6 +17,7 @@ import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 import { icon } from './icons.js';
+import { makeSound } from './sound.js';
 
 const $ = id => document.getElementById(id);
 let PID = 'p1';   // online, the room gives us our id
@@ -55,6 +56,10 @@ const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), no
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
+const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
+const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
+$('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
 function snapshot() {
@@ -155,8 +160,12 @@ const holdOff = () => send({ type: 'brewHold', on: false });
 const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
+  if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
-  if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
+  // E outside as the Beast next to a ripe plant harvests it; anywhere else it enters or leaves as before
+  const pickable = me.mode === 'exit' && me.av?.kind === 'beast' && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true) >= 0;
+  if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
+  else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
@@ -251,6 +260,7 @@ function onEvents(evs) {
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
+    sound.onEvent(e, PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
@@ -508,7 +518,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  sound, send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },

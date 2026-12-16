@@ -279,7 +279,8 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
   const spirits = makeSpirits(spiritKit); root.add(spirits.root);
   const shots = makeShots(); root.add(shots.root);
   const pad = makeWaiterPad(host), reticle = makeReticle(host);
-  const cam = makeChaseCam(camera, { height: 0.78, dist: 5, pitch: 0.42, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
+  const K = cfg.scale ?? 1;   // framing follows the body size
+  const cam = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.42, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
   cam.fov = 54;
   const hud = document.createElement('div'); hud.className = 'ap-hud'; hud.innerHTML = '<span>Stand</span><small></small><div class="bar"><i></i></div>'; host.append(hud);
   const flash = document.createElement('div'); flash.className = 'wp-flash'; host.append(flash);
