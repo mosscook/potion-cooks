@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -21,7 +21,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   const ING = world.content.ingredients || [], FOR = BAL.forage;
   const BREW_COST = BAL.brew.cost;
   const EVO = id => (world.content.evolutions || []).find(e => e.id === id), MOLT = BAL.growth?.molt;
-  let evoOpen = false, lastEvo = '', lastSave = '';
+  let evoOpen = false, evoInfo = null, lastEvo = '', lastSave = '';
   const drinksEl = $('drinks');
   for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
   // the white brew (launcher only) comes first; coloured drinks keep their indices
@@ -33,10 +33,17 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('bRest').addEventListener('click', () => send({ type: 'rest', on: !restOn }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
   $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
-  // the cafe grows: tap the Growth bar for the evolution card; tap an evolution to molt into it at the next stop
-  $('growBox').addEventListener('click', () => { evoOpen = !evoOpen; lastEvo = ''; });
+  // the cafe grows: tap the Growth bar (or the title card's / town's grow button) for the evolution card. It shows the
+  // whole tree any time, so the family can look ahead and plan (Moss, 2026-12-16); when the bar is full, tapping an
+  // evolution it can take molts into it at the next stop. Any other node just shows what it does and what it needs.
+  const openEvo = () => { evoOpen = !evoOpen; evoInfo = null; lastEvo = ''; };
+  $('growBox').addEventListener('click', openEvo);
+  $('bEvoTree').addEventListener('click', openEvo);
   $('bEvoClose').addEventListener('click', () => { evoOpen = false; });
-  $('evoList').addEventListener('click', e => { const b = e.target.closest('[data-evo]'); if (b) { send({ type: 'evolve', id: b.dataset.evo }); evoOpen = false; } });
+  let evoPick = () => false;   // set each frame: may this node be picked right now?
+  $('evoList').addEventListener('click', e => { const b = e.target.closest('[data-evo]'); if (!b) return;
+    if (evoPick(b.dataset.evo)) { send({ type: 'evolve', id: b.dataset.evo }); evoOpen = false; } else { evoInfo = b.dataset.evo; lastEvo = ''; } });
+  $('evoList').addEventListener('pointerover', e => { const b = e.target.closest('[data-evo]'); if (b && e.pointerType === 'mouse' && evoInfo !== b.dataset.evo) { evoInfo = b.dataset.evo; lastEvo = ''; } });
   // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
   // the Overseer's tower buttons: drop, pour, salvage at the ground straight under it
@@ -121,6 +128,55 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     }
   }
 
+  // ---- the evolution card: every branch (a row) and tier (a column) of the tree, each node in one of these states:
+  //   own (taken, kept for good) · sel (the next molt) · pick (the bar is full: tap to take it) · open (it could be next)
+  //   needs (the node before it in its branch first) · stage (a later life stage first) · soon (not in the game yet)
+  const EVOS = world.content.evolutions || [], STAGES = world.content.stages || {};
+  const BRANCHES = world.content.branches || [...new Set(EVOS.map(e => e.branch))];
+  const TIERS = Math.max(1, ...EVOS.map(e => e.tier));
+  const stageFor = tier => Object.values(STAGES).filter(st => st.tier >= tier).sort((a, b) => a.tier - b.tier)[0];
+  function evoState(e, P, G, ready) {
+    if (P.evo.includes(e.id)) return 'own';
+    if (e.soon) return 'soon';
+    if (!STAGES[P.stage] || e.tier > STAGES[P.stage].tier) return 'stage';
+    if (!canEvolve(world, P, e.id)) return 'needs';
+    if (G?.next === e.id) return 'sel';
+    return ready ? 'pick' : 'open';
+  }
+  function evoNeed(e, state, P, G) {
+    if (state === 'own') return 'Yours';
+    if (state === 'soon') return 'Coming later';
+    if (state === 'stage') return `Needs the ${stageFor(e.tier)?.name || 'next stage'}`;
+    if (state === 'needs') { const before = EVOS.filter(o => o.branch === e.branch && o.tier === e.tier - 1).map(o => o.name);
+      return `After ${before.length > 1 ? before.slice(0, -1).join(', ') + ' or ' + before[before.length - 1] : before[0]}`; }
+    if (state === 'sel') return 'Next molt';
+    if (state === 'pick') return 'Ready';
+    if (G && !G.molt) return `${Math.max(0, Math.ceil(moltCost(world, P.evo.length) - G.pts))} more Growth`;
+    return 'Can be next';
+  }
+  let lastHead = '', lastInfo = '';
+  function drawEvo(P, G, ready, mo) {
+    const key = [P.stage, P.evo.join(','), G?.next || '', ready, !!mo, evoInfo || ''].join('/');
+    if (key !== lastEvo) {
+      const list = $('evoList'); list.style.setProperty('--tiers', TIERS);
+      list.innerHTML = BRANCHES.map(br => `<span class="br" style="--c:${BRANCH_CSS[br]}" aria-label="${br}">${icon(br)}</span>` +
+        Array.from({ length: TIERS }, (_, t) => `<div class="cell">${EVOS.filter(e => e.branch === br && e.tier === t + 1).map(e => {
+          const st = evoState(e, P, G, ready);
+          return `<button class="btn node ${st}${evoInfo === e.id ? ' info' : ''}" data-evo="${e.id}" data-state="${st}" aria-label="${e.name}: ${e.desc} (${evoNeed(e, st, P, G)})" style="--c:${BRANCH_CSS[e.branch]}">` +
+            `${st === 'stage' ? `<span class="badge">${icon('lock')}</span>` : st === 'soon' ? `<span class="badge">${icon('clock')}</span>` : ''}${icon(e.icon || e.branch)}<span>${e.name}</span><span class="tier">${'<i></i>'.repeat(e.tier)}</span></button>`;
+        }).join('')}</div>`).join('')).join('');
+      lastEvo = key;
+    }
+    // the head: the life stage, the evolutions so far, and in a run the Growth toward the next molt
+    const cost = moltCost(world, P.evo.length);
+    const head = `${icon('grow')}<span class="st">${STAGES[P.stage]?.name || ''}</span><small>${P.evo.length}/${EVOS.filter(e => !e.soon).length}</small>` +
+      (G ? `<div class="bar" aria-label="Growth"><i style="width:${(mo ? clamp(mo.t / MOLT.time, 0, 1) : clamp(G.pts / cost, 0, 1)) * 100}%"></i></div><small>${mo ? 'Molting' : `${Math.floor(Math.min(G.pts, cost))} / ${cost}`}</small>` : '');
+    if (head !== lastHead) { $('evoHead').innerHTML = head; lastHead = head; }
+    // the strip under the tree: what the tapped (or hovered) node does, and what it needs; else the next molt's
+    const e = EVO(evoInfo || G?.next || '');
+    const info = e ? `${icon(e.icon || e.branch)}<div><b>${e.name}</b><small>${e.desc}</small><em>${evoNeed(e, evoState(e, P, G, ready), P, G)}</em></div>` : '';
+    if (info !== lastInfo) { $('evoInfo').innerHTML = info; $('evoInfo').style.setProperty('--c', e ? BRANCH_CSS[e.branch] : ''); lastInfo = info; }
+  }
   function sync(S, me) {
     const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : S.phase === 'town' ? 'town' : 'end', play = m !== 'title' && m !== 'end' && m !== 'town';
     const av = m === 'exit' ? (me.av?.kind ?? me.avKind ?? BAL.avatar.kind) : '';
@@ -220,19 +276,17 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // ---- the cafe grows: the Growth bar fills toward the next molt (then shows the molt itself), the card picks it
     const G = S.grow, P = S.prog;
     $('growBox').hidden = !play || !G;
+    const ready = !!(play && G && growthReady(S, world) && !G.molt), mo = play && G?.molt;
     if (play && G) {
-      const ready = growthReady(S, world), mo = G.molt;
       $('growBar').style.width = (mo ? clamp(mo.t / MOLT.time, 0, 1) : clamp(G.pts / nextCost(S, world), 0, 1)) * 100 + '%';
-      $('growBox').classList.toggle('ready', ready && !G.next && !mo); $('growBox').classList.toggle('molting', !!mo);
+      $('growBox').classList.toggle('ready', ready && !G.next); $('growBox').classList.toggle('molting', !!mo);
       const nTxt = String(P.evo.length || ''); if ($('evoN').textContent !== nTxt) $('evoN').textContent = nTxt;
-      if (evoOpen && (!ready || mo)) evoOpen = false;
-      const key = evoOpen ? evoChoices(world, P).join(',') + '/' + (G.next || '') : '';
-      if (key !== lastEvo) {
-        $('evoList').innerHTML = evoOpen ? evoChoices(world, P).map(id => { const e = EVO(id);
-          return `<button class="btn${G.next === id ? ' sel' : ''}" data-evo="${id}" aria-label="${e.name}: ${e.desc}" style="--c:${BRANCH_CSS[e.branch]}">${icon(e.icon || e.branch)}<span>${e.name}</span><span class="tier">${'<i></i>'.repeat(e.tier)}</span></button>`; }).join('') : '';
-        lastEvo = key;
-      }
-    } else evoOpen = false;
+    }
+    const evoBtn = $('bEvoTree') || $('bEvoEnd'); if (evoBtn) evoBtn.hidden = !P;   // the title card's or end card's grow button
+    if (!P) evoOpen = false;
+    evoPick = id => ready && canEvolve(world, P, id);
+    if (evoOpen) drawEvo(P, play ? G : null, ready, mo);
+    else lastEvo = '';
     $('evoCard').hidden = !evoOpen;
     // the title card: the family's pebbles and evolutions so far
     const sKey = m === 'title' && P ? P.pebbles + '/' + P.evo.join(',') : '';
@@ -291,11 +345,11 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (S.prog) $('card').insertAdjacentHTML('beforeend', `<div class="stats">${stat('pebble', `+${runPebbles(S, world, won)}<small>${S.prog.pebbles + runPebbles(S, world, won)}</small>`, 'Pebbles', '#d9c9a8')}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
     // into town (sim/town.js): the main button after a win, beside Play again after a loss
     const town = onTown ? `<button class="btn${won ? ' go' : ''}" id="bTown" aria-label="Into town">${icon('mushroom')}</button>` : '';
-    $('card').insertAdjacentHTML('beforeend', `<div class="gorow">${won ? town : ''}<button class="btn${won && onTown ? '' : ' go'}" id="bAgain" aria-label="Play again">${icon('replay')}</button>${won ? '' : town}${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}</div>`);
+    $('card').insertAdjacentHTML('beforeend', `<div class="gorow">${won ? town : ''}<button class="btn${won && onTown ? '' : ' go'}" id="bAgain" aria-label="Play again">${icon('replay')}</button>${won ? '' : town}${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}<button class="btn" id="bEvoEnd" aria-label="Evolutions" hidden>${icon('grow')}</button></div>`);
     $('card').querySelector('h1 .ic').style.cssText = 'width:96px;height:96px;margin:auto;filter:drop-shadow(0 0 14px currentColor)';
-    $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit); $('bTown')?.addEventListener('click', onTown);
+    $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit); $('bTown')?.addEventListener('click', onTown); $('bEvoEnd').addEventListener('click', openEvo);
     $('overlay').classList.remove('off');
   }
   const hideOverlay = () => $('overlay').classList.add('off');
-  return { sync, onEvent, toast, showEnd, hideOverlay };
+  return { sync, onEvent, toast, showEnd, hideOverlay, openEvo };
 }

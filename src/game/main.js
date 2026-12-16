@@ -106,7 +106,7 @@ const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false), onTown: goTown });
 // Mushroom Hollow between runs (sim/town.js): its own scene, a camera that follows your spirit, and its own buttons and cards
 const townView = makeTownView(world, opts), townV = new THREE.Vector3();
-const townUI = makeTownUI(world, { send, toast: ui.toast, project: id => {
+const townUI = makeTownUI(world, { send, toast: ui.toast, onEvo: ui.openEvo, project: id => {
   const p = townView.npcHead(id, townV); if (!p) return null; p.project(townView.cam);
   return p.z < 1 ? { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H } : null;
 } });
