@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).
 - **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
 - **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).
 - **Game controllers.** Play with an Xbox, PlayStation, Switch Pro or MFi controller: sticks to walk and look, buttons for every station and avatar, and a focus ring on the cards. See [Controls](controls#game-controller).
