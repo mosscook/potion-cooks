@@ -27,7 +27,7 @@
 })();
 </script>
 <title>Spirit cafe diorama</title>
-<meta name="claude:search" content="A 3D diorama of a night forest at ladybug scale: a beetle cafe parked and serving, a line of flame spirits waiting at its window, wild purple spirits lurking in the grass at the edges and a few decorated player spirits standing around. A style panel switches the rendering between wireframe, lit low-poly, toon outline, pixel art, four-shade handheld, glow lines, sepia and ink on paper looks, with sliders for resolution, tilt-shift, bloom, posterize and fog. Orbit the camera or jump to preset views.">
+<meta name="claude:search" content="A 3D diorama of a night forest at ladybug scale: a beetle cafe parked and serving, a line of patrons of every type (drifters, hoppers, striders, inchlings, a pillbug knight, a duskwing rider) waiting at its window with a player spirit piloting, one on the launcher and the Servor bot at the counter, feral patrons and an Old Hollow lurking in the grass at the edges, a Beast with its cargo pack, a Waiter and a few decorated player spirits standing around, and ripe forage plants by the trail. A style panel switches the rendering between wireframe, lit low-poly, toon outline, pixel art, four-shade handheld, glow lines, sepia and ink on paper looks, with sliders for resolution, tilt-shift, bloom, posterize and fog. Orbit the camera or jump to preset views.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -90,7 +90,7 @@ body.clean #panel,body.clean #top,body.clean #cams{display:none}
 <div id="loading">Growing the forest…</div>
 <div id="top">
   <h1>Spirit cafe diorama</h1>
-  <p>The beetle cafe parked and serving: a line of patrons at the window, <b>wild spirits</b> lurking in the grass, player spirits standing around. Drag to orbit, pinch or scroll to zoom.</p>
+  <p>The beetle cafe parked and serving: every patron type in line at the window, <b>feral patrons</b> lurking in the grass, a Beast, a Waiter and player spirits standing around, forage plants by the trail. Drag to orbit, pinch or scroll to zoom.</p>
 </div>
 <div id="cams"></div>
 <aside id="panel" aria-label="Rendering styles">
@@ -115,6 +115,17 @@ import { makeCafeBody } from './art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS, inkPreset } from './art/ink.js';
 import { makeFlameSpirit } from './art/flames.js';
 import { makeLogo } from './art/logo.js';
+import { makePatron } from './art/patrons.js';
+import { makeBeast, BEAST_DEFAULTS } from './art/beast.js';
+import { makeWaiter, WAITER_DEFAULTS } from './art/waiter.js';
+import { makeGolem } from './art/golems.js';
+import { makePlant } from './art/plants.js';
+import { makeCargoPack } from './art/cargo-pack.js';
+import { AVATARS } from './content/avatars.js';
+import { LOOKS } from './content/looks.js';
+import { INGREDIENTS } from './content/ingredients.js';
+import { newAvatar } from './sim/avatar.js';
+import { newWaiter } from './sim/waiter.js';
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -148,7 +159,7 @@ const PRESETS = {
 const STYLE_KEYS = Object.keys(PRESETS.night).filter(k => k !== 'name' && k !== 'desc');
 for (const id in PRESETS) if (id !== 'night') { const p = PRESETS[id]; for (const k of STYLE_KEYS) if (!(k in p)) p[k] = PRESETS.night[k]; }
 const presetVals = id => Object.fromEntries(STYLE_KEYS.map(k => [k, PRESETS[id][k]]));
-const WORLD_DEFAULTS = { spirit: 'ink', spiritFill: 1, cafe: 'cozy', cafeMode: 'cafe', base: 1 };   // cozy = the game's cafe body (2026-12-15)
+const WORLD_DEFAULTS = { spirit: 'ink', spiritFill: 1, patrons: 'kinds', cafe: 'cozy', cafeMode: 'cafe', base: 1 };   // kinds = the game's patron types (2026-12-16)   // cozy = the game's cafe body (2026-12-15)
 const BG = { black: 0x000000, navy: 0x070b18, dusk: 0x171028, paper: 0xe6dcc6 };
 const PALS = { none: null, moon: [[0x05071a, 0x1f3a6e, 0x8fb4d9, 0xf4ecd2], 1], pocket: [[0x0f380f, 0x306230, 0x8bac0f, 0x9bbc0f], 2], warm: [[0x0d0504, 0x5a1e10, 0xe07a3a, 0xffe6b0], 1] };
 const LINE_MONO = { moon: 0xa8c4dc, ink: 0x1d1814 };
@@ -547,8 +558,16 @@ function buildCafe() {
   if (S.cafe === 'cozy') {   // the game's Cozy beetle, parked: legs tucked while serving, a fairly full energy sac
     const b = makeCafeBody('cozy', { size: COZY_K }), open = S.cafeMode === 'cafe';
     b.setEnergy(110, 150); b.updateLegs(0, 0, 0, open ? 1 : 0); b.openHatch(!open);
+    // crew, as in the game: a player spirit pilots (it becomes the head) and one mans the launcher; the Servor
+    // bot works the counter window
+    const riders = [], rider = (seat, k, seed, color) => { const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.player.ink, color, seed, legs: false }), h = new THREE.Group();
+      h.scale.setScalar(k); h.add(e.root); h.userData.noStyle = true; seat.add(h); e.drive(0, 0); riders.push(e); };
+    rider(b.seats.pilot, LOOKS.cafe.pilotScale, 11, 0x7fe0d0); rider(b.seats.gunner, LOOKS.cafe.gunnerScale, 12, 0xffcf6b);
+    const servor = makeGolem('serv'), sh = new THREE.Group(); sh.add(servor); sh.position.y = -0.38; sh.scale.setScalar(LOOKS.cafe.servorScale); b.seats.counter.add(sh);
+    b.setPilot(open ? 1 : 0); b.setGunner(open ? 1 : 0); b.setCounter(open ? 1 : 0); sh.visible = open; riders.forEach(e => { e.root.visible = open; });
     cafe = { g: b.g, chassis: { g: b.body }, sockets: { flank: { o: b.body, p: b.win.position.clone() } },
-      update: (t, dt) => { b.tick(t, dt || 0); b.aim(Math.sin(t * 0.4) * 0.5, 0.55 + Math.sin(t * 0.7) * 0.08); } };
+      update: (t, dt) => { b.tick(t, dt || 0); b.aim(Math.sin(t * 0.4) * 0.5, 0.55 + Math.sin(t * 0.7) * 0.08);
+        if (open) { for (const e of riders) { e.drive(0, 0); e.tick(t, dt || 0, cam); } servor.userData.act?.(t, true); } } };
   } else cafe = makeCafe({ form: S.cafe, stage: 'adult', mode: S.cafeMode, nozzle: 'lob', tank: 2, stations: 2, shell: 1, critters: ['moth', 'moss', 'canary'] });
   cafe.g.position.set(0, hgt(0, 0) * K, 0); scene.add(cafe.g); cafe.update(0, 0, { walk: false });
   styleTree(cafe.g, 'cafe');
@@ -573,9 +592,16 @@ function addSlot(kind, x, z, face, opts, scale = 1.5, acc = null) {
   if (acc) { styleTree(acc, 'acc'); s.holder.add(acc); }
   slots.push(s); return s;
 }
+// the game's patron types for the line and the lurkers (Patrons knob), drawn by their own rigs
+const ICON_Y = { strider: 2.6, hollow: 3.4, duskwing: 1.6, drifter: 1.7 };   // the game's drink icon heights at patron size 0.75
+const asKind = s => s.pkind && S.patrons === 'kinds' && S.spirit === 'ink';
 function buildImpl(s) {
   if (s.impl) s.holder.remove(s.impl.root);
-  if (S.spirit === 'ink') {
+  if (asKind(s)) {
+    const p = makePatron(s.pkind, { seed: s.opts.seed, color: s.opts.color, heading: s.face });
+    if (s.kind === 'lurker') p.setMood('feral');
+    s.impl = { root: p.root, tick: (t, dt) => { p.drive(0, 0); p.tick(t + s.t0, dt, cam); } };
+  } else if (S.spirit === 'ink') {
     const e = makeInkSpirit({ ...s.opts, dark: S.spiritFill ? 1 : 0 }); e.body.heading = s.face;
     s.impl = { root: e.root, tick: (t, dt) => { e.drive(0, 0); e.tick(t + s.t0, dt, cam); }, top: () => e.sockets.top, belly: () => e.sockets.belly };
   } else {
@@ -586,15 +612,18 @@ function buildImpl(s) {
 }
 // the line of patrons: evenly spaced along the trail, each facing the one ahead, outline = the drink it wants
 function pathAt(d) { let acc = 0; for (let i = 0; i < QPATH.length - 1; i++) { const [ax, az] = QPATH[i], [bx, bz] = QPATH[i + 1], l = Math.hypot(bx - ax, bz - az); if (acc + l >= d) { const t = (d - acc) / l; return [lerp(ax, bx, t), lerp(az, bz, t)]; } acc += l; } return QPATH[QPATH.length - 1]; }
+const QKINDS = ['drifter', 'hopper', 'drifter', 'strider', 'inchling', 'drifter', 'hopper', 'pillbug', 'drifter', 'strider', 'hopper', 'duskwing', 'drifter', 'inchling', 'hopper', 'drifter'];
+const LURK_KINDS = ['hopper', 'strider', 'drifter', 'pillbug', 'duskwing', 'hollow', 'inchling', 'drifter'];
 const LINE_N = 16, GAP = 1.85 * SPIRIT_K * 1.15;
 for (let i = 0; i < LINE_N; i++) {
   const [x, z] = pathAt((i * GAP + R(-0.06, 0.06)) / K), [ax, az] = i ? pathAt((i - 1) * GAP / K) : [-1.6 / K, 0];
   const want = (i * 7 + 2) % 3, s = addSlot('patron', x, z, faceTo(x, z, ax, az), { ...INK_DEFAULTS, color: DRINKS[want].color, seed: 3 + i * 7 }, R(1.35, 1.6));
+  s.pkind = QKINDS[i % QKINDS.length];
   const ic = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: DRINKS[want].color })); ic.scale.setScalar(0.8 * SPIRIT_K); icons.add(ic); s.icon = ic;
 }
 styleTree(icons, 'icons');
 // frenzied spirits lurking in the grass at the edges, all eyes on the cafe
-LURK.forEach(([x, z], i) => addSlot('lurker', x, z, faceTo(x, z, 0, 0) + R(-0.3, 0.3), { ...INK_DEFAULTS, ...INK_WILD, color: WILD_COLS[i], seed: 50 + i * 5 }, R(1.3, 1.65)));
+LURK.forEach(([x, z], i) => { const s = addSlot('lurker', x, z, faceTo(x, z, 0, 0) + R(-0.3, 0.3), { ...INK_DEFAULTS, ...INK_WILD, color: WILD_COLS[i], seed: 50 + i * 5 }, R(1.3, 1.65)); s.pkind = LURK_KINDS[i]; });
 
 // customized player spirits: their own shapes and colours, an accessory each and a ring at their feet
 function accessory(kind, color) {
@@ -617,6 +646,30 @@ PLAYERS.forEach((p, i) => {
   s.accAt = p.at; const ring = polyline(circlePts(0.62 * SPIRIT_K / K, 24), p.color, { loop: true, o: 0.7 }); ring.position.set(p.x, hgt(p.x, p.z) + 0.06, p.z); world.add(ring);
 });
 function rebuildSpirits() { for (const s of slots) buildImpl(s); }
+
+// players out of the cafe in their avatar suits, at the game's sizes: a Beast with its cargo pack (two ingredients
+// in it) and a Waiter with its brew tank, mind-eye fairy beside it; both stand idle, looking about
+const groundAt = (x, z) => hgt(x / K, z / K) * K;
+const AV = [];
+(function avatars() {
+  const beast = makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: 0xff9fd0 } }, AVATARS.beast, { groundAt });
+  const pack = makeCargoPack(BEAST_DEFAULTS.height * (LOOKS.beast.scale ?? 1), 4); pack.set([INGREDIENTS[0].color, INGREDIENTS[2].color]); beast.root.add(pack.root);
+  const bs = newAvatar('beast', { x: 0.9, z: 5.4, heading: -2.6 }); bs.y = groundAt(bs.x, bs.z); bs.ground = true;
+  const waiter = makeWaiter({ ...WAITER_DEFAULTS, spirit: { ...WAITER_DEFAULTS.spirit, color: 0x9ff5e6 } }, AVATARS.waiter);
+  const ws = newWaiter({ x: -0.9, z: 3.1, heading: -1.9 }); ws.y = groundAt(ws.x, ws.z); ws.ground = true;
+  for (const r of [beast.root, waiter.root, waiter.fairy]) { r.userData.noStyle = true; scene.add(r); }
+  AV.push({ tick: (t, dt) => { bs.heading = -2.6 + Math.sin(t * 0.3) * 0.5; beast.update(bs, dt, t, cam); pack.follow?.(beast.anim); } },
+    { tick: (t, dt) => { ws.heading = -1.9 + Math.sin(t * 0.25 + 1) * 0.6; waiter.update(ws, dt, t, cam, [], {}); } });
+})();
+// forage plants from the game (ripe, pulsing) in little patches by the trail, the creek, the rocks and the clearings
+const PLANTS = [];
+[[6.5, 9, 'emberberry'], [-9, 13, 'emberberry'], [3, -16.5, 'dewdrop'], [-15, -18.5, 'dewdrop'], [-12, 4, 'mossbulb'], [9, -6, 'mossbulb'], [15, 11, 'moonpetal'], [-17, -3, 'puffcap'], [11, 19, 'ambersap'], [-5, -9.5, 'puffcap']].forEach(([x, z, id], i) => {
+  const ing = INGREDIENTS.find(g => g.id === id);
+  for (let k = 0; k < 2 + (i % 2); k++) {
+    const px = x + R(-1.4, 1.4), pz = z + R(-1.4, 1.4), p = makePlant(id, ing.color);
+    p.root.position.set(px * K, hgt(px, pz) * K, pz * K); p.root.rotation.y = R(0, TAU); p.root.userData.noStyle = true; scene.add(p.root); PLANTS.push(p);
+  }
+});
 
 // ================================================================ apply styles
 const FULL_TAGS = new Set(['cafe', 'acc', 'icons']);
@@ -651,7 +704,7 @@ function applyStyle() {
   resize();
 }
 function applyWorld(k) {
-  if (k === 'spirit' || k === 'spiritFill') rebuildSpirits();
+  if (k === 'spirit' || k === 'spiritFill' || k === 'patrons') rebuildSpirits();
   if (k === 'cafe' || k === 'cafeMode') { buildCafe(); applyStyle(); }
   if (k === 'base') baseG.visible = !!S.base;
 }
@@ -699,6 +752,7 @@ const KNOBS = [
   ['Spirits and cafe', [
     { k: 'spirit', l: 'Spirits drawn as', o: { ink: 'Boiling ink', shell: 'Spun shell', blob: 'Blob net', slices: 'Slices', cards: 'Paper', sprite: 'Sprite', march: 'Raymarch', points: 'Embers' } },
     { k: 'spiritFill', l: 'Ink spirit fill', o: { 1: 'Dark', 0: 'See-through' } },
+    { k: 'patrons', l: 'Patrons', o: { kinds: 'Patron types (game)', plain: 'Plain spirits' } },
     { k: 'cafeMode', l: 'Cafe mode', o: { cafe: 'Serving', camp: 'Camp' } },
     { k: 'cafe', l: 'Cafe form', o: { cozy: 'Cozy beetle (game)', beetle: 'Beetle', grub: 'Grub', pill: 'Pill bug', snail: 'Snail' } },
     { k: 'base', l: 'Diorama base', o: { 1: 'On', 0: 'Off' } },
@@ -790,9 +844,11 @@ function frame() {
   for (const s of slots) {
     s.impl.tick(T, dt);
     if (s.acc) { const b = s.impl.belly(), tp = s.impl.top(); s.acc.position.set(0, lerp(b.y, tp.y, s.accAt) + 0.02, 0); s.acc.rotation.y = s.face; }
-    if (s.icon) { s.icon.position.set(s.x * K, s.g.position.y + s.scale * 2.0 + Math.sin(T * 2 + s.t0) * 0.12 * SPIRIT_K, s.z * K); s.icon.rotation.y = T * 1.2 + s.t0; }
+    if (s.icon) { s.icon.position.set(s.x * K, s.g.position.y + s.scale * (asKind(s) ? (ICON_Y[s.pkind] ?? 1.5) / 0.75 : 2.0) + Math.sin(T * 2 + s.t0) * 0.12 * SPIRIT_K, s.z * K); s.icon.rotation.y = T * 1.2 + s.t0; }
   }
   flies.tick(T);
+  for (const a of AV) a.tick(T, dt);
+  for (const p of PLANTS) p.fruit.set({ grown: true, ripe: true }, T);
   // fog follows how far the camera is from what it looks at
   const d = cam.position.distanceTo(controls.target);
   if (S.fog < 0.01) { scene.fog.near = 1e4; scene.fog.far = 2e4; } else { scene.fog.near = d * (1.7 - S.fog); scene.fog.far = scene.fog.near + d * (0.35 + 2.4 * (1 - S.fog)); }

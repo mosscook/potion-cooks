@@ -123,3 +123,20 @@ test('viewer shows the Potion Cooks logo in every layout', async () => {
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+// the diorama shows the game's latest models: patron types in the line and in the grass, and the Plain spirits knob
+test('diorama draws the line and the lurkers as the game patron types', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'diorama.html');
+  try {
+    await page.waitForFunction(() => !!window.__dio, null, { timeout: 20000 });
+    const kinds = () => window.__dio.slots.filter(s => s.pkind).map(s => s.impl.root.name);
+    const got = await page.evaluate(kinds);
+    assert.equal(got.length, 24);
+    assert.ok(got.every(n => n.startsWith('patron:')), got.join());
+    assert.ok(new Set(got).size >= 6);
+    await page.evaluate(() => window.__dio.setKnob('patrons', 'plain'));
+    assert.ok((await page.evaluate(kinds)).every(n => !n.startsWith('patron:')));
+    await page.waitForTimeout(300);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
