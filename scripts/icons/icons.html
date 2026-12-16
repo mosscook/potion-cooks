@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body>
+<script type="module">
+// Renders every icon file (see scripts/make-icons.mjs). window.makeIcons(style) -> { 'path under src/': dataURL }
+import * as THREE from 'three';
+import { makeLogo } from '/src/art/logo.js';
+import { pixelIcon, drawGrid } from './pixel.js';
+
+const BG = 0x060708;
+// the 3D emblem from src/art/logo.js, unantialiased like the game. room: how much space around it (1 tight)
+function emblem3d(size, room = 1, px = 1) {
+  const n = Math.round(size / px);
+  const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(n, n);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG);
+  const logo = makeLogo({ layout: 'emblem', intro: false, sway: 0, bounce: 0 });
+  scene.add(logo.root); logo.tick(1.2);   // t = 1.2: the drink is Ember, the spirit leans toward the spoon
+  // icon look: a solid drink colour and fainter glass and glow, so the drink still reads at 76 pt
+  logo.root.traverse(m => {
+    const mt = m.material; if (!mt) return;
+    if (m.isSprite) mt.opacity *= 0.5;
+    else if (mt.blending === THREE.CustomBlending && mt.opacity < 0.1) mt.opacity = 0.02;
+    else if (mt.blending === THREE.CustomBlending) m.material = new THREE.MeshBasicMaterial({ color: mt.color.clone().multiplyScalar(0.9) });
+  });
+  logo.root.rotation.set(0.2, -0.5, 0);   // three-quarter view: the spoon clear of the flask on the right
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100); cam.position.set(0.1, 0.6, 8.4 * room); cam.lookAt(0.1, 0.1, 0);
+  r.render(scene, cam);
+  const out = document.createElement('canvas'); out.width = out.height = size;
+  const c = out.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(r.domElement, 0, 0, size, size);
+  r.dispose(); return out;
+}
+function pixel(size, kind, opts = {}) {
+  const grid = pixelIcon(opts.grid ?? size, { kind, pad: opts.pad }), k = size / grid.length;
+  const out = document.createElement('canvas'); out.width = out.height = size;
+  drawGrid(out.getContext('2d'), grid, k, opts.corner ?? 0); return out;
+}
+// style A: 3D emblem on the home screen, pixel emblem in tabs. B: pixel emblem everywhere. C: the spirit alone.
+window.makeIcons = (style = 'A') => {
+  const kind = style === 'C' ? 'eye' : 'emblem';
+  const big = (size, room = 1) => style === 'A' ? emblem3d(size, room) : pixel(size, kind, { grid: size >= 180 ? 60 + (size % 60 ? 4 : 0) : size, pad: (kind === 'eye' ? 0.14 : 0.1) * room });
+  const files = {
+    'icons/favicon-16.png': pixel(16, kind, { corner: 2 }),
+    'icons/favicon-32.png': pixel(32, kind, { corner: 4 }),
+    'icons/favicon-48.png': pixel(48, kind, { corner: 6 }),
+    'apple-touch-icon.png': big(180),
+    'icons/icon-192.png': big(192),
+    'icons/icon-512.png': big(512),
+    'icons/icon-maskable-512.png': big(512, 1.25),
+  };
+  return Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')]));
+};
+window.ready = true;
+</script></body></html>

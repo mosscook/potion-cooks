@@ -12,6 +12,8 @@ wireframe on black with a tilt-shift miniature look.
   `npm run perf` runs just the sim and render perf budgets. One browser test file: `node --test test/browser/map.test.js`.
   CI runs the browser files in two halves side by side, and cancels a pull request's older run when you push again.
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
+- **Site icons**: `npm run icons` renders the favicon, home-screen and web app icons from the logo emblem
+  (`scripts/make-icons.mjs`, needs Playwright) into `src/`; `src/site.webmanifest` lists them. Re-run it when the emblem changes.
 - **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/routes.js` routes the site:
   - `/` is the diorama in landing mode: no panels, the Moss 01 look, slow orbit. Locally: `diorama.html?landing`.
   - `/play/` is the game (`src/index.html`); `/play` redirects there. It plays online: every iPad on the same Wi-Fi
