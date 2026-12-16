@@ -12,7 +12,7 @@ test('forage: harvest a ripe Mossbulb, carry it in, see it on the pantry shelf a
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
-    await page.click('#bStart');
+    await page.click('#sm [data-a="close"]');   // the spirit maker's Play
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     // park the beetle beside a Mossbulb and step out as the Beast
     const k = await page.evaluate(() => {

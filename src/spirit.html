@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<script>
+// iPad Safari ignores user-scalable=no, so block page pinch-zoom by hand. Double-tap zoom is off via touch-action.
+// Pointer events (sticks, camera pinch) still run.
+(() => {
+  const stop = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+  // Safari: two thumbs on two different controls (stick + look stick) can still pinch the page, so cancel
+  // multi-touch moves too. Only where GestureEvent exists: Chromium honours touch-action, and cancelling
+  // there drops the second pointer.
+  if (window.GestureEvent) document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  // Safari keeps a pinch zoom across reloads; snap any zoom back to 1 by re-applying the viewport.
+  const vp = document.querySelector('meta[name=viewport]'), base = vp.content, vv = window.visualViewport;
+  const unzoom = window.__unzoom = () => {
+    if (!vv || vv.scale <= 1.01) return false;
+    vp.content = base + ',minimum-scale=1';
+    requestAnimationFrame(() => { vp.content = base; });
+    return true;
+  };
+  vv?.addEventListener('resize', unzoom);
+  addEventListener('pageshow', unzoom);
+  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
+})();
+</script>
+<title>Spirit maker</title>
+<meta name="claude:search" content="Potion Cooks spirit maker: build your own little ink-flame forest spirit with hair cuts (ponytail, pigtails, buns, mohawk...), flame shapes, colours, legs and spark, then copy a style code to save or share it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>*{touch-action:manipulation}html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none}</style>
+</head>
+<body>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
+<script type="module">
+// The spirit maker on its own page (potioncooks.com/spirit). The game opens the same maker from its title card.
+import { openSpiritMaker } from './game/spirit-maker.js';
+await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+// on the site, link to the game (same site, so it picks up the saved spirit); not inside an artifact
+const onSite = /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname) && !/[?&]noplay\b/.test(location.search);
+window.__maker = openSpiritMaker({ playHref: onSite ? '/play/' : null });
+</script>
+</body>
+</html>
