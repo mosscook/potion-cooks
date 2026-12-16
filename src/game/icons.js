@@ -15,6 +15,7 @@ const P = {
   automate: '<polygon points="7,3 17,3 19,8 19,21 5,21 5,8"/><polygon points="12,9 15,12.5 12,16 9,12.5" class="f"/>',
   exit: '<path d="M4 21V9.5L9 4h6l5 5.5V21"/><path d="M2 21h20"/><path d="M9.5 15.5l6-6M11 9.5h4.5V14"/>',
   map: '<polygon points="2.5,5 8.5,3 15.5,5.5 21.5,3.5 21.5,19 15.5,21 8.5,18.5 2.5,20.5"/><path d="M8.5 3v15.5M15.5 5.5V21" stroke-opacity=".45"/><path d="M5 15.5l3-3.5 3.5 2 3-4.5 4 2" stroke-dasharray="1.6 1.6"/><polygon points="18.5,8 20,9.5 18.5,11 17,9.5" class="f"/>',
+  kite: '<polygon points="14,2 20,7.5 14,15 8,7.5"/><path d="M14 2v13M8 7.5h12" stroke-opacity=".55"/><polygon points="14,6.2 15.3,7.5 14,8.8 12.7,7.5" class="f"/><path d="M14 15c-1 2.2-3.5 2-4.5 4M12 16.6l-1.4.4M10.4 18.4l-1.1 1.1"/><path d="M8 7.5C5.5 11 4 15.5 3 21.5" stroke-dasharray="1.6 1.8"/>',
   // ---- general controls
   leave: '<path d="M13 3h7v18h-7"/><path d="M15.5 12H3.5"/><path d="M8 7.5L3.5 12 8 16.5"/>',
   jump: '<path d="M5 13l7-6.5 7 6.5"/><path d="M7.5 18l4.5-4 4.5 4"/><path d="M3 21.5h18"/>',

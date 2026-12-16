@@ -36,6 +36,7 @@ Small icons with a number at the top left tell you what needs attention:
 - **Launch**: looking is aiming. Turn to swivel, tilt to set the range, and press :fire: Fire (hold to keep throwing) or tap the view.
 - **Map**: drag the chart, tap visited ground to place a marker, tap a marker to remove it.
 - **Automate**: one toggle per bot.
+- **Kite**: left stick drifts the kite, right stick looks round it. See [The Kite](kite).
 - **Outside**: each avatar has its own buttons. See [The Beast](beast), [The Waiter](waiter) and [The Overseer](overseer).
 
 ## Keyboard
