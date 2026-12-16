@@ -241,6 +241,11 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #evoList .btn .ic{width:44px;height:44px}
 #evoList .btn.sel{background:var(--c,#b6f08c);color:#0a0c10}
 #evoList .tier{display:flex;gap:3px}#evoList .tier i{width:7px;height:7px;border-radius:50%;background:currentColor}
+#backCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;display:flex;gap:22px;padding:18px 22px;border-radius:18px;
+  background:rgba(5,8,10,.92);border:2px solid #7fe0d0}
+#backCard .btn{width:112px;height:112px;border-radius:22px;color:#7fe0d0;border-color:#7fe0d0}
+#backCard .btn .ic{width:48px;height:48px}
+#backCard #bBackShip{color:var(--glow);border-color:var(--glow)}
 #bEvoClose{width:52px;height:52px;color:var(--dim);border-color:var(--line)}
 .stats small{font-size:22px;color:var(--dim);margin-left:6px}
 #saveLine{display:flex;gap:14px;align-items:center;color:#d9c9a8;font:600 28px "Pixelify Sans",system-ui}
@@ -321,6 +326,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 </div>
 <div id="ledger" hidden aria-live="polite"></div>
 <div id="evoCard" hidden role="dialog" aria-label="Evolve"><div id="evoList"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
+<div id="backCard" hidden role="dialog" aria-label="Back in the cafe"></div>
 <div id="drinks" hidden></div>
 <button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
 <div id="botBrew" hidden></div>
