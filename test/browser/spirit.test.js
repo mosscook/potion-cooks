@@ -18,6 +18,15 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     await page.click('#sm [data-tile="ponytail"]');
     assert.equal(await page.evaluate(() => __maker.style.hair), 'ponytail');
     await page.waitForFunction(() => __maker.spirit.body.F.hairTo > __maker.spirit.body.F.hairFrom, null, { timeout: 15000 });
+    // the framing holds still through hops, flares, sparks and small tweaks; it only moves for a real size change
+    await page.waitForFunction(() => { const v = __maker.view; return v && (window.__v = window.__v || []).push(JSON.stringify(v)) > 3 && new Set(window.__v.slice(-3)).size === 1; }, null, { timeout: 10000, polling: 300 });
+    const v0 = await page.evaluate(() => __maker.view);
+    await page.click('#sm [data-a="hop"]'); await page.click('#sm [data-a="flare"]'); await page.click('#sm [data-a="strut"]');
+    await page.evaluate(() => __maker.apply({ hairLen: __maker.style.hairLen + 0.05 }));
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await page.evaluate(() => __maker.view), v0);
+    await page.evaluate(() => __maker.apply({ height: 2, legLen: 0.6 }));
+    await page.waitForFunction(t => __maker.view.top > t * 1.2, v0.top, { timeout: 10000 });
     // colour swatch, slider, undo
     await page.click('#sm .tabs [data-tab="colour"]');
     await page.click('#sm [data-sw="color"] [data-c="' + 0x5cc8ff + '"]');

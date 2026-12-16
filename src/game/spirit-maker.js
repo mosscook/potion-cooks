@@ -5,7 +5,8 @@
 // full page, and the game opens it over the title card. Styles are content/spirit-style.js data.
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
-import { HAIR_STYLES } from '../art/hair.js';
+import { HAIR_STYLES, addHair } from '../art/hair.js';
+import { newFrame, genPrims } from '../art/flames.js';
 import { postMat, polyline, circlePts, U } from '../art/assets.js';
 import { STYLE_FIELDS, STYLE_DEFAULT, HAIR_IDS, cleanStyle, encodeStyle, decodeStyle, styleInk } from '../content/spirit-style.js';
 import { savedStyleCode, saveStyleCode, keptStyles, setKeptStyles } from './spirit-store.js';
@@ -129,7 +130,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   function apply(patch, { record = true } = {}) {
     if (record) { history.push(codeNow()); if (history.length > 50) history.shift(); }
     style = cleanStyle({ ...style, ...patch });
-    spirit.set(styleInk(style)); saveT = 0.3; refresh();
+    spirit.set(styleInk(style)); saveT = 0.3; measureT = 0.35; refresh();
   }
   const toastEl = $('.toast'); let toastT = 0;
   const toast = msg => { toastEl.textContent = msg; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.style.opacity = 0; }, 1600); };
@@ -266,7 +267,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => { drag = null; });
 
   // ---------------------------------------------------------------- loop
-  let W = 1, H = 1, raf = 0, last = performance.now(), t = 0, strutA = 0, closed = false, viewTop = 1.6;
+  let W = 1, H = 1, raf = 0, last = performance.now(), t = 0, strutA = 0, closed = false, view = null, measureT = 0.1;
   function resize() {
     W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
@@ -274,20 +275,33 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     cam.aspect = W / H; cam.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
+  // how tall and wide the spirit stands at rest: its flame and hair parts, still and unflared, up on its legs
+  const restF = newFrame(80);
+  function restSize() {
+    const o = { ...INK_DEFAULTS, ...styleInk(style), flicker: 0, sway: 0 }, F = addHair(o, 0, genPrims(o, 0, restF)), P = F.P, lift = style.legs ? style.legLen : 0.16; let top = 0, half = 0;
+    for (let i = 0; i < F.n; i++) for (const q of [0, 4]) { const o = i * 8 + q, r = P[o + 3]; top = Math.max(top, P[o + 1] + r); half = Math.max(half, Math.hypot(P[o], P[o + 2]) + r); }
+    return { top: Math.max(1.2, lift + top), half: Math.max(0.3, half) };
+  }
   function frame(now) {
     if (closed) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; U.time.value = now / 1000;
     // where the stage is: left of the panel (landscape) or above it (portrait)
     const pr = $('.panel').getBoundingClientRect(), side = pr.top > H * 0.3 ? 'bottom' : 'right';
     const freeW = side === 'right' ? pr.left : W, freeH = side === 'right' ? H : pr.top;
-    const B = spirit.body, top = Math.max(1.2, B.lift + B.bounds[3] * B.s), wHalf = Math.max(B.bounds[2], -B.bounds[0]) * B.s;
-    viewTop += (top - viewTop) * Math.min(1, dt * 2);   // ease the framing so hops and flares don't jolt it
-    const tanH = Math.tan(15 * Math.PI / 180), Hw = Math.max(viewTop * 1.5 * H / freeH, wHalf * 3.2 * H / freeW), d = Hw / (2 * tanH);
-    cam.position.set(0, viewTop * 0.5 + d * 0.16, d); cam.lookAt(0, viewTop * 0.47, 0);
+    // framing: the spirit's resting size (body + hair standing on its legs), never its hops, flares or sparks.
+    // Measured a moment after the look changes, and only reframed when the size really changes.
+    const B = spirit.body;
+    if (measureT > 0 && (measureT -= dt) <= 0) { const m = restSize(), v = view?.want;
+      if (!v || Math.abs(m.top - v.top) > v.top * 0.18 || Math.abs(m.half - v.half) > v.half * 0.25) view = { top: view?.top ?? m.top, half: view?.half ?? m.half, want: m }; }
+    if (view) { const k = Math.min(1, dt * 2.5);   // about a second, then it holds still
+      for (const key of ['top', 'half']) { const w = view.want[key]; view[key] = Math.abs(w - view[key]) < w * 0.004 ? w : view[key] + (w - view[key]) * k; } }
+    const vt = view?.top ?? 1.6, vh = view?.half ?? 0.5;
+    const tanH = Math.tan(15 * Math.PI / 180), Hw = Math.max(vt * 1.5 * H / freeH, (vh + 0.45) * 2.4 * H / freeW), d = Hw / (2 * tanH);
+    cam.position.set(0, vt * 0.5 + d * 0.16, d); cam.lookAt(0, vt * 0.47, 0);
     cam.setViewOffset(W, H, side === 'right' ? (W - freeW) / 2 : 0, side === 'bottom' ? (H - freeH) / 2 : 0, W, H);
     // idle: turn to show off, strut in a ring, come back to the middle
     idleT = Math.max(0, idleT - dt);
-    if (strut) { strutA += dt * 0.9; const tx = Math.sin(strutA) * 0.7, tz = Math.cos(strutA) * 0.7; spirit.drive((tx - B.pos.x) * 4, (tz - B.pos.z) * 4); }
+    if (strut) { strutA += dt * 0.9; const tx = Math.sin(strutA) * 0.45, tz = Math.cos(strutA) * 0.45; spirit.drive((tx - B.pos.x) * 4, (tz - B.pos.z) * 4); }
     else { const d = Math.hypot(B.pos.x, B.pos.z); spirit.drive(d > 0.03 ? -B.pos.x * 3 : 0, d > 0.03 ? -B.pos.z * 3 : 0);
       if (d < 0.1) { const want = baseHeading + (turn && !idleT && !drag ? Math.sin(t * 0.45) * 0.9 : 0), a = Math.atan2(Math.sin(want - B.heading), Math.cos(want - B.heading)); B.heading += a * Math.min(1, dt * (drag ? 14 : 3)); } }
     spirit.tick(t, dt, cam);
@@ -306,7 +320,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     if (fromButton && onClose) onClose(codeNow());
   }
   render();
-  const api = { el, close, get style() { return style; }, get code() { return codeNow(); }, apply, wear, setTab(id) { tab = id; render(); },
+  const api = { el, close, get view() { return view && { top: view.top, half: view.half }; }, get style() { return style; }, get code() { return codeNow(); }, apply, wear, setTab(id) { tab = id; render(); },
     turnTo(h) { baseHeading = h; turn = false; el.querySelector('[data-a="turn"]').classList.remove('on'); },
     get pendingThumbs() { return thumbQueue.length + (thumbsDirty > 0 ? 1 : 0); }, get spirit() { return spirit; } };
   return api;
