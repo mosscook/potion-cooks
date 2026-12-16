@@ -4,6 +4,7 @@
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
 export { FORAGE as forage } from './forage.js';
+export { FORAGOR as foragor } from './foragor.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
 export { MAP as map } from './map.js';
 export { REST as rest } from './rest.js';

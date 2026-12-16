@@ -20,6 +20,7 @@
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
 export { client as forage } from './forage.js';
+export { client as foragor } from './foragor.js';
 export { client as grow } from './grow.js';
 export { client as map } from './map.js';
 export { client as rest } from './rest.js';

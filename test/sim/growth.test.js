@@ -26,9 +26,9 @@ test('the tree: tier 1 first, then the next tier of the same branch; "soon" node
   assert.ok(!canEvolve(world, prog([]), 'surefoot'), 'needs Stride first');
   assert.ok(canEvolve(world, prog(['stride']), 'surefoot'));
   assert.ok(!canEvolve(world, prog(['stride']), 'stride'), 'already has it');
-  assert.ok(!canEvolve(world, prog([]), 'foragor'), 'not playable yet');
+  assert.ok(!canEvolve(world, prog([]), 'burrow'), 'not playable yet');
   assert.ok(!canEvolve(world, prog(['shelves', 'larder']), 'kettle'), 'tier 3 is past the beetle');
-  assert.deepEqual(evoChoices(world, prog([])).sort(), ['bigsac', 'shelves', 'stride', 'thick']);
+  assert.deepEqual(evoChoices(world, prog([])).sort(), ['bigsac', 'foragor', 'shelves', 'stride', 'thick']);
 });
 
 test('evolutions change the numbers: x for rates, + for sizes', () => {

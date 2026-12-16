@@ -183,6 +183,10 @@ many runs; the family's save keeps what lasts.
   (the `hold` hook), spirits notice it less (the `notice` hook), and Glow comes back up to part of the sac; in a hollow
   (`balance.rest.hollows`, on the path) faster, all the way, and unseen. The stick wakes it. The client draws the
   hollows and a breathing glow (`game/features/rest.js`, `art/hollow.js`); the Rest button is at Steer.
+- `src/sim/foragor.js` (feature `foragor`): with the Foragor evolution, a stone golem climbs out of the stopped cafe,
+  walks to the nearest ripe plant within `balance.foragor.reach` that the family has scouted (the map's fog is lifted
+  there; never on a perch top or in a thicket), picks it and brings it to the pantry, for a little Glow a trip. It
+  hurries home when the cafe walks on. Drawn by `game/features/foragor.js` (`art/foragor.js`).
 
 ## Content
 
