@@ -515,7 +515,7 @@ function stepSpirits(S, world, dt, ev) {
       case 'feral': {
         C.ferals++;
         // a tower nearer than the cafe gets chewed first (sim/towers.js)
-        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase) : null;
+        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase, world) : null;
         if (tw) {
           if (!s.stun) { tx = tw.x; tz = tw.z; sp = SP.feralSpeed; }
           if (Math.hypot(s.x - tw.x, s.z - tw.z) < SP.feralReachTower && s.hitCD <= 0) {
@@ -682,7 +682,10 @@ export function applyMove(p, c) {
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
 function stepOutside(S, world, p, dt, ev, predict = false) {
-  if (p.av.kind === 'overseer') { stepOverseerOut(S, world, p, dt); return; }
+  if (p.av.kind === 'overseer') {   // (its hooks too: it sweeps up sky treasures, sim/sky.js)
+    stepOverseerOut(S, world, p, dt); if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);
+    return;
+  }
   const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle;
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)

@@ -25,6 +25,7 @@ import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeOverseer } from '../art/overseer.js';
 import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
+import { makeSkyTreasure } from '../art/sky.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
 import { makeLogo } from '../art/logo.js';
@@ -132,8 +133,14 @@ function kite(ctx) {
 }
 function tower(kind) {
   const K = B.towers.kinds[kind], at = a => Array.isArray(a) ? a[0] : a, tw = makeTower(kind);
-  const st = { id: 1, kind, lvl: 1, hp: at(K.hp), tank: at(K.tank), broken: false };
-  return { obj: tw.root, fit: kind === 'snare' ? tw.root : tw.root.children[0], view: { zoom: 1 }, tick(t, dt) { tw.update(st, dt, t, { range: 0, radius: at(K.radius), tank: at(K.tank) }); } };
+  const st = { id: 1, kind, lvl: 1, hp: at(K.hp), tank: at(K.tank), cd: 0, broken: false, spent: 10, earned: 4 };
+  return { obj: tw.root, fit: kind === 'snare' ? tw.root : tw.root.children[0], view: { zoom: 1 }, tick(t, dt) {
+    if (kind === 'glowcap') { st.cd -= dt; if (st.cd <= 0) { st.cd = at(K.every); tw.ripe(); } }   // ripens on a loop
+    tw.update(st, dt, t, { range: 0, radius: at(K.radius), tank: at(K.tank), pull: at(K.pull), every: at(K.every) }); } };
+}
+// the three sky treasures the Overseer sweeps up, in a row
+function sky() {
+  return { ...row([['puff'], ['pebble'], ['seed', 'lure']].map(([k, tw]) => { const m = makeSkyTreasure(k, tw); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
 }
 function shadow(ctx) {
   const s = makeShadowSpirit(5, 1.2); s.set('patrol'); s.rise(1); s.fan.visible = false;
@@ -166,7 +173,9 @@ export const MODELS = {
   caches, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
-  shadow, 'bramble-heart': brambleHeart, glade, logo,
+  'tower:lure': () => tower('lure'),
+  'tower:glowcap': () => tower('glowcap'),
+  sky, shadow, 'bramble-heart': brambleHeart, glade, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

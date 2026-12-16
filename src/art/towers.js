@@ -2,16 +2,21 @@
 //   sprinkler  a small stone golem, stacked rough slabs with a spout on top that turns to the spirit it mists and a
 //              glass tank on its back showing how much white brew is left
 //   snare      a spittlebug squatting in its foam: a lumpy patch of bubbles that slows spirits wading through it
+//   lure       a glowworm lantern hanging from a bent stalk, swaying and pulsing; a faint dotted ring shows how far its
+//              pull reaches. Ferals come to chew it instead of the cafe.
+//   glowcap    a clump of mushrooms, one big cap and two little ones, with gold spots; a bead of Glow swells under the
+//              big cap as it ripens and pops up into the air when it does (ripe())
 // Each shows its level as diamond pips at its foot and, round the base, a payback arc: it fills as the tower earns
 // back the Glow put into it, and turns gold once it has paid for itself. A broken tower slumps and goes grey.
 //
 //   const t = makeTower('sprinkler', { range, radius });   scene.add(t.root);
 //   each frame: t.update(state, dt, time, { range, radius })   state: the sim's tower ({ lvl, hp, tank, broken, ... })
-//   t.aim(x, z) turns the spout toward a point; t.dispose()
+//   t.aim(x, z) turns the spout toward a point; t.ripe() pops a glowcap's bead; t.dispose()
 import * as THREE from 'three';
 import { halo, polyline, circlePts } from './assets.js';
 import { makeBatch } from './batch.js';
 
+const LURE = 0xb6f08c, CAP = 0xe8c9a0, STALK = 0x8a7a60;
 const STONE = 0xa39c8e, STONE_D = 0x6f685c, FILL = 0x0a0908, BREW = 0xffffff, GOLD = 0xffcf6b, FOAM = 0xd8f0e8, BUG = 0x8be36b, GREY = 0x4a5054;
 const TAU = Math.PI * 2;
 function rng(seed) { let s = (seed * 9301 + 49297) % 233280; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
@@ -40,7 +45,7 @@ export function makeTower(kind, stats = {}) {
   const body = new THREE.Group(); root.add(body); body.scale.setScalar(1.5);   // big enough to read from the Overseer's height
   const mats = [];   // line materials to grey out when broken
   const track = g => { g.traverse(x => { if (x.material && x.isLineSegments) mats.push({ m: x.material, c: x.material.color.clone() }); }); return g; };
-  let spout = null, tankFill = null, bubbles = [], areaRing = null, rangeRing = null, bug = null;
+  let spout = null, tankFill = null, bubbles = [], areaRing = null, rangeRing = null, bug = null, lantern = null, lanternGlow = null, bead = null, beadGlow = null, pops = [];
   if (kind === 'sprinkler') {
     const B = makeBatch();
     B.wire(slab(0.7, 0.36, 0.6, 3), STONE, FILL, { p: [0, 0.2, 0] });             // feet slab
@@ -62,6 +67,42 @@ export function makeTower(kind, stats = {}) {
     spout.add(track(SB.build()));
     const tip = halo(BREW, 0.35, 0.5); tip.position.set(0, 0.3, 0.36); spout.add(tip); spout.userData.tip = tip;
     rangeRing = polyline(circlePts(1, 48), 0xffffff, { loop: true, o: 0.14 }); rangeRing.position.y = 0.06; root.add(rangeRing);
+  } else if (kind === 'lure') {
+    // a stalk out of a root knot that rises and bends over like a shepherd's crook, a glowworm lantern hanging from its tip
+    const B = makeBatch(), stalk = [];
+    for (let i = 0; i <= 8; i++) { const k = i / 8; stalk.push([Math.sin(k * 1.1) * 0.12, k * 1.45, 0]); }                     // up
+    for (let i = 1; i <= 6; i++) { const a = i / 6 * Math.PI * 0.85; stalk.push([0.12 + 0.24 - Math.cos(a) * 0.24, 1.45 + Math.sin(a) * 0.22, 0]); }   // and over
+    B.line(stalk, STALK).line(stalk.map(([x, y, z]) => [x * 0.96 - 0.03, y, z + 0.03]), STALK);
+    B.wire(slab(0.42, 0.18, 0.38, 17), STALK, FILL, { p: [0, 0.08, 0] });   // the root knot
+    for (const a of [0.4, 2.3, 4.2]) B.line([[0, 0.08, 0], [Math.cos(a) * 0.4, 0.02, Math.sin(a) * 0.4], [Math.cos(a + 0.3) * 0.55, 0, Math.sin(a + 0.3) * 0.55]], STALK);
+    for (const [y, s] of [[0.7, 1], [1.05, -1]]) B.line([[0.05, y, 0], [0.18 * s + 0.05, y + 0.1, 0.05], [0.26 * s + 0.05, y + 0.06, 0]], 0x8be36b);   // two leaves
+    const top = stalk.at(-1);
+    body.add(track(B.build()));
+    // the lantern: a segmented glowworm curled in a little cage, swinging under the hook
+    lantern = new THREE.Group(); lantern.position.set(top[0], top[1], top[2]); body.add(lantern);
+    const LB = makeBatch();
+    LB.line([[0, 0, 0], [0, -0.22, 0]], 0xfff1cc);
+    for (let i = 0; i < 4; i++) LB.wire(new THREE.IcosahedronGeometry(0.085 - i * 0.008, 0), LURE, 0x1a2a10, { p: [Math.sin(i * 1.4) * 0.05, -0.3 - i * 0.075, Math.cos(i * 1.4) * 0.05] });
+    for (const a of [0, 2.1, 4.2]) LB.line([[0, -0.22, 0], [Math.cos(a) * 0.16, -0.36, Math.sin(a) * 0.16], [Math.cos(a) * 0.12, -0.58, Math.sin(a) * 0.12], [0, -0.64, 0]], 0xfff1cc);
+    lantern.add(track(LB.build()));
+    lanternGlow = halo(LURE, 1.6, 0.7); lanternGlow.position.y = -0.42; lantern.add(lanternGlow);
+    // the pull: a dotted ring (pairs of points drawn as segments)
+    areaRing = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(circlePts(1, 40).map(p => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: LURE, transparent: true, opacity: 0.3 }));
+    areaRing.position.y = 0.05; root.add(areaRing);
+  } else if (kind === 'glowcap') {
+    // one big cap and two little ones, gills under the caps, gold spots on top; a bead ripens under the big one
+    const B = makeBatch();
+    const cap = (x, z, h, r, seed) => {
+      B.wire(new THREE.CylinderGeometry(r * 0.22, r * 0.3, h, 6), CAP, FILL, { p: [x, h / 2, z] });
+      B.wire(new THREE.SphereGeometry(r, 8, 3, 0, TAU, 0, Math.PI / 2), CAP, FILL, { p: [x, h, z], s: [1, 0.62, 1] });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.line([[x + Math.cos(a) * r * 0.25, h, z + Math.sin(a) * r * 0.25], [x + Math.cos(a) * r * 0.95, h - 0.01, z + Math.sin(a) * r * 0.95]], STALK); }
+      const R = rng(seed); for (let i = 0; i < 4; i++) { const a = R() * TAU, d = 0.3 + R() * 0.4; B.line(circlePts(r * 0.09, 5).map(([px, , pz]) => [x + Math.cos(a) * d * r + px, h + r * 0.62 * Math.sqrt(1 - d * d) + 0.01, z + Math.sin(a) * d * r + pz]), GOLD, { loop: true }); }
+    };
+    cap(0, 0, 0.62, 0.42, 3); cap(0.42, 0.18, 0.3, 0.2, 5); cap(-0.3, 0.3, 0.22, 0.15, 8);
+    body.add(track(B.build()));
+    bead = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.1, 0)), new THREE.LineBasicMaterial({ color: GOLD, transparent: true }));
+    bead.position.set(0, 0.48, 0); body.add(bead);
+    beadGlow = halo(GOLD, 0.9, 0.5); beadGlow.position.copy(bead.position); body.add(beadGlow);
   } else {
     // snare: a hunched spittlebug in a lumpy foam patch
     const B = makeBatch(), r = rng(5);
@@ -87,6 +128,7 @@ export function makeTower(kind, stats = {}) {
   const api = { root, kind };
   api.aim = (x, z) => { aimYaw = Math.atan2(x - root.position.x, z - root.position.z); };
   api.hit = () => { hitT = 0.25; };
+  api.ripe = () => { if (!bead) return; const p = halo(GOLD, 0.8, 0.9); p.position.copy(bead.position); body.add(p); pops.push({ p, t: 0 }); };
   api.update = (s, dt, t, st = {}) => {
     const broken = !!s.broken;
     slump += ((broken ? 1 : 0) - slump) * (1 - Math.exp(-6 * dt));
@@ -102,6 +144,18 @@ export function makeTower(kind, stats = {}) {
       const full = st.tank || 1; tankFill.scale.y = Math.max(0.02, (s.tank || 0) / full); tankFill.visible = !broken && s.tank > 0;
       spout.userData.tip.material.opacity = broken || !s.tank ? 0 : 0.35 + Math.sin(t * 4) * 0.15;
       rangeRing.scale.setScalar(st.range || 6); rangeRing.visible = !broken;
+    } else if (kind === 'lure') {
+      lantern.rotation.z = Math.sin(t * 1.3) * 0.18; lantern.rotation.x = Math.sin(t * 0.9 + 1) * 0.12;
+      lanternGlow.material.opacity = broken ? 0.08 : 0.55 + Math.sin(t * 2.4) * 0.2;
+      lanternGlow.scale.setScalar(1.4 + (s.lvl - 1) * 0.35 + Math.sin(t * 2.4) * 0.15);
+      areaRing.scale.setScalar(st.pull || 7); areaRing.rotation.y = t * 0.05; areaRing.visible = !broken;
+    } else if (kind === 'glowcap') {
+      const every = st.every || 8, k = broken ? 0 : Math.max(0, Math.min(1, 1 - (s.cd || 0) / every));   // how ripe the bead is
+      bead.scale.setScalar(0.3 + k * 1.1); bead.position.y = 0.5 - k * 0.08; bead.material.opacity = broken ? 0.2 : 0.5 + k * 0.5;
+      beadGlow.position.y = bead.position.y; beadGlow.material.opacity = broken ? 0 : 0.15 + k * 0.5 + Math.sin(t * 3) * 0.05 * k;
+      for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.t += dt; const u = q.t / 1.1;
+        q.p.position.y = 0.5 + u * 1.6; q.p.material.opacity = 0.9 * (1 - u); q.p.scale.setScalar(0.8 - u * 0.4);
+        if (u >= 1) { body.remove(q.p); q.p.material.dispose(); pops.splice(i, 1); } }
     } else {
       const R = st.radius || 2.4;
       areaRing.scale.setScalar(R); areaRing.material.opacity = broken ? 0.15 : 0.55;

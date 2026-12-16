@@ -189,15 +189,17 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-/* Exit as the Overseer: drop a tower (Sprinkler in the corner, Snare above it) over open ground, or pour and salvage
-   (same spots) over a tower; the look stick moves up out of their way */
+/* Exit as the Overseer: drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
+   Glowcap between them), or pour and salvage (corner and above) over a tower; the look stick moves up out of their way */
 body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 150px)}
 #ovBtns .ov{position:fixed;color:var(--ov,#ffe9a8);border-color:var(--ov,#ffe9a8)}
 #ovBtns .main{right:var(--R);bottom:var(--B);width:104px;height:104px}
 #ovBtns .alt{right:calc(var(--R) + 12px);bottom:calc(var(--B) + 124px);width:80px;height:80px}
+#ovBtns .side{right:calc(var(--R) + 124px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
+#ovBtns .diag{right:calc(var(--R) + 108px);bottom:calc(var(--B) + 108px);width:72px;height:72px}
 #ovBtns .ov .ic{width:52%;height:52%}
 #ovBtns .ov.kit .n{background:var(--ov,#ffe9a8);color:#000}
-#bSnare{--ov:#d8f0e8}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
+#bSnare{--ov:#d8f0e8}#bLure{--ov:#b6f08c}#bGlowcap{--ov:#ffcf6b}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
 /* swarm waves: one dot per wave of this map (filled = cleared, hollow ring = passed, blinking = coming) */
 #waveBox{color:#ffd36b}
 #waveDots{display:flex;gap:4px}
@@ -321,6 +323,8 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 <div id="ovBtns" hidden role="group" aria-label="Towers">
   <button class="btn ov main" id="bSprinkler" data-ov="build" data-kind="sprinkler" aria-label="Drop a sprinkler" data-icon="sprinkler"><span class="n"></span></button>
   <button class="btn ov alt" id="bSnare" data-ov="build" data-kind="snare" aria-label="Drop a snare" data-icon="snare"><span class="n"></span></button>
+  <button class="btn ov side" id="bLure" data-ov="build" data-kind="lure" aria-label="Drop a lure" data-icon="lure"><span class="n"></span></button>
+  <button class="btn ov diag" id="bGlowcap" data-ov="build" data-kind="glowcap" aria-label="Drop a glowcap" data-icon="glowcap"><span class="n"></span></button>
   <button class="btn ov main" id="bPour" data-ov="pour" aria-label="Pour brew in" data-icon="dose"><span class="n"></span></button>
   <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
 </div>
@@ -350,7 +354,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
   <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
   <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
-  <b>Z X · C · V</b><span>sprinkler, snare · pour · salvage</span><b>M</b><span>sound on · off</span>
+  <b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>M</b><span>sound on · off</span>
   <b>P</b><span>pause · carry on, for everyone</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
