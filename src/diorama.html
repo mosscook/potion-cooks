@@ -27,7 +27,7 @@
 })();
 </script>
 <title>Spirit cafe diorama</title>
-<meta name="claude:search" content="A 3D diorama of a night forest at ladybug scale: a beetle cafe parked and serving, a line of patrons of every type (drifters, hoppers, striders, inchlings, a pillbug knight, a duskwing rider) waiting at its window with a player spirit piloting, one on the launcher and the Servor bot at the counter, feral patrons and an Old Hollow lurking in the grass at the edges, a Beast with its cargo pack, a Waiter and a few decorated player spirits standing around, and ripe forage plants by the trail. A style panel switches the rendering between wireframe, lit low-poly, toon outline, pixel art, four-shade handheld, glow lines, sepia and ink on paper looks, with sliders for resolution, tilt-shift, bloom, posterize and fog. Orbit the camera or jump to preset views.">
+<meta name="claude:search" content="A 3D diorama of a night forest at ladybug scale: a beetle cafe parked and serving, a line of patrons of every type (drifters, hoppers, striders, inchlings, a pillbug knight, a duskwing rider) waiting at its window with a player spirit piloting, one on the launcher and the Servor bot at the counter, feral patrons and an Old Hollow lurking in the grass at the edges, a Beast with its cargo pack, a Waiter and a few player spirits with hair cuts from the spirit maker standing around, and ripe forage plants by the trail. A style panel switches the rendering between wireframe, lit low-poly, toon outline, pixel art, four-shade handheld, glow lines, sepia and ink on paper looks, with sliders for resolution, tilt-shift, bloom, posterize and fog. Orbit the camera or jump to preset views.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -126,6 +126,7 @@ import { LOOKS } from './content/looks.js';
 import { INGREDIENTS } from './content/ingredients.js';
 import { newAvatar } from './sim/avatar.js';
 import { newWaiter } from './sim/waiter.js';
+import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -634,16 +635,17 @@ function accessory(kind, color) {
   if (kind === 'lantern') { g.add(polyline([[0, -0.25, -0.22], [0, 0.18, -0.3], [0.08, 0.26, -0.3]], 0xb08a60)); const l = wire(new THREE.OctahedronGeometry(0.07, 0).translate(0.08, 0.17, -0.3), 0xffd27a, 0xffa040, { fo: 0.6, add: true }); g.add(l); const h = halo(0xffb050, 0.9, 0.5); h.position.set(0.08, 0.17, -0.3); g.add(h); }
   return g;
 }
+// player spirits from the spirit maker (content/spirit-style.js): hair cuts and moves, as players make them
 const PLAYERS = [
-  { x: 2.9, z: 4.2, look: [-4, 5], preset: 'lab', color: 0x7fe0d0, acc: 'leaf', at: 0.75 },
-  { x: 4.6, z: -1.2, look: [2.9, 4.2], preset: 'solid', color: 0xffcf6b, acc: 'acorn', at: 0.8 },
-  { x: -1.2, z: -4.6, look: [-26, -10], preset: 'roiling', color: 0xff7ab8, acc: 'crown', at: 0.62 },
-  { x: 1.8, z: -4.9, look: [-1.2, -4.6], preset: 'pixel', color: 0x8be36b, acc: 'lantern', at: 0.45 },
+  { x: 2.9, z: 4.2, look: [-4, 5], style: { hair: 'ponytail', color: 0x7fe0d0, move: 'legs' } },
+  { x: 4.6, z: -1.2, look: [2.9, 4.2], style: { hair: 'buns', color: 0xffcf6b, hairColor: 0xff8a3d, move: 'quad' } },
+  { x: -1.2, z: -4.6, look: [-26, -10], style: { hair: 'mohawk', color: 0xff7ab8, move: 'pogo', height: 0.6 } },
+  { x: 1.8, z: -4.9, look: [-1.2, -4.6], style: { hair: 'pigtails', color: 0x8be36b, move: 'spider' } },
 ];
 PLAYERS.forEach((p, i) => {
   p.x /= K; p.z /= K; p.look = p.look.map(v => v / K);
-  const acc = accessory(p.acc, p.color), s = addSlot('player', p.x, p.z, faceTo(p.x, p.z, ...p.look), { ...inkPreset(p.preset), color: p.color, seed: 90 + i * 3, blobs: 0.4 }, 1.55, acc);
-  s.accAt = p.at; const ring = polyline(circlePts(0.62 * SPIRIT_K / K, 24), p.color, { loop: true, o: 0.7 }); ring.position.set(p.x, hgt(p.x, p.z) + 0.06, p.z); world.add(ring);
+  const s = addSlot('player', p.x, p.z, faceTo(p.x, p.z, ...p.look), styleInk({ ...STYLE_DEFAULT, seed: 9 + i * 5, ...p.style }), 1.55);
+  const ring = polyline(circlePts(0.62 * SPIRIT_K / K, 24), p.color, { loop: true, o: 0.7 }); ring.position.set(p.x, hgt(p.x, p.z) + 0.06, p.z); world.add(ring);
 });
 function rebuildSpirits() { for (const s of slots) buildImpl(s); }
 
