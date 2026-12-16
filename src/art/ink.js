@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { halo, DRINKS } from './assets.js';
 import { newFrame, genPrims, seeded, marchSquares, chainLoops } from './flames.js';
+import { HAIR_DEFAULTS, addHair } from './hair.js';
 
 // Moss's first pick from the Flame lab (boiling ink), kept as a preset
 const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.4, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.02, core: 0.55,
@@ -23,7 +24,10 @@ const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 
 export const INK_DEFAULTS = { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.55, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.1, core: 0.5,
   flicker: 2.5, sway: 2, speed: 0.5, seed: 1, color: 0xff5a4a, heat: 0.7, fps: 8, glow: 0, eye: true, legs: true, legLen: 0.6, stance: 0.04, foot: 0.05, knee: 0.2,
   res: 20, chunk: 4, jitter: 0, boil: 24, passes: 3, dark: 1, view: 1, roil: 0, roilFreq: 0.5, roilSpeed: 0, climb: 0, climbSpeed: 0.1, blobs: 2, blobSize: 1.5, blobRise: 3,
-  overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 2, spring: 0.55, stretch: 2, squash: 2, jump: 2 };
+  overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 1.1, spring: 0.55, stretch: 2, squash: 2, jump: 2,
+  move: 'legs', ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
+// pinch-off blobs mostly travel with the spirit: they slip back this share of its speed (1 = left behind in the world)
+const TRAIL = 0.4;
 // [min, max, step, label, group]; shape sliders come from FLAME_SHAPE_RANGES in flames.js
 export const INK_RANGES = {
   res: [6, 40, 1, 'Detail', 'Ink line'], chunk: [1, 5, 1, 'Chunky', 'Ink line'], fps: [4, 60, 1, 'Frame rate', 'Ink line'], boil: [1, 24, 1, 'Boil rate', 'Ink line'],
@@ -51,7 +55,7 @@ export const INK_PRESETS = {
 export const INK_PRESET_IDS = Object.keys(INK_PRESETS);
 export const inkPreset = id => { const { name, desc, ...p } = INK_PRESETS[id] || {}; return { ...INK_DEFAULTS, ...p }; };
 
-const MAXQ = 64, WARM = new THREE.Color(0xfff2c0), LIGHT = [-0.6, 0.8];
+const MAXQ = 112, MAXF = 80, WARM = new THREE.Color(0xfff2c0), LIGHT = [-0.6, 0.8];
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // grow-only float list
@@ -60,7 +64,7 @@ class FList { constructor(n = 512) { this.a = new Float32Array(n); this.n = 0; }
 // ---------------------------------------------------------------- one spirit's state, physics and line list
 export class InkBody {
   constructor(o) {
-    this.o = o; this.o2 = { ...o }; this.F = newFrame(); this.mounted = !!o.mounted;
+    this.o = o; this.o2 = { ...o }; this.F = newFrame(MAXF); this.mounted = !!o.mounted;
     this.Q = new Float32Array(MAXQ * 6); this.QG = new Uint8Array(MAXQ); this.QK = new Float32Array(MAXQ); this.QZ = new Float32Array(MAXQ); this.nq = 0; this.groups = [];
     this.pos = new THREE.Vector3(); this.heading = 0; this.vel = new THREE.Vector2(); this.want = new THREE.Vector2();
     this.y = 0; this.vy = 0; this.ground = true; this.d = [0, 0]; this.dv = [0, 0]; this.s = 1; this.sv = 0;
@@ -70,10 +74,14 @@ export class InkBody {
     this.basis = { r: new THREE.Vector3(1, 0, 0), u: new THREE.Vector3(0, 1, 0), f: new THREE.Vector3(0, 0, 1) };
     this.pr = [1, 0, 0]; this.pu = [0, 1, 0]; this.pf = [0, 0, 1]; this.eye = [0, 0.3];
     this.pal = { outer: new THREE.Color(), mid: new THREE.Color(), core: new THREE.Color(), hot: new THREE.Color(), deep: new THREE.Color() };
+    this.hpal = { outer: new THREE.Color(), hot: new THREE.Color(), deep: new THREE.Color() };
     this.es = new FList(); this.ec = new FList(); this.setColor(o.color);
   }
   setColor(hex) { const p = this.pal; p.outer.set(hex); p.core.copy(p.outer).lerp(WARM, this.o.heat); p.mid.copy(p.outer).lerp(p.core, 0.5);
-    p.hot.copy(p.core).lerp(WARM, 0.4); p.deep.copy(p.outer).multiplyScalar(0.55).add(new THREE.Color(0.12, 0, 0.04)); this.lastBoil = -1; }
+    p.hot.copy(p.core).lerp(WARM, 0.4); p.deep.copy(p.outer).multiplyScalar(0.55).add(new THREE.Color(0.12, 0, 0.04));
+    // hair tint (hairColor -1 = the flame's colour): its own outer / hot / deep for the outline where it runs round hair
+    const hp = this.hpal, hc = this.o.hairColor; if (hc != null && hc >= 0) { hp.outer.set(hc); hp.hot.copy(hp.outer).lerp(WARM, this.o.heat * 0.5); hp.deep.copy(hp.outer).multiplyScalar(0.6); }
+    this.lastBoil = -1; }
   jump(power = 1) { if (!this.ground) return false; this.vy = Math.sqrt(2 * 9 * 0.32 * this.o.jump * power); this.ground = false; this.sv += 2.5 * this.o.stretch; return true; }
   act(name) {
     if (name === 'flare') { this.flare = 1; this.sv += 2; }
@@ -88,14 +96,18 @@ export class InkBody {
     // mounted (riding as an avatar's head): the avatar moves it; want is only the velocity the flame feels
     if (!this.mounted) { this.pos.x += v.x * dt; this.pos.z += v.y * dt;
       if (sp > 0.05) { let a = Math.atan2(v.x, v.y) - this.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); this.heading += a * Math.min(1, dt * 8); } }
+    this.t = t; this.dist = (this.dist || 0) + sp * dt;
     this.walk += (Math.min(1, sp / 0.6) - this.walk) * k6; this.phase += dt * (2 + 9 * this.walk) * (sp > 1.2 ? 1.3 : 1);
     let impact = 0;
     if (!this.ground) { this.vy -= 9 * dt; this.y += this.vy * dt; if (this.y <= 0) { impact = -this.vy; this.y = 0; this.vy = 0; this.ground = true; } }
     const ch = Math.cos(this.heading), sh = Math.sin(this.heading);
     this.lx = v.x * ch - v.y * sh; this.lz = v.x * sh + v.y * ch;
-    const K = 70 * o.spring, C = 2 * Math.sqrt(K) * 0.3;
-    const tgt = [-this.lx * 0.3 * o.drag, -this.lz * 0.3 * o.drag + this.bow * 0.35];
-    for (let i = 0; i < 2; i++) { this.dv[i] += (K * (tgt[i] - this.d[i]) - C * this.dv[i]) * dt; this.d[i] += this.dv[i] * dt; }
+    // the flame streams back as it moves (Moss 2026-12-16: calmer, so capped and better damped than before)
+    const K = 70 * o.spring, C = 2 * Math.sqrt(K) * 0.3, CD = 2 * Math.sqrt(K) * 0.5, DMAX = 0.32 * Math.min(1, o.drag);
+    const tgt = [-this.lx * 0.3 * o.drag, -this.lz * 0.3 * o.drag], tl = Math.hypot(tgt[0], tgt[1]);
+    if (tl > DMAX) { tgt[0] *= DMAX / tl; tgt[1] *= DMAX / tl; }
+    tgt[1] += this.bow * 0.35;
+    for (let i = 0; i < 2; i++) { this.dv[i] += (K * (tgt[i] - this.d[i]) - CD * this.dv[i]) * dt; this.d[i] += this.dv[i] * dt; }
     if (impact) this.sv -= impact * 2.2 * o.squash;
     const st = 1 + (this.ground ? 0 : Math.max(-0.25, Math.min(0.6, -this.vy * 0.15)) * o.stretch) + this.flare * 0.35 - this.bow * 0.1;
     this.sv += (K * (st - this.s) - C * this.sv) * dt; this.s += this.sv * dt; this.s = Math.max(0.45, Math.min(1.9, this.s));
@@ -107,14 +119,14 @@ export class InkBody {
     while (this.spawnAcc >= 1) { this.spawnAcc -= 1; this.spawnBlob(); }
     const L = this.F.L;
     for (let i = this.blobs.length - 1; i >= 0; i--) { const b = this.blobs[i]; b.life -= dt; if (b.life <= 0) { this.blobs.splice(i, 1); continue; }
-      b.y += dt * o.blobRise * 0.55 * (0.6 + b.k) * L * (1 + this.flare); b.x += -this.lx * dt + Math.sin(t * 5 + b.k * 9) * dt * 0.06; b.z += -this.lz * dt; }
+      b.y += dt * o.blobRise * 0.55 * (0.6 + b.k) * L * (1 + this.flare); b.x += -this.lx * dt * TRAIL + Math.sin(t * 5 + b.k * 9) * dt * 0.06; b.z += -this.lz * dt * TRAIL; }
   }
   spawnBlob() {
     if (this.blobs.length >= 20 || !this.groups.length) return;
     const r = this.rnd, F = this.F, P = F.P, tips = this.groups.filter(g => g.id >= 1);
     const g = tips[Math.floor(r() * tips.length)] || this.groups[0], o8 = g.end * 8, rB = F.rB;
     const x = P[o8 + 4] + (r() - 0.5) * 0.04, y = P[o8 + 5] + (g.id === 1 ? 0 : 0.02), z = P[o8 + 6] + (r() - 0.5) * 0.04;
-    const life = 0.45 + r() * 0.6; this.blobs.push({ x, y, z, r0: this.o.blobSize * rB * 0.22 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() });
+    const life = 0.35 + r() * 0.45; this.blobs.push({ x, y, z, r0: this.o.blobSize * rB * 0.22 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() });
   }
   // recompute the outline when the animation steps; camLocal = camera position in this spirit's shape space
   shape(t, camLocal) {
@@ -122,6 +134,7 @@ export class InkBody {
     if (q === this.lastQ) return false; this.lastQ = q;
     const o2 = Object.assign(this.o2, o); o2.flicker = o.flicker * (1 + this.flare * 0.8 + this.startle * 1.5); o2.height = o.height * (1 + this.flare * 0.4);
     const T = Math.floor(this.clock * o.fps) / o.fps, F = genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
+    addHair(o2, T, F, { sx: this.d[0], sz: this.d[1], vy: this.ground ? 0 : this.vy });
     this.T = T;
     // view basis: true silhouette from the camera direction, or the old flat card
     const b = this.basis, c = camLocal || new THREE.Vector3(0, rB, 5);
@@ -138,7 +151,7 @@ export class InkBody {
     for (let i = 0; i < F.n; i++) {
       if (F.G[i]) { gid++; if (gid >= 2) lick++; this.groups.push({ id: gid, first: i, end: i, qs: nq, qe: nq }); }
       const o8 = i * 8; let ax = P[o8], ay = P[o8 + 1], az = P[o8 + 2], ar = P[o8 + 3], bx = P[o8 + 4], by = P[o8 + 5], bz = P[o8 + 6], br = P[o8 + 7];
-      if (gid >= 2 && o.climb > 0) {
+      if (gid >= 2 && o.climb > 0 && i < F.hairFrom) {
         const g = this.groups[gid], base = P[g.first * 8 + 1], ph = ((this.clock * o.climbSpeed * 0.5 + lick / nl + 0.37 * (o.seed % 7)) % 1 + 1) % 1;
         const sc = Math.max(0.05, 1 + (Math.sin(Math.PI * ph) * 1.15 - 1) * o.climb), dy = (ph - 0.4) * o.climb * L * 0.7;
         const bx0 = P[g.first * 8], bz0 = P[g.first * 8 + 2];
@@ -160,7 +173,7 @@ export class InkBody {
     const res = Math.max(4, Math.round(o.res));
     this.loops = this.contour((x, y) => this.field(x, y), x0, x1, y0, y1, res).map(pts => ({ kind: 0, pts, closed: true }));
     if (o.core > 0.05) { const c = o.core, pv = [0, 0, 0]; def(0, F.piv, 0, pv);
-      const cl = this.contour((x, y) => c * this.field(pv[0] + (x - pv[0]) / c, pv[1] + (y - pv[1]) / c), pv[0] + (x0 - pv[0]) * c, pv[0] + (x1 - pv[0]) * c, pv[1] + (y0 - pv[1]) * c, pv[1] + (y1 - pv[1]) * c, Math.max(4, Math.round(res * 0.8)));
+      const cl = this.contour((x, y) => c * this.field(pv[0] + (x - pv[0]) / c, pv[1] + (y - pv[1]) / c, F.hairFrom), pv[0] + (x0 - pv[0]) * c, pv[0] + (x1 - pv[0]) * c, pv[1] + (y0 - pv[1]) * c, pv[1] + (y1 - pv[1]) * c, Math.max(4, Math.round(res * 0.8)));
       for (const pts of cl) this.loops.push({ kind: 1, pts, closed: true }); }
     // overlap lines: the outline of each lick in front of the body, only where it lies inside the silhouette
     if (o.overlap > 0.5) for (const g of this.groups) {
@@ -178,6 +191,9 @@ export class InkBody {
       for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; def(Math.cos(a) * rr, yy, Math.sin(a) * rr, A); pts.push([A[0], A[1], A[2]]); }
       for (let k = 0; k < N; k++) { const pa = pts[k], pb = pts[k + 1]; if (pa[2] > 0.01 && pb[2] > 0.01 && this.field((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2) < -0.015) this.loops.push({ kind: 3, pts: [pa, pb], closed: false }); }
     }
+    // hair tint: tag each outline point that lies nearest a hair part
+    if (o.hairColor != null && o.hairColor >= 0 && F.hairTo > F.hairFrom) for (const lp of this.loops) { if (lp.kind !== 0) continue; lp.hair = new Uint8Array(lp.pts.length);
+      lp.pts.forEach((q, n) => { let [x, y] = q; if (o.roil) [x, y] = this.warp(x, y); let best = 1e9, bi = 0; for (let i = 0; i < F.n; i++) { const di = this.cap(i, x, y); if (di < best) { best = di; bi = i; } } lp.hair[n] = bi >= F.hairFrom ? 1 : 0; }); }
     this.tris.length = 0;
     if (o.dark > 0.5) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
     this.lastBoil = -1; return true;
@@ -194,10 +210,10 @@ export class InkBody {
   }
   cap(i, x, y) { const Q = this.Q, j = i * 6, ax = Q[j], ay = Q[j + 1], bax = Q[j + 3] - ax, bay = Q[j + 4] - ay, px = x - ax, py = y - ay, l2 = bax * bax + bay * bay;
     let h = l2 > 1e-9 ? (px * bax + py * bay) / l2 : 0; h = h < 0 ? 0 : h > 1 ? 1 : h; const dx = px - bax * h, dy = py - bay * h; return Math.sqrt(dx * dx + dy * dy) - (Q[j + 2] + (Q[j + 5] - Q[j + 2]) * h); }
-  field(x, y) {
+  field(x, y, nmax = this.nq) {
     if (this.o.roil) [x, y] = this.warp(x, y);
     let d = 1e9, g = 1e9, k = this.QK[0] || 0.05;
-    for (let i = 0; i < this.nq; i++) { const di = this.cap(i, x, y); if (this.QG[i] && i > 0) { d = smin(d, g, k); g = di; k = this.QK[i]; } else g = i ? smin(g, di, 0.03) : di; }
+    for (let i = 0, n = Math.min(nmax, this.nq); i < n; i++) { const di = this.cap(i, x, y); if (this.QG[i] && i > 0) { d = smin(d, g, k); g = di; k = this.QK[i]; } else g = i ? smin(g, di, 0.03) : di; }
     return smin(d, g, k);
   }
   groupField(gr, x, y) { if (this.o.roil) [x, y] = this.warp(x, y); let g = 1e9; for (let i = gr.qs; i < gr.qe; i++) g = i > gr.qs ? smin(g, this.cap(i, x, y), 0.03) : this.cap(i, x, y); return g; }
@@ -205,20 +221,22 @@ export class InkBody {
   emit(t) {
     const o = this.o, boil = Math.floor(t * o.boil); if (boil === this.lastBoil) return false; this.lastBoil = boil;
     const es = this.es, ec = this.ec, p = this.pal, [, y0, , y1] = this.bounds, step = Math.max(1, Math.round(o.chunk)), px = o.pixel; es.n = ec.n = 0;
-    const tmp = new THREE.Color(), colAt = (kind, y) => {
+    const tmp = new THREE.Color(), hp = this.hpal, colAt = (kind, y, hair) => {
+      if (hair) { if (!o.gradient) return hp.outer; const ty = (y - y0) / Math.max(0.01, y1 - y0); return tmp.copy(hp.hot).lerp(hp.outer, smooth(0, 0.5, ty)).lerp(hp.deep, smooth(0.75, 1, ty) * 0.6).lerp(hp.outer, 1 - o.gradient); }
       if (kind === 1) return p.core; if (kind === 2) return tmp.copy(p.outer).multiplyScalar(0.85); if (kind === 3) return tmp.copy(p.outer).multiplyScalar(0.6); if (kind === 4) return tmp.copy(p.outer).multiplyScalar(0.75);
       if (!o.gradient) return p.outer; const ty = (y - y0) / Math.max(0.01, y1 - y0); tmp.copy(p.hot).lerp(p.outer, smooth(0.1, 0.6, ty)).lerp(p.deep, smooth(0.7, 1, ty)); return tmp.lerp(p.outer, 1 - o.gradient); };
     const snap = v => px > 0 ? Math.round(v / px) * px : v;
     for (let pass = 0; pass < Math.max(1, Math.round(o.passes)); pass++) {
       const r = seeded(boil * 31 + pass * 7 + 3), jit = o.jitter * (1 + this.startle * 2);
       for (const lp of this.loops) {
-        const src = lp.pts, pts = [];
-        for (let i = 0; i < src.length; i += lp.closed ? step : 1) pts.push([snap(src[i][0] + (r() - 0.5) * jit), snap(src[i][1] + (r() - 0.5) * jit)]);
+        const src = lp.pts, pts = [], hs = [], tag = lp.hair;
+        for (let i = 0; i < src.length; i += lp.closed ? step : 1) { pts.push([snap(src[i][0] + (r() - 0.5) * jit), snap(src[i][1] + (r() - 0.5) * jit)]); hs.push(tag ? tag[i] : 0); }
         if (lp.closed && pts.length < 3) continue;
         const n = lp.closed ? pts.length : pts.length - 1;
         for (let i = 0; i < n; i++) { if (o.breaks && r() < o.breaks * 0.5) continue; const a = pts[i], b = pts[(i + 1) % pts.length];
           if (px > 0 && a[0] === b[0] && a[1] === b[1]) continue;
-          es.push(a[0], a[1], b[0], b[1]); const ca = colAt(lp.kind, a[1]); ec.push(ca.r, ca.g, ca.b); const cb = colAt(lp.kind, b[1]); ec.push(cb.r, cb.g, cb.b);
+          const ha = hs[i], hb = hs[(i + 1) % pts.length], hh = ha && hb;   // a segment is hair only when both ends are
+          es.push(a[0], a[1], b[0], b[1]); const ca = colAt(lp.kind, a[1], hh); ec.push(ca.r, ca.g, ca.b); const cb = colAt(lp.kind, b[1], hh); ec.push(cb.r, cb.g, cb.b);
           // shadow stroke: a second line just inside the outline on the side away from the light
           if (o.shade > 0 && lp.kind === 0 && pass === 0) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, e = 0.01, gx = this.field(mx + e, my) - this.field(mx - e, my), gy = this.field(mx, my + e) - this.field(mx, my - e), gl = Math.hypot(gx, gy) || 1;
             const nx = gx / gl, ny = gy / gl; if (nx * LIGHT[0] + ny * LIGHT[1] < -0.2) { const off = 0.022 * o.shade; es.push(a[0] - nx * off, a[1] - ny * off, b[0] - nx * off, b[1] - ny * off); const cc = colAt(4, a[1]); ec.push(cc.r, cc.g, cc.b, cc.r, cc.g, cc.b); } }
@@ -227,19 +245,89 @@ export class InkBody {
     }
     return true;
   }
-  // stick legs in spirit space (hip, knee, ankle), no feet (Moss 2026-12-15); tucked up in the air
+  // how the spirit gets about (o.move; o.legs false = it floats): line parts in spirit space, no feet (Moss 2026-12-15)
+  //   legs: two stick legs   quad: four, trotting   spider: six splayed legs, scuttling   pogo: one springy stick, hopping
+  //   slither: a snake tail on the ground with the flame reared up on its neck like a cobra   wheel: a spoked wheel on a fork
+  //   tentacles: dangling wavy strands under a floating flame. All tuck up or trail in the air.
   legs(put) {
-    const o = this.o, m = this.walk, air = this.ground ? 0 : 1, lift = o.legLen + this.y;
-    for (const sx of [1, -1]) {
-      const p = this.phase + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
-      const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.004 + up + air * o.legLen * 0.45, sw - air * 0.04];
-      const knee = [(hip[0] + ank[0]) / 2 + sx * 0.012, (hip[1] + ank[1]) / 2, (hip[2] + ank[2]) / 2 + o.knee * o.legLen * 0.45 + air * 0.06];
-      put(hip, knee); put(knee, ank);
+    const o = this.o, m = this.walk, air = this.ground ? 0 : 1, L = o.legLen, lift = this.lift, mv = o.move || 'legs', ph = this.phase, t = this.t || 0;
+    const knee = (a, b, k, sx = 0) => [(a[0] + b[0]) / 2 + sx, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + k];
+    if (mv === 'quad') {
+      for (const [sx, sz, off] of [[1, 1, 0], [-1, 1, Math.PI], [1, -1, Math.PI], [-1, -1, 0]]) {
+        const p = ph + off, z0 = sz * Math.max(0.1, o.stance + 0.06), sw = Math.sin(p) * 0.07 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.05 * m * (1 - air);
+        const hip = [sx * o.stance * 0.8, lift + 0.03, z0 * 0.8], ank = [sx * o.stance * 0.9, this.y + 0.004 + up + air * L * 0.4, z0 + sw - air * 0.03 * sz];
+        const k = knee(hip, ank, sz * o.knee * L * 0.4 + air * 0.04 * sz, sx * 0.01); put(hip, k); put(k, ank);
+      }
+    } else if (mv === 'spider') {
+      for (let i = 0; i < 6; i++) {
+        const sx = i < 3 ? 1 : -1, a = sx * (0.55 + (i % 3) * 1.0), p = ph * 1.4 + (i % 2 ? Math.PI : 0), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
+        const ca = Math.sin(a), sa = Math.cos(a), reach = 0.2 + L * 0.55 + o.stance, sw = Math.sin(p) * 0.06 * m;
+        const hip = [ca * 0.08, lift + 0.04, sa * 0.08], ank = [ca * reach * (1 - air * 0.4) - sa * sw, this.y + 0.004 + up + air * L * 0.3, sa * reach * (1 - air * 0.4) + ca * sw];
+        const kn = [ca * reach * 0.55, lift + 0.08 + L * 0.25 + o.knee * 0.06, sa * reach * 0.55]; put(hip, kn); put(kn, ank);
+      }
+    } else if (mv === 'pogo') {
+      // one stick with a coil spring in the middle, squashing as it lands
+      const top = [0, lift + 0.03, 0], foot = [0, this.y + (air ? Math.min(0.12, this.vy * 0.03 + 0.06) : 0.004), 0], n = 6, c0 = 0.35, c1 = 0.7;
+      const at = u => [0, top[1] + (foot[1] - top[1]) * u, 0]; put(top, at(c0)); put(at(c1), foot);
+      for (let i = 0; i < n; i++) { const a = at(c0 + (c1 - c0) * i / n), b = at(c0 + (c1 - c0) * (i + 1) / n), w = (i % 2 ? -1 : 1) * 0.045; a[0] += i ? -w : 0; b[0] += w; put(a, b); }
+    } else if (mv === 'slither') {
+      // cobra: the neck rises from the ground under the flame; the tail runs back along the ground in S waves
+      const n = 12, len = 0.55 + L * 1.4, wav = 0.05 + 0.1 * m, sp = ph * 1.6, w0 = 0.05 + o.stance * 0.3;
+      const pts = [];
+      for (let i = 0; i <= 4; i++) { const u = i / 4; pts.push([Math.sin(t * 1.3) * 0.02 * u, lift + 0.02 - (lift - this.y - 0.02) * Math.sin(u * Math.PI / 2), 0.03 - 0.1 * u * u]); }
+      for (let i = 1; i <= n; i++) { const u = i / n, z = -0.07 - len * u, lift2 = air * u * u * 0.25;
+        pts.push([Math.sin(z * 9 + sp) * wav * u * 1.6 + Math.sin(t * 0.9 + u * 3) * 0.03 * (1 - m), this.y + 0.012 + lift2 + (i === n ? 0.04 * (1 - m) : 0), z]); }
+      // two lines, a body width apart, closing to a point at the tail tip
+      for (const sx of [1, -1]) for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], wa = w0 * (1 - i / (pts.length - 1)), wb = w0 * (1 - (i + 1) / (pts.length - 1));
+        put([a[0] + sx * wa, a[1], a[2]], [b[0] + sx * wb, b[1], b[2]]); }
+    } else if (mv === 'wheel') {
+      const R = Math.max(0.08, (lift - this.y) * 0.42), cy = this.y + R, rot = this.dist / R, N = 10;
+      for (const sx of [0.05, -0.05]) put([sx, lift + 0.03, 0], [sx, cy, 0]);   // fork
+      for (let i = 0; i < N; i++) { const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2; put([0, cy + Math.cos(a0) * R, Math.sin(a0) * R], [0, cy + Math.cos(a1) * R, Math.sin(a1) * R]); }
+      for (let i = 0; i < 3; i++) { const a = rot + i * Math.PI / 3; put([0, cy + Math.cos(a) * R, Math.sin(a) * R], [0, cy - Math.cos(a) * R, -Math.sin(a) * R]); }
+    } else if (mv === 'tentacles') {
+      const n = 5, drag = [-this.lx * 0.15, -this.lz * 0.15];
+      for (let j = 0; j < n; j++) {
+        const a = j / n * Math.PI * 2 + 0.3, r0 = 0.07 + o.stance * 0.3; let prev = [Math.sin(a) * r0, lift + 0.02, Math.cos(a) * r0];
+        for (let i = 1; i <= 5; i++) { const u = i / 5, wv = Math.sin(t * 2.4 + j * 1.7 - u * 3) * 0.05 * u;
+          const q = [Math.sin(a) * (r0 + 0.08 * u) + Math.cos(a) * wv + drag[0] * u * u, lift + 0.02 - (lift - this.y - 0.06) * u * (1 - air * 0.4), Math.cos(a) * (r0 + 0.08 * u) - Math.sin(a) * wv + drag[1] * u * u];
+          put(prev, q); prev = q; }
+      }
+    } else {
+      for (const sx of [1, -1]) {
+        const p = ph + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
+        const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.004 + up + air * L * 0.45, sw - air * 0.04];
+        const k = knee(hip, ank, o.knee * L * 0.45 + air * 0.06, sx * 0.012); put(hip, k); put(k, ank);
+      }
     }
   }
-  get lift() { if (this.mounted) return 0; return (this.o.legs ? this.o.legLen : 0.16) + this.y + (this.ground && this.walk > 0.02 ? Math.abs(Math.sin(this.phase)) * 0.03 * this.walk : 0); }
+  // how high the flame rides: on its legs, reared up on a cobra neck, bouncing on a pogo, bobbing as it floats
+  get lift() {
+    if (this.mounted) return 0;
+    const o = this.o, m = this.walk, walking = this.ground && m > 0.02, t = this.t || 0;
+    if (!o.legs) return 0.16 + this.y;
+    switch (o.move) {
+      case 'slither': return o.legLen * 0.9 + 0.12 + this.y + Math.sin(t * 1.6) * 0.015;
+      case 'pogo': return o.legLen + this.y + (walking ? Math.abs(Math.sin(this.phase * 0.8)) * 0.12 * m : Math.abs(Math.sin(t * 3)) * 0.02);
+      case 'spider': return o.legLen * 0.55 + 0.06 + this.y + (walking ? Math.abs(Math.sin(this.phase * 1.4)) * 0.015 * m : 0);
+      case 'tentacles': return o.legLen * 0.85 + 0.1 + this.y + Math.sin(t * 2) * 0.03;
+      case 'wheel': return o.legLen + this.y;
+      default: return o.legLen + this.y + (walking ? Math.abs(Math.sin(this.phase)) * 0.03 * m : 0);
+    }
+  }
 }
 
+// how high a spirit with options o stands at rest (its legs, neck or float height), for framing
+export function restLift(o) {
+  if (!o.legs) return 0.16;
+  return { slither: o.legLen * 0.9 + 0.12, spider: o.legLen * 0.55 + 0.06, tentacles: o.legLen * 0.85 + 0.1 }[o.move] ?? o.legLen;
+}
+// how far its legs or tail reach out from its middle (slither tails run back along the ground)
+export function moveReach(o) {
+  if (!o.legs) return 0;
+  return { slither: 0.62 + o.legLen * 1.4, spider: 0.2 + o.legLen * 0.55 + o.stance, quad: Math.max(0.1, o.stance + 0.06) }[o.move] ?? o.stance;
+}
 // growable line buffer with colours
 class LineBuf {
   constructor(mat) { this.g = new THREE.BufferGeometry(); this.obj = new THREE.LineSegments(this.g, mat); this.obj.frustumCulled = false; this.cap = 0; this.n = 0; this.grow(1024); }
@@ -266,7 +354,7 @@ export function makeInkSpirit(opts = {}) {
   const e = { root, body: B, opts: o,
     drive(vx, vz) { B.want.set(vx, vz); },
     jump(p) { return B.jump(p); }, act(n) { B.act(n); },
-    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'heat' in patch) B.setColor(o.color); B.lastQ = -1; B.lastBoil = -1; if ('onion' in patch) hist.length = 0; return true; },
+    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'heat' in patch || 'hairColor' in patch) B.setColor(o.color); B.lastQ = -1; B.lastBoil = -1; if ('onion' in patch) hist.length = 0; return true; },
     tick(t, dt = 1 / 60, camera = null) {
       B.step(dt, t);
       root.position.set(B.pos.x, 0, B.pos.z); root.rotation.y = B.heading; body.position.y = B.lift; root.updateMatrixWorld(true);

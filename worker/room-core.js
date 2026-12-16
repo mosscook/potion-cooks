@@ -67,8 +67,9 @@ export class RoomCore {
   }
   // a new run for everyone in the room
   start() {
+    const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
     this.S = newGame(this.world, { seed: this.seed++, phase: 'play' });
-    for (const pid of this.conns.values()) addPlayer(this.S, this.world, pid);
+    for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
     this.broadcast();
   }

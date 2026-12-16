@@ -4,9 +4,8 @@
 import * as THREE from 'three';
 import { halo, wire, polyline, circlePts, makeBottle } from '../art/assets.js';
 import { makeGolem } from '../art/golems.js';
-import { INK_DEFAULTS } from '../art/ink.js';
 import { lerp, clamp, ease, TICK } from '../sim/index.js';
-import { inkSpirit, inkStep } from './world-view.js';
+import { inkStep, playerSpirit } from './world-view.js';
 
 export const BREW_GAMES = [
   { verb: 'Stir', how: 'Tap Stir as the ladle passes the glowing arc. Three stirs.' },
@@ -77,7 +76,9 @@ export function makeNookView({ drinks, looks }) {
   });
   // the player spirit on a stool, and Brewor when it has the cauldron
   const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); g.add(stool);
-  const ink = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.player.nookScale, 2, looks.player.ink); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g);
+  let ink = playerSpirit(looks, null, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g);
+  // your own spirit's look (style code), swapped in when it changes
+  function setLook(code) { if ((code ?? null) === ink.look) return; g.remove(ink.g); ink = playerSpirit(looks, code, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g); }
   const bot = makeGolem('brew'); bot.position.set(3.1, 0, 1.0); bot.scale.setScalar(1.3); g.add(bot);
   const fly = [];   // bottles flying to the rack when a batch is done
   const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2) };
@@ -185,5 +186,5 @@ export function makeNookView({ drinks, looks }) {
     }
     return null;
   }
-  return { scene, cam, sync, onEvent, pickAt };
+  return { scene, cam, sync, onEvent, pickAt, setLook };
 }

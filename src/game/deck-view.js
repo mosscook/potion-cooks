@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { makeCabin } from '../art/cabin.js';
 import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad } from '../sim/index.js';
-import { INK_DEFAULTS } from '../art/ink.js';
-import { inkSpirit } from './world-view.js';
+import { playerSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
@@ -13,9 +12,10 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
   function avatarFor(p) {
-    let a = avatars.get(p.id); if (a) return a;
-    const holder = new THREE.Group(); holder.position.set(p.ax, 0, p.az); root.add(holder);
-    const ink = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.player.deckScale, 1 + avatars.size, looks.player.ink); holder.add(ink.g);
+    let a = avatars.get(p.id); if (a && a.ink.look === (p.look ?? null)) return a;
+    const holder = a?.holder || new THREE.Group(); if (!a) { holder.position.set(p.ax, 0, p.az); root.add(holder); }
+    if (a) holder.remove(a.ink.g);   // a new look from the spirit maker: swap the spirit, keep its place
+    const ink = playerSpirit(looks, p.look, looks.player.deckScale); holder.add(ink.g);
     a = { holder, ink }; avatars.set(p.id, a); return a;
   }
 
@@ -59,5 +59,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
   }
-  return { scene, sync, cabin };
+  // name tags: the players' spirits on the deck -> [{ pid, e }]
+  function nameSpots(S, out = []) { for (const [pid, a] of avatars) if (a.holder.visible) out.push({ pid, e: a.ink.e }); return out; }
+  return { scene, sync, cabin, nameSpots };
 }

@@ -15,6 +15,7 @@ import { addPlantBody, makeFruit } from '../art/plants.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeBatch } from '../art/batch.js';
 import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn } from '../sim/index.js';
+import { decodeStyle, styleInk, STYLE_DEFAULT } from '../content/spirit-style.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
 export function inkSpirit(color, scale, seed, over = {}) {
@@ -24,6 +25,11 @@ export function inkSpirit(color, scale, seed, over = {}) {
   e.root.traverse(o => { if (o.material) mats.push(o.material); if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') eye = o; });
   return { g, flame, e, mats, eye, scale };
 }
+// a player's own spirit (their spirit-maker style code, or the starter look) over the game's player look tweaks
+export function playerInk(looks, code) { return { ...looks.player.ink, ...styleInk(decodeStyle(code) || STYLE_DEFAULT) }; }
+// the world point just over an ink spirit's flame (where a name tag goes); e: an ink spirit (makeInkSpirit)
+export function overSpirit(e, out) { const B = e.body; out.set(0, (B.lift || 0) + B.bounds[3] * (B.s || 1) + 0.12, 0); return e.root.localToWorld(out); }
+export function playerSpirit(looks, code, scale, over = {}) { const o = { ...playerInk(looks, code), ...over }; const m = inkSpirit(o.color, scale, o.seed, o); m.look = code ?? null; return m; }
 // drive the ink body from the game's own movement: hand it this frame's velocity, keep its position at the holder
 export function inkStep(m, x, z, dt, t, face, cam) {
   const B = m.e.body;
@@ -152,15 +158,17 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // ---------------------------------------------------------------- the beetle + cafe mode dressing
   const beetle = makeCafeBody(looks.cafe.beetle); scene.add(beetle.g);
   // riders: a player working Steer becomes the beetle's head, one working Launch sits on top of the launcher
-  const riderInk = { ...looks.player.ink, legs: false };
+  // each rider wears the look of the player at that station (rebuilt when someone else takes it)
   const riders = { pilot: null, gunner: null };
-  function riderFor(slot) {
-    if (riders[slot] || !beetle.seats) return riders[slot];
-    const m = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.cafe[slot + 'Scale'] ?? 0.45, { pilot: 11, gunner: 12, counter: 13 }[slot], riderInk);
-    m.g.visible = false; beetle.seats[slot].add(m.g); riders[slot] = { ...m, k: 0 }; return riders[slot];
+  function riderFor(slot, code) {
+    if (!beetle.seats) return null;
+    const old = riders[slot]; if (old && (code === undefined || old.look === code)) return old;   // undefined: nobody there, keep the last look
+    if (old) beetle.seats[slot].remove(old.g);
+    const m = playerSpirit(looks, code, looks.cafe[slot + 'Scale'] ?? 0.45, { legs: false });
+    m.g.visible = !!old?.g.visible; beetle.seats[slot].add(m.g); riders[slot] = { ...m, k: old?.k ?? 0 }; return riders[slot];
   }
   function stepRider(slot, on, dt, t, cam) {
-    const r = riderFor(slot); if (!r) return 0;
+    const r = riderFor(slot, on ? on.look ?? null : undefined); if (!r) return 0;
     r.k = lerp(r.k, on ? 1 : 0, ease(on ? 5 : 8, dt)); r.g.visible = r.k > 0.03;
     if (r.g.visible) { r.g.scale.setScalar(Math.max(0.01, r.k)); r.e.drive(0, 0); r.e.body.heading = 0; r.e.tick(t, dt, cam); }
     return r.k;
@@ -262,15 +270,17 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // ---------------------------------------------------------------- avatars: players out through the Exit hatch
   // drawn between the last two sim ticks; the player's own spirit rides as the Beast's head, or as the Waiter's
   const avViews = new Map(), AVK = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'yawRate', 'accel'];
-  const AVB = world.content.balance.avatar, playerInk = () => looks.player.ink.color ?? INK_DEFAULTS.color;
-  function makeAvatarArt(kind) {
+  const AVB = world.content.balance.avatar;
+  // the player's own spirit rides as the avatar's head (its legs, eye and mounting stay the avatar's)
+  const headInk = (code, base) => { const { legs, ...o } = playerInk(looks, code); return { ...base, ...o }; };
+  function makeAvatarArt(kind, code) {
     const cfg = world.content.avatars[kind];
     if (kind === 'waiter') {   // the Waiter at the viewer's size: about a head taller than a patron
-      const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: { ...WAITER_DEFAULTS.spirit, color: playerInk() } }, cfg), shots = makeShots();
+      const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: headInk(code, WAITER_DEFAULTS.spirit) }, cfg), shots = makeShots();
       scene.add(art.root, art.fairy, shots.root);
       return { kind, art, shots, remove() { scene.remove(art.root, art.fairy, shots.root); art.dispose?.(); shots.dispose(); } };
     }
-    const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: playerInk() } }, cfg, { groundAt: world.hgt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+    const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: headInk(code, BEAST_DEFAULTS.spirit) }, cfg, { groundAt: world.hgt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
     const pack = makeCargoPack(BEAST_DEFAULTS.height * (looks.beast?.scale ?? 1), world.content.balance.forage?.pack ?? 4); art.root.add(pack.root);   // its cargo pack (sim/forage.js)
     return { kind, art, pack, remove() { scene.remove(art.root); art.dispose?.(); pack.dispose(); } };
   }
@@ -285,9 +295,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const alpha = I?.alpha ?? 1;
     for (const p of Object.values(S.players)) {
       let v = avViews.get(p.id);
-      if (v && (p.mode !== 'exit' || !p.av || p.av.kind !== v.kind)) { v.remove(); avViews.delete(p.id); v = null; }
+      if (v && (p.mode !== 'exit' || !p.av || p.av.kind !== v.kind || v.look !== (p.look ?? null))) { v.remove(); avViews.delete(p.id); v = null; }
       if (p.mode !== 'exit' || !p.av) continue;
-      if (!v) { v = { ...makeAvatarArt(p.av.kind), prev: structuredClone(p.av), cur: structuredClone(p.av), tick: p._tick ?? S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
+      if (!v) { v = { ...makeAvatarArt(p.av.kind, p.look), look: p.look ?? null, prev: structuredClone(p.av), cur: structuredClone(p.av), tick: p._tick ?? S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
       const tk = p._tick ?? S.tick;   // online, our own predicted player steps on its own clock (predict.js)
       if (v.tick !== tk) { v.prev = v.cur; v.cur = structuredClone(p.av); v.tick = tk;
         if (v.kind === 'beast') { if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) }); } }
@@ -307,6 +317,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
   }
   const avatarView = pid => avViews.get(pid)?.view || null;
+  // name tags: each player's spirit that shows out here (riding the beetle, or as an avatar's head) -> [{ pid, e }]
+  const RIDES = { pilot: 'steer', gunner: 'launch', counter: 'counter' };
+  function nameSpots(S, out = []) {
+    for (const [slot, mode] of Object.entries(RIDES)) { const r = riders[slot], p = r?.g.visible && Object.values(S.players).find(q => q.mode === mode); if (p && r.k > 0.6) out.push({ pid: p.id, e: r.e }); }
+    for (const [pid, v] of avViews) if (v.art.head) out.push({ pid, e: v.art.head });
+    return out;
+  }
   const avatarArt = pid => avViews.get(pid)?.art || null;
   const spiritPos = (S, I, id, out = new THREE.Vector3()) => spiritAt(S, I, id, out);
 
@@ -361,9 +378,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       // the launcher's swivel base follows the aim heading, the nozzle tips up for distance (Moss: synced to the player)
       beetle.aim(turretYaw ?? Math.sin(time * 0.4) * 0.4, turretPitch ?? 0.55 + Math.sin(time * 0.7) * 0.05);
       beetle.setEnergy(S.cafe.glow, S.cafe.max, world.content.balance.glow.max);
-      beetle.setPilot(stepRider('pilot', players.some(p => p.mode === 'steer'), dt, time, cam));
-      beetle.setGunner(stepRider('gunner', players.some(p => p.mode === 'launch'), dt, time, cam));
-      const atCounter = players.some(p => p.mode === 'counter');   // the counter worker shows in the window (Moss 2026-12-15)
+      beetle.setPilot(stepRider('pilot', players.find(p => p.mode === 'steer'), dt, time, cam));
+      beetle.setGunner(stepRider('gunner', players.find(p => p.mode === 'launch'), dt, time, cam));
+      const atCounter = players.find(p => p.mode === 'counter');   // the counter worker shows in the window (Moss 2026-12-15)
       beetle.setCounter(Math.max(stepRider('counter', atCounter, dt, time, cam), stepServor(!atCounter && S.cafe.bots.serv, dt, time)));
       beetle.openHatch(players.some(p => p.mode === 'exit'));
       if (ammoColor !== undefined) beetle.setAmmo(ammoColor);
@@ -443,5 +460,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     return p;
   }
-  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, get openK() { return openK; } };
+  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
 }
