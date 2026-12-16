@@ -153,6 +153,15 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* Map: back to following the beetle after a drag, in the right corner */
+#bRecenter{position:fixed;right:var(--R);bottom:var(--B);width:88px;height:88px;color:#7fe0d0;border-color:#7fe0d0}
+#bRecenter .ic{width:52%;height:52%}
+/* Steer: the next marker, pinned to the edge of the view while it is out of sight, pointing at it */
+#navPin{position:fixed;left:0;top:0;width:58px;height:58px;color:#ffd27a;pointer-events:none;z-index:2;filter:drop-shadow(0 0 8px rgba(255,210,122,.6))}
+#navPin span{position:absolute;inset:12px;display:block}
+#navPin i{position:absolute;inset:0;transform:rotate(var(--a,0rad))}
+#navPin i::before{content:"";position:absolute;left:50%;top:-6px;margin-left:-9px;border:9px solid transparent;border-bottom:12px solid currentColor;border-top:0}
+#navPin::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.6);z-index:-1}
 /* ---- title and end cards */
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.1),rgba(0,0,0,.75));z-index:5;padding:24px}
 #overlay.off{display:none}
@@ -209,6 +218,8 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 <button class="btn" id="bJump" aria-label="Jump" hidden data-icon="jump"></button>
 <button class="btn" id="bHarvest" aria-label="Harvest" hidden></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
+<button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
+<div id="navPin" hidden aria-label="Next marker"><i></i><span data-icon="pin"></span></div>
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>
   <div class="gorow"><button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button><button class="btn" id="bSpirit" aria-label="My spirit" data-icon="spirit"></button></div>

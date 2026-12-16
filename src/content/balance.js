@@ -10,7 +10,7 @@ export const BALANCE = {
     glowPerSec: 0.42,                                // at full steer speed, x(1 + sand + 1.2 water)
   },
   cafe: { openAfter: 2.5, openAfterAtCounter: 0.3 }, // still seconds before the beetle opens for service
-  deck: { walkSpeed: 6.5, padRadius: 1.5, rx: 6.2, rz: 9.2, start: [0, -2] },   // roomier cabin (Moss, 2026-12-15)
+  deck: { walkSpeed: 6.5, padRadius: 1.5, rx: 6.2, rz: 9.2, start: [0, 0.3] },   // roomier cabin (Moss, 2026-12-15); start clear of the Map table and its pad
   avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60, returnReach: 4, reach: 14, targetR: 0.3, targetH: 0.42 },   // kind: the default avatar (players pick Beast or Waiter at the Exit); reach: how far the Waiter looks for spirits; targetR/H: a patron's hit sphere (radius, height of its middle). Exit: out = where the avatar steps out (beetle-local x, y, z), leash = how far it may roam, returnReach = how close to the hatch it must be to climb back in (Leave)
   spirits: {
     need: [55, 100], drain: [0.9, 1.8], craveBelow: 45,
@@ -51,6 +51,15 @@ export const BALANCE = {
     pantry: 24,                                      // cabin shelves
     unloadReach: 3.5,                                // the pack empties into the pantry this close to the hatch (or on Leave)
     brewBonus: 1,                                    // extra drinks when a brew uses its matching ingredient
+  },
+  // the Map station (sim/map.js, Moss 2026-12-16): fog of visitation and navigation markers. First guesses.
+  map: {
+    cell: 3,                                         // fog grid cell size (world units)
+    beetleSight: 9,                                  // the beetle uncovers this far around itself as it walks
+    beastSight: 16,                                  // a Beast out scouting uncovers this far around itself
+    marks: 6,                                        // markers waiting at once
+    reach: 6,                                        // the beetle this close to the next marker reaches it
+    near: 2.5,                                       // a tap this close to a marker takes it away
   },
   brew: {
     cost: 6, minGlowAfter: 2, yields: [1, 2, 2, 3],  // drinks made by 0..3 good actions

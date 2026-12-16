@@ -202,7 +202,7 @@ test('the look stick turns and tilts the view; at Launch only the turn moves the
   assert.deepEqual(P.errors, []);
 });
 
-for (const view of ['deck', 'steer', 'launch', 'counter', 'brew', 'automate', 'exit']) {
+for (const view of ['deck', 'steer', 'launch', 'counter', 'brew', 'automate', 'exit', 'map']) {
   test(`perf budget in the ${view} view`, async () => {
     await game(v => { __game.send({ type: 'leave' }); if (v !== 'deck') __game.enterStation(v); if (v === 'brew') __game.drinkAction(1); }, view);
     await P.page.waitForTimeout(700);

@@ -88,6 +88,7 @@ No instructions on screen, and icon buttons everywhere (`game/icons.js`, line ic
 - **Right thumb:** the look stick, which floats too: a touch anywhere on the right half of an outside view starts it there, and a quick tap there still taps the view (lock a spirit, lob a drink). Its ring also rests at a home spot that can be dragged. The right corner holds the main action: Enter on the deck (the icon of the station you stand at; hidden off the pads), Jump for the Beast, the brewing game's button (stir, hold to pour) with its three tries above it. The Waiter's buttons arc round the corner: Mace in it, Jump, Roll, Bow around it, Lock above; the second Bow sits on the left for a left-handed archer.
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
+- **Map:** the chart fills the view. Drag it along the route; a tap on visited ground sets the next marker, a tap on a marker takes it away. When the chart has been dragged, a centre button in the right corner brings it back to the beetle. **Steer:** the next marker stands in the forest as a gold beacon; while it is out of view, a gold pointer on the screen's edge turns toward it.
 - **Title / end:** the name and a big play button; online, five flames light up for the spirits in the cafe. A keyboard button (only on devices with a mouse) shows the keys. The end card is icons and numbers.
 
 ## Potion Cooks logo and the landing's Play button (Moss, 2026-12-16)
@@ -133,3 +134,21 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
   crag, and the bluff by the sand (needs a running leap). Beast-only walls carry claw scratches facing the path.
 - Thornrose (rare) grows on the top of each Beast-only climb (`habitat: 'high'`). Plants up on a perch are picked
   from up there only (nearestPlant checks height).
+
+## The Map station: scouting fog and navigation markers (Moss, 2026-12-16)
+- A new station, **Map** (`map`, any number of players), at a round plan table on the rug in the middle of the cabin.
+  Its view is a chart of the route (`game/map-view.js`): height contours, rocks, the creek and log bridge, the sand,
+  the high places (a pale outer ring = Beast-only), ingredient plants as diamonds in their colour, and the town.
+  The route runs left to right, town at the right end, to fit a landscape iPad. No tilt-shift blur on the chart.
+- **Fog of visitation** (`sim/map.js`): the chart is fog except where the cafe has been. The beetle uncovers 9 around
+  itself as it walks; a **Beast** out of the hatch uncovers 16 around itself (its scouting circle shows on the chart).
+  The Waiter does not scout. The town's sign shows through the fog. The fog is a grid of 3-unit cells kept in the
+  state as one number per row (`S.map.seen`), so every player in a family cafe sees the same map.
+- **Markers:** tap visited ground to set the next one (up to 6, numbered, a dotted line runs from the beetle through
+  them in order); tap a marker to take it away; a tap in the fog sets nothing ("Still in the fog"). Commands `mark`
+  `{ x, z }` and `unmark` `{ i }`.
+- **One at a time for the steerer** (`game/nav-marker.js`): only the first marker shows outside, as a tall gold beacon
+  with a ring on the ground. When the beetle walks into the ring (`balance.map.reach`, 6) it is reached, it goes,
+  and the next one rises. The planner sees it in the mini view too. Gold pins on the cabin's plan table count the
+  markers still out.
+- Numbers in `balance.map`. Not yet: the Navigator bot following markers, markers saved between runs, zooming the chart.

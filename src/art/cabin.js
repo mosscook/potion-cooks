@@ -4,7 +4,8 @@
 //   each frame: c.tick(t, dt, { glow, max, brewing, hatchOpen })
 //
 // Layout (deck coordinates, +z is the bow, -x is the beetle's right side where the counter window is):
-//   bow: Steer cockpit inside the head dome, map table and levers   centre: Launch column with ladder to the turret
+//   bow: Steer cockpit inside the head dome, chart desk and levers   centre: Launch column with ladder to the turret,
+//   and the Map station's round plan table on the rug, where the crew fogs, scouts and pins the way ahead
 //   right wall: Counter with the serving window, register, menu board   left: Brew corner with stove, cauldron,
 //   jars and the drink rack   back right: Automate bot dock   back left: Exit hatch with the avatar suit on its stand
 //   back alcove (the abdomen): the Glow tank, the same sac as the beetle's abdomen outside (art/glow-sac.js),
@@ -227,6 +228,40 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   const tank = sacTank.root; tank.position.set(TK.x, TK.y0 + sacTank.AR[1] * 1.0, TK.z - sacTank.AZ); root.add(tank);
   const tankLbl = label('Glow', GLOW); tankLbl.scale.multiplyScalar(0.8); tankLbl.position.set(TK.x, TK.y0 + sacTank.AR[1] * 2.3 + 0.7, TK.z); root.add(tankLbl);
 
+  // ---------------------------------------------------------------- Map: the round plan table on the rug
+  // a low eight-sided table whose top is the map itself: the route traced in teal, dark fog blotches, a compass rose,
+  // charts rolled up beside it and a lantern hung over it. Gold pins stand on it, one per marker the crew has set.
+  const Mp = S('map'), MT = { x: (Mp.x ?? 0) + 0.2, z: (Mp.z ?? -3.6) + 2.0, r: 1.15, y: 0.78 };
+  const mapPins = [];
+  { const oct = (r, y) => Array.from({ length: 9 }, (_, i) => { const a = (i + 0.5) / 8 * TAU; return [MT.x + Math.sin(a) * r, y, MT.z + Math.cos(a) * r]; });
+    B.wire(new THREE.CylinderGeometry(MT.r, MT.r, 0.08, 8).rotateY(TAU / 16), WOOD, 0x0a0805, { p: [MT.x, MT.y, MT.z] });
+    B.line(oct(MT.r + 0.08, MT.y + 0.05), WOOD_D);
+    for (let i = 0; i < 8; i += 2) { const a = (i + 0.5) / 8 * TAU; B.line([[MT.x + Math.sin(a) * MT.r * 0.8, MT.y - 0.04, MT.z + Math.cos(a) * MT.r * 0.8], [MT.x + Math.sin(a) * MT.r * 0.95, 0, MT.z + Math.cos(a) * MT.r * 0.95]], WOOD_D); }
+    B.line([[MT.x, 0.05, MT.z], [MT.x, MT.y - 0.04, MT.z]], WOOD_D);
+    // the map on top: the corridor's edges, the route winding up it, the creek across, fog blotches over the far end
+    const top = MT.y + 0.045, sk = 0.7;
+    B.line([[MT.x - sk, top, MT.z - sk * 0.95], [MT.x - sk * 0.9, top, MT.z + sk * 0.95]], MOSS_D).line([[MT.x + sk, top, MT.z - sk * 0.95], [MT.x + sk * 0.9, top, MT.z + sk * 0.95]], MOSS_D);
+    B.line([[0, -0.85], [0.18, -0.45], [-0.15, -0.1], [0.05, 0.3], [-0.12, 0.6]].map(([x, z]) => [MT.x + x, top + 0.005, MT.z + z]), GLOW);
+    B.line([[-0.75, 0.05], [-0.4, 0.1], [0, 0.02], [0.4, 0.09], [0.75, 0.04]].map(([x, z]) => [MT.x + x, top + 0.005, MT.z + z]), 0x5cc8ff);
+    B.glass(new THREE.CircleGeometry(0.42, 7).rotateX(-Math.PI / 2), 0x1a2a28, { p: [MT.x + 0.2, top + 0.008, MT.z + 0.62] });
+    B.glass(new THREE.CircleGeometry(0.3, 6).rotateX(-Math.PI / 2), 0x1a2a28, { p: [MT.x - 0.35, top + 0.008, MT.z + 0.75] });
+    // a compass rose in the corner
+    B.line([[MT.x - 0.75, top + 0.01, MT.z - 0.5], [MT.x - 0.55, top + 0.01, MT.z - 0.5]], WARM).line([[MT.x - 0.65, top + 0.01, MT.z - 0.62], [MT.x - 0.65, top + 0.01, MT.z - 0.32]], WARM);
+    B.edges(new THREE.ConeGeometry(0.05, 0.12, 3).rotateX(Math.PI / 2), WARM, { p: [MT.x - 0.65, top + 0.03, MT.z - 0.28] });
+    // charts rolled up on a stool, and a lantern on a hook over the table
+    B.wire(new THREE.CylinderGeometry(0.32, 0.36, 0.45, 6), WOOD, 0x0a0805, { p: [MT.x + 1.75, 0.225, MT.z - 0.4] });
+    for (const [dz, c] of [[-0.12, 0xfff1cc], [0.1, 0xe8d8b0], [0, 0xc4b490]]) B.wire(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 6).rotateZ(Math.PI / 2).rotateY(0.4), c, 0x0a0805, { p: [MT.x + 1.75, 0.52 + (c === 0xc4b490 ? 0.1 : 0), MT.z - 0.4 + dz] });
+    B.line([[MT.x, 3.5, MT.z], [MT.x, 2.6, MT.z]], 0x4a4030);
+    B.wire(new THREE.OctahedronGeometry(0.2, 0), 0xffd27a, null, { p: [MT.x, 2.45, MT.z] });
+    const lamp = halo(0xffd27a, 2.6, 0.3); lamp.position.set(MT.x, 2.45, MT.z); root.add(lamp);
+    const mapGlow = halo(MOSS, 2.4, 0.18); mapGlow.position.set(MT.x, top + 0.2, MT.z); root.add(mapGlow);
+    // the pins: shown one per marker (tick({ marks }))
+    const spots = [[0.05, -0.5], [0.15, -0.2], [-0.1, 0.12], [0.08, 0.36], [-0.05, 0.55], [0.3, 0.7], [-0.4, 0.3], [0.45, -0.1]];
+    for (const [x, z] of spots) { const pin = new THREE.Group();
+      pin.add(polyline([[0, 0, 0], [0, 0.2, 0]], 0xd9c9a6)); const head = wire(new THREE.OctahedronGeometry(0.06, 0), 0xffd27a, 0x2a2010); head.position.y = 0.22; pin.add(head);
+      pin.position.set(MT.x + x, top, MT.z + z); pin.visible = false; root.add(pin); mapPins.push(pin); }
+  }
+
   // ---------------------------------------------------------------- home comforts: hammock, plants, shelf, lamps, pet
   { // a hammock between two ribs on the left, a spirit-sized pillow in it
     const h0 = [6.0, 2.2, 2.5], h1 = [5.3, 2.2, -0.5], hm = []; for (let i = 0; i <= 10; i++) { const u = i / 10; hm.push([h0[0] + (h1[0] - h0[0]) * u, 2.2 - Math.sin(u * Math.PI) * 0.9, h0[2] + (h1[2] - h0[2]) * u]); }
@@ -274,6 +309,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
     brew: { spirit: spot([bx - 1.3, 0, bz + 1.0], [bx, 0, bz]), bot: spot([bx - 1.5, 0, bz - 0.75], [bx, 0, bz]) },            // either side of the cauldron
     automate: { spirit: spot([bench[0] + bn[0] * 0.85, 0, bench[1] + bn[1] * 0.85], Math.PI + 0.5), bot: null },   // at the workbench
     exit: { spirit: spot([exx - 0.55, 0, exz + 0.3], Math.PI / 2 - 0.3), bot: null },                                             // on the doormat
+    map: { spirit: spot([MT.x - 0.2, 0, MT.z - 1.75], [MT.x, 0, MT.z]), bot: null, table: [MT.x, MT.z], around: 1.75 },             // at the plan table (several can stand round it)
   };
   // stand an object on a work spot (who: 'spirit' or 'bot'); returns false if the station has no such spot
   const place = (obj, station, who = 'spirit') => { const q = posts[station]?.[who]; if (!q) return false; obj.position.set(...q.p); obj.rotation.y = q.face; return true; };
@@ -291,9 +327,10 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // ---------------------------------------------------------------- live bits
   let shown = -1, hatchK = 0;
   const api = {
-    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, avatar: null, posts, place,
+    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, mapPins, avatar: null, posts, place,
     // glow, max: the real meter; phase, moving: the beetle's walk (for the slosh); brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar
-    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false, phase = 0, moving = 0 } = {}) {
+    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false, phase = 0, moving = 0, marks = 0 } = {}) {
+      mapPins.forEach((p, i) => { p.visible = i < marks; if (i === 0) p.position.y = MT.y + 0.045 + (marks ? Math.max(0, Math.sin(t * 4)) * 0.06 : 0); });   // the next one bobs
       const k = 1 - Math.exp(-dt * 3);
       // the tank is the abdomen sac: same swell, liquid and blink; the cabin walks with the body, so the liquid
       // keeps level against the body's roll and sloshes with the lumber
