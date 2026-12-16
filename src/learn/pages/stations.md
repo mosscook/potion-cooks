@@ -1,5 +1,5 @@
 ---
-summary: The seven stations inside the cafe, how to work them, and who can share them.
+summary: The eight stations inside the cafe, how to work them, and who can share them.
 status: live
 code: src/content/stations.js, src/sim/sim.js
 updated: 2026-12-16
@@ -12,7 +12,7 @@ Every job in the cafe is a **station**: a glowing pad on the cabin floor.
 2. Press it (or [[E]]) to **enter**. The view changes to that job.
 3. Press :leave: Leave in the top left (or [[Q]]) to step back onto the deck.
 
-Only **one player** can work a station at a time, except Exit and Map, which take any number.
+Only **one player** can work a station at a time, except Exit, Map and Kite, which take any number.
 
 {{model cabin Every station inside the cabin, with spirits and bots at work.}}
 
