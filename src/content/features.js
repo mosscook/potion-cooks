@@ -4,6 +4,7 @@
 export { BOSSES as bosses } from './bosses.js';
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
+export { CREW as crew } from './crew.js';
 export { FORAGE as forage } from './forage.js';
 export { FORAGOR as foragor } from './foragor.js';
 export { GLADE as glade } from './glade.js';

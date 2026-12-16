@@ -4,7 +4,8 @@
 // and reconnects quickly comes back to the same run. The family's save (sim/progress.js) is kept in the object's
 // storage under 'save': read before the first player joins, written whenever a run changes it.
 // Each socket carries the page's TOKEN (?me= on the WebSocket URL) as its attachment, so a page that reconnects takes
-// its own spirit back instead of leaving a copy behind (worker/room-core.js join).
+// its own spirit back instead of leaving a copy behind, and one that dropped mid-run can return to its spot or the
+// ship (worker/room-core.js join and comeBack).
 // Watchers (spectators, src/game/watch.js) come in with ?watch=1 on the room's own address, or from another network
 // through the room's watch link: /watch/ID/ws?key=KEY, where ID is this object's id and KEY a random key kept in its
 // storage under 'watchKey' (a link with the wrong key is closed 4004). Players are told the link on joining.
@@ -38,16 +39,17 @@ export class Room extends DurableObject {
     if (viaLink && url.searchParams.get('key') !== this.watchKey) { server.serializeAttachment({ bad: true }); server.close(4004, 'bad link'); return new Response(null, { status: 101, webSocket: client }); }
     if (watch) server.serializeAttachment({ watch: true });
     else if (tokenOk(token)) server.serializeAttachment({ token });
-    if (!this.admit(server)) server.close(4000, 'room full');
+    // new=1: a new tab borrowing the device's last token (only reclaims a dropped player; room-core.js join)
+    if (!this.admit(server, url.searchParams.get('new') === '1') && !this.core.closed.has(server)) server.close(4000, 'room full');
     this.run();
     return new Response(null, { status: 101, webSocket: client });
   }
   // a socket in: as a watcher, or as a player (who hears the room's watch link)
-  admit(ws) {
+  admit(ws, fresh = false) {
     const a = attachment(ws);
     if (a.bad) return false;
     if (a.watch) return this.core.watch(ws);
-    const pid = this.core.join(ws, tokenOk(a.token) ? a.token : null);
+    const pid = this.core.join(ws, tokenOk(a.token) ? a.token : null, { fresh });
     if (pid) try { ws.send(JSON.stringify({ t: 'link', id: this.ctx.id.toString(), key: this.watchKey })); } catch { /* closing */ }
     return pid;
   }
