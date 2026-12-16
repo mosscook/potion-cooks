@@ -7,7 +7,7 @@
 // the local ticks it hasn't run yet. Movement is the same code on both sides, so the replayed copy lands where
 // the room will be once our inputs reach it, and the correction is tiny unless something else (a station, a hit,
 // a leash) moved us.
-import { applyMove, stepPlayer, MOVE_COMMANDS, TICK } from '../sim/index.js';
+import { applyMove, stepPlayer, isFrozen, MOVE_COMMANDS, TICK } from '../sim/index.js';
 
 export function makePredictor(world) {
   let mine = null;               // our predicted player
@@ -31,6 +31,7 @@ export function makePredictor(world) {
     // run our own ticks for this frame on the latest room state
     advance(S, dt) {
       if (!mine) return;
+      if (isFrozen(S, world)) { acc = 0; return; }   // the shared pause (sim/pause.js): we stand still with everyone
       acc += dt; let k = 0;
       while (acc >= TICK && k < 5) {
         acc -= TICK; k++; lt++;
@@ -44,6 +45,8 @@ export function makePredictor(world) {
     // a state from the room: its copy of us, plus our ticks it hasn't run
     reconcile(S, pid, ack) {
       const base = S.players[pid]; if (!base) { mine = null; return; }
+      // paused: the room runs no ticks, so there is nothing to replay; stand where the room has us
+      if (isFrozen(S, world)) { const now = mine ? input(mine) : null; recs = []; firstLt.clear(); mine = structuredClone(base); if (now) mine.stick = now.stick; drift = 0; return; }
       const A = ack ? ack.n : 0, ran = ack ? S.tick - ack.tick : Infinity;
       const cut = (firstLt.get(A) ?? lt + 1) + ran;   // ticks under message A before this one, the room has run
       recs = recs.filter(r => r.seq > A || (r.seq === A && r.lt >= cut));

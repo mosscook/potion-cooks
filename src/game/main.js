@@ -27,6 +27,7 @@ import { icon } from './icons.js';
 import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDevToggles } from './dev.js';
+import { makePause } from './pause.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -87,6 +88,7 @@ const sound = makeSound();   // procedural sound effects for sim events (audio/s
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
+const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -191,6 +193,7 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
+  if (e.code === 'KeyP' && S.phase === 'play') { pause.toggle(); return; }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
@@ -598,7 +601,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
+  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S);
   let n = 0; const t0 = performance.now();
   if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {
@@ -689,7 +692,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  sound, send, stepTicks, gamepad, pause, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

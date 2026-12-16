@@ -1,7 +1,7 @@
 ---
 summary: How a family shares one cafe across several iPads, and what happens when someone joins or leaves.
 status: live
-code: worker/routes.js, worker/room.js, src/game/net.js
+code: worker/routes.js, worker/room.js, src/game/net.js, src/sim/pause.js, src/game/pause.js
 updated: 2026-12-16
 ---
 ## One cafe per home
@@ -21,6 +21,14 @@ When a player leaves the game, their station simply becomes free. Nothing takes 
 ## Starting and ending runs
 
 Anyone can press Play on the title card or the end card, and the run starts for everybody. If a run is already going when you open the game, you join it.
+
+## Pausing
+
+Anyone can pause the game for **everybody**: press :pause: Pause in the top bar (or [[P]] on a keyboard). Every iPad dims, a big pause sign comes up, and a toast says who paused. Nothing moves on while paused: no Glow drains, no patrons come, no timers run. Taps on the dimmed screen do nothing.
+
+Anyone can carry on, not just the one who paused: press the glowing :play: button where Pause was. The game goes on from exactly where it stopped.
+
+The button sits up in the top bar, away from both thumbs, so nobody pauses by accident in the middle of a rush.
 
 ## Playing alone
 
