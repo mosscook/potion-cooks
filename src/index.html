@@ -4,11 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <script>
-// iPad Safari ignores user-scalable=no, so block page pinch-zoom by cancelling its gesture events.
-// Pointer events (sticks, camera pinch) still run. Double-tap zoom is off via touch-action.
+// iPad Safari ignores user-scalable=no, so block page pinch-zoom by hand. Double-tap zoom is off via touch-action.
+// Pointer events (sticks, camera pinch) still run.
 (() => {
   const stop = e => e.preventDefault();
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+  // Safari: two thumbs on two different controls (stick + look stick) can still pinch the page, so cancel
+  // multi-touch moves too. Only where GestureEvent exists: Chromium honours touch-action, and cancelling
+  // there drops the second pointer.
+  if (window.GestureEvent) document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  // Safari keeps a pinch zoom across reloads; snap any zoom back to 1 by re-applying the viewport.
+  const vp = document.querySelector('meta[name=viewport]'), base = vp.content, vv = window.visualViewport;
+  const unzoom = window.__unzoom = () => {
+    if (!vv || vv.scale <= 1.01) return false;
+    vp.content = base + ',minimum-scale=1';
+    requestAnimationFrame(() => { vp.content = base; });
+    return true;
+  };
+  vv?.addEventListener('resize', unzoom);
+  addEventListener('pageshow', unzoom);
+  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
 })();
 </script>
 <title>Spirit cafe prototype</title>

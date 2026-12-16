@@ -23,7 +23,7 @@ export async function openPage(browser, root, path, opts) {
   return { ...o, close: async () => { await o.close(); await srv.close(); } };
 }
 // open any URL (e.g. a `wrangler dev` server) with the same setup; returns { page, errors, close }
-export async function openUrl(browser, url, { width = 1180, height = 820 } = {}) {
+export async function openUrl(browser, url, { width = 1180, height = 820, init } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, async route => {
     const rel = route.request().url().replace(/^.*?three@[^/]+\//, '');
@@ -32,6 +32,7 @@ export async function openUrl(browser, url, { width = 1180, height = 820 } = {})
   });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await ctx.newPage(), errors = [];
+  if (init) await page.addInitScript(init); // runs before the page's own scripts
   // CPU_THROTTLE=4 npm run test:browser runs the pages as if on a 4x slower CPU (to reproduce slow CI runners)
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }
   page.on('pageerror', e => errors.push(String(e)));
