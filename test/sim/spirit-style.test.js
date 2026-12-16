@@ -2,7 +2,7 @@
 // keeps each player's look, and the hair cuts the code knows are the ones art/hair.js draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
+import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, MOVES, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
 import { HAIR_IDS as ART_HAIR, HAIR_STYLES, HAIR_DEFAULTS, addHair } from '../../src/art/hair.js';
 import { setup } from './helpers.js';
 
@@ -13,6 +13,7 @@ test('the style code knows every hair cut the art draws, in the same order', () 
 test('style codes round-trip, and stay short', () => {
   const looks = [STYLE_DEFAULT, { ...STYLE_DEFAULT, hair: 'mohawk', color: 0x7fe0d0, hairColor: 0xffffff, legs: false, dark: false, lean: -1, seed: 36 }];
   for (const h of HAIR_IDS) looks.push({ ...STYLE_DEFAULT, hair: h, hairSide: 0.5, hairLen: 1.7 });
+  for (const m of MOVES) looks.push({ ...STYLE_DEFAULT, move: m, legLen: 0.5 });
   for (const s of looks) {
     const code = encodeStyle(s), back = decodeStyle(code);
     assert.ok(isStyleCode(code), code); assert.ok(code.length < 60, code);
@@ -29,6 +30,8 @@ test('pasted junk is refused or clamped', () => {
   // a shorter (older) code still loads: missing fields keep their defaults
   const short = encodeStyle({ ...STYLE_DEFAULT, hair: 'braid' }).slice(0, 12);
   assert.equal(decodeStyle(short).hair, 'braid'); assert.equal(decodeStyle(short).seed, STYLE_DEFAULT.seed);
+  assert.equal(decodeStyle(short).move, 'legs');
+  assert.equal(decodeStyle('{"move":"hover-car"}').move, 'legs'); assert.equal(decodeStyle('{"move":"slither"}').move, 'slither');
   // codes are typed by hand too: spaces and capitals are fine
   const c = encodeStyle({ ...STYLE_DEFAULT, hair: 'puff' });
   assert.equal(decodeStyle(' ' + c.toUpperCase().replace('PC1-', 'PC1- ') + ' ').hair, 'puff');

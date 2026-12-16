@@ -4,6 +4,8 @@
 // game sends to the room so everyone sees everyone's own spirit. Every field is quantised to one base-36 digit
 // (colours take five), so a code is short, and anything pasted is clamped to these ranges before use.
 
+// how a spirit gets about (art/ink.js InkBody.legs); legs: false still means it floats
+export const MOVES = ['legs', 'quad', 'spider', 'pogo', 'slither', 'wheel', 'tentacles'];
 export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS
 
 // field -> [min, max] (quantised to 35 levels, so a range's middle is exact), { int: [min, max] }, { enum: [...] }, 'color', 'color?' (-1 = none) or 'bool'.
@@ -16,6 +18,7 @@ export const STYLE_FIELDS = {
   legs: 'bool', legLen: [0.12, 0.6], stance: [0.03, 0.26], knee: [-0.6, 0.6],
   flicker: [0, 2.5], sway: [0, 2], blobs: [0, 2], core: [0, 0.8], heat: [0, 1], glow: [0, 1],
   chunk: { int: [1, 5] }, passes: { int: [1, 3] }, jitter: [0, 0.05], roil: [0, 1.5], gradient: [0, 1], dark: 'bool', seed: { int: [1, 36] },
+  move: { enum: MOVES },
 };
 const KEYS = Object.keys(STYLE_FIELDS);
 const D36 = '0123456789abcdefghijklmnopqrstuvwxyz', Q = 34;
@@ -25,7 +28,7 @@ const D36 = '0123456789abcdefghijklmnopqrstuvwxyz', Q = 34;
 export const STYLE_DEFAULT = {
   hair: 'none', color: 0xff5a4a, hairColor: -1, height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 2, lickSize: 0.55, around: 1, goo: 0.1,
   hairSize: 1, hairLen: 1, hairDroop: 0.75, hairSide: 0, hairSwing: 1, legs: true, legLen: 0.6, stance: 0.04, knee: 0.2,
-  flicker: 2.5, sway: 2, blobs: 2, core: 0.5, heat: 0.7, glow: 0, chunk: 4, passes: 3, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1,
+  flicker: 2.5, sway: 2, blobs: 2, core: 0.5, heat: 0.7, glow: 0, chunk: 4, passes: 3, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1, move: 'legs',
 };
 
 // the value a field can hold nearest to v (numbers snap to the code's 36 steps)

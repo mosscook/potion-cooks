@@ -27,6 +27,13 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     assert.deepEqual(await page.evaluate(() => __maker.view), v0);
     await page.evaluate(() => __maker.apply({ height: 2, legLen: 0.6 }));
     await page.waitForFunction(t => __maker.view.top > t * 1.2, v0.top, { timeout: 10000 });
+    // the cobra slither holds its head up, higher than walking on the same short legs
+    await page.evaluate(() => __maker.apply({ height: 1, legLen: 0.5, move: 'legs' }));
+    await page.waitForTimeout(300);
+    const walk = await page.evaluate(() => __maker.spirit.body.lift);
+    await page.evaluate(() => __maker.apply({ move: 'slither' }));
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => __maker.spirit.body.lift) > walk, 'cobra stands taller than walking legs');
     // colour swatch, slider, undo
     await page.click('#sm .tabs [data-tab="colour"]');
     await page.click('#sm [data-sw="color"] [data-c="' + 0x5cc8ff + '"]');

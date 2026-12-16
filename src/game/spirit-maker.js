@@ -4,7 +4,7 @@
 // openSpiritMaker() builds the whole thing (its own canvas and renderer) inside `parent`; src/spirit.html opens it
 // full page, and the game opens it over the title card. Styles are content/spirit-style.js data.
 import * as THREE from 'three';
-import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
+import { makeInkSpirit, INK_DEFAULTS, restLift, moveReach } from '../art/ink.js';
 import { HAIR_STYLES, addHair } from '../art/hair.js';
 import { newFrame, genPrims } from '../art/flames.js';
 import { postMat, polyline, circlePts, U } from '../art/assets.js';
@@ -25,10 +25,16 @@ const BODIES = [
   { id: 'bonfire', name: 'Bonfire', patch: { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.55, around: 1 } },
 ];
 const LEGS = [
-  { id: 'long', name: 'Long legs', patch: { legs: true, legLen: 0.6, stance: 0.04, knee: 0.2 } },
-  { id: 'mid', name: 'Middling', patch: { legs: true, legLen: 0.36, stance: 0.08, knee: 0.25 } },
-  { id: 'short', name: 'Stubby', patch: { legs: true, legLen: 0.16, stance: 0.12, knee: 0.1 } },
-  { id: 'wide', name: 'Bandy', patch: { legs: true, legLen: 0.42, stance: 0.22, knee: -0.5 } },
+  { id: 'long', name: 'Long legs', patch: { legs: true, move: 'legs', legLen: 0.6, stance: 0.04, knee: 0.2 } },
+  { id: 'mid', name: 'Middling', patch: { legs: true, move: 'legs', legLen: 0.36, stance: 0.08, knee: 0.25 } },
+  { id: 'short', name: 'Stubby', patch: { legs: true, move: 'legs', legLen: 0.16, stance: 0.12, knee: 0.1 } },
+  { id: 'wide', name: 'Bandy', patch: { legs: true, move: 'legs', legLen: 0.42, stance: 0.22, knee: -0.5 } },
+  { id: 'quad', name: 'Four legs', patch: { legs: true, move: 'quad', legLen: 0.4, stance: 0.12, knee: 0.3 } },
+  { id: 'spider', name: 'Scuttler', patch: { legs: true, move: 'spider', legLen: 0.36, stance: 0.06, knee: 0.2 } },
+  { id: 'pogo', name: 'Pogo', patch: { legs: true, move: 'pogo', legLen: 0.5, stance: 0.04, knee: 0 } },
+  { id: 'cobra', name: 'Cobra', patch: { legs: true, move: 'slither', legLen: 0.5, stance: 0.1, knee: 0 } },
+  { id: 'wheel', name: 'Wheel', patch: { legs: true, move: 'wheel', legLen: 0.5, stance: 0.04, knee: 0 } },
+  { id: 'jelly', name: 'Jelly', patch: { legs: true, move: 'tentacles', legLen: 0.45, stance: 0.08, knee: 0 } },
   { id: 'float', name: 'Float', patch: { legs: false } },
 ];
 const SPARKS = [
@@ -42,13 +48,13 @@ const SPARKS = [
 ];
 const LABELS = { hairLen: 'Length', hairSize: 'Thickness', hairDroop: 'Floaty · Heavy', hairSide: 'Side', hairSwing: 'Bounce',
   height: 'Tall', width: 'Wide', lean: 'Lean', hook: 'Tip curl', licks: 'Side licks', lickSize: 'Lick size', goo: 'Gooey',
-  heat: 'Hot middle', core: 'Inner flame', glow: 'Glow', legLen: 'Leg length', stance: 'Stance', knee: 'Knees',
+  heat: 'Hot middle', core: 'Inner flame', glow: 'Glow', legLen: 'Leg length · height', stance: 'Stance · width', knee: 'Knees',
   flicker: 'Flicker', sway: 'Sway', blobs: 'Sparks', roil: 'Roil', jitter: 'Wobble' };
 const TABS = [
   { id: 'hair', name: 'Hair', tiles: HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, patch: { hair: id } })), sliders: ['hairLen', 'hairSize', 'hairDroop', 'hairSide', 'hairSwing'], az: 1.05, head: true, hairColor: true },
   { id: 'flame', name: 'Flame', tiles: BODIES, sliders: ['height', 'width', 'lean', 'hook', 'licks', 'lickSize', 'goo'], az: 0.5, head: true },
   { id: 'colour', name: 'Colour', swatches: true, sliders: ['heat', 'core', 'glow'] },
-  { id: 'legs', name: 'Legs', tiles: LEGS, sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
+  { id: 'legs', name: 'Moves', tiles: LEGS, sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
   { id: 'spark', name: 'Spark', tiles: SPARKS, sliders: ['flicker', 'sway', 'blobs', 'roil', 'jitter'], az: 0.5, head: true },
   { id: 'save', name: 'Save' },
 ];
@@ -155,7 +161,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     thumbCam.position.set(Math.sin(az) * 6, 1.4, Math.cos(az) * 6); thumbCam.lookAt(0, 0.7, 0); thumbScene.updateMatrixWorld(true);
     for (let k = 0; k < 8; k++) { e.body.heading = 0; e.tick(1.3 + k / 20, 1 / 20, thumbCam); }
     // frame the spirit: its outline box in its view plane, up on its legs (or just the flame, for head = true)
-    const B = e.body, top = B.lift + B.bounds[3] * B.s, wide = Math.max(B.bounds[2], -B.bounds[0]) * B.s, y0 = head ? B.lift + B.bounds[1] * B.s : 0;
+    const B = e.body, top = B.lift + B.bounds[3] * B.s, wide = Math.max(B.bounds[2], -B.bounds[0], head ? 0 : moveReach(B.o) * Math.sin(az)) * B.s, y0 = head ? B.lift + B.bounds[1] * B.s : 0;
     const h = Math.max(top - y0, wide * 1.8, head ? 0.9 : 1.2) * 1.06, d = h / (2 * Math.tan(15 * Math.PI / 180)), cy = (top + y0) / 2;
     thumbCam.position.set(Math.sin(az) * d, cy + d * 0.1, Math.cos(az) * d); thumbCam.lookAt(0, cy, 0); thumbScene.updateMatrixWorld(true);
     e.tick(1.6, 1 / 20, thumbCam);
@@ -278,9 +284,9 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   // how tall and wide the spirit stands at rest: its flame and hair parts, still and unflared, up on its legs
   const restF = newFrame(80);
   function restSize() {
-    const o = { ...INK_DEFAULTS, ...styleInk(style), flicker: 0, sway: 0 }, F = addHair(o, 0, genPrims(o, 0, restF)), P = F.P, lift = style.legs ? style.legLen : 0.16; let top = 0, half = 0;
+    const o = { ...INK_DEFAULTS, ...styleInk(style), flicker: 0, sway: 0 }, F = addHair(o, 0, genPrims(o, 0, restF)), P = F.P, lift = restLift(o); let top = 0, half = 0;
     for (let i = 0; i < F.n; i++) for (const q of [0, 4]) { const o = i * 8 + q, r = P[o + 3]; top = Math.max(top, P[o + 1] + r); half = Math.max(half, Math.hypot(P[o], P[o + 2]) + r); }
-    return { top: Math.max(1.2, lift + top), half: Math.max(0.3, half) };
+    return { top: Math.max(1.2, lift + top), half: Math.max(0.3, half, moveReach(o) * 0.75) };
   }
   function frame(now) {
     if (closed) return;

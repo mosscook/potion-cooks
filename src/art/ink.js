@@ -25,7 +25,7 @@ export const INK_DEFAULTS = { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hoo
   flicker: 2.5, sway: 2, speed: 0.5, seed: 1, color: 0xff5a4a, heat: 0.7, fps: 8, glow: 0, eye: true, legs: true, legLen: 0.6, stance: 0.04, foot: 0.05, knee: 0.2,
   res: 20, chunk: 4, jitter: 0, boil: 24, passes: 3, dark: 1, view: 1, roil: 0, roilFreq: 0.5, roilSpeed: 0, climb: 0, climbSpeed: 0.1, blobs: 2, blobSize: 1.5, blobRise: 3,
   overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 2, spring: 0.55, stretch: 2, squash: 2, jump: 2,
-  ...HAIR_DEFAULTS };   // hair cuts (hair.js): hair 'none' unless a look picks one
+  move: 'legs', ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
 // [min, max, step, label, group]; shape sliders come from FLAME_SHAPE_RANGES in flames.js
 export const INK_RANGES = {
   res: [6, 40, 1, 'Detail', 'Ink line'], chunk: [1, 5, 1, 'Chunky', 'Ink line'], fps: [4, 60, 1, 'Frame rate', 'Ink line'], boil: [1, 24, 1, 'Boil rate', 'Ink line'],
@@ -94,6 +94,7 @@ export class InkBody {
     // mounted (riding as an avatar's head): the avatar moves it; want is only the velocity the flame feels
     if (!this.mounted) { this.pos.x += v.x * dt; this.pos.z += v.y * dt;
       if (sp > 0.05) { let a = Math.atan2(v.x, v.y) - this.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); this.heading += a * Math.min(1, dt * 8); } }
+    this.t = t; this.dist = (this.dist || 0) + sp * dt;
     this.walk += (Math.min(1, sp / 0.6) - this.walk) * k6; this.phase += dt * (2 + 9 * this.walk) * (sp > 1.2 ? 1.3 : 1);
     let impact = 0;
     if (!this.ground) { this.vy -= 9 * dt; this.y += this.vy * dt; if (this.y <= 0) { impact = -this.vy; this.y = 0; this.vy = 0; this.ground = true; } }
@@ -239,19 +240,89 @@ export class InkBody {
     }
     return true;
   }
-  // stick legs in spirit space (hip, knee, ankle), no feet (Moss 2026-12-15); tucked up in the air
+  // how the spirit gets about (o.move; o.legs false = it floats): line parts in spirit space, no feet (Moss 2026-12-15)
+  //   legs: two stick legs   quad: four, trotting   spider: six splayed legs, scuttling   pogo: one springy stick, hopping
+  //   slither: a snake tail on the ground with the flame reared up on its neck like a cobra   wheel: a spoked wheel on a fork
+  //   tentacles: dangling wavy strands under a floating flame. All tuck up or trail in the air.
   legs(put) {
-    const o = this.o, m = this.walk, air = this.ground ? 0 : 1, lift = o.legLen + this.y;
-    for (const sx of [1, -1]) {
-      const p = this.phase + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
-      const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.004 + up + air * o.legLen * 0.45, sw - air * 0.04];
-      const knee = [(hip[0] + ank[0]) / 2 + sx * 0.012, (hip[1] + ank[1]) / 2, (hip[2] + ank[2]) / 2 + o.knee * o.legLen * 0.45 + air * 0.06];
-      put(hip, knee); put(knee, ank);
+    const o = this.o, m = this.walk, air = this.ground ? 0 : 1, L = o.legLen, lift = this.lift, mv = o.move || 'legs', ph = this.phase, t = this.t || 0;
+    const knee = (a, b, k, sx = 0) => [(a[0] + b[0]) / 2 + sx, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + k];
+    if (mv === 'quad') {
+      for (const [sx, sz, off] of [[1, 1, 0], [-1, 1, Math.PI], [1, -1, Math.PI], [-1, -1, 0]]) {
+        const p = ph + off, z0 = sz * Math.max(0.1, o.stance + 0.06), sw = Math.sin(p) * 0.07 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.05 * m * (1 - air);
+        const hip = [sx * o.stance * 0.8, lift + 0.03, z0 * 0.8], ank = [sx * o.stance * 0.9, this.y + 0.004 + up + air * L * 0.4, z0 + sw - air * 0.03 * sz];
+        const k = knee(hip, ank, sz * o.knee * L * 0.4 + air * 0.04 * sz, sx * 0.01); put(hip, k); put(k, ank);
+      }
+    } else if (mv === 'spider') {
+      for (let i = 0; i < 6; i++) {
+        const sx = i < 3 ? 1 : -1, a = sx * (0.55 + (i % 3) * 1.0), p = ph * 1.4 + (i % 2 ? Math.PI : 0), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
+        const ca = Math.sin(a), sa = Math.cos(a), reach = 0.2 + L * 0.55 + o.stance, sw = Math.sin(p) * 0.06 * m;
+        const hip = [ca * 0.08, lift + 0.04, sa * 0.08], ank = [ca * reach * (1 - air * 0.4) - sa * sw, this.y + 0.004 + up + air * L * 0.3, sa * reach * (1 - air * 0.4) + ca * sw];
+        const kn = [ca * reach * 0.55, lift + 0.08 + L * 0.25 + o.knee * 0.06, sa * reach * 0.55]; put(hip, kn); put(kn, ank);
+      }
+    } else if (mv === 'pogo') {
+      // one stick with a coil spring in the middle, squashing as it lands
+      const top = [0, lift + 0.03, 0], foot = [0, this.y + (air ? Math.min(0.12, this.vy * 0.03 + 0.06) : 0.004), 0], n = 6, c0 = 0.35, c1 = 0.7;
+      const at = u => [0, top[1] + (foot[1] - top[1]) * u, 0]; put(top, at(c0)); put(at(c1), foot);
+      for (let i = 0; i < n; i++) { const a = at(c0 + (c1 - c0) * i / n), b = at(c0 + (c1 - c0) * (i + 1) / n), w = (i % 2 ? -1 : 1) * 0.045; a[0] += i ? -w : 0; b[0] += w; put(a, b); }
+    } else if (mv === 'slither') {
+      // cobra: the neck rises from the ground under the flame; the tail runs back along the ground in S waves
+      const n = 12, len = 0.55 + L * 1.4, wav = 0.05 + 0.1 * m, sp = ph * 1.6, w0 = 0.05 + o.stance * 0.3;
+      const pts = [];
+      for (let i = 0; i <= 4; i++) { const u = i / 4; pts.push([Math.sin(t * 1.3) * 0.02 * u, lift + 0.02 - (lift - this.y - 0.02) * Math.sin(u * Math.PI / 2), 0.03 - 0.1 * u * u]); }
+      for (let i = 1; i <= n; i++) { const u = i / n, z = -0.07 - len * u, lift2 = air * u * u * 0.25;
+        pts.push([Math.sin(z * 9 + sp) * wav * u * 1.6 + Math.sin(t * 0.9 + u * 3) * 0.03 * (1 - m), this.y + 0.012 + lift2 + (i === n ? 0.04 * (1 - m) : 0), z]); }
+      // two lines, a body width apart, closing to a point at the tail tip
+      for (const sx of [1, -1]) for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], wa = w0 * (1 - i / (pts.length - 1)), wb = w0 * (1 - (i + 1) / (pts.length - 1));
+        put([a[0] + sx * wa, a[1], a[2]], [b[0] + sx * wb, b[1], b[2]]); }
+    } else if (mv === 'wheel') {
+      const R = Math.max(0.08, (lift - this.y) * 0.42), cy = this.y + R, rot = this.dist / R, N = 10;
+      for (const sx of [0.05, -0.05]) put([sx, lift + 0.03, 0], [sx, cy, 0]);   // fork
+      for (let i = 0; i < N; i++) { const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2; put([0, cy + Math.cos(a0) * R, Math.sin(a0) * R], [0, cy + Math.cos(a1) * R, Math.sin(a1) * R]); }
+      for (let i = 0; i < 3; i++) { const a = rot + i * Math.PI / 3; put([0, cy + Math.cos(a) * R, Math.sin(a) * R], [0, cy - Math.cos(a) * R, -Math.sin(a) * R]); }
+    } else if (mv === 'tentacles') {
+      const n = 5, drag = [-this.lx * 0.15, -this.lz * 0.15];
+      for (let j = 0; j < n; j++) {
+        const a = j / n * Math.PI * 2 + 0.3, r0 = 0.07 + o.stance * 0.3; let prev = [Math.sin(a) * r0, lift + 0.02, Math.cos(a) * r0];
+        for (let i = 1; i <= 5; i++) { const u = i / 5, wv = Math.sin(t * 2.4 + j * 1.7 - u * 3) * 0.05 * u;
+          const q = [Math.sin(a) * (r0 + 0.08 * u) + Math.cos(a) * wv + drag[0] * u * u, lift + 0.02 - (lift - this.y - 0.06) * u * (1 - air * 0.4), Math.cos(a) * (r0 + 0.08 * u) - Math.sin(a) * wv + drag[1] * u * u];
+          put(prev, q); prev = q; }
+      }
+    } else {
+      for (const sx of [1, -1]) {
+        const p = ph + (sx > 0 ? 0 : Math.PI), sw = Math.sin(p) * 0.09 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
+        const hip = [sx * o.stance, lift + 0.03, 0], ank = [sx * (o.stance + 0.012), this.y + 0.004 + up + air * L * 0.45, sw - air * 0.04];
+        const k = knee(hip, ank, o.knee * L * 0.45 + air * 0.06, sx * 0.012); put(hip, k); put(k, ank);
+      }
     }
   }
-  get lift() { if (this.mounted) return 0; return (this.o.legs ? this.o.legLen : 0.16) + this.y + (this.ground && this.walk > 0.02 ? Math.abs(Math.sin(this.phase)) * 0.03 * this.walk : 0); }
+  // how high the flame rides: on its legs, reared up on a cobra neck, bouncing on a pogo, bobbing as it floats
+  get lift() {
+    if (this.mounted) return 0;
+    const o = this.o, m = this.walk, walking = this.ground && m > 0.02, t = this.t || 0;
+    if (!o.legs) return 0.16 + this.y;
+    switch (o.move) {
+      case 'slither': return o.legLen * 0.9 + 0.12 + this.y + Math.sin(t * 1.6) * 0.015;
+      case 'pogo': return o.legLen + this.y + (walking ? Math.abs(Math.sin(this.phase * 0.8)) * 0.12 * m : Math.abs(Math.sin(t * 3)) * 0.02);
+      case 'spider': return o.legLen * 0.55 + 0.06 + this.y + (walking ? Math.abs(Math.sin(this.phase * 1.4)) * 0.015 * m : 0);
+      case 'tentacles': return o.legLen * 0.85 + 0.1 + this.y + Math.sin(t * 2) * 0.03;
+      case 'wheel': return o.legLen + this.y;
+      default: return o.legLen + this.y + (walking ? Math.abs(Math.sin(this.phase)) * 0.03 * m : 0);
+    }
+  }
 }
 
+// how high a spirit with options o stands at rest (its legs, neck or float height), for framing
+export function restLift(o) {
+  if (!o.legs) return 0.16;
+  return { slither: o.legLen * 0.9 + 0.12, spider: o.legLen * 0.55 + 0.06, tentacles: o.legLen * 0.85 + 0.1 }[o.move] ?? o.legLen;
+}
+// how far its legs or tail reach out from its middle (slither tails run back along the ground)
+export function moveReach(o) {
+  if (!o.legs) return 0;
+  return { slither: 0.62 + o.legLen * 1.4, spider: 0.2 + o.legLen * 0.55 + o.stance, quad: Math.max(0.1, o.stance + 0.06) }[o.move] ?? o.stance;
+}
 // growable line buffer with colours
 class LineBuf {
   constructor(mat) { this.g = new THREE.BufferGeometry(); this.obj = new THREE.LineSegments(this.g, mat); this.obj.frustumCulled = false; this.cap = 0; this.n = 0; this.grow(1024); }
