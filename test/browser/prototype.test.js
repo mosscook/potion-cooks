@@ -48,7 +48,7 @@ test('brew all three drinks with their mini games', async () => {
   for (const i of [0, 1, 2]) {
     await game(i => __game.drinkAction(i), i);
     await P.page.waitForFunction(() => !!__game.S.cafe.brew, null, { timeout: 2000 });
-    assert.equal(await P.page.isVisible('#panel'), true);
+    if (i !== 2) assert.equal(await P.page.isVisible('#bStir'), true, 'the brewing game button shows');   // Moss: bulbs are tapped in the view
     // finish quickly through the sim hooks: stir taps, quick pours, or let the bulbs wilt
     for (let k = 0; k < 40 && await game(() => !!__game.S.cafe.brew); k++) {
       await game(i => { if (i === 0) __game.brewTap(); if (i === 1) { __game.brewHold(true); } }, i);
@@ -83,12 +83,20 @@ test('counter, launch and automate all respond', async () => {
   await P.page.waitForFunction(b => {
     if (__game.S.projectiles.length > 0 || __game.S.cafe.rack.length < b) return true;
     const c = document.getElementById('c'), q = __game.launchTapPoint(); window.__taps = (window.__taps || 0) + 1;
+    // a quick tap (down then up): on the right half it first starts the floating look stick, and still lobs
     c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: q.x, clientY: q.y }));
+    c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', clientX: q.x, clientY: q.y }));
     return false;
   }, before, { timeout: 8000, polling: 300 })
     .catch(async () => assert.fail('no drink flew: ' + JSON.stringify(await game(pt => ({ phase: __game.S.phase, mode: __game.me.mode, ammo: __game.me.ammo,
       fireCD: __game.me.fireCD, rack: __game.S.cafe.rack, glow: __game.S.cafe.glow, time: __game.S.time, settled: pt, taps: window.__taps,
       lastTap: __game.lastTap, now: __game.launchTapPoint(), probe: __game.probeTap(pt.x, pt.y) }), pt))));
+  // the Fire button throws at the reticle, which sits where the middle of the view meets the ground
+  await P.page.waitForFunction(() => !!__game.aim && __game.me.fireCD <= 0, null, { timeout: 5000 });
+  const shots = await game(() => { __game.S.cafe.glow = __game.S.cafe.max; return __game.launched; });
+  await P.page.click('#bFire');
+  await P.page.waitForFunction(n => __game.launched > n, shots, { timeout: 8000 })
+    .catch(async () => assert.fail('Fire did not throw: ' + JSON.stringify(await game(() => ({ aim: __game.aim, fireCD: __game.me.fireCD, ammo: __game.me.ammo, glow: __game.S.cafe.glow })))));
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('automate'); });
   // the bot buttons only appear once a tick has moved us to Automate, and the toggle only lands on the next tick,
   // so wait for each rather than sleeping (a slow CI renderer can go several hundred ms between frames)
@@ -116,7 +124,10 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   await P.page.keyboard.up('KeyW');
   await P.page.keyboard.down('Space'); await P.page.waitForTimeout(150); await P.page.keyboard.up('Space');
   assert.equal(await game(() => __game.renderer.domElement && !!__game.world), true);
-  await game(() => __game.send({ type: 'leave' }));
+  // Leave sits in the top-left corner, away from Jump and the look stick
+  const leave = await game(() => { const r = document.getElementById('bLeave').getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  assert.ok(leave.x < 100 && leave.y < 100, `Leave at ${JSON.stringify(leave)}`);
+  await P.page.click('#bLeave');
   await P.page.waitForFunction(() => __game.me.mode === 'deck', null, { timeout: 2000 });
   assert.deepEqual(P.errors, []);
 });
@@ -166,6 +177,14 @@ test('the look stick turns and tilts the view; at Launch only the turn moves the
   await game(() => { __game.send({ type: 'leave' }); __game.enterStation('counter'); });
   await P.page.waitForFunction(() => __game.me.mode === 'counter' && !document.getElementById('swivel').classList.contains('off'), null, { timeout: 5000 });
   await drag(-60, 40, () => __game.lookView.counterYaw > 0.2 && __game.lookView.counterPitch > 0.2);
+  // on touch the look stick floats: a thumb anywhere on the right half of the view starts it there
+  const y0 = await game(() => __game.lookView.counterYaw);
+  await game(() => { const c = document.getElementById('c'), x = innerWidth * 0.7, y = innerHeight * 0.4;
+    c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y }));
+    c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x + 60, clientY: y })); });
+  await P.page.waitForFunction(y0 => __game.lookView.counterYaw < y0 - 0.2, y0, { timeout: 8000 })
+    .finally(() => game(() => document.getElementById('c').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch' }))));
+  assert.equal(await game(() => __game.lookView.stick.x), 0, 'letting go recentres it');
   await game(() => __game.send({ type: 'leave' }));
   assert.deepEqual(P.errors, []);
 });

@@ -16,6 +16,7 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 let PID = 'p1';   // online, the room gives us our id
@@ -76,7 +77,7 @@ const stickEl = $('stick'), baseEl = $('knobBase'), knobEl = $('knob');
 stickEl.addEventListener('pointerdown', e => {
   if (joy.id !== null) return; joy.id = e.pointerId; stickEl.setPointerCapture(e.pointerId);
   const r = stickEl.getBoundingClientRect(); joy.cx = e.clientX; joy.cy = e.clientY;
-  baseEl.style.left = (e.clientX - r.left) + 'px'; baseEl.style.top = (e.clientY - r.top) + 'px'; knobEl.style.transform = '';
+  baseEl.style.left = (e.clientX - r.left) + 'px'; baseEl.style.top = (e.clientY - r.top) + 'px'; knobEl.style.transform = ''; baseEl.classList.remove('idle');
   e.preventDefault();
 });
 stickEl.addEventListener('pointermove', e => {
@@ -85,25 +86,38 @@ stickEl.addEventListener('pointermove', e => {
   if (l > m) { dx *= m / l; dy *= m / l; }
   joy.x = dx / m; joy.y = dy / m; knobEl.style.transform = `translate(${dx}px,${dy}px)`;
 });
-const endStick = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knobEl.style.transform = ''; };
+const endStick = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knobEl.style.transform = ''; baseEl.style.left = baseEl.style.top = ''; baseEl.classList.add('idle'); };
 stickEl.addEventListener('pointerup', endStick); stickEl.addEventListener('pointercancel', endStick);
 // right-hand look stick (Moss 2026-12-15): a full joystick in every outside view. Left/right turns the view,
 // up/down tilts it. At Launch the launcher itself only swivels (left/right); the tilt is the view's alone.
-const swivel = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
-const swEl = $('swivel'), swKnob = $('swKnob');
-swEl.addEventListener('pointerdown', e => { if (swivel.id !== null) return; swivel.id = e.pointerId; swEl.setPointerCapture(e.pointerId); swivel.cx = e.clientX; swivel.cy = e.clientY; e.preventDefault(); e.stopPropagation(); });
-swEl.addEventListener('pointermove', e => {
-  if (e.pointerId !== swivel.id) return;
+// On touch it floats: a thumb anywhere on the right half of the view (off the buttons) starts it there, and a quick
+// tap there still counts as a tap on the view (lock a spirit, lob a drink). Its ring also sits at a home spot to drag.
+const swivel = { x: 0, y: 0, id: null, cx: 0, cy: 0, tap: null };
+const swEl = $('swivel'), swRing = $('swRing'), swKnob = $('swKnob');
+function lookStart(e) {
+  swivel.id = e.pointerId; swivel.cx = e.clientX; swivel.cy = e.clientY; swivel.x = swivel.y = 0;
+  const r = swEl.getBoundingClientRect(); swRing.style.left = (e.clientX - r.left) + 'px'; swRing.style.top = (e.clientY - r.top) + 'px';
+  swRing.classList.remove('idle'); swKnob.style.transform = '';
+}
+function lookMove(e) {
+  if (e.pointerId !== swivel.id) return false;
   let dx = e.clientX - swivel.cx, dy = e.clientY - swivel.cy; const l = Math.hypot(dx, dy), m = 46;
   if (l > m) { dx *= m / l; dy *= m / l; }
   swivel.x = dx / m; swivel.y = dy / m; swKnob.style.transform = `translate(${dx}px,${dy}px)`;
-});
-const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null; swivel.x = swivel.y = 0; swKnob.style.transform = ''; };
-swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercancel', endSwivel);
+  return true;
+}
+function lookEnd(e) {
+  if (e.pointerId !== swivel.id) return false;
+  swivel.id = null; swivel.x = swivel.y = 0; swKnob.style.transform = ''; swRing.style.left = swRing.style.top = ''; swRing.classList.add('idle');
+  return true;
+}
+swEl.addEventListener('pointerdown', e => { if (swivel.id !== null) return; swEl.setPointerCapture(e.pointerId); lookStart(e); swivel.tap = null; e.preventDefault(); e.stopPropagation(); });
+swEl.addEventListener('pointermove', lookMove);
+swEl.addEventListener('pointerup', lookEnd); swEl.addEventListener('pointercancel', lookEnd);
 // Exit: the avatar runs with the move stick (relative to the chase camera), the swivel stick looks, Jump leaps
 const jumpBtn = { down: false };
-$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; wout.jumpPressed(); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(ev, () => { jumpBtn.down = false; });
+$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; $('bJump').classList.add('down'); wout.jumpPressed(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(ev, () => { jumpBtn.down = false; $('bJump').classList.remove('down'); });
 const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
@@ -143,7 +157,7 @@ addEventListener('keydown', e => {
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
-  else if (e.code === 'Space') { e.preventDefault(); if (me.mode !== 'exit') brewPress(); }
+  else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') holdOff(); });
@@ -162,11 +176,11 @@ function groundAt(e) {
   ray.setFromCamera(toNdc(e), outCam); const hit = ray.intersectObject(outside.terrainFill)[0]; if (hit) return hit.point;
   groundPlane.constant = -S.beetle.y; return ray.ray.intersectPlane(groundPlane, planeHit) ? planeHit.clone() : null;
 }
-function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range); }
+function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range, { color: (CONTENT.drinks[me.ammo] || CONTENT.white).color }); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
-canvas.addEventListener('pointerdown', e => {
-  lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };
-  if (S.phase !== 'play') return;
+const LOOK_MODES = ['launch', 'steer', 'exit', 'counter'];
+// a tap on the 3D view: pick jars and bulbs in the brew nook, lock a spirit (Waiter), or lob a drink at the ground (Launch)
+function worldTap(e) {
   if (me.mode === 'brew') {
     const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
@@ -175,29 +189,77 @@ canvas.addEventListener('pointerdown', e => {
   if (me.mode === 'steer' && e.pointerType === 'mouse' && !lockedHere()) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
   if (me.mode === 'exit') { wout.tapAt(e.clientX, e.clientY, S, lastI, outside); return; }
   if (me.mode !== 'launch') return; const p = groundAt(e); lastTap.ground = !!p; if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
+}
+canvas.addEventListener('pointerdown', e => {
+  lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };
+  if (S.phase !== 'play') return;
+  // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view)
+  if (e.pointerType !== 'mouse' && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
+    lookStart(e); swivel.tap = { x: e.clientX, y: e.clientY, t: performance.now() }; return;
+  }
+  worldTap(e);
 });
 canvas.addEventListener('pointermove', e => {
+  if (lookMove(e)) return;
   if (S.phase !== 'play' || e.pointerType !== 'mouse') return;
-  if (me.mode === 'launch') { const p = groundAt(e); if (p) aimAt(p); }
+  if (me.mode === 'launch') { const p = groundAt(e); if (p) { aimAt(p); mouseAimT = performance.now(); } }
   else if (me.mode === 'steer') steerLook(e.movementX || 0, e.movementY || 0);
 });
+const canvasUp = e => {
+  const tp = swivel.tap;
+  if (!lookEnd(e)) return;
+  swivel.tap = null;
+  if (e.type === 'pointerup' && tp && S.phase === 'play' && performance.now() - tp.t < 300 && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 14) worldTap(e);
+};
+canvas.addEventListener('pointerup', canvasUp); canvas.addEventListener('pointercancel', canvasUp);
+
+// Launch: the reticle sits where the middle of the view meets the ground, so turning swivels the launcher and tilting
+// sets the range; it snaps to a spirit that wants a drink near it. Fire (hold to keep throwing), Space, or tap the view.
+let mouseAimT = -1e9, fireRep = 0, fireHeld = null;
+const FIRE_EVERY = CONTENT.balance.launch.cooldown + 0.03, SNAP = 3.2, snapP = new THREE.Vector3();
+const AIMABLE = ['crave', 'feral', 'wait', 'impatient'];
+function launchAim(I) {
+  if (performance.now() - mouseAimT < 1500 && aim) return;   // a mouse over the view aims where it points
+  const B = S.beetle, R = CONTENT.balance.launch.range;
+  let p = groundAt({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
+  if (!p || Math.hypot(p.x - B.x, p.z - B.z) > R) p = { x: B.x + Math.sin(me.launchYaw) * R, z: B.z + Math.cos(me.launchYaw) * R };   // tilted up past the horizon: full range
+  let best = null, bd = SNAP;
+  for (const s of S.spirits) {
+    if (s.decor || !AIMABLE.includes(s.state)) continue;
+    const q = I.pos('s', s), d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d < bd && Math.hypot(q.x - B.x, q.z - B.z) <= R) { bd = d; best = q; }
+  }
+  if (best) { snapP.set(best.x, 0, best.z); p = snapP; }
+  aim = outside.aimAt({ x: p.x, z: p.z }, B, R, { locked: !!best, color: (CONTENT.drinks[me.ammo] || CONTENT.white).color });
+}
+function fireNow() { if (me.mode === 'launch' && aim) send({ type: 'fire', x: aim.x, z: aim.z }); }
+const fireEl = $('bFire');
+fireEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fireHeld = e.pointerId; try { fireEl.setPointerCapture(e.pointerId); } catch {} fireEl.classList.add('down'); fireNow(); fireRep = FIRE_EVERY; });
+const fireUp = e => { if (e.pointerId !== fireHeld) return; fireHeld = null; fireEl.classList.remove('down'); };
+fireEl.addEventListener('pointerup', fireUp); fireEl.addEventListener('pointercancel', fireUp);
+function fireRepeat(dt) {
+  if (me.mode !== 'launch' || (fireHeld === null && !keys.has('Space'))) return;
+  if ((fireRep -= dt) <= 0) { fireNow(); fireRep = FIRE_EVERY; }
+}
 
 // ---------------------------------------------------------------- events from the sim
-let shake = 0, lastOut = false;
+let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
+    if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
-    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); ui.toast('Walk to the Steer pad to get moving', '#7fe0d0'); }
-    if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined the cafe · ${e.players} here`, '#7fe0d0');
-    if (e.type === 'left') ui.toast(`A spirit left the cafe · ${e.players} here`, '#8ea3a6');
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); }
+    if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
+    if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
   }
   if (changed) ui.sync(S, me);
 }
@@ -316,7 +378,7 @@ function resize() {
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   const pxScale = Math.min(1, 560 / H);
   rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
-  const iw = Math.round(clamp(W * 0.3, 200, 380)), ih = Math.round(iw * 0.66);
+  const iw = Math.round(clamp(W * 0.24, 180, 300)), ih = Math.round(iw * 0.66);
   const top = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0);
   inset = { x: W - iw - 14, y: H - ih - top, w: iw, h: ih, top };
   rtInset.setSize(Math.max(4, Math.round(iw * pxScale)), Math.max(4, Math.round(ih * pxScale)));
@@ -350,14 +412,12 @@ function render(B) {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   }
   $('inset').style.display = m === 'title' ? 'none' : '';
-  $('insetLbl').textContent = atCounter ? 'Around the cafe' : outMain ? 'Inside the beetle' : 'Outside';
 }
 
 // ---------------------------------------------------------------- loop
 function startGame() {
   if (net) { net.start(); return; }   // the room starts a run for everyone; 'roomStart' arrives with the next state
   newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
-  ui.toast('Walk to the Steer pad to get moving', '#7fe0d0');
 }
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
@@ -394,7 +454,7 @@ function frame(now) {
   // online, draw between the last two states from the room
   const alpha = net ? clamp((performance.now() - netAt) * netHz / 1000, 0, 1) : acc / TICK, I = interp(alpha), m = view(); lastI = I;
   shake = Math.max(0, shake - dt);
-  if (m !== 'launch') aim = null;
+  if (m !== 'launch') aim = null; else { launchAim(I); fireRepeat(dt); }
   // launcher swivel base + nozzle follow the player: the aim point when there is one, else the launch view's heading
   const aimD = aim ? Math.hypot(aim.x - S.beetle.x, aim.z - S.beetle.z) : 0;
   const turretYaw = aim ? angDiff(0, Math.atan2(aim.x - S.beetle.x, aim.z - S.beetle.z) - S.beetle.h)
@@ -420,27 +480,26 @@ requestAnimationFrame(frame);
 // the same cafe. ?solo plays alone, ?room=CODE joins a named room.
 function setupRoom() {
   if (!ROOM) return;
-  const box = Object.assign(document.createElement('div'), { id: 'roomBox', className: 'room' });
-  box.innerHTML = `<p class="sub" id="roomLine"></p>`;
-  $('bStart').after(box);
+  $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
     onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
     onState: m => { takeState(m.S, m.ev); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
-      if (st === 'full') ui.toast('This cafe already has 5 spirits', '#c08aff');
-      if (st === 'reconnecting') ui.toast('Lost the cafe, reconnecting…', '#8ea3a6');
+      if (st === 'full') ui.toast('This cafe is full', '#c08aff');
+      if (st === 'reconnecting') ui.toast('Reconnecting…', '#8ea3a6');
     },
   });
   roomLine();
 }
+// the spirits in the family cafe, as five flames (lit: here); they pulse while connecting
 function roomLine() {
   const el = $('roomLine'); if (!el) return;
-  const n = Object.keys(S.players).length, where = ROOM === 'here' ? 'Family cafe' : `Cafe <b>${ROOM}</b>`;
-  const html = netStatus === 'open'
-    ? `${where} · <b>${n} of 5</b> spirit${n === 1 ? '' : 's'} here. Other iPads on this Wi-Fi that open this page join in.`
-    : `${where} · ${netStatus === 'full' ? 'full' : netStatus + '…'}`;
-  if (html !== lastRoomLine) { el.innerHTML = html; lastRoomLine = html; }
+  const n = netStatus === 'open' ? Object.keys(S.players).length : 0, key = netStatus + n;
+  if (key === lastRoomLine) return; lastRoomLine = key;
+  el.innerHTML = Array.from({ length: 5 }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
+  el.dataset.n = n; el.dataset.status = netStatus; el.classList.toggle('wait', netStatus !== 'open');
+  el.setAttribute('aria-label', netStatus === 'open' ? `${n} of 5 spirits here` : netStatus);
 }
 
 // test and tooling hooks (headless tests drive the game through these)
@@ -451,7 +510,7 @@ window.__game = {
   send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
-  get lastTap() { return lastTap; },
+  get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },
   // what a tap at CSS px (x, y) would hit: the element on top, and whether the ray meets the ground
   probeTap(x, y) { const el = document.elementFromPoint(x, y); return { el: el ? (el.id || el.tagName) : null, ground: !!groundAt({ clientX: x, clientY: y }) }; },
   launchTapPoint(lx = 0, lz = 12) {

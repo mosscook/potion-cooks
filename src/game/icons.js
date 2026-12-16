@@ -1,0 +1,57 @@
+// Line icons for the game's buttons and HUD, drawn in the same angular low-poly line style as the world.
+// Each is an SVG string on a 24 x 24 grid that strokes in currentColor, so a button's colour colours its icon.
+//
+//   icon('steer')          -> '<svg ...>...</svg>'
+//   icon('ember', 'big')   -> with an extra class on the <svg>
+//
+// Bottles follow the potion shapes (art/assets.js): Ember round flask + flame stopper, Dew teardrop vial,
+// Moss gourd jug + leaf, White milk bottle.
+const P = {
+  // ---- stations (bots reuse the icon of the station they work)
+  steer: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><polygon points="12,9 14.6,12 12,15 9.4,12" class="f"/><path d="M12 3v6M12 15v6M3 12h6.4M14.6 12H21"/>',
+  launch: '<path d="M3 21h8l-1.5-4h-5z"/><path d="M7 17l3-6.5 2.4 1.1L9.6 18"/><path d="M12.5 8.5c2-3 5-4.5 8.5-4" stroke-dasharray="1.6 2.2"/><polygon points="20,2.6 22,4.4 20.2,6.2 18.4,4.4" class="f"/>',
+  counter: '<path d="M2 7l2-4h16l2 4z"/><path d="M5 7v3M9.5 7v3M14.5 7v3M19 7v3"/><path d="M7 13h9l-1 7H8z"/><path d="M16 14.5h2.6v3.4H15.6"/><path d="M2 21.5h20"/>',
+  brew: '<path d="M3 9h18"/><path d="M4.5 9l1 7.5L9 19.5h6l3.5-3L19.5 9"/><path d="M8 19.5L6.5 22M16 19.5l1.5 2.5"/><path d="M9 6.5l1.2-1.2M13.5 5.5l1-1.5M11.5 3l.8-.8"/>',
+  automate: '<polygon points="7,3 17,3 19,8 19,21 5,21 5,8"/><polygon points="12,9 15,12.5 12,16 9,12.5" class="f"/>',
+  exit: '<path d="M4 21V9.5L9 4h6l5 5.5V21"/><path d="M2 21h20"/><path d="M9.5 15.5l6-6M11 9.5h4.5V14"/>',
+  // ---- general controls
+  leave: '<path d="M13 3h7v18h-7"/><path d="M15.5 12H3.5"/><path d="M8 7.5L3.5 12 8 16.5"/>',
+  jump: '<path d="M5 13l7-6.5 7 6.5"/><path d="M7.5 18l4.5-4 4.5 4"/><path d="M3 21.5h18"/>',
+  fire: '<path d="M3 20c3-9 9-14 17-15" stroke-dasharray="2 2.4"/><polygon points="17,2.5 21.5,4.6 18.4,8.4" class="f"/><path d="M2 21.5h7"/>',
+  stir: '<path d="M4 15.5c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5-3.6-4.5-8-4.5c-2.6 0-4.6.8-5.6 2"/><polygon points="3.8,10.2 7.6,13 3.6,14.6" class="f"/><path d="M12 15.5L17.5 2.5"/>',
+  pour: '<path d="M12 2.5l5.5 8.5a6.2 6.2 0 1 1-11 0z"/><path d="M9 14.5a3 3 0 0 0 2 3"/>',
+  play: '<polygon points="7,4 20,12 7,20" class="f"/>',
+  replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
+  keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
+  close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  // ---- avatars
+  beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
+  waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
+  // ---- HUD
+  glow: '<polygon points="12,2 17.5,10 15.5,19 12,22 8.5,19 6.5,10" /><polygon points="12,10 14,14.5 12,18 10,14.5" class="f"/>',
+  beetle: '<polygon points="12,2.5 16.5,6 17.5,15 12,21.5 6.5,15 7.5,6"/><path d="M12 6v15M7 9.5L3 8M7 13.5L3 15M17 9.5l4-1.5M17 13.5l4 1.5"/>',
+  mushroom: '<path d="M2.5 11.5C3.5 5.5 8 3 12 3s8.5 2.5 9.5 8.5z"/><path d="M9.5 11.5L9 21h6l-.5-9.5"/><path d="M7 7.5h1.5M14.5 6.5h1.5"/>',
+  open: '<path d="M2 9l2-6h16l2 6"/><path d="M2 9c0 1.8 3.3 1.8 3.3 0 0 1.8 3.4 1.8 3.4 0 0 1.8 3.3 1.8 3.3 0 0 1.8 3.3 1.8 3.3 0 0 1.8 3.4 1.8 3.4 0 0 1.8 3.3 1.8 3.3 0"/><path d="M4 12v9M20 12v9"/>',
+  wait: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M9 6.5l1-1.5M13 6.5l1-1.5"/>',
+  sip: '<path d="M12 3l5 7.5a5.6 5.6 0 1 1-10 0z"/><path d="M9 15h6"/>',
+  crave: '<path d="M12 2.5c3 3.2 6 6.4 6 11a6 6 0 0 1-12 0c0-2.4 1-4.2 2.6-5.6.2 2 1 3 2.2 3.4C10.5 8 11 5.5 12 2.5z"/>',
+  feral: '<polygon points="12,2 14,8 20,5 16.5,10.5 22,13 16,14.5 18,21 12,17 6,21 8,14.5 2,13 7.5,10.5 4,5 10,8"/>',
+  rush: '<path d="M6 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C3.2 10 4.6 8.5 6 7zM18 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.2 1.4-3.7 2.8-5.2zM12 3c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C9.2 6 10.6 4.5 12 3z"/><path d="M4 19h16"/>',
+  stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M9.5 8.5v7M14.5 8.5v7"/>',
+  spirit: '<path d="M12 3c2.8 3 5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9 9.2 6 12 3z"/><circle cx="12" cy="14" r="1.6" class="f"/>',
+  served: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M8.5 13.5l2.5 2.5 4-4.5"/>',
+  clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
+  // ---- bottles (fills marked "f" take a faint fill of the stroke colour)
+  ember: '<polygon points="9,9.5 15,9.5 19,13.5 19,18.5 15,22 9,22 5,18.5 5,13.5" class="t"/><path d="M10 9.5V6.5h4v3"/><path d="M12 6.5C10 5 11 3.5 12 1.5c1 2 2 3.5 0 5z"/>',
+  dew: '<path d="M12 7.5L18 16a6 6 0 0 1-12 0z" class="t"/><path d="M10.6 7.5V4h2.8v3.5"/><path d="M12 4c-1.3-.8-1.3-2 0-2.8 1.3.8 1.3 2 0 2.8z"/><path d="M17 12.5l3 1.5-1 2.5"/>',
+  moss: '<path d="M9.5 6.5h5L14 10l3.5 3.5V19L15 22H9l-2.5-3v-5.5L10 10z" class="t"/><path d="M14.5 11.5c2.6-.4 4 .6 4.5 2.5"/><path d="M12 6.5V4c1.5-1.8 3.5-2 5-1.5-1 2-3 2.6-5 1.5"/>',
+  white: '<path d="M9.5 2.5h5v3l2.5 3.5V22H7V9l2.5-3.5z" class="t"/><path d="M7 13h10"/>',
+};
+
+export function icon(name, cls = '') {
+  const body = P[name]; if (!body) return '';
+  return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter" stroke-linecap="square">${body}</svg>`;
+}
+export const ICON_NAMES = Object.keys(P);
+// the icon for a drink index (the white brew is the launcher's own ammo, ids from content/drinks.js)
+export const bottle = d => icon(d.id in P ? d.id : 'white');
