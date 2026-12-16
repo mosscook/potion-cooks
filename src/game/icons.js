@@ -24,6 +24,8 @@ const P = {
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  sound: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16 9.5l1.5 2.5-1.5 2.5M19 6.5l2.5 5.5-2.5 5.5"/>',
+  mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
