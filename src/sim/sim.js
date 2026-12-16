@@ -21,6 +21,7 @@ import { newOverseer, stepOverseer } from './overseer.js';
 import { newKite, stepKite, kiteAnchor } from './kite.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
+import { stepWalker, inTown } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { navigate as crewNavigate, dozing, servorPick, servorOrder, breworPick, breworIngredient, launchorPick } from './crew.js';
@@ -218,7 +219,9 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'stick') { applyMove(p, c); return; }
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
-  if (!isLive(S)) return;
+  if (!isLive(S)) {   // between runs only the feature commands that name the phase run (town: sim/town.js)
+    const fc = Object.hasOwn(FEATURE_COMMANDS, c.type) && FEATURE_COMMANDS[c.type]; if (fc?.phases?.includes(S.phase)) fc.run(S, world, p, c, ev, API); return;
+  }
   if (isFrozen(S, world) && !MOVE_COMMANDS.includes(c.type) && !FEATURE_COMMANDS[c.type]?.frozen) return;   // paused: taps and presses are dropped, held sticks still register
   if (Object.hasOwn(FEATURE_COMMANDS, c.type)) { FEATURE_COMMANDS[c.type].run(S, world, p, c, ev, API); return; }
   switch (c.type) {
@@ -656,6 +659,7 @@ function stepPlayers(S, world, dt, ev = []) {
 export function stepPlayer(S, world, p, dt, ev = [], predict = false) {
   const D = world.content.balance.deck;
   p.fireCD = Math.max(0, p.fireCD - dt);
+  if (inTown(S)) { stepWalker(S, world, p, dt); return; }   // walking round the town between runs (sim/town.js)
   if (!isLive(S)) return;
   if (p.mode === 'deck') {
     p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;

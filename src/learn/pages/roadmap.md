@@ -12,7 +12,7 @@ updated: 2026-12-16
 The family's plan for growing the cafe, roughly in order:
 
 1. **Sappers**: creepy spirits that move only while unseen, sap Glow and steal from the pack and pantry, carrying it to their dens, where you can always get it back.
-2. **Towns**: places between maps where pebbles buy upgrades, with upgrade trees. Some upgrades need a town; some can happen on the road.
+2. **More towns**: [Mushroom Hollow](town) is the first. More towns between more maps, with upgrade trees. Some upgrades need a town; some can happen on the road.
 3. **Tier 3 evolutions**: Burrow, Night feeding, Spines, and more.
 
 ## The wider design
@@ -38,7 +38,7 @@ The family's plan for growing the cafe, roughly in order:
 | 0.4 | Co-op |
 | 0.5 | Hordes and bosses |
 
-Much of 0.2, 0.4 and 0.5 is already in the game; towns are the big missing piece.
+Much of 0.2, 0.4 and 0.5 is already in the game, and the first town is in; more maps are the big missing piece.
 
 > [!note] Plans change
 > This page follows the family's design notes and will change as the game is played. When something here is built, it moves into its own article and into [What's new](whats-new).

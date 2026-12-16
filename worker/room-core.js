@@ -12,6 +12,9 @@
 //   client -> room  { t: 'cmd', n, c: [command, ...] } commands as in src/sim COMMANDS, without pid (the room adds it);
 //                                                     n counts up with each message
 //                   { t: 'start' }                    start a run (from the title or end card)
+//                   { t: 'town' }                     go into town (from the end card; src/sim/town.js): everyone walks
+//                                                     round Mushroom Hollow until all have boarded the cafe, which sets
+//                                                     off on the next run (the sim's setOff event)
 //                   { t: 'back', spot }               answer to hello's `back`: true = back where you were, false = on the ship
 //                   { t: 'ping', n }                  -> { t: 'pong', n }; a client with a TOKEN pings every PING_MS, and
 //                                                     one silent for SILENT_TICKS is dropped
@@ -40,7 +43,7 @@
 //                   4003 'in use'                     new=1 with the TOKEN of a player who is here (make a new one)
 //                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
 //                                                     player back if it is still here)
-// Extra events the room adds to the sim's own: joined { pid, players, again? }, left { pid, station, players }, roomStart,
+// Extra events the room adds to the sim's own: joined { pid, players, again? }, left { pid, station, players }, roomStart, roomTown,
 // entered { pid, station, again: true } (back at the spot it dropped from), sentHome { pid } (back on the ship),
 // watching { n } (a watcher came or went).
 //
@@ -223,16 +226,18 @@ export class RoomCore {
       for (const c of list) if (c && typeof c === 'object' && Object.hasOwn(COMMANDS, c.type)) { this.cmds.push({ ...c, pid }); moved ||= MOVE_COMMANDS.includes(c.type); }
       if (moved && Number.isSafeInteger(m.n)) this.moveSeq.set(pid, m.n);
     } else if (m.t === 'back') this.comeBack(pid, m.spot === true);
-    else if (m.t === 'start') { if (this.S.phase !== 'play') this.start(); }
+    else if (m.t === 'start') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.start(); }
+    else if (m.t === 'town') { if (this.S.phase === 'won' || this.S.phase === 'lost') this.start('town'); }
     else if (m.t === 'ping') send(conn, { t: 'pong', n: m.n });
   }
-  // a new run for everyone in the room
-  start() {
+  // a new run for everyone in the room (phase 'town': a visit to the town between runs)
+  start(phase = 'play') {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
-    this.S = newGame(this.world, { seed: this.seed++, phase: 'play', progress: this.save });
+    this.S = newGame(this.world, { seed: this.seed++, phase, progress: this.save });
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
-    for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
-    this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
+    if (phase === 'play') for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
+    else for (const conn of [...this.kites.keys()]) { this.kites.delete(conn); send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S }); }   // no kites in town: just watch, up again next run
+    this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: phase === 'town' ? 'roomTown' : 'roomStart' });
     this.run++; this.away.clear(); this.offers.clear();
     this.broadcast();
   }
@@ -249,6 +254,7 @@ export class RoomCore {
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
+    if (ev.some(e => e.type === 'setOff')) this.start();   // everyone boarded the cafe in town: off on the next run
   }
   broadcast() {
     const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks, w: this.watchers.size });

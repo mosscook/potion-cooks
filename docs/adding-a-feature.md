@@ -21,6 +21,7 @@ Each registry line goes in sorted order by file name, so two features added at o
 
 Rules of thumb:
 
+- **Commands run only during a run** unless they name other phases (`phases: ['town']`, see `src/sim/town.js`).
 - **Don't bump `STATE_VERSION`** for a feature. Its state version is `feature.version` (kept in `S.fv`).
 - **Don't add sections to `balance.js`.** The sim still reads `world.content.balance.glowworms`.
 - **Reach the core through `api`** (`addGlow(S, v, why)`, `leave`, `whiteHit`, `spawn`, ...), never by importing
