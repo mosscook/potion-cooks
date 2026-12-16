@@ -79,15 +79,16 @@ Three.js 0.183.2 loads from jsdelivr through an importmap. To try locally: `npm 
 - **No feet on any leg** (Moss 2026-12-15): legs end where they meet the ground, with no toe, claw, foot blob or foot slab. Ink and flame spirits stop at the ankle, the Beast's Z legs stop at the paw, the Cozy beetle lost its claws, the older beetle presets lost the tarsus (the tibia reaches the ground), embers lost their foot blobs and golems stand on single slabs. The `foot` setting is gone from the viewer sliders (old settings JSON with `foot` still loads; it is ignored).
 - **Steer on desktop** (Moss 2026-12-15): WASD or arrows drive the beetle, the mouse looks around freely (yaw and pitch, orbiting a point over the head). Moving the cursor over the view turns it; a click locks the pointer for unlimited turning and Esc frees it (that Esc doesn't also leave the station). The right swivel stick still turns the view on touch.
 - Walking the deck, the deck camera now drifts after your spirit (closer, so details read); station views frame their station.
-- **Exit station** (`exit`, any number of players): you step out of the hatch as the Beast (`p.av`, stepped in the sim with `stepAvatar`, 2 substeps a tick), slide off rocks and stay within `balance.avatar.leash` of the cafe. Left stick runs relative to the chase camera, the swivel stick looks, Jump (or Space) leaps. Leave brings you back in. Command: `{ type: 'avatar', x, z, jump }` (world-space wish).
+- **Exit station** (`exit`, any number of players): you step out of the hatch as the Beast (`p.av`, stepped in the sim with `stepAvatar`, 2 substeps a tick), slide off rocks and stay within `balance.avatar.leash` of the cafe. Left stick runs relative to the chase camera, the swivel stick looks, Jump (or Space) leaps. Pick Beast or Waiter on the Exit pad (its two icons replace Enter); you keep that avatar until you are back in. Leave brings you back in, but only near the hatch (`balance.avatar.returnReach`; dimmed while you are away). Command: `{ type: 'avatar', x, z, jump }` (world-space wish).
 
 ## Controls and UI (Moss, 2026-12-16)
 No instructions on screen, and icon buttons everywhere (`game/icons.js`, line icons in the world's style); words only where an icon can't say it (aria-labels carry the names). Layout on iPad landscape:
-- **Top left:** Leave (in every station and outside), kept far from the action buttons; under it, the Beast/Waiter picker while outside. Then the HUD: Glow bar + rack dots, the route track (beetle marker to Mushroom Hollow) and alert chips (icon + count: cafe open, rush, at the window, sipping Glow, craving, feral, nobody steering). Mini view top right, no label.
+- **Top left:** Leave (in every station and outside), kept far from the action buttons; dimmed outside until your avatar is back by the hatch. Then the HUD: Glow bar + rack dots, the route track (beetle marker to Mushroom Hollow) and alert chips (icon + count: cafe open, rush, at the window, sipping Glow, craving, feral, nobody steering). Mini view top right, no label.
 - **Left thumb:** the move stick (floats under the thumb), or the drinks with their counts (Counter serves, Brew brews a batch, the badge is the Glow cost), or at Launch the Fire button with the four loads on an arc around it.
 - **Right thumb:** the look stick, which floats too: a touch anywhere on the right half of an outside view starts it there, and a quick tap there still taps the view (lock a spirit, lob a drink). Its ring also rests at a home spot that can be dragged. The right corner holds the main action: Enter on the deck (the icon of the station you stand at; hidden off the pads), Jump for the Beast, the brewing game's button (stir, hold to pour) with its three tries above it. The Waiter's buttons arc round the corner: Mace in it, Jump, Roll, Bow around it, Lock above, Bomb out past Roll; the second Bow sits on the left for a left-handed archer.
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
+- **Map:** the chart fills the view. Drag it along the route; a tap on visited ground sets the next marker, a tap on a marker takes it away. When the chart has been dragged, a centre button in the right corner brings it back to the beetle. **Steer:** the next marker stands in the forest as a gold beacon; while it is out of view, a gold pointer on the screen's edge turns toward it.
 - **Title / end:** the name and a big play button; online, five flames light up for the spirits in the cafe. A keyboard button (only on devices with a mouse) shows the keys. The end card is icons and numbers.
 
 ## Potion Cooks logo and the landing's Play button (Moss, 2026-12-16)
@@ -150,3 +151,21 @@ Rules in `sim/caches.js` (placement + state) and `sim/waiter.js` (bombs); number
   crag, and the bluff by the sand (needs a running leap). Beast-only walls carry claw scratches facing the path.
 - Thornrose (rare) grows on the top of each Beast-only climb (`habitat: 'high'`). Plants up on a perch are picked
   from up there only (nearestPlant checks height).
+
+## The Map station: scouting fog and navigation markers (Moss, 2026-12-16)
+- A new station, **Map** (`map`, any number of players), at a round plan table on the rug in the middle of the cabin.
+  Its view is a chart of the route (`game/map-view.js`): height contours, rocks, the creek and log bridge, the sand,
+  the high places (a pale outer ring = Beast-only), ingredient plants as diamonds in their colour, and the town.
+  The route runs left to right, town at the right end, to fit a landscape iPad. No tilt-shift blur on the chart.
+- **Fog of visitation** (`sim/map.js`): the chart is fog except where the cafe has been. The beetle uncovers 9 around
+  itself as it walks; a **Beast** out of the hatch uncovers 16 around itself (its scouting circle shows on the chart).
+  The Waiter does not scout. The town's sign shows through the fog. The fog is a grid of 3-unit cells kept in the
+  state as one number per row (`S.map.seen`), so every player in a family cafe sees the same map.
+- **Markers:** tap visited ground to set the next one (up to 6, numbered, a dotted line runs from the beetle through
+  them in order); tap a marker to take it away; a tap in the fog sets nothing ("Still in the fog"). Commands `mark`
+  `{ x, z }` and `unmark` `{ i }`.
+- **One at a time for the steerer** (`game/nav-marker.js`): only the first marker shows outside, as a tall gold beacon
+  with a ring on the ground. When the beetle walks into the ring (`balance.map.reach`, 6) it is reached, it goes,
+  and the next one rises. The planner sees it in the mini view too. Gold pins on the cabin's plan table count the
+  markers still out.
+- Numbers in `balance.map`. Not yet: the Navigator bot following markers, markers saved between runs, zooming the chart.

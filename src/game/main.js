@@ -11,6 +11,8 @@ import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, 
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
+import { makeMapView } from './map-view.js';
+import { makeNavMarker } from './nav-marker.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
@@ -66,6 +68,7 @@ const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQu
 
 await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
 const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
+const mapView = makeMapView(world, opts), nav = makeNavMarker(world, outside.scene, $('navPin'));   // the Map station's chart, and its next marker out in the forest
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
@@ -214,9 +217,18 @@ function worldTap(e) {
   if (me.mode === 'exit') { wout.tapAt(e.clientX, e.clientY, S, lastI, outside); return; }
   if (me.mode !== 'launch') return; const p = groundAt(e); lastTap.ground = !!p; if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
 }
+// the Map station: drag the chart along the route, tap to set the next marker (or tap a marker to take it away)
+let mapDrag = null;
+function mapTap(e) { toNdc(e); const p = mapView.pick(ndc.x, ndc.y); send({ type: 'mark', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }
+$('bRecenter').addEventListener('click', () => mapView.recenter());
 canvas.addEventListener('pointerdown', e => {
   lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };
   if (S.phase !== 'play') return;
+  if (me.mode === 'map') {
+    if (mapDrag) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
+    mapDrag = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, moved: false }; return;
+  }
   // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view)
   if (e.pointerType !== 'mouse' && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
@@ -225,12 +237,18 @@ canvas.addEventListener('pointerdown', e => {
   worldTap(e);
 });
 canvas.addEventListener('pointermove', e => {
+  if (mapDrag && e.pointerId === mapDrag.id) {
+    if (!mapDrag.moved && Math.hypot(e.clientX - mapDrag.x0, e.clientY - mapDrag.y0) > 10) mapDrag.moved = true;
+    if (mapDrag.moved) mapView.panBy(e.clientX - mapDrag.x, W);
+    mapDrag.x = e.clientX; return;
+  }
   if (lookMove(e)) return;
   if (S.phase !== 'play' || e.pointerType !== 'mouse') return;
   if (me.mode === 'launch') { const p = groundAt(e); if (p) { aimAt(p); mouseAimT = performance.now(); } }
   else if (me.mode === 'steer') steerLook(e.movementX || 0, e.movementY || 0);
 });
 const canvasUp = e => {
+  if (mapDrag && e.pointerId === mapDrag.id) { const d = mapDrag; mapDrag = null; if (e.type === 'pointerup' && !d.moved && me.mode === 'map' && S.phase === 'play') mapTap(e); return; }
   const tp = swivel.tap;
   if (!lookEnd(e)) return;
   swivel.tap = null;
@@ -399,7 +417,9 @@ function aimMapCam(B) {
 }
 let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
 function resize() {
-  W = innerWidth; H = innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
+  // size the 3D view from the canvas's own box, not the window: on iPad Safari innerWidth/innerHeight can differ from
+  // the page the canvas fills (toolbars, a pinch), and a mismatch stretches or crops the picture
+  W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   const pxScale = Math.min(1, 560 / H);
   rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
@@ -410,7 +430,7 @@ function resize() {
   Object.assign($('inset').style, { left: inset.x + 'px', top: top + 'px', width: iw + 'px', height: ih + 'px' });
   postMain.uniforms.res.value.set(rtMain.width, rtMain.height); postInset.uniforms.res.value.set(rtInset.width, rtInset.height);
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); new ResizeObserver(() => resize()).observe(canvas); window.visualViewport?.addEventListener('resize', resize);
 // ---------------------------------------------------------------- name tags over the other players' spirits
 // HTML over the main view (crisp at any render scale), in each player's flame colour; your own spirit has none
 let mainCam = null;
@@ -431,11 +451,16 @@ function nameTags(dt) {
   }
   for (const [pid, t] of tags) if (!seen.has(pid)) { if (!S.players[pid]) { t.el.remove(); tags.delete(pid); } else { t.el.hidden = true; t.x = null; } }
 }
+// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog)
+const FOG = CONTENT.looks.outside?.fog || {};
+const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 function render(B) {
   const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
-  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
+  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+    : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
-  mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
+  if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
+  fog(mS === outside.scene ? m : 'inset');
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
@@ -446,11 +471,12 @@ function render(B) {
   postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
+  fog('inset');
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
-  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postMain.uniforms.tilt.value = wout.fp ? 0 : 1; /* no tilt-shift blur looking down the bow */ postQuad.material = postMain; renderer.render(postScene, postCam);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
   if (m !== 'title') {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
@@ -473,6 +499,13 @@ const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body
 if (perfHud) Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
   color: '#9ff5e6', background: 'rgba(0,0,0,.7)', border: '1px solid #2b3a40', borderRadius: '6px', zIndex: 9, pointerEvents: 'none' });
 let hudT = 0;
+// second ?perf line: what the page and the 3D view think the screen is, to chase zoom reports on the iPad
+// (page zoom and its offset, window vs page vs canvas size in CSS px, drawing buffer, camera lens, view)
+function viewReadout() {
+  const vv = window.visualViewport, de = document.documentElement, c = renderer.domElement, cam = mainCam || outCam;
+  return `zoom ${(vv?.scale ?? 1).toFixed(2)} at ${Math.round(vv?.offsetLeft ?? 0)},${Math.round(vv?.offsetTop ?? 0)}  win ${innerWidth}x${innerHeight}  page ${de.clientWidth}x${de.clientHeight}`
+    + `  canvas ${c.clientWidth}x${c.clientHeight} buf ${c.width}x${c.height} 3D ${W}x${H}  fov ${cam.fov.toFixed(0)}  ${view()}`;
+}
 function perfFrame(dt, n, simMs, drawMs) {
   const r = renderer.info.render;
   perf.frames++; perf.ticks += n; perf.simMs += simMs; perf.drawMs += drawMs;
@@ -481,7 +514,7 @@ function perfFrame(dt, n, simMs, drawMs) {
   if (perf.frames > 30) perf.maxFrameMs = Math.max(perf.maxFrameMs, simMs + drawMs);
   if (perfHud && (hudT -= dt) <= 0) {
     hudT = 0.5; const avg = perf.recent.reduce((a, b) => a + b, 0) / perf.recent.length;
-    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}`;
+    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}\n${viewReadout()}`;
   }
 }
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
@@ -510,7 +543,14 @@ function frame(now) {
   outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' });
   deck.sync(S, dt, deckCam);
   if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
+  if (m === 'map') {
+    const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
+    if (pan) mapView.panBy(-pan * 700 * dt, W);
+    mapView.sync(S, I, dt, W / H, me);
+  }
+  $('bRecenter').hidden = !(m === 'map' && mapView.panned);
   updateCameras(dt, I.beetle);
+  nav.sync(S, dt, outCam, m === 'steer' || m === 'map', W, H, m === 'steer');   // the steerer follows the next marker; the planner sees it in the mini view
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); }   // the spirit maker draws over everything
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
@@ -567,11 +607,13 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   sound, send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
+  // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
+  toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },
   // what a tap at CSS px (x, y) would hit: the element on top, and whether the ray meets the ground

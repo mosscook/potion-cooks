@@ -55,8 +55,9 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
 The second is the **Waiter**, a spirit-sized stick frame (`AVATARS.waiter.scale`) that energizes spirits with white brew (viewer Avatars › Waiter, and
-in the game through the Exit hatch). Each player picks Beast or Waiter (`avatarKind`, kept as `player.avKind`); the
-picker shows while outside and swaps the avatar on the spot.
+in the game through the Exit hatch). Each player picks Beast or Waiter on the Exit pad
+(`{ type: 'enter', station: 'exit', kind }`, kept as `player.avKind`) and keeps it until back inside: there is no
+swapping outside, and Leave only works back at the hatch (`balance.avatar.returnReach`, `nearHatch`).
 
 - `src/content/avatars.js` › `waiter`: movement plus `roll`, `lock`, `mace`, `bow` and `brew` numbers.
 - `src/sim/waiter.js`: `newWaiter()` and `stepWaiter(state, cfg, input, dt, { targets, groundAt })`. A nimble body
@@ -76,6 +77,15 @@ picker shows while outside and swaps the avatar on the spot.
   the spirit (a slam counts twice), like the launcher's white brew. The Waiter's own events go out as `av` events
   (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the
   game's sticks, aim, tap-a-spirit-to-lock, and the chase / lock / first-person camera.
+
+## The map
+
+The Map station (`map`) keeps the cafe's chart of the route. `src/sim/map.js` holds the rules: a fog grid over the
+route (`S.map.seen`, one number per row, one bit per 3-unit cell) that the beetle and any Beast out scouting uncover
+every tick, and the navigation markers (`S.map.marks`, in order) that players at the table set with `mark` and take
+away with `unmark`. The beetle reaching the first marker removes it (`markReached`). `src/game/map-view.js` draws the
+chart in its own scene with a top-down orthographic camera (fog as a small texture the grid fills); the Steer player
+sees only the first marker, as a beacon in the forest (`src/game/nav-marker.js`).
 
 ## Patrons
 

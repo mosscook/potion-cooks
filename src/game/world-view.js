@@ -60,23 +60,23 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     geo.setAttribute('sand', new THREE.BufferAttribute(sand, 1)); geo.setAttribute('wet', new THREE.BufferAttribute(wet, 1));
     const V = `attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-    const fillF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
+    const fillF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time);
         vec3 c = vec3(0.012,0.016,0.022) + m * vec3(0.03,0.045,0.06);
         c = mix(c, vec3(0.05,0.04,0.024) * (0.7 + m), vS * 0.85);
-        gl_FragColor = vec4(c * (1.0 - smoothstep(40.0, 125.0, vD)), 1.0); }`;
-    const lineF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
+        gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear + 2.0, fogFar, vD)), 1.0); }`;
+    const lineF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time);
         vec3 c = mix(vec3(0.05,0.075,0.1), vec3(0.5,0.62,0.7), m);
         c = mix(c, vec3(0.42,0.34,0.2) * (0.55 + m), vS);
         c = mix(c, vec3(0.1,0.22,0.35) * (0.6 + m), vWet * 0.8);
-        gl_FragColor = vec4(c * (1.0 - smoothstep(38.0, 125.0, vD)), 1.0); }`;
-    terrainFill = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear, fogFar, vD)), 1.0); }`;
+    terrainFill = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     scene.add(terrainFill);
     const idx = [];
     for (let iz = 0; iz <= gz; iz++) for (let ix = 0; ix <= gx; ix++) { const a = iz * (gx + 1) + ix; if (ix < gx) idx.push(a, a + 1); if (iz < gz) idx.push(a, a + gx + 1); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', p); lg.setAttribute('sand', geo.attributes.sand); lg.setAttribute('wet', geo.attributes.wet); lg.setIndex(idx);
-    scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time } })));
+    scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } })));
   }
   // creek water + log bridge
   {
@@ -85,13 +85,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const pos = [], ph = [];
     for (let k = 0; k < 11; k++) { const z = CZ - 7.5 + k * 1.5; for (let i = 0; i < 56; i++) { const x0 = -56 + i * 2; pos.push(x0, WATER_Y, z, x0 + 2, WATER_Y, z); ph.push(k, k); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
-    scene.add(new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time },
+    scene.add(new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
       vertexShader: `attribute float ph; uniform float time; varying float vD; varying vec3 vW;
         void main(){ vec3 p = position; p.y += sin(p.x*0.35 + time*1.8 + ph*1.7) * 0.09; p.x += sin(time*0.6+ph)*0.6;
           vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float time; varying float vD; varying vec3 vW; ${GL_NOISE}
+      fragmentShader: `uniform float time, fogNear, fogFar; varying float vD; varying vec3 vW; ${GL_NOISE}
         void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.08,0.2,0.32), vec3(0.45,0.75,0.95), m);
-          gl_FragColor = vec4(c * (1.0 - smoothstep(38.0,125.0,vD)), 1.0); }` })));
+          gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` })));
     const log = makeLog(); log.position.set(route.log.x, -0.6, route.log.z); scene.add(log);
   }
   // rocks (placed by the sim's world generator, so collisions match what you see)
@@ -517,5 +517,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     return p;
   }
-  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
+  // how far you see before everything fades into black: the scene fog plus the custom line shaders (U.fogNear/Far)
+  const setFog = (near, far) => { scene.fog.near = near; scene.fog.far = far; U.fogNear.value = near; U.fogFar.value = far; };
+  return { scene, beetle, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
 }
