@@ -9,6 +9,8 @@ wireframe on black with a tilt-shift miniature look.
   http://127.0.0.1:8787/play/ in two windows: they join the same cafe.
 - **Test**: `npm test` (game rules and the room server, fast), `npm run test:browser` (pages in headless Chromium;
   needs Playwright) and `npm run test:online` (two game pages sharing a cafe through `wrangler dev`).
+  `npm run perf` runs just the sim and render perf budgets. One browser test file: `node --test test/browser/map.test.js`.
+  CI runs the browser files in two halves side by side, and cancels a pull request's older run when you push again.
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
 - **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/routes.js` routes the site:
   - `/` is the diorama in landing mode: no panels, the Moss 01 look, slow orbit. Locally: `diorama.html?landing`.
