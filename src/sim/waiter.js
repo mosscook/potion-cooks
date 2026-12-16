@@ -12,6 +12,7 @@
 //        bow       bow button held: archery mode. The arrow draws while held and looses on release.
 //        bomb      bomb button held: lifts a white brew bomb overhead, throws farther the longer it is held, lobs it on
 //                  release (onto the locked target if any). bombTap: a press that may already be over (it still lifts and throws)
+//        shotTap   a quick bow press while locked on that may already be over (it still shoots at the locked spirit)
 //        aimYaw, aimPitch   where the bow points (world yaw like heading, pitch up +), from the first-person camera
 //        lock      lock button held (a press locks the soft target, or lets go)
 //        lockId    lock this target now (a tap on a spirit)       cycle  -1 / 1 switches the lock to the next target
@@ -35,7 +36,7 @@ export function newWaiter({ x = 0, y = 0, z = 0, heading = 0, seed = 1 } = {}) {
     roll: 0, rollT: 0, rollX: 0, rollZ: 1, rollCd: 0, rollAir: false,
     lock: null, soft: null, mode: 'mace',
     swing: { n: -1, t: 0, queued: false, hit: [] },
-    bow: { phase: 'idle', t: 0, draw: 0, hold: 0, spread: 0, nocked: false, linger: 0 },
+    bow: { phase: 'idle', t: 0, draw: 0, hold: 0, spread: 0, nocked: false },
     aimYaw: heading, aimPitch: 0,
     arrows: [], nextArrow: 1, brew: 1, rng: seed | 0,
     bomb: { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }, bombs: [],
@@ -92,7 +93,6 @@ function segHit(ax, ay, az, bx, by, bz, cx, cy, cz, r) {
 export function bowSpread(s, cfg) {
   const B = s.bow, bc = cfg.bow, d = B.draw, e = d * d * (3 - 2 * d);
   let sp = lerp(bc.spreadMax, bc.spreadMin, e);
-  if (d >= 1 && B.hold > bc.steady) sp = lerp(bc.spreadMin, bc.spreadLoose, clamp((B.hold - bc.steady) / bc.decay, 0, 1));
   const top = cfg.maxSpeed * speedScale(cfg);
   return sp + bc.moveSpread * clamp(s.speed / top, 0, 1) + (s.ground ? 0 : bc.airSpread);
 }
@@ -114,7 +114,7 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
   const ev = [], targets = world.targets || [], H = s.held, K = cfg.scale ?? 1;   // K: body size (eyes, mace reach)
   const press = k => { const v = !!input[k], p = v && !H[k]; H[k] = v; return p; };
   const jumpP = press('jump'), rollP = press('roll'), atkP = press('attack'), lockP = press('lock');
-  const bowHeld = !!input.bow, bowP = bowHeld && !H.bow, bowR = !bowHeld && H.bow; H.bow = bowHeld;
+  const bowHeld = !!input.bow, bowR = !bowHeld && H.bow; H.bow = bowHeld;
   const cyc = Math.sign(+input.cycle || 0), cycP = cyc !== 0 && cyc !== H.cycle; H.cycle = cyc;
   const bombHeld = !!input.bomb, bombP = (bombHeld && !H.bomb) || !!input.bombTap; H.bomb = bombHeld;
   s.bomb ??= { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }; s.bombs ??= [];   // states from before bombs
@@ -152,38 +152,58 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     ev.push({ type: 'roll', air: s.rollAir, dx: rx, dz: rz });
   }
 
-  // ---- bow: hold to enter archery mode and draw; release to loose; reload; linger, then back to the mace
-  if (bowHeld && s.mode !== 'bow' && s.roll <= 0) { s.mode = 'bow'; bb.phase = 'none'; bb.charge = 0; sw.n = -1; sw.queued = false; B.linger = 0; ev.push({ type: 'mode', mode: 'bow' }); }
-  const startNock = () => {
+  // ---- bow (Moss 2026-12-16: on and off at once): bow mode lasts exactly as long as the button is held. An arrow
+  // waits on the string, so raising the bow starts drawing at once; let go to loose (or, before minDraw, to lower it).
+  // Locked on, any release looses straight at the locked spirit (at least lockPower), from behind the Waiter.
+  // After a shot the next arrow reloads (recover, then nock) whichever mode the Waiter is in.
+  const nockNow = () => {   // an arrow onto the string straight away
+    if (s.brew < bc.cost) { if (B.phase !== 'empty') { B.phase = 'empty'; ev.push({ type: 'empty' }); } return; }
+    s.brew -= bc.cost; B.nocked = true; B.phase = 'ready'; B.t = 0; ev.push({ type: 'nock' });
+  };
+  const reload = () => {
     if (s.brew < bc.cost) { B.phase = 'empty'; ev.push({ type: 'empty' }); return; }
     s.brew -= bc.cost; B.phase = 'nock'; B.t = 0; B.draw = 0; B.hold = 0; ev.push({ type: 'nock' });
   };
-  if (s.mode === 'bow') {
+  // loose the arrow on the string: along the aim, thrown off by the current spread; locked on, lobbed onto the spirit
+  const shoot = power => {
+    const v = lerp(bc.speedMin, bc.speedMax, power ** 1.5), ex = s.x, ey = s.y + cfg.eyeHeight * K, ez = s.z;
+    let yaw = s.aimYaw, pitch = s.aimPitch, spread = bowSpread(s, cfg);
+    if (tg) {
+      const ddx = tg.x - ex, ddz = tg.z - ez, d = Math.max(0.1, Math.hypot(ddx, ddz)), dy = tg.y + (tg.h || 0) - ey, g = bc.gravity, q = v ** 4 - g * (g * d * d + 2 * dy * v * v);
+      yaw = Math.atan2(ddx, ddz); pitch = q >= 0 ? Math.atan((v * v - Math.sqrt(q)) / (g * d)) : Math.PI / 4;
+      spread = bc.lockSpread; s.aimYaw = yaw; s.aimPitch = clamp(pitch, -1.3, 1.3); s.heading = yaw;
+    }
+    const a = spread * Math.sqrt(rnd(s)), th = rnd(s) * Math.PI * 2;
+    yaw += a * Math.cos(th) / Math.max(0.3, Math.cos(pitch)); pitch += a * Math.sin(th);
+    const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch), id = s.nextArrow++;
+    s.arrows.push({ id, x: ex + fx * 0.3 * K, y: ey + (fy * 0.3 - 0.04) * K, z: ez + fz * 0.3 * K, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
+    ev.push({ type: 'loose', id, power, spread, locked: !!tg });
+    B.phase = 'loose'; B.t = 0; B.nocked = false; B.draw = 0; B.hold = 0;
+  };
+  if (B.phase === 'loose' || B.phase === 'nock') {
     B.t += dt;
-    if (B.phase === 'idle' || (B.phase === 'empty' && s.brew >= bc.cost && (bowP || bowHeld))) { if (B.nocked) B.phase = 'ready'; else startNock(); }
+    if (B.phase === 'loose' && B.t >= bc.recover) reload();
     if (B.phase === 'nock' && B.t >= bc.nock) { B.nocked = true; B.phase = 'ready'; B.t = 0; }
-    if (B.phase === 'ready' && bowHeld) { B.phase = 'draw'; B.t = 0; B.draw = 0; B.hold = 0; }
+  }
+  if (bowHeld && s.mode !== 'bow' && s.roll <= 0) { s.mode = 'bow'; bb.phase = 'none'; bb.charge = 0; sw.n = -1; sw.queued = false; ev.push({ type: 'mode', mode: 'bow' }); }
+  if (s.mode === 'bow') {
+    if ((B.phase === 'idle' || B.phase === 'empty' || (B.phase === 'ready' && !B.nocked)) && bowHeld) nockNow();
+    if (B.phase === 'ready' && B.nocked && bowHeld) { B.phase = 'draw'; B.t = 0; B.draw = 0; B.hold = 0; }
     if (B.phase === 'draw') {
       if (bowHeld) { B.draw = Math.min(1, B.draw + dt / bc.draw); if (B.draw >= 1) B.hold += dt; }
-      else if (B.draw >= bc.minDraw) {
-        // loose: the arrow leaves the eye along the aim, thrown off by the current spread
-        const spread = bowSpread(s, cfg), a = spread * Math.sqrt(rnd(s)), th = rnd(s) * Math.PI * 2;
-        const yaw = s.aimYaw + a * Math.cos(th) / Math.max(0.3, Math.cos(s.aimPitch)), pitch = s.aimPitch + a * Math.sin(th);
-        const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
-        const v = lerp(bc.speedMin, bc.speedMax, B.draw ** 1.5), id = s.nextArrow++;
-        s.arrows.push({ id, x: s.x + fx * 0.3 * K, y: s.y + (cfg.eyeHeight + fy * 0.3 - 0.04) * K, z: s.z + fz * 0.3 * K, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
-        ev.push({ type: 'loose', id, power: B.draw, spread });
-        B.phase = 'loose'; B.t = 0; B.nocked = false; B.draw = 0; B.hold = 0;
+      else if (B.draw >= bc.minDraw || tg) {
+        shoot(tg ? Math.max(B.draw, bc.lockPower) : B.draw);
       } else { B.phase = 'ready'; B.draw = 0; B.hold = 0; }
     }
-    if (B.phase === 'loose' && B.t >= bc.recover) startNock();
     B.spread = B.phase === 'draw' ? bowSpread(s, cfg) : bc.spreadMax;
-    // back to the mace once let go for a moment with nothing left to finish
-    if (!bowHeld && (B.phase === 'ready' || B.phase === 'empty' || B.phase === 'idle')) {
-      B.linger += dt; if (B.linger >= bc.linger) { s.mode = 'mace'; ev.push({ type: 'mode', mode: 'mace' }); }
-    } else B.linger = 0;
-  } else if (B.phase === 'nock') { B.t += dt; if (B.t >= bc.nock) { B.nocked = true; B.phase = 'ready'; } }
+    if (!bowHeld) { s.mode = 'mace'; ev.push({ type: 'mode', mode: 'mace' }); }   // let go: the mace is back at once
+  }
   if (bowR && s.mode !== 'bow' && B.phase === 'draw') B.phase = 'ready';
+  // a quick press of the bow while locked on that came and went between steps still shoots
+  if (input.shotTap && tg && s.mode !== 'bow' && s.roll <= 0 && (B.phase === 'ready' || B.phase === 'idle' || B.phase === 'empty')) {
+    if (!B.nocked) nockNow();
+    if (B.nocked) shoot(bc.lockPower);
+  }
 
   // ---- mace: three-hit combo, each press during a swing queues the next one
   const startSwing = n => {

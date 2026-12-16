@@ -394,8 +394,8 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
       lookIn = { x: 0, y: pad.look.y };
     }
     cam.update(camDt, cv, lookIn, c.mode === 'bow' ? { x: 0, y: 0 } : pad.mouseLook, topSpeed(cfg));
-    const fpWant = play.firstPerson && c.mode === 'bow' ? 1 : 0;
-    play.fpK += (fpWant - play.fpK) * damp(fpWant ? 14 : 10, camDt);
+    const fpWant = play.firstPerson && c.mode === 'bow' && c.lock == null ? 1 : 0;   // locked on, the bow shoots from behind
+    play.fpK += (fpWant - play.fpK) * damp(fpWant ? 26 : 22, camDt);
     if (play.fpK > 0.002) {
       chasePos.copy(camera.position); chaseQ.copy(camera.quaternion);
       waiter.eye(eye);
@@ -415,7 +415,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
       let state = 'draw', k = 0;
       if (B.phase === 'nock') { state = 'nock'; k = clamp(B.t / bc.nock, 0, 1); }
       else if (B.phase === 'empty') state = 'empty';
-      else if (B.phase === 'draw' && B.draw >= 1) { if (B.hold <= bc.steady) state = 'steady'; else { state = 'decay'; k = clamp((B.hold - bc.steady) / bc.decay, 0, 1); } }
+      else if (B.phase === 'draw' && B.draw >= 1) state = 'steady';
       reticle.set(true, r, state, k);
     } else reticle.set(false);
     flashT = Math.max(0, flashT - dtReal); flash.style.opacity = flashT > 0 ? 1 : 0;
@@ -424,7 +424,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     pad.els.bomb.classList.toggle('on', c.bomb?.phase !== 'none'); pad.els.bomb.classList.toggle('dim', c.bomb?.phase === 'none' && c.brew < (cfg.bomb?.cost ?? 0));
     if ((hudAcc += dtReal) > 0.1) {
       hudAcc = 0;
-      const label = c.roll > 0 ? (c.rollAir ? 'Dash' : 'Roll') : c.mode === 'bow' ? ({ nock: 'Nock', draw: B.draw >= 1 ? (B.hold > cfg.bow.steady ? 'Losing aim' : 'Full draw') : 'Draw', ready: 'Aim', loose: 'Loose', empty: 'No brew', idle: 'Aim' })[B.phase]
+      const label = c.roll > 0 ? (c.rollAir ? 'Dash' : 'Roll') : c.mode === 'bow' ? ({ nock: 'Nock', draw: B.draw >= 1 ? 'Full draw' : 'Draw', ready: 'Aim', loose: 'Loose', empty: 'No brew', idle: 'Aim' })[B.phase]
         : c.bomb?.phase === 'lift' ? 'Lift' : c.bomb?.phase === 'hold' ? (c.bomb.charge >= 1 ? 'Far throw' : 'Wind up') : c.swing.n >= 0 ? ['Sweep', 'Sweep', 'Slam'][c.swing.n] : !c.ground ? (c.airJumps ? 'Double jump' : c.vy > 0 ? 'Jump' : 'Falling') : gaitName(c.gait);
       hud.firstChild.textContent = label;
       hud.children[1].textContent = (c.lock != null ? 'Locked on' : c.soft != null ? 'Mind eye sees a spirit' : 'No spirit near') + ` · ${play.hits} hits` + (play.timeScale !== 1 ? ` · ${play.timeScale}x` : '');

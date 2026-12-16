@@ -47,15 +47,25 @@ test('gamepad: A plays from the spirit maker, the left stick walks, RT fires, B 
   await press('B', () => __game.me.mode === 'deck', 'B leaves the station');
 });
 
-test('gamepad: the Waiter swings on X, the right stick looks, Back leaves at the hatch', async () => {
+test('gamepad: the Waiter swings on A, rolls on B, jumps on RB, bow on Y, the right stick looks, B climbs in at the hatch', async () => {
   await game(() => { __game.send({ type: 'avatarKind', kind: 'waiter' }); __game.enterStation('exit'); });
   await until(() => __game.me.mode === 'exit' && __game.me.av?.kind === 'waiter', 'out as the Waiter');
-  await press('X', () => __game.me.av.swing.n >= 0, 'X swings the mace');
+  await press('A', () => __game.me.av.swing.n >= 0, 'A swings the mace');
+  await until(() => __game.me.av.swing.n < 0, 'the swing ends');
+  await game(() => { const a = __game.me.av; a.x += 6; a.y = __game.world.hgt(a.x, a.z); });   // away from the hatch, so B rolls
+  await press('B', () => __game.me.av.roll > 0, 'B rolls');
+  await until(() => __game.me.av.roll <= 0 && __game.me.av.ground, 'the roll ends');
+  await press('RB', () => !__game.me.av.ground, 'RB jumps');
+  await until(() => __game.me.av.ground, 'lands');
+  await game(n => __pad.btn(n, true), BTN.Y);
+  await until(() => __game.me.av.mode === 'bow', 'Y raises the bow');
+  await game(n => __pad.btn(n, false), BTN.Y);
+  await until(() => __game.me.av.mode === 'mace', 'letting go of Y puts it straight away');
   await game(() => __pad.axes([0, 0, 0.8, 0]));
   await until(() => __game.lookView.stick.x > 0.5, 'the right stick is the look stick');
   await game(() => __pad.axes([0, 0, 0, 0]));
   await until(() => __game.lookView.stick.x === 0, 'the look stick comes back to rest');
   await game(() => __game.toHatch());
-  await press('Back', () => __game.me.mode === 'deck', 'Back leaves at the hatch');
+  await press('B', () => __game.me.mode === 'deck', 'B climbs back in at the hatch');
   assert.deepEqual(P.errors, []);
 });

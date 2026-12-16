@@ -52,7 +52,7 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
   o.jumpPressed = () => { if (o.active) tap('jump'); };
 
   const eye = new THREE.Vector3(), tPos = new THREE.Vector3(), lockP = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), look = new THREE.Vector3(), proj = new THREE.Vector3();
-  let wasBow = false, flick = 0;
+  let wasBow = false, flick = 0, bowHeldWas = false, bowDownAt = 0;
 
   o.hide = () => { if (!o.active) return; o.active = false; btns.setVisible(false); reticle.set(false); o.fpK = 0; o.fp = false; chase.inited = false; o.sent = null; wasBow = false; };
 
@@ -78,6 +78,10 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     const b = btns.read(), bowHeld = b.bow || keys.has('KeyF'), left = b.bowSide === 'L', inBow = av.mode === 'bow';
     // aim: follows the camera until the bow comes up; raising it while locked aims straight at that spirit
     const bowNow = inBow || bowHeld;
+    // a quick press while locked on is a quick shot: say so with a tap too, in case the press came and went between steps
+    if (bowHeld && !bowHeldWas) bowDownAt = performance.now();
+    if (!bowHeld && bowHeldWas && av.lock != null && performance.now() - bowDownAt < 250) tap('shot');
+    bowHeldWas = bowHeld;
     if (bowNow && !wasBow) {
       if (av.lock != null && outside.spiritPos(S, I, av.lock, tPos)) { art.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z, d = Math.hypot(dx, dz); o.aimYaw = Math.atan2(dx, dz); o.aimPitch = Math.atan2(dy, d) + 0.02 * d / 6; }
       else { o.aimYaw = chase.yaw; o.aimPitch = 0.04; }
@@ -120,8 +124,9 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       const Bt = S.beetle, d = s => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - Bt.x, v.z - Math.cos(y) * 4 - Bt.z); };
       chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
     }
-    const fpWant = o.firstPerson && inBow ? 1 : 0;
-    o.fpK += (fpWant - o.fpK) * damp(fpWant ? 14 : 10, dt);
+    // first person only for free aiming: locked on, the bow shoots from behind at the locked spirit. Quick in and out.
+    const fpWant = o.firstPerson && inBow && av.lock == null ? 1 : 0;
+    o.fpK += (fpWant - o.fpK) * damp(fpWant ? 26 : 22, dt);
     if (o.fpK > 0.002) {
       chasePos.copy(camera.position); chaseQ.copy(camera.quaternion);
       art.eye(eye);
@@ -141,7 +146,7 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       let state = 'draw', k = 0;
       if (Bw.phase === 'nock') { state = 'nock'; k = clamp(Bw.t / bc.nock, 0, 1); }
       else if (Bw.phase === 'empty') state = 'empty';
-      else if (Bw.phase === 'draw' && Bw.draw >= 1) { if (Bw.hold <= bc.steady) state = 'steady'; else { state = 'decay'; k = clamp((Bw.hold - bc.steady) / bc.decay, 0, 1); } }
+      else if (Bw.phase === 'draw' && Bw.draw >= 1) state = 'steady';
       reticle.set(true, r, state, k);
     } else reticle.set(false);
     btns.els.lock.classList.toggle('on', av.lock != null); btns.els.lock.classList.toggle('ready', av.lock == null && av.soft != null);

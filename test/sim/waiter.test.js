@@ -99,33 +99,50 @@ test('mace: a press swings, more presses chain the three-hit combo, and spirits 
   assert.equal(one.swing.n, -1);
 });
 
-test('bow: hold to draw (spread closes, holds, then opens), release looses an arrow that hits what it is aimed at', () => {
+test('bow: on and off at once, draw closes the spread and holds it, release looses an arrow that hits what it is aimed at', () => {
   const target = { id: 't', x: 0, y: 0, z: 8, r: 0.35, h: W.eyeHeight * (W.scale ?? 1) }, world = { targets: [target] };
   const w = newWaiter({ seed: 3 });
   let ev = run(w, 1, { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
   assert.equal(w.mode, 'bow'); assert.ok(types(ev).includes('nock'));
-  run(w, secs(W.bow.nock + 0.05), { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
-  assert.equal(w.bow.phase, 'draw');
+  assert.equal(w.bow.phase, 'draw', 'drawing on the first step: no wait to nock');
   const s0 = w.bow.spread;
   run(w, secs(W.bow.draw + 0.1), { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
   assert.ok(w.bow.draw === 1 && w.bow.spread < s0 / 5, `spread closes (${s0.toFixed(3)} -> ${w.bow.spread.toFixed(3)})`);
   const tight = w.bow.spread;
-  run(w, secs(W.bow.steady + W.bow.decay * 0.7), { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
-  assert.ok(w.bow.spread > tight * 4, 'held too long, it opens again');
-  // a fresh, well-timed shot
+  run(w, secs(3), { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
+  assert.equal(w.bow.spread, tight, 'held at full draw, it stays steady');
+  // a fresh, well-timed shot, and the mace back on the same step
   const v = newWaiter({ seed: 5 }); const hold = { bow: true, aimYaw: 0, aimPitch: 0.03 };
-  run(v, secs(W.bow.nock + W.bow.draw + 0.2), hold, world);
+  run(v, secs(W.bow.draw + 0.2), hold, world);
   ev = run(v, 1, { bow: false }, world);
   const loose = ev.find(e => e.type === 'loose'); assert.ok(loose, 'loosed');
+  assert.equal(v.mode, 'mace', 'back to the mace on the step it was let go');
   assert.equal(v.arrows.length, 1);
   ev = run(v, secs(1), {}, world);
   const hit = ev.find(e => e.type === 'hit'); assert.ok(hit && hit.by === 'arrow' && hit.id === 't', 'the arrow hits');
-  assert.ok(types(ev).includes('nock'), 'reloads after the shot');
-  run(v, secs(W.bow.linger + 0.3), {}, world);
-  assert.equal(v.mode, 'mace', 'back to the mace when let go');
-  // a tap does not shoot
-  const tap = newWaiter(); run(tap, secs(W.bow.nock + 0.02), { bow: true }, world); run(tap, 1, { bow: true }, world);
+  assert.ok(types(ev).includes('nock') && v.bow.nocked, 'reloads after the shot, with the mace out');
+  // a tap lowers the bow without shooting, and the arrow stays on the string
+  const tap = newWaiter(); run(tap, 2, { bow: true }, world);
   ev = run(tap, 1, { bow: false }, world); assert.ok(!types(ev).includes('loose'));
+  assert.equal(tap.mode, 'mace'); assert.ok(tap.bow.nocked);
+});
+
+test('bow locked on: a quick press shoots onto the locked spirit, even a press that came and went between steps', () => {
+  const target = { id: 't', x: 3, y: 0, z: 7, r: 0.35, h: W.eyeHeight * (W.scale ?? 1) }, world = { targets: [target] };
+  const w = newWaiter({ seed: 7 });
+  run(w, 1, { lockId: 't' }, world); assert.equal(w.lock, 't');
+  // aimed the wrong way: the locked shot still goes to the spirit
+  run(w, 1, { bow: true, aimYaw: Math.PI, aimPitch: 0 }, world);
+  let ev = run(w, 1, { bow: false }, world);
+  const loose = ev.find(e => e.type === 'loose'); assert.ok(loose && loose.locked && loose.power >= W.bow.lockPower, 'a tap shoots, at lock power');
+  ev = run(w, secs(1.2), {}, world);
+  assert.ok(ev.some(e => e.type === 'hit' && e.id === 't' && e.by === 'arrow'), 'it lands on the locked spirit');
+  // shotTap: the press never reached a step on its own
+  ev = run(w, 1, { shotTap: true }, world);
+  assert.ok(ev.some(e => e.type === 'loose' && e.locked), 'a shot tap shoots');
+  assert.ok(!run(w, 1, { shotTap: true }, world).some(e => e.type === 'loose'), 'not again until reloaded');
+  // not locked, a shot tap does nothing
+  const u = newWaiter(); assert.ok(!run(u, 1, { shotTap: true }, world).some(e => e.type === 'loose'));
 });
 
 test('arrows stick in the ground and cost brew, which refills', () => {
