@@ -41,7 +41,7 @@ const MAXP = 32;
 function seeded(seed) { let s = Math.floor(Math.abs(seed) * 7919 + 13) % 233280 || 1; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
 const bez3 = (a, b, c, d, s) => { const u = 1 - s, k0 = u * u * u, k1 = 3 * u * u * s, k2 = 3 * u * s * s, k3 = s * s * s; return [0, 1, 2].map(i => k0 * a[i] + k1 * b[i] + k2 * c[i] + k3 * d[i]); };
 const bez2 = (a, b, c, s) => { const u = 1 - s; return [0, 1].map(i => u * u * a[i] + 2 * u * s * b[i] + s * s * c[i]); };
-function newFrame() { return { P: new Float32Array(MAXP * 8), G: new Float32Array(MAXP), n: 0, spine: [], rB: 0.3, L: 0.8, c: 0.5, piv: 0.1, k: 0.1 }; }
+function newFrame(cap = MAXP) { return { P: new Float32Array(cap * 8), G: new Float32Array(cap), n: 0, spine: [], rB: 0.3, L: 0.8, c: 0.5, piv: 0.1, k: 0.1 }; }
 function spineAt(F, y, j) { // interpolate spine column j (0 x, 2 z, 3 r) at height y
   const S = F.spine; if (y <= S[0][1]) return j === 3 ? S[0][3] : S[0][j];
   for (let i = 0; i < S.length - 1; i++) if (y <= S[i + 1][1]) { const t = (y - S[i][1]) / Math.max(1e-4, S[i + 1][1] - S[i][1]); return S[i][j] + (S[i + 1][j] - S[i][j]) * t; }
@@ -51,7 +51,7 @@ function bodyRadius(F, y) { const r = F.rB, b = y <= 2 * r ? Math.sqrt(Math.max(
 // fill F with this instant's capsules. G[i] = 1 starts a new part; parts are blended with a smooth min, segments inside a part with a plain min.
 function genPrims(s, T, F) {
   const P = F.P, G = F.G, fl = s.flicker, sw = s.sway, rnd = seeded(s.seed); let n = 0;
-  const put = (a, ra, b, rb, g) => { if (n >= MAXP) return; const o = n * 8; P[o] = a[0]; P[o + 1] = a[1]; P[o + 2] = a[2]; P[o + 3] = ra; P[o + 4] = b[0]; P[o + 5] = b[1]; P[o + 6] = b[2]; P[o + 7] = rb; G[n] = g ? 1 : 0; n++; };
+  const put = (a, ra, b, rb, g) => { if (n >= G.length) return; const o = n * 8; P[o] = a[0]; P[o + 1] = a[1]; P[o + 2] = a[2]; P[o + 3] = ra; P[o + 4] = b[0]; P[o + 5] = b[1]; P[o + 6] = b[2]; P[o + 7] = rb; G[n] = g ? 1 : 0; n++; };
   const rB = 0.3 * s.width * (1 + 0.03 * fl * Math.sin(T * 3.1));
   const L = (0.3 + 0.55 * s.height) * (1 + 0.08 * fl * Math.sin(T * 6.3) + 0.04 * fl * Math.sin(T * 11.7 + 1.3));
   F.rB = rB; F.L = L; F.k = Math.max(0.02, s.goo); F.piv = rB * 0.4; F.c = s.core * (1 + 0.05 * fl * Math.sin(T * 7.7 + 2));
@@ -79,7 +79,7 @@ function genPrims(s, T, F) {
     for (let i = 0; i < 4; i++) { const u = i / 3, q = bez2(q0, q1, q2, u), r = ls * 0.27 * Math.pow(1 - u, 1.1) + 0.01, w = [bx + cx * q[0], q[1], bz + cz * q[0]];
       if (pp) put(pp, pr, w, r, i === 1); pp = w; pr = r; }
   }
-  F.n = n; return F;
+  F.n = n; F.hairFrom = F.hairTo = n; return F;
 }
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 function field(F, x, y, z, flat) {

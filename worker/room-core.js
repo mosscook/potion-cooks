@@ -59,8 +59,9 @@ export class RoomCore {
   }
   // a new run for everyone in the room
   start() {
+    const looks = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, p.look]));
     this.S = newGame(this.world, { seed: this.seed++, phase: 'play' });
-    for (const pid of this.conns.values()) addPlayer(this.S, this.world, pid);
+    for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid); if (looks[pid]) p.look = looks[pid]; }   // spirits keep their looks
     this.cmds = []; this.events.push({ type: 'roomStart' });
     this.broadcast();
   }

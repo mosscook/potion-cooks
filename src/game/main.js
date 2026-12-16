@@ -16,6 +16,7 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { savedStyleCode } from './spirit-store.js';
 
 const $ = id => document.getElementById(id);
 let PID = 'p1';   // online, the room gives us our id
@@ -25,7 +26,9 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
 const send = cmd => net ? net.cmd(cmd) : pending.push({ pid: PID, ...cmd });
-function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; }
+function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; send({ type: 'look', code: myLook }); }
+// your spirit's look (the spirit maker's style code, kept on this device); the room hears it on joining and after a change
+let myLook = savedStyleCode(), maker = null;
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
@@ -139,6 +142,7 @@ function sendStick() { const v = inputVec(); if (me.mode === 'launch') v.x = cla
 const holdOff = () => send({ type: 'brewHold', on: false });
 const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
+  if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
@@ -403,15 +407,21 @@ function frame(now) {
   const ammoColor = m === 'launch' ? (CONTENT.drinks[me.ammo] || CONTENT.white).color : undefined;
   outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' });
   deck.sync(S, dt, deckCam);
-  if (m === 'brew') nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt);
+  if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
   updateCameras(dt, I.beetle);
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
-  renderer.info.reset(); render(I.beetle);
+  renderer.info.reset(); if (!maker) render(I.beetle);   // the spirit maker draws over everything
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
 newRun('title');
 resize(); ui.sync(S, me);
+// My spirit: the spirit maker over the title card; your new look goes to the game (and the room) when you're done
+$('bSpirit').addEventListener('click', async () => {
+  if (maker) return;
+  maker = true; const { openSpiritMaker } = await import('./spirit-maker.js');
+  maker = openSpiritMaker({ code: myLook, closeLabel: 'Done ✓', onClose: code => { maker = null; myLook = code; send({ type: 'look', code }); } });
+});
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
 
@@ -424,7 +434,7 @@ function setupRoom() {
   box.innerHTML = `<p class="sub" id="roomLine"></p>`;
   $('bStart').after(box);
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); net.cmd({ type: 'look', code: myLook }); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
     onState: m => { takeState(m.S, m.ev); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
@@ -448,7 +458,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  send, stepTicks, startGame, get pid() { return PID; }, get maker() { return maker; }, get myLook() { return myLook; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; },

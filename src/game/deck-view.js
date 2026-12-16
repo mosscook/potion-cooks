@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { makeCabin } from '../art/cabin.js';
 import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad } from '../sim/index.js';
-import { INK_DEFAULTS } from '../art/ink.js';
-import { inkSpirit } from './world-view.js';
+import { playerSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
@@ -13,9 +12,10 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
   function avatarFor(p) {
-    let a = avatars.get(p.id); if (a) return a;
-    const holder = new THREE.Group(); holder.position.set(p.ax, 0, p.az); root.add(holder);
-    const ink = inkSpirit(looks.player.ink.color ?? INK_DEFAULTS.color, looks.player.deckScale, 1 + avatars.size, looks.player.ink); holder.add(ink.g);
+    let a = avatars.get(p.id); if (a && a.ink.look === (p.look ?? null)) return a;
+    const holder = a?.holder || new THREE.Group(); if (!a) { holder.position.set(p.ax, 0, p.az); root.add(holder); }
+    if (a) holder.remove(a.ink.g);   // a new look from the spirit maker: swap the spirit, keep its place
+    const ink = playerSpirit(looks, p.look, looks.player.deckScale); holder.add(ink.g);
     a = { holder, ink }; avatars.set(p.id, a); return a;
   }
 

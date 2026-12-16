@@ -3,6 +3,7 @@
   "artifacts": [
     { "name": "prototype", "title": "Spirit cafe prototype", "entry": "src/index.html" },
     { "name": "viewer", "title": "Spirit cafe asset viewer", "entry": "src/viewer.html" },
-    { "name": "diorama", "title": "Spirit cafe diorama", "entry": "src/diorama.html" }
+    { "name": "diorama", "title": "Spirit cafe diorama", "entry": "src/diorama.html" },
+    { "name": "spirit", "title": "Spirit maker", "entry": "src/spirit.html" }
   ]
 }

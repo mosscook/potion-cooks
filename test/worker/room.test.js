@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomCore, MAX_PLAYERS, SEND_EVERY } from '../../worker/room-core.js';
+import { encodeStyle, STYLE_DEFAULT } from '../../src/content/spirit-style.js';
 
 const conn = () => { const c = { got: [], send: m => c.got.push(JSON.parse(m)) }; c.last = t => c.got.filter(m => m.t === t).at(-1); return c; };
 const msg = (room, c, m) => room.message(c, JSON.stringify(m));
@@ -100,4 +101,13 @@ test('a full run of messages stays small enough for home Wi-Fi', () => {
   const sizes = a.got.filter(m => m.t === 's').map(m => JSON.stringify(m).length);
   const max = Math.max(...sizes);
   assert.ok(max < 24000, `largest state message ${max} bytes`);
+});
+
+test("everyone sees each spirit's own look, and it lasts into the next run", () => {
+  const room = new RoomCore(), a = conn(), b = conn(); room.join(a); room.join(b);
+  const code = encodeStyle({ ...STYLE_DEFAULT, hair: 'ponytail', color: 0x5cc8ff });
+  msg(room, a, { t: 'cmd', c: [{ type: 'look', code }] }); steps(room, SEND_EVERY);
+  assert.equal(b.last('s').S.players.p1.look, code); assert.equal(b.last('s').S.players.p2.look, undefined);
+  msg(room, b, { t: 'start' });
+  assert.equal(a.last('s').S.players.p1.look, code);
 });
