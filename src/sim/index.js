@@ -11,6 +11,7 @@ export * from './growth.js';
 export * from './linger.js';
 export * from './map.js';
 export * from './math.js';
+export * from './metamorph.js';
 export * from './orders.js';
 export * from './overseer.js';
 export * from './patrons.js';

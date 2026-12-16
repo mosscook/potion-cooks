@@ -68,6 +68,7 @@ Never copy a number from the game's content into an article if a data block show
 | `{{evolutions}}` | The evolution tree |
 | `{{molt-costs}}` | Growth costs and sources |
 | `{{stages}}` | Life stages |
+| `{{metamorph}}` | What a larva needs to become a beetle |
 | `{{glow}}` | Glow in and out |
 | `{{towers}}` | Tower kinds and levels |
 | `{{waves}}` | Wave budgets and bounties |

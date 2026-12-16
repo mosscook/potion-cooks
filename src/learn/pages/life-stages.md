@@ -33,8 +33,21 @@ The full Cozy cafe beetle, with the launcher on its back, the bot dock, a 150 Gl
 
 ## Moving between stages
 
-> [!plan] The Molting grove
-> A town's **Molting grove** is where a larva will become a beetle, once it has enough evolutions and pebbles. Towns aren't built yet, so **today a family's cafe stays a larva**. A game started without a save (tests and the workshop pages) plays the full beetle. See the [Roadmap](roadmap).
+A larva becomes a beetle by **metamorphosis**, once it has enough evolutions (about two runs of growing):
 
-> [!warn] Known gap
-> A larva has no launcher, and Striders can only be served by the launcher (they refuse the Waiter's white brew too). Until camps and wave rules leave Striders out for a larva, the ones on the route can't be served.
+{{metamorph}}
+
+1. A toast says **Ready to change** at the start of a run once it has them.
+2. Steer the larva into a **hollow** by the path and press :rest: **Rest**.
+3. Once it has settled, a cocoon of silk wraps it. It must stay bedded down until the change is done, glowing brighter as the change comes. Nothing can see it in the hollow meanwhile.
+4. The cocoon bursts and out comes the **beetle**, with the launcher and the bot dock. It is the family's cafe for good: the save keeps it.
+
+Waking it up too soon (pushing the Steer stick) starts the wait over. If a molt is going on, the cocoon waits for it to finish.
+
+> [!tip] Plan the stop
+> The cocoon takes a while, so arrive at the hollow with some Glow and no line of spirits behind you. The rest of the family can scout and forage meanwhile.
+
+A game started without a save (tests and the workshop pages) plays the full beetle.
+
+> [!note] Striders wait for the launcher
+> Striders are too tall for the serving window and refuse White brew, so only the launcher can serve them. They don't come to a larva at all; they start showing up once your cafe is a beetle.

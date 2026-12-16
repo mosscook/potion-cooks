@@ -4,7 +4,7 @@
 //   { v, stage, evo: [evolution ids], pebbles, runs, won, lost, regs: { regular's name: times served full } }
 //
 // A run starts from it (newGame(world, { progress: save }) -> S.prog), and saveAfter() folds a run back in: after
-// each molt (the new evolution), and when the run is won or lost (the pebbles: all of them on a win, a share on a loss).
+// each molt (the new evolution) and metamorphosis (the new stage), and when the run is won or lost (the pebbles: all of them on a win, a share on a loss).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { startStage } from './growth.js';
@@ -26,7 +26,7 @@ export function cleanSave(raw, world) {
   return s;
 }
 
-// the save after a moment of the run in S: why = 'molted' | 'won' | 'lost'
+// the save after a moment of the run in S: why = 'molted' | 'metamorphosed' | 'won' | 'lost'
 export function saveAfter(save, S, why, world) {
   const out = { ...save, stage: S.prog.stage, evo: [...S.prog.evo] };
   if (S.prog.regs && Object.keys(S.prog.regs).length) out.regs = { ...S.prog.regs };   // the regulars served (sim/regulars.js)
@@ -43,4 +43,4 @@ export function runPebbles(S, world, won) {
   return won ? got + Math.floor(Math.max(0, S.cafe.glow) / PB.glowPer) : Math.floor(got * PB.lostKeep);
 }
 // the save events in a tick's events: the moments the save changes
-export const saveMoment = ev => { for (const e of ev) if (e.type === 'won' || e.type === 'lost' || e.type === 'molted') return e.type; return null; };
+export const saveMoment = ev => { for (const e of ev) if (e.type === 'won' || e.type === 'lost' || e.type === 'molted' || e.type === 'metamorphosed') return e.type; return null; };

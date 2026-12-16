@@ -1,6 +1,6 @@
 // The cafe's life (Moss, 2026-12-16): it grows up across maps. Inside a map it earns Growth and molts; each molt
-// is one evolution picked from this tree, kept for good (the family's save). Towns move it from one life stage to
-// the next (the Molting grove, later). See the plan's "The game loop: from larva to beetle".
+// is one evolution picked from this tree, kept for good (the family's save). With enough evolutions it moves from one life
+// stage to the next by metamorphosis, resting in a hollow (sim/metamorph.js, content/metamorph.js). See the plan's "The game loop: from larva to beetle".
 //
 // EVOLUTIONS: one entry per node. branch groups them (one icon each in the game); tier 1..3; a node needs the one
 // before it in its branch (the same branch, one tier lower). A life stage lets the cafe take nodes up to its tier.
@@ -31,7 +31,7 @@ export const BRANCH_CSS = { legs: '#7fe0d0', sac: '#ffcf6b', shell: '#c08aff', k
 
 // Life stages: base numbers for the cafe, and the highest tier it may evolve to. A new family starts as the larva
 // (start: true): slow, a small sac, short shelves, no launcher and no bots, so it crawls through a map carefully, rests
-// and hides (sim/rest.js) and grows. A town's Molting grove turns it into the beetle (a later PR). The beetle is
+// and hides (sim/rest.js) and grows. Metamorphosis in a hollow turns it into the beetle (sim/metamorph.js). The beetle is
 // today's Cozy cafe: its numbers are balance.js's.
 //   steer, glowMax, rack, pantry: as balance.js (beetle.steerSpeed, glow.max, rack.max, forage.pantry)
 //   shellTop: where sipping spirits stand on its back (the beetle's comes from content/beetles.js)

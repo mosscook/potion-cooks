@@ -31,3 +31,27 @@ test('a new family plays the larva: its body, a locked Launch pad, and Rest at S
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+test('a larva with three evolutions, resting in a hollow, becomes the beetle: its body, the save, the launcher', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820, stage: null });
+  try {
+    await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+    await page.click('#sm [data-a="close"]');
+    await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
+    await page.evaluate(async () => {
+      const { evoChoices, hollows } = await import('/sim/index.js'), { S, world } = __game;
+      S.prog.evo = evoChoices(world, S.prog).slice(0, world.content.balance.metamorph.evolutions);
+      world.content.balance.metamorph.time = 3;   // quicker for the test
+      const h = hollows(world)[0]; Object.assign(S.beetle, { x: h.x, z: h.z, speed: 0 });
+      __game.enterStation('steer');
+    });
+    await page.waitForSelector('#bRest:not([hidden])', { timeout: 15000 });
+    await page.click('#bRest');
+    await page.waitForFunction(() => __game.S.metamorph.t > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => __game.S.prog.stage === 'beetle', null, { timeout: 30000 });
+    await page.waitForFunction(() => __game.outside.beetle.kind !== 'larva', null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')).stage), 'beetle');
+    assert.equal(await page.evaluate(() => __game.S.cafe.stats.locked.length), 0, 'Launch and Automate are open');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

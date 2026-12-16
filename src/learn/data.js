@@ -85,6 +85,11 @@ export const BLOCKS = {
       `<li class="${e.soon ? 'soon' : ''}"><span class="tier-n">${e.tier}</span><span><b>${esc(e.name)}</b><small>${esc(e.desc)}${e.soon ? ' · coming later' : ''}</small></span></li>`).join('')}</ol></section>`).join('')}</div>`;
   },
 
+  metamorph() {
+    const M = B.metamorph, to = Object.entries(M.stages).map(([a, b]) => `${esc(C.stages[a].name)} to ${esc(C.stages[b].name)}`).join(', ');
+    return facts([['Change', to], ['Needs', `${M.evolutions} evolutions`], ['Where', 'resting in a hollow'], ['In the cocoon', sec(M.time) + ', once the rest has settled']]);
+  },
+
   'molt-costs'() {
     const G = B.growth;
     return table(['Evolution', 'Growth needed'], G.costs.map((c, k) => [`${k + 1}${['st', 'nd', 'rd'][k] || 'th'}`, c]).concat([['after that', `x ${G.costUp} each`]])) +
