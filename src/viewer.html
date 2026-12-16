@@ -362,7 +362,7 @@ const ASSETS = [
       };
       return d.root; }, ref: false,
     ctl: () => [toggle('Workers', 'dwork'), slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
-  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
+  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies on single-line stick legs and arms, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
     variants: GOLEM_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
     build() {
       const mk = id => { const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };

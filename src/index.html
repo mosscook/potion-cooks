@@ -86,6 +86,7 @@ h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 #pauseVeil[hidden]{display:none}
 #pauseVeil span{width:min(18vw,18vh);height:min(18vw,18vh)}
 body.paused #hud,body.paused #toasts{z-index:6}
+body.watching #bPause{display:none!important}   /* watchers see the pause but can't press it (their sends are kite moves only) */
 #hud{position:fixed;top:var(--T);left:calc(var(--L) + 70px);display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:flex-start}
 #hudRow{display:flex;gap:10px;align-items:stretch}
 .pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 12px;height:56px}
@@ -266,6 +267,23 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
   display:grid;grid-template-columns:auto auto;gap:4px 16px;font-size:14px;color:var(--dim);text-align:left}
 #keysCard b{color:var(--ink);font:600 14px "Pixelify Sans",system-ui}
 @media (hover:none){#bKeys,#keysCard{display:none!important}}
+/* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
+body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
+body.watching #bHarvest,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #overlay,
+body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
+body.watching #growBox{pointer-events:none}
+body.watching #hud{left:var(--L)}
+#watchBar{position:fixed;left:50%;bottom:var(--B);transform:translateX(-50%);display:flex;gap:12px;align-items:center;z-index:4}
+#watchBar .btn{width:64px;height:64px;color:var(--ink)}
+#watchBar .btn.on{color:var(--teal);border-color:var(--teal)}
+#wWho{height:64px;min-width:64px;justify-content:center;padding:0 16px;color:var(--teal);cursor:pointer;font:600 20px "Pixelify Sans",system-ui}
+#wWho span{width:30px;height:30px}#wWho b:empty{display:none}
+#wMode,#wSide{margin-left:14px}#wSide{margin-left:0}#wKite{margin-left:14px}
+/* flying the watcher's kite: only the kite button, where Leave sits for players (it lands the kite) */
+body.kiting #watchBar>:not(#wKite){display:none}body.kiting #watchBar{left:var(--L);top:var(--T);bottom:auto;transform:none}
+body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{left:calc(var(--L) + 70px)}
+#bWatch{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
+#bWatch .ic{width:46%;height:46%}#bWatch.watched{color:var(--teal);border-color:var(--teal)}
 @keyframes p2{50%{opacity:.35}}
 @media (max-width:900px){#route{display:none}}
 @media (prefers-reduced-motion:reduce){#avPick .btn.sel,#bLeave.nope,#bPause.paused,#act.ready,#alerts span.blink,#roomLine.wait .ic{animation:none}}
