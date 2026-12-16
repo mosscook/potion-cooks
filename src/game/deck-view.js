@@ -51,7 +51,8 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
     const brewing = C.brew || C.botBrew;
-    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit') });
+    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit'),
+      phase: S.beetle.phase, moving: Math.min(1, Math.abs(S.beetle.speed) / 2) });   // the tank sloshes with the walk
     // pads glow where someone stands or works
     const lit = new Set();
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }

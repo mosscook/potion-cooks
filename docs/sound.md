@@ -40,7 +40,7 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
 - A player's own moves (avatar jumps, swings and shots, stepping onto a station, brew-game steps,
   "can't do that" refusals) play only for that player. Avatar hits on patrons play for everyone.
 - An entry's `also` list in `sounds.js` maps more event types onto one sound (all the refusals -> `nope`).
-- The speaker button in the HUD (or **M**) mutes; it is remembered in `localStorage`.
+- The speaker button in the top bar, next to the route (or **M**), mutes; it is remembered in `localStorage`.
 - `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
   short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
 

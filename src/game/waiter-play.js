@@ -30,7 +30,7 @@ const ICONS = {
 const CSS = `
 .wp-btn{position:fixed;border-radius:50%;border:3px solid rgba(233,243,241,.55);background:rgba(233,243,241,.06);color:#e9f3f1;z-index:6;touch-action:none;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:600 12px/1 "Pixelify Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-.wp-btn svg{width:46%;height:46%}
+.wp-btn svg{width:50%;height:50%}
 .wp-btn.down{background:rgba(233,243,241,.26);transform:scale(.94)}
 .wp-btn.mace{border-color:rgba(255,255,255,.8)}
 .wp-btn.bow{border-color:rgba(127,224,208,.75);color:#7fe0d0}.wp-btn.bow.down{background:rgba(127,224,208,.25)}
@@ -48,9 +48,9 @@ const CSS = `
 // place(els, W, H) lays them out; the default is the viewer's layout around its sticks.
 export function makeWaiterButtons(host = document.body, place = null) {
   if (!document.getElementById('wp-css')) { const st = document.createElement('style'); st.id = 'wp-css'; st.textContent = CSS; document.head.append(st); }
-  const btn = (cls, label, size) => { const b = document.createElement('div'); b.className = 'wp-btn ' + cls; b.innerHTML = (ICONS[cls] || '') + `<span>${label}</span>`;
+  const btn = (cls, label, size) => { const b = document.createElement('div'); b.className = 'wp-btn ' + cls; b.innerHTML = ICONS[cls] || '';
     b.style.width = b.style.height = size + 'px'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', label); host.append(b); return b; };
-  const els = { mace: btn('mace', 'Mace', 108), roll: btn('roll', 'Roll', 80), bowR: btn('bow', 'Bow', 86), bowL: btn('bow', 'Bow', 86), lock: btn('lock', 'Lock', 84) };
+  const els = { mace: btn('mace', 'Mace', 104), roll: btn('roll', 'Roll', 76), bowR: btn('bow', 'Bow', 84), bowL: btn('bow', 'Bow', 84), lock: btn('lock', 'Lock', 64) };
   els.bowR.classList.add('right'); els.bowL.classList.add('left');
   const at = (el, cx, cy) => { const s = parseFloat(el.style.width); el.style.left = (cx - s / 2) + 'px'; el.style.top = (cy - s / 2) + 'px'; };
   const home = () => {

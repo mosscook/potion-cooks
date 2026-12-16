@@ -7,12 +7,15 @@
 //   bow: Steer cockpit inside the head dome, map table and levers   centre: Launch column with ladder to the turret
 //   right wall: Counter with the serving window, register, menu board   left: Brew corner with stove, cauldron,
 //   jars and the drink rack   back right: Automate bot dock   back left: Exit hatch with the avatar suit on its stand
-//   back alcove (the abdomen): the Glow tank, which fills and drains with the real meter.
+//   back alcove (the abdomen): the Glow tank, the same sac as the beetle's abdomen outside (art/glow-sac.js),
+//   which fills, drains and sloshes with the real meter and the walk.
 // Everything static is batched (art/batch.js); only pads, bottles, bots, labels and the live bits are separate.
 import * as THREE from 'three';
 import { makeGolem, GOLEM_IDS } from './golems.js';
 import { wire, polyline, halo, label, circlePts, DECK_STATIONS, DRINKS, makeBottle } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
+import { makeGlowSac } from './glow-sac.js';
+import { lumberAt } from './cafe-beetle.js';
 
 const TAU = Math.PI * 2;
 const SHELL = 0xd9c9a6, DIM = 0x6f6656, DARK = 0x4a4438, FLOOR = 0x1b2026, WOOD = 0x8a7a60, WOOD_D = 0x5a4c3a, HULL = 0x07080b;
@@ -208,24 +211,21 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   const hatchGlow = halo(BLUE, 3, 0.15); hatchGlow.position.set(exx + 0.6, 1.2, exz - 0.2); root.add(hatchGlow);
 
   // ---------------------------------------------------------------- the abdomen tank: Glow you can see
-  const TK = { x: 0, z: AL.z - 0.2, r: 1.25, h: 2.8, y0: 0.3 };
+  // the very sac the beetle carries outside (Moss 2026-12-16), here on a pedestal: it swells with the Glow, its
+  // liquid sloshes in step with the walk, and it blinks pink when low
+  const TK = { x: 0, z: AL.z + 0.1, r: 1.25, y0: 0.3, size: 1.75 };
   { B.wire(new THREE.CylinderGeometry(TK.r + 0.25, TK.r + 0.35, TK.y0, 10), GLOW, 0x041210, { p: [TK.x, TK.y0 / 2, TK.z] });
-    B.wire(new THREE.CylinderGeometry(TK.r + 0.2, TK.r + 0.25, 0.25, 10), GLOW, 0x041210, { p: [TK.x, TK.y0 + TK.h + 0.12, TK.z] });
-    B.edges(new THREE.CylinderGeometry(TK.r, TK.r, TK.h, 10, 1, true), 0x5aa89a, { p: [TK.x, TK.y0 + TK.h / 2, TK.z] });
-    // capacity marks up the glass (every quarter), brass bands
-    for (let i = 1; i < 4; i++) { const y = TK.y0 + TK.h * i / 4; B.line(arc(TK.x, TK.z, TK.r + 0.03, -0.9, 0.9, y, 6), i === 2 ? 0xfff1cc : 0x8fb8b0); }
-    for (const y of [TK.y0 + 0.05, TK.y0 + TK.h - 0.05]) B.line(circlePts(TK.r + 0.06, 20, y).map(([x, yy, z]) => [TK.x + x, yy, TK.z + z]), WOOD);
+    B.line(circlePts(TK.r + 0.3, 20, TK.y0 + 0.02).map(([x, yy, z]) => [TK.x + x, yy, TK.z + z]), WOOD);
+    // three brass cradle arms that hold the sac
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5, c = Math.cos(a), s2 = Math.sin(a);
+      B.line([[TK.x + c * (TK.r + 0.1), TK.y0, TK.z + s2 * (TK.r + 0.1)], [TK.x + c * (TK.r + 0.55), TK.y0 + 0.9, TK.z + s2 * (TK.r + 0.55)], [TK.x + c * (TK.r + 0.75), TK.y0 + 1.6, TK.z + s2 * (TK.r + 0.75)]], WOOD); }
     // pipes from the tank out to the launcher column and the cockpit: the Glow that runs everything
-    for (const s of [-1, 1]) B.line([[TK.x + s * (TK.r + 0.2), TK.y0 + 0.5, TK.z], [TK.x + s * 1.9, 0.08, TK.z + 2.2], [TK.x + s * 1.2, 0.08, lz - 1.5], [lx + s * 0.6, 0.3, lz - 0.6]], 0x3d7a72);
+    for (const s of [-1, 1]) B.line([[TK.x + s * (TK.r + 0.2), TK.y0 + 0.1, TK.z], [TK.x + s * 1.9, 0.08, TK.z + 2.2], [TK.x + s * 1.2, 0.08, lz - 1.5], [lx + s * 0.6, 0.3, lz - 0.6]], 0x3d7a72);
     B.line([[lx, 0.08, lz + 0.8], [0, 0.08, (S('steer').z ?? 7.6) - 0.6]], 0x3d7a72);
   }
-  const tank = new THREE.Group(); tank.position.set(TK.x, TK.y0, TK.z); root.add(tank);
-  const liquid = wire(new THREE.CylinderGeometry(TK.r * 0.94, TK.r * 0.94, 1, 10).translate(0, 0.5, 0), GLOW, 0x1a6a62, { fo: 0.55, add: true, lo: 0.6 }); tank.add(liquid);
-  const surface = polyline(circlePts(TK.r * 0.94, 20), 0xe9fffb, { loop: true }); tank.add(surface);
-  const bubblePts = Array.from({ length: 14 }, (_, i) => [Math.cos(i * 2.4) * TK.r * 0.6 * ((i % 4) / 4 + 0.2), 0, Math.sin(i * 2.4) * TK.r * 0.6 * ((i % 4) / 4 + 0.2)]);
-  const bubbles = makeDots(bubblePts, [0xffffff, GLOW], 3, 0.8); tank.add(bubbles);
-  const tankGlow = halo(GLOW, 5, 0.4); tankGlow.position.y = 1.4; tank.add(tankGlow);
-  const tankLbl = label('Glow', GLOW); tankLbl.scale.multiplyScalar(0.8); tankLbl.position.set(0, TK.h + 0.9, 0); tank.add(tankLbl);
+  const sacTank = makeGlowSac({ size: TK.size });
+  const tank = sacTank.root; tank.position.set(TK.x, TK.y0 + sacTank.AR[1] * 1.0, TK.z - sacTank.AZ); root.add(tank);
+  const tankLbl = label('Glow', GLOW); tankLbl.scale.multiplyScalar(0.8); tankLbl.position.set(TK.x, TK.y0 + sacTank.AR[1] * 2.3 + 0.7, TK.z); root.add(tankLbl);
 
   // ---------------------------------------------------------------- home comforts: hammock, plants, shelf, lamps, pet
   { // a hammock between two ribs on the left, a spirit-sized pillow in it
@@ -289,23 +289,19 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   root.add(B.build({ glassOpacity: 0.45 }));
 
   // ---------------------------------------------------------------- live bits
-  let level = 0.6, shown = -1, hatchK = 0;
+  let shown = -1, hatchK = 0;
   const api = {
     root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, avatar: null, posts, place,
-    // glow, max: the real meter; brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar
-    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false } = {}) {
+    // glow, max: the real meter; phase, moving: the beetle's walk (for the slosh); brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar
+    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false, phase = 0, moving = 0 } = {}) {
       const k = 1 - Math.exp(-dt * 3);
-      const tgt = Math.max(0, Math.min(1, glow / Math.max(1, max)));
-      level += (tgt - level) * k;
-      // the tank is sized for the reference capacity; a bigger capacity would need a bigger tank (metamorphosis)
-      const h = TK.h * level * Math.min(1, max / ref) + 0.001;
-      liquid.scale.y = h; surface.position.y = h + Math.sin(t * 2) * 0.02;
-      const low = tgt < 0.18, c = low ? (Math.sin(t * 7) > 0 ? 0xff6f91 : GLOW) : GLOW;
-      liquid.userData.lines.material.color.setHex(c); surface.material.color.setHex(low ? c : 0xe9fffb);
-      tankGlow.material.opacity = 0.12 + 0.45 * level; tankGlow.position.y = h * 0.6;
-      const bp = bubbles.geometry.attributes.position;
-      for (let i = 0; i < bp.count; i++) bp.setY(i, ((t * (0.35 + (i % 5) * 0.08) + i * 0.37) % 1) * h);
-      bp.needsUpdate = true; bubbles.material.opacity = 0.3 + 0.6 * level;
+      // the tank is the abdomen sac: same swell, liquid and blink; the cabin walks with the body, so the liquid
+      // keeps level against the body's roll and sloshes with the lumber
+      sacTank.setEnergy(glow, max, ref);
+      const lum = lumberAt(phase, moving);
+      sacTank.tick(t, dt, { nod: lum.nod, roll: lum.roll, frameZ: lum.roll });
+      // it swells from its hinge, so keep it sitting in the cradle, centred over the pedestal
+      const sc = sacTank.swell.scale; tank.position.set(TK.x, TK.y0 + 0.08 + (sacTank.AR[1] + 0.05 * TK.size) * sc.y, TK.z - sacTank.AZ * sc.z);
       const n = Math.round(glow); if (n !== shown) { shown = n; tankLbl.material.map.dispose(); const l2 = label(`Glow ${n} / ${Math.round(max)}`, GLOW); tankLbl.material.map = l2.material.map; tankLbl.scale.copy(l2.scale).multiplyScalar(0.8); }
       if (brewing !== undefined) cauldronGlow.material.color.setHex(brewing ?? LILAC);
       cauldronGlow.material.opacity = 0.35 + Math.sin(t * 3) * 0.08;

@@ -34,137 +34,161 @@
 <style>
 *{touch-action:manipulation}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
-:root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.78);--glow:#ffcf6b;--ember:#ff8a3d;--dew:#5cc8ff;--moss:#8be36b;--teal:#7fe0d0;
-  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+:root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.72);--glow:#ffcf6b;--teal:#7fe0d0;--avatar:#9fb4ff;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  --L:calc(16px + var(--sl));--R:calc(16px + var(--sr));--B:calc(16px + var(--sb));--T:calc(12px + var(--st))}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
-h1,h2,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
-button{font-size:18px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:14px;min-height:56px;padding:0 18px;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-button:active{transform:translateY(1px)}
-button[disabled]{opacity:.38}
-.bar{height:12px;border:2px solid var(--line);border-radius:8px;background:rgba(0,0,0,.6);position:relative;overflow:hidden}
-.bar i{position:absolute;inset:0 auto 0 0;width:50%;background:var(--glow);box-shadow:0 0 12px var(--glow)}
-.lbl{display:flex;justify-content:space-between;gap:12px;font-family:"Pixelify Sans",system-ui;font-size:15px;color:var(--dim);margin-bottom:4px}
-.lbl b{color:var(--ink);font-weight:600}
-#hud{position:fixed;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(32vw + 28px);display:flex;gap:18px;pointer-events:none;align-items:flex-start}
-#glowBox{width:min(260px,34vw);background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
-#glowBox.low .bar i{background:#ff5a5a;box-shadow:0 0 12px #ff5a5a}
-#rack{display:grid;grid-template-columns:repeat(9,14px);gap:5px;margin-top:8px}
-#rack span{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
-#route{flex:1;max-width:420px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
-#route .bar i{background:var(--teal);box-shadow:0 0 10px var(--teal)}
-#alerts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-height:22px;font-size:14px}
-#alerts span{padding:1px 8px;border-radius:9px;border:1px solid currentColor}
+h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
+.ic{width:100%;height:100%;display:block}.ic .f{fill:currentColor}.ic .t{fill:currentColor;fill-opacity:.16}
+/* round icon buttons: every control in the game is one of these (labels only where an icon can't say it) */
+.btn{position:relative;display:flex;align-items:center;justify-content:center;width:72px;height:72px;padding:0;border-radius:50%;color:var(--ink);background:rgba(6,10,12,.55);
+  border:2px solid rgba(233,243,241,.4);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#bFire,#bJump,#bStir{touch-action:none}   /* held: a drag must not turn into a scroll */
+.btn .ic{width:50%;height:50%}
+.btn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.btn.down,.btn:active{transform:scale(.94);background:color-mix(in srgb,currentColor 22%,rgba(6,10,12,.6))}
+.btn[disabled]{opacity:.32}
+.btn .n{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#000;border:2px solid currentColor;font:600 14px/20px "Pixelify Sans",system-ui;text-align:center}
+.btn .n:empty{display:none}
+/* ---- top bar: Leave in the corner, the HUD beside it, the mini view top right */
+#bLeave{position:fixed;left:var(--L);top:var(--T);width:56px;height:56px;color:var(--dim);border-color:var(--line);z-index:4}
+#bLeave .ic{width:46%;height:46%}
+#bSound{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
+#bSound span{display:block;width:46%;height:46%}#bSound .ic{width:100%;height:100%}#bSound .off,#bSound.muted .on{display:none}#bSound.muted .off{display:block}#bSound.muted{color:#e07a7a}
+#hud{position:fixed;top:var(--T);left:calc(var(--L) + 70px);display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:flex-start}
+#hudRow{display:flex;gap:10px;align-items:stretch}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 12px;height:56px}
+.pill>span{width:24px;height:24px;flex:none;display:block}
+#glowBox{color:var(--glow)}
+#glowBox .col{display:flex;flex-direction:column;gap:6px;width:min(190px,18vw)}
+#glowNum{font:600 20px "Pixelify Sans",system-ui;min-width:36px;text-align:right;color:var(--ink)}
+#glowBox.low{color:#ff5a5a}
+.bar{height:10px;border:2px solid var(--line);border-radius:6px;background:rgba(0,0,0,.6);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;width:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+#rack{display:grid;grid-template-columns:repeat(18,1fr);gap:2px}
+#rack span{aspect-ratio:1;border-radius:50%;border:1.5px solid var(--line)}
+#route{color:var(--teal);width:min(220px,20vw)}
+#route .track{position:relative;flex:1;height:2px;background:var(--line)}
+#route .track i{position:absolute;inset:0 auto 0 0;background:currentColor;box-shadow:0 0 8px currentColor}
+#route .track b{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:var(--ink);transform:rotate(90deg)}
+#route>.ic:last-child{color:#c49bff}
+#alerts{display:flex;flex-wrap:wrap;gap:6px;max-width:min(460px,44vw)}
+#alerts span{display:flex;align-items:center;gap:4px;height:36px;padding:0 10px 0 7px;border-radius:18px;border:1.5px solid currentColor;background:rgba(0,0,0,.55);font:600 15px "Pixelify Sans",system-ui}
+#alerts span .ic{width:24px;height:24px}
+#alerts span.blink{animation:p2 .9s infinite}
 #inset{position:fixed;border:2px solid var(--line);border-radius:12px;pointer-events:none;box-shadow:0 0 0 4px rgba(0,0,0,.6)}
-#inset span{position:absolute;left:8px;top:6px;font:600 13px "Pixelify Sans",system-ui;color:var(--dim);background:rgba(0,0,0,.6);padding:0 6px;border-radius:6px}
-#toasts{position:fixed;top:calc(120px + var(--st));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
-#toasts div{font:600 18px "Pixelify Sans",system-ui;padding:4px 14px;border-radius:10px;background:rgba(0,0,0,.72);border:1px solid currentColor;animation:t 2.4s forwards}
+#toasts{position:fixed;top:calc(var(--T) + 112px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+#toasts div{font:600 18px "Pixelify Sans",system-ui;padding:3px 14px;border-radius:10px;background:rgba(0,0,0,.72);border:1px solid currentColor;animation:t 2.2s forwards;white-space:nowrap}
 @keyframes t{0%{opacity:0;transform:translateY(6px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
-#station{position:fixed;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);text-align:center;pointer-events:none;max-width:min(46vw,520px)}
-#stName{font:600 26px "Pixelify Sans",system-ui;letter-spacing:.02em}
-#stHint{color:var(--dim);font-size:15px}
-#stick{position:fixed;left:0;bottom:0;width:42vw;height:62vh;touch-action:none}
-#stick.off{display:none}
-#knobBase{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid var(--line);background:rgba(127,224,208,.06);left:calc(110px + var(--sl));top:calc(100% - 120px - var(--sb))}
-#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(127,224,208,.25);border:2px solid var(--teal)}
-#stick .tip{position:absolute;left:calc(44px + var(--sl));bottom:calc(14px + var(--sb));font-size:13px;color:var(--dim)}
-#swivel{position:fixed;right:calc(48px + var(--sr));bottom:calc(236px + var(--sb));width:136px;height:136px;touch-action:none;display:flex;align-items:center;justify-content:center}
-#swivel.off{display:none}
-#swTrack{position:absolute;inset:6px;border-radius:50%;border:2px solid var(--line);background:rgba(127,224,208,.06)}
-#swKnob{position:relative;width:58px;height:58px;border-radius:50%;background:rgba(127,224,208,.25);border:2px solid var(--teal);pointer-events:none}
-#swivel .tip{position:absolute;bottom:-20px;width:100%;text-align:center;font-size:13px;color:var(--dim)}
-#pad{position:fixed;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-#drinksWrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-#drinksLbl{font:600 15px "Pixelify Sans",system-ui;color:var(--dim)}
-#drinks{display:flex;gap:10px}
-.drink{width:84px;height:84px;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:17px}
-.drink small{font-size:13px;color:var(--dim)}
-.drink.sel{box-shadow:0 0 0 3px currentColor,0 0 18px currentColor}
-#bUse{min-width:200px;min-height:64px;font-size:22px;border-color:var(--teal)}
-#bUse.ready{animation:p 1.1s infinite}
-@keyframes p{50%{box-shadow:0 0 18px var(--teal)}}
-#bStir{min-width:200px;min-height:84px;font-size:26px;border-color:#c49bff}
-#bJump{min-width:200px;min-height:84px;font-size:26px;border-color:#9fb4ff;color:#9fb4ff;touch-action:none}
-#avPick{position:fixed;left:50%;bottom:calc(118px + var(--sb));transform:translateX(-50%);display:flex;gap:0;border:2px solid #9fb4ff;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.6);z-index:4}
-#avPick[hidden]{display:none}
-#bSound{pointer-events:auto;min-height:48px;width:52px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--dim);flex:none}
-#bSound .off,#bSound.muted .on{display:none}#bSound.muted .off{display:inline}#bSound.muted{color:#e07a7a}
-#avPick button{min-width:104px;min-height:52px;border:0;border-radius:0;font-size:20px;color:#9fb4ff;background:transparent;touch-action:manipulation}
-#avPick button+button{border-left:2px solid #9fb4ff}
-#avPick button.sel{background:#9fb4ff;color:#0a0c10}
-#panel{position:fixed;left:50%;bottom:calc(96px + var(--sb));transform:translateX(-50%);width:min(440px,60vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px 18px}
-#panel h2{margin:0 0 8px;font-size:22px}
-#panel p{margin:4px 0 10px;color:var(--dim);font-size:15px}
-#panel.side{left:calc(16px + var(--sl));transform:none;bottom:calc(16px + var(--sb));width:min(360px,32vw)}
-.needle{position:relative;height:40px;border:2px solid var(--line);border-radius:10px;background:rgba(0,0,0,.5);overflow:hidden}
-.needle .zone{position:absolute;top:0;bottom:0;background:rgba(196,155,255,.35);border-inline:2px solid #c49bff}
-.needle .n{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 8px #fff}
-.dots{display:flex;gap:8px;margin-top:10px}
-.dots span{width:16px;height:16px;border-radius:50%;border:2px solid var(--line)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-.row b{font-family:"Pixelify Sans",system-ui;font-size:19px}
-.row small{display:block;color:var(--dim)}
-.row button.on{border-color:var(--teal);box-shadow:0 0 12px rgba(127,224,208,.5)}
-.queue{display:flex;flex-wrap:wrap;gap:8px;min-height:30px}
-.queue span{width:30px;height:30px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;border:2px solid currentColor;background:color-mix(in srgb,currentColor 25%,transparent)}
-.queue span.hot{animation:p2 .5s infinite}
-@keyframes p2{50%{opacity:.35}}
-#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.25),rgba(0,0,0,.82));z-index:5;padding:24px}
+/* ---- sticks: the move stick floats under the left thumb, the look stick under the right (touch anywhere on that half) */
+#stick{position:fixed;left:0;bottom:0;width:46vw;height:70vh;touch-action:none}
+#stick.off,#swivel.off{display:none}
+.ring{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(233,243,241,.25);background:rgba(233,243,241,.04);pointer-events:none;transition:opacity .2s}
+.ring i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(233,243,241,.14);border:2px solid rgba(233,243,241,.55)}
+.idle{opacity:.45}
+#knobBase{left:calc(110px + var(--sl));top:calc(100% - 120px - var(--sb))}
+#swivel{position:fixed;width:124px;height:124px;right:calc(var(--R) + 40px);bottom:calc(var(--B) + 40px);touch-action:none}
+body[data-m=exit] #swivel{right:calc(var(--R) + 140px);bottom:calc(var(--B) + 90px)}
+body[data-av=waiter] #swivel{right:calc(var(--R) + 250px);bottom:calc(var(--B) + 170px)}
+#swivel .ring{left:50%;top:50%}
+/* ---- the action buttons: drinks and Fire for the left thumb, the main action (and the avatar's) in the right corner */
+#act{position:fixed;right:var(--R);bottom:var(--B);width:104px;height:104px}
+#act .ic{width:48%;height:48%}
+#act.ready{animation:p 1.1s infinite}
+@keyframes p{50%{box-shadow:0 0 20px currentColor}}
+#bJump{position:fixed;right:var(--R);bottom:var(--B);width:104px;height:104px;color:var(--avatar);border-color:var(--avatar)}
+body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
+#drinks{position:fixed;left:var(--L);bottom:var(--B);display:flex;gap:14px;align-items:flex-end;pointer-events:none}
+#drinks .drink{pointer-events:auto}
+.drink{width:84px;height:84px;color:var(--c);border-color:var(--c)}
+.drink .ic{width:56%;height:56%}
+.drink.sel{box-shadow:0 0 0 3px var(--c),0 0 18px var(--c);background:color-mix(in srgb,var(--c) 18%,rgba(6,10,12,.6))}
+/* Launch: Fire in the left corner, the four loads on an arc around it */
+body[data-m=launch] #drinks{display:block;width:280px;height:280px}
+body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px}
+#bFire{position:fixed;left:var(--L);bottom:var(--B);width:116px;height:116px;color:#ff6f91;border-color:#ff6f91}
+#bFire .ic{width:48%;height:48%}
+#bFire .load{position:absolute;right:6px;bottom:6px;width:34px;height:34px;color:var(--c);background:#000;border:2px solid currentColor;border-radius:50%;padding:4px}
+/* Brew: the brewing game's button for the right thumb, its three tries above it */
+#bStir{position:fixed;right:var(--R);bottom:var(--B);width:120px;height:120px;color:#c49bff;border-color:#c49bff}
+#bStir .ic{width:52%;height:52%}
+#dots{position:fixed;right:var(--R);bottom:calc(var(--B) + 132px);width:120px;display:flex;justify-content:center;gap:10px;pointer-events:none}
+#dots span{width:18px;height:18px;border-radius:50%;border:2px solid #c49bff}
+#botBrew{position:fixed;left:var(--L);bottom:var(--B);width:84px;height:84px;border-radius:50%;color:#c49bff;pointer-events:none}
+#botBrew svg.ring2{position:absolute;inset:0;transform:rotate(-90deg)}
+#botBrew .ic{position:absolute;inset:22%;width:56%;height:56%}
+/* Automate: one stone-slab toggle per bot, showing the station it works */
+#bots{position:fixed;left:50%;bottom:var(--B);transform:translateX(-50%);display:flex;gap:16px}
+#bots .btn{width:92px;height:104px;border-radius:30px 30px 14px 14px;color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,transparent);opacity:.7}
+#bots .btn.on{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,rgba(6,10,12,.6));box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
+#bots .btn::after{content:"";position:absolute;bottom:10px;width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+#bots .btn.on::after{background:currentColor;box-shadow:0 0 8px currentColor}
+/* Exit: pick the avatar, top left under Leave */
+#avPick{position:fixed;left:var(--L);top:calc(var(--T) + 70px);display:flex;flex-direction:column;gap:8px;z-index:4}
+#avPick .btn{width:56px;height:56px;color:var(--avatar);border-color:color-mix(in srgb,var(--avatar) 50%,transparent)}
+#avPick .btn.sel{background:var(--avatar);color:#0a0c10;border-color:var(--avatar)}
+/* ---- title and end cards */
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.1),rgba(0,0,0,.75));z-index:5;padding:24px}
 #overlay.off{display:none}
-.card{max-width:640px;width:100%;background:rgba(5,8,10,.9);border:2px solid var(--line);border-radius:20px;padding:26px 30px}
-.card h1{font-size:48px;line-height:1.05;margin:0 0 6px;color:var(--glow);text-shadow:0 0 18px rgba(255,207,107,.45)}
-.card .sub{color:var(--dim);margin:0 0 16px}
-.card ul{margin:0 0 18px;padding-left:20px}
-.card li{margin:4px 0}
-.card .go{min-width:220px;min-height:64px;font-size:24px;border-color:var(--glow);color:var(--glow)}
-.card .note{font-size:13px;color:var(--dim);margin-top:14px}
-.card .room{margin-top:16px}
-#roomLine b{color:var(--teal)}
-.stats{display:flex;gap:26px;margin:6px 0 18px}
-.stats div{font:600 30px "Pixelify Sans",system-ui}
-.stats small{display:block;font:14px system-ui;color:var(--dim)}
-@media (max-width:760px){#hud{right:calc(36vw + 20px)}#route{display:none}.drink{width:68px;height:68px}}
-@media (prefers-reduced-motion:reduce){#bUse.ready,.queue span.hot{animation:none}}
+.card{display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
+.card h1{font-size:64px;line-height:1;margin:0;color:var(--glow);text-shadow:0 0 22px rgba(255,207,107,.45)}
+.card .go{width:128px;height:128px;color:var(--glow);border:3px solid var(--glow)}
+.card .go .ic{width:42%;height:42%}
+#roomLine{display:flex;gap:8px;color:var(--teal);min-height:28px;align-items:center}
+#roomLine .ic{width:28px;height:28px;opacity:.3}#roomLine .ic.on{opacity:1}
+#roomLine.wait .ic{animation:p2 .9s infinite}
+.stats{display:flex;gap:34px}
+.stats div{display:flex;align-items:center;gap:8px;font:600 34px "Pixelify Sans",system-ui}
+.stats .ic{width:34px;height:34px}
+#bKeys{position:fixed;right:var(--R);bottom:var(--B);width:52px;height:52px;color:var(--dim);border-color:var(--line)}
+#keysCard{position:fixed;right:var(--R);bottom:calc(var(--B) + 64px);background:rgba(5,8,10,.92);border:2px solid var(--line);border-radius:14px;padding:12px 16px;
+  display:grid;grid-template-columns:auto auto;gap:4px 16px;font-size:14px;color:var(--dim);text-align:left}
+#keysCard b{color:var(--ink);font:600 14px "Pixelify Sans",system-ui}
+@media (hover:none){#bKeys,#keysCard{display:none!important}}
+@keyframes p2{50%{opacity:.35}}
+@media (max-width:900px){#route{display:none}}
+@media (prefers-reduced-motion:reduce){#act.ready,#alerts span.blink,#roomLine.wait .ic{animation:none}}
 </style>
 </head>
-<body>
+<body data-m="title">
 <canvas id="c"></canvas>
-<div id="inset"><span id="insetLbl">Outside</span></div>
+<div id="inset"></div>
 <div id="hud">
-  <div id="glowBox"><div class="lbl"><span>Glow</span><b id="glowNum">100</b></div><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div>
-  <div id="route"><div class="lbl"><span>To Mushroom Hollow</span><b id="routePct">0%</b></div><div class="bar"><i id="routeBar"></i></div><div id="alerts"></div></div>
-  <button id="bSound" aria-label="Sound" aria-pressed="true" title="Sound on or off (M)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <div id="hudRow">
+    <div class="pill" id="glowBox" aria-label="Glow"><span data-icon="glow"></span><div class="col"><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div><b id="glowNum">100</b></div>
+    <div class="pill" id="route"><div class="track"><i id="routeBar"></i><b id="routeMark" data-icon="beetle"></b></div><span data-icon="mushroom"></span></div>
+    <button class="btn" id="bSound" aria-label="Sound" aria-pressed="true"><span class="on" data-icon="sound"></span><span class="off" data-icon="mute"></span></button>
+  </div>
+  <div id="alerts"></div>
 </div>
 <div id="toasts"></div>
-<div id="stick"><div id="knobBase"><div id="knob"></div></div><div class="tip">Drag to move</div></div>
-<div id="swivel" class="off"><div id="swTrack"></div><div id="swKnob"></div><div class="tip">Look around</div></div>
-<div id="panel" hidden></div>
-<div id="station"><div id="stName">Deck</div><div id="stHint"></div></div>
-<div id="avPick" hidden role="group" aria-label="Avatar"><button data-k="beast">Beast</button><button data-k="waiter">Waiter</button></div>
-<div id="pad">
-  <div id="drinksWrap"><div id="drinksLbl">Serve</div><div id="drinks"></div></div>
-  <button id="bStir" hidden>Stir</button>
-  <button id="bJump" hidden>Jump</button>
-  <button id="bUse">Enter</button>
-</div>
+<div id="stick" class="off"><div id="knobBase" class="ring idle"><i id="knob"></i></div></div>
+<div id="swivel" class="off"><div class="ring idle" id="swRing"><i id="swKnob"></i></div></div>
+<button class="btn" id="bLeave" aria-label="Leave" hidden data-icon="leave"></button>
+<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button></div>
+<div id="drinks" hidden></div>
+<button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
+<div id="botBrew" hidden></div>
+<div id="bots" hidden></div>
+<div id="dots" hidden></div>
+<button class="btn" id="bStir" aria-label="Stir" hidden></button>
+<button class="btn" id="bJump" aria-label="Jump" hidden data-icon="jump"></button>
+<button class="btn" id="act" aria-label="Enter" hidden></button>
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>
-  <p class="sub">Prototype 0.1 · one corridor through the night forest</p>
-  <ul>
-    <li>You are a tiny spirit inside a walking beetle cafe. Run between the glowing pads on the deck and <b>Enter</b> a station to work it.</li>
-    <li><b>Steer</b> walks the beetle. <b>Brew</b> makes drinks, with a little game for each one. <b>Counter</b> serves spirits waiting at the window. <b>Launch</b> lobs drinks at spirits far away. <b>Automate</b> switches bots on: Navigator steers, Servor serves, Brewor brews, Launchor lobs.</li>
-    <li>A spirit's flame colour is the drink it wants: Ember, Dew or Moss. Leave it waiting and it sips your Glow; leave it craving and it turns feral.</li>
-    <li>Stop the beetle for a few seconds and it opens in <b>cafe mode</b>: patrons wait longer and queue from further off, and feral hits cost less. Working the Counter stops the beetle and opens it right away, and Navigator stops to open it when lines get long.</li>
-    <li>Glow is your fuel and health. Reach Mushroom Hollow before it runs out.</li>
-  </ul>
-  <button class="go" id="bStart">Start the trip</button>
-  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: M turns sound on or off, WASD to move, E to enter, Q to leave, A/D to swivel the launcher and up/down arrows to tilt the view (or the right-hand look stick, which looks around in every outside view), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games. At Steer the keys drive and the mouse looks around (click to lock the mouse, Esc frees it). Out through the Exit hatch: pick the Beast or the Waiter, WASD runs, arrows look, Space jumps; as the Waiter J swings the mace, K or Shift rolls, L locks on, Tab switches spirits and F (hold) draws the bow.</p>
+  <button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button>
+  <div id="roomLine" hidden></div>
 </div></div>
-
+<button class="btn" id="bKeys" aria-label="Keyboard keys" data-icon="keys"></button>
+<div id="keysCard" hidden>
+  <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter · leave</span><b>Arrows · mouse</b><span>look</span>
+  <b>1 2 3 4</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
+  <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span><b>M</b><span>sound on · off</span>
+</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module" src="./game/main.js"></script>
 </body>
