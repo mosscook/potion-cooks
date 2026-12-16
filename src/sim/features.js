@@ -1,0 +1,36 @@
+// The sim's feature modules. A feature keeps its rules, its slice of the state and its glue to the rest of the game in
+// its own file, and exports `feature`; sim.js runs every feature listed here. One line per feature, sorted by file
+// name, so features built in parallel touch different lines. A new feature adds its file, one line here, and its
+// numbers through content/features.js; it shouldn't need to edit sim.js.
+//
+//   export const feature = {
+//     id: 'map',                       S[id] holds its state (when it has init)
+//     version: 1,                      bump when its state's shape changes (newGame records it in S.fv[id])
+//     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
+//                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
+//                                      (waves 15, towers 25, forage 52, caches 53, map 54, brambles 65)
+//     live: true,                      step only while a run is on (default: every tick, even on the title card)
+//     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
+//     step(S, world, dt, ev, api) {},  one tick
+//     commands: { mark: { doc: 'x, z: ...', run(S, world, p, c, ev, api) {} } },   run only while a run is on
+//
+//     hooks into the core's steps (all optional):
+//     beetleMoved(S, world, B, api)              after rocks push the walking beetle
+//     avatarMoved(S, world, av, api)             each avatar sub-step, after rocks (walls, fences)
+//     avatarStepped(S, world, p, ev, api)        after a player's avatar has stepped this tick (not when predicting)
+//     targets(S, world, av, R, A, out)           push { id, x, y, z, r, h, nolock } the Waiter can lock on to and hit
+//     hit(S, world, e, p, ev, api)               a Waiter hit on e.id: return true if it was one of yours, or 'silent'
+//                                                if it was and no 'av' hit event should go out for it
+//   Hooks run in feature order (by `order`).
+//     leftOutside(S, world, p, ev, api)          the player came back in through the hatch (before p.av goes)
+//   }
+//
+// api (from sim.js) is what a feature may call back into: addGlow(S, v, why), leave(S, pid), whiteHit(S, world, s, by, ev),
+// spawn(S, world, x, z, o), opened(S, world, ev), isLive, beetleToWorld, workerAt, queue. Add to it when a feature
+// needs more. Features never import sim.js (that would be an import cycle).
+export { feature as brambles } from './brambles.js';
+export { feature as caches } from './caches.js';
+export { feature as forage } from './forage.js';
+export { feature as map } from './map.js';
+export { feature as towers } from './towers.js';
+export { feature as waves } from './waves.js';

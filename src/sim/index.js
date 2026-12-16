@@ -1,16 +1,20 @@
-// Public entry for the game rules: everything a client or a server needs.
-export * from './sim.js';
-export { makeWorld, cafeGeometry } from './world.js';
-export { makeTerrain } from './terrain.js';
+// Public entry for the game rules: everything a client or a server needs. Every sim module's exports, one line per
+// module, sorted by file name: a module's new export needs no change here, and a new module adds one line.
+// (Each feature's `feature` object is left out on purpose: several modules export one. sim/features.js lists them.)
+export * from './avatar.js';
+export * from './brambles.js';
+export * from './brew.js';
+export * from './caches.js';
+export * from './forage.js';
+export * from './map.js';
 export * from './math.js';
-export { makeRandom } from './rng.js';
-export { AVATAR_HZ, AVATAR_DT, newAvatar, stepAvatar, speedForStick, gaitFor, speedScale, topSpeed } from './avatar.js';
-export { newWaiter, stepWaiter, pickTarget, cycleTarget, swingTimes, bowSpread, bombThrow } from './waiter.js';
-export { placeCaches, cacheReady, cacheCenter, cacheTargets, cacheIndex } from './caches.js';
-export { PLAIN, patronOf, pickKind, pickWant, flying } from './patrons.js';
-export { placePlants, nightAt, beamOn, grown, ripe, nearestPlant, pantryCount, packCfg, matchingIngredient, forages } from './forage.js';
-export { newOverseer, stepOverseer } from './overseer.js';
-export { TOWER_KINDS, towerStat, towerUnder, spotProblem, buildCost } from './towers.js';
-export { wavesOn, waveBudget, waveQueue } from './waves.js';
-export { newBrambles, inPatch, patchAt, cellOf, clearView, rayToWall, shadowAwake, awakeShadows } from './brambles.js';
-export { mapCfg, mapGrid, newMap, cellAt, isSeen, seenShare, reveal, stepMap, addMark, removeMark, markNear } from './map.js';
+export * from './overseer.js';
+export * from './patrons.js';
+export * from './perches.js';
+export * from './rng.js';
+export * from './sim.js';
+export * from './terrain.js';
+export * from './towers.js';
+export * from './waiter.js';
+export * from './waves.js';
+export * from './world.js';

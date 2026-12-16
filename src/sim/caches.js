@@ -9,7 +9,7 @@
 //   S.caches       per cache: 0 = ready; > 0 = seconds until it has grown back; -1 = broken open for good (a crack)
 //
 // The Waiter hits them like spirits (cacheTargets gives them as hit spheres, never lockable); cacheHit says what a hit does.
-import { makeRandom } from './rng.js';
+import { makeRandom, rand } from './rng.js';
 
 // ---------------------------------------------------------------- where they are (world building)
 // T = terrain functions, rocks = every rock from world.js, plants = ingredient plants and brambles = bramble patches
@@ -99,3 +99,20 @@ export function cacheHit(S, world, k, by, roll) {
   if (c.kind === 'crack') return by === 'bomb' ? pay(-1) : { act: 'clank' };
   return null;
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+// the Waiter hit a shrub, hive or crack: its energy goes to the cafe's Glow and the Waiter's tank.
+// Event cache { act: 'energy' | 'rustle' | 'clank', kind, k, x, y, z, glow, pid }
+function energyHit(S, world, p, k, by, ev, api) {
+  const r = cacheHit(S, world, k, by, () => rand(S)); if (!r) return;
+  const c = world.caches[k], m = cacheCenter(world, k);
+  if (r.act === 'energy') { api.addGlow(S, r.glow, 'energy'); const cap = world.content.avatars.waiter.brew.max; p.av.brew = Math.min(cap, p.av.brew + r.brew); }
+  ev.push({ type: 'cache', act: r.act, kind: c.kind, k, x: m.x, y: m.y, z: m.z, glow: r.glow || 0, pid: p.id });
+}
+export const feature = {
+  id: 'caches', version: 1, order: 53,
+  init: world => newCaches(world),
+  step: (S, world, dt) => stepCaches(S, dt),
+  targets: (S, world, av, R, A, out) => { cacheTargets(S, world, av.x, av.z, R, out); },   // hit like spirits, never locked
+  hit(S, world, e, p, ev, api) { const k = cacheIndex(e.id); if (k < 0) return false; energyHit(S, world, p, k, e.by, ev, api); return 'silent'; },
+};

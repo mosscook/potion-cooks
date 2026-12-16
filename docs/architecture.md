@@ -5,8 +5,10 @@ multiplayer server, while the pages keep working as Claude artifacts.
 
 ```
 src/
-  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks, avatars, patrons (plain data)
-  sim/       game rules: state, commands, tick, events                                    (no three.js, no DOM)
+  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks, avatars, patrons (plain data);
+             features.js lists each feature's own balance file
+  sim/       game rules: state, commands, tick, events                                    (no three.js, no DOM);
+             features.js lists the feature modules that plug into the tick
   game/      prototype client: input -> commands, state -> drawing, HUD                   (browser)
   art/       3D model builders and their presets, shared by every page                    (browser)
   index.html, viewer.html, diorama.html                                                    (published pages)
@@ -32,6 +34,30 @@ scripts/     serve.mjs (local server), build-artifacts.mjs (dist/<page>/ for pub
 - **Tick**: `tick(state, world, commands)` applies the commands, advances the game by 1/30 s and returns
   **events** (served, feralHit, brewed, cafeOpen...). Events are what clients turn into toasts and effects.
 - Same state + same commands gives the same result in the same JavaScript engine. Tests check this.
+
+### Features plug in; they don't edit sim.js
+
+Many threads build features at once, and they used to collide in the same lines of `sim.js` (imports, the state
+version, `COMMANDS`, `newGame`, `tick`, the command switch), `balance.js` and `sim/index.js`. Now a feature keeps
+its rules, its slice of the state and its glue in its own file and **registers** itself:
+
+- `src/sim/<feature>.js` exports `feature = { id, version, order, live, init, step, commands, ...hooks }` (the
+  fields are documented at the top of `src/sim/features.js`). `init` makes `S[id]`; `step` runs in the tick at
+  `order` among the core steps (crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70);
+  `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.kit`);
+  `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `avatarStepped`, `targets`, `hit`,
+  `leftOutside`) reach into the core steps where a feature needs to. A feature calls back into the core through the
+  `api` it is given (`addGlow`, `leave`, `whiteHit`, `spawn`, `opened`...), never by importing `sim.js`.
+- `src/sim/features.js` lists the features, one line each, sorted by file name.
+- `src/content/<feature>.js` holds its balance numbers, merged into `BALANCE` under its key by
+  `src/content/features.js` (also one line each, sorted).
+- `src/sim/index.js` re-exports every sim module with `export *`, so new exports need no change there.
+- Each feature's state version is its own (`feature.version`, recorded in `S.fv`); `STATE_VERSION` is the core's.
+- `test/sim/features.test.js` checks the registry. Give a feature its own test files
+  (`test/sim/<feature>.test.js`, `test/browser/<feature>.test.js`) rather than adding to the shared ones.
+
+Forage, the map, the bramble mazes, the Waiter's energy caches, towers and swarm waves are registered this way. Older parts (crowds, the beetle, patrons, bots,
+brewing, avatars) are still core steps in `sim.js`; move one out when you next need to change it a lot.
 
 ## The client
 

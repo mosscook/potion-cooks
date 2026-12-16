@@ -95,3 +95,15 @@ export function markNear(S, world, x, z) {
   S.map.marks.forEach((m, i) => { const d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = i; } });
   return best;
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+export const feature = {
+  id: 'map', version: 1, order: 54, live: true,
+  init: world => newMap(world),
+  step: (S, world, dt, ev) => stepMap(S, world, ev),
+  commands: {
+    mark: { doc: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
+      run: (S, world, p, c, ev) => addMark(S, world, p, +c.x, +c.z, ev) },
+    unmark: { doc: 'i: at the Map station, take marker i away', run: (S, world, p, c, ev) => removeMark(S, world, p, c.i, ev) },
+  },
+};
