@@ -175,7 +175,7 @@ export function tick(S, world, commands = [], dt = TICK) {
 // ---------------------------------------------------------------- commands
 function applyCommand(S, world, c, ev) {
   const p = S.players[c.pid]; if (!p) return;
-  if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); return; }
+  if (c.type === 'stick') { applyMove(p, c); return; }
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
@@ -192,8 +192,7 @@ function applyCommand(S, world, c, ev) {
       break; }
     case 'brewHold': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
     case 'pickSpore': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
-    case 'avatar': { if (p.mode !== 'exit') break; let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
-      p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) }; break; }
+    case 'avatar': applyMove(p, c); break;
     case 'avatarTap': { if (p.mode !== 'exit' || !p.av || !TAP_ACTS.includes(c.act)) break;
       p.avTaps ??= []; if (p.avTaps.length < 8) p.avTaps.push({ act: c.act, dir: Math.sign(+c.dir || 0), id: c.id ?? null }); break; }
     case 'avatarKind': { if (!Object.hasOwn(AVATAR_MAKERS, c.kind) || !world.content.avatars[c.kind]) break;
@@ -544,27 +543,40 @@ function whiteHit(S, world, s, by, ev) {
 
 // ---------------------------------------------------------------- players (walking the deck, swivelling the launcher)
 function stepPlayers(S, world, dt, ev = []) {
-  const D = world.content.balance.deck, live = isLive(S);
-  for (const p of Object.values(S.players)) {
-    p.fireCD = Math.max(0, p.fireCD - dt);
-    if (!live) continue;
-    if (p.mode === 'deck') {
-      p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;
-      const e = Math.hypot(p.ax / D.rx, p.az / D.rz); if (e > 1) { p.ax /= e; p.az /= e; }
-    } else if (p.mode === 'launch') p.launchYaw -= p.stick.x * 1.4 * dt;
-    else if (p.mode === 'exit' && p.av) stepOutside(S, world, p, dt, ev);
+  for (const p of Object.values(S.players)) stepPlayer(S, world, p, dt, ev);
+}
+// One player's own movement for one tick. Online, a client runs this on its copy of its own player to move it
+// at once instead of waiting for the room (src/game/predict.js); `predict` skips anything that touches the
+// rest of the game (the Waiter's hits), so only the room decides those.
+export function stepPlayer(S, world, p, dt, ev = [], predict = false) {
+  const D = world.content.balance.deck;
+  p.fireCD = Math.max(0, p.fireCD - dt);
+  if (!isLive(S)) return;
+  if (p.mode === 'deck') {
+    p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;
+    const e = Math.hypot(p.ax / D.rx, p.az / D.rz); if (e > 1) { p.ax /= e; p.az /= e; }
+  } else if (p.mode === 'launch') p.launchYaw -= p.stick.x * 1.4 * dt;
+  else if (p.mode === 'exit' && p.av) stepOutside(S, world, p, dt, ev, predict);
+}
+// the movement commands (held stick, avatar wish), shared with that client-side copy
+export const MOVE_COMMANDS = ['stick', 'avatar'];
+export function applyMove(p, c) {
+  if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); }
+  else if (c.type === 'avatar' && p.mode === 'exit') {
+    let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
   }
 }
 
 // ---------------------------------------------------------------- avatars outside (the Exit hatch)
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
-function stepOutside(S, world, p, dt, ev) {
+function stepOutside(S, world, p, dt, ev, predict = false) {
   const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle, groundAt = (x, z) => world.hgt(x, z);
   const cfg = waiter ? world.content.avatars.waiter : packCfg(world, world.content.avatars[p.av.kind], p.pack?.length || 0);   // a loaded pack slows the Beast
   const targets = waiter ? avatarTargets(S, world, p.av) : null;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
-    if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev);
+    if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
     else stepAvatar(p.av, cfg, p.avIn || {}, dt / n, groundAt);
     for (const o of world.colliders) {
       const dx = p.av.x - o.x, dz = p.av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
@@ -574,7 +586,7 @@ function stepOutside(S, world, p, dt, ev) {
     if (d > A.leash) { p.av.x = B.x + dx / d * A.leash; p.av.z = B.z + dz / d * A.leash; }
     if (p.av.y < groundAt(p.av.x, p.av.z)) p.av.y = groundAt(p.av.x, p.av.z);
   }
-  if (p.pack?.length) {   // back at the hatch: the pack empties onto the pantry shelves
+  if (p.pack?.length && !predict) {   // back at the hatch: the pack empties onto the pantry shelves
     const h = beetleToWorld(B, ...A.out);
     if (Math.hypot(p.av.x - h.x, p.av.z - h.z) < world.content.balance.forage.unloadReach) unload(S, world, p, ev);
   }
@@ -594,7 +606,7 @@ function avatarTargets(S, world, av) {
 // one Waiter step: held buttons from the last 'avatar' command, plus quick presses ('avatarTap') on the first step
 // after they arrive (a held flag is cleared first so the press always counts). Mace and arrow hits are white-brew
 // hits on the spirit, like the launcher's white brew (a slam counts twice).
-function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev) {
+function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
   const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
@@ -602,6 +614,7 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev) {
     w.held[t.act] = false; inp[t.act] = true;
   }
   for (const e of stepWaiter(w, cfg, inp, dt, { targets, groundAt })) {
+    if (predict) continue;
     if (e.type === 'hit') {
       const s = S.spirits.find(o => o.id === e.id);
       if (s && s.state !== 'content' && s.state !== 'leave') for (let k = e.power >= 1.4 ? 2 : 1; k > 0 && s.state !== 'content'; k--) whiteHit(S, world, s, p.id, ev);
