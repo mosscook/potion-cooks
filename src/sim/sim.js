@@ -96,6 +96,15 @@ export function addPlayer(S, world, id) {
   return S.players[id];
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
+// back on the ship's deck at once, from a station or from outside (as if in through the hatch: the forage pack is emptied).
+// Only the online room uses it, for a player who comes back after a drop and picks the ship (worker/room-core.js);
+// it is not a command, so nobody skips the walk back to the hatch.
+export function sendHome(S, world, id, ev = []) {
+  const p = S.players[id]; if (!p) return ev;
+  leave(S, id, world, ev);
+  [p.ax, p.az] = world.content.balance.deck.start; p.stick = { x: 0, y: 0 };
+  return ev;
+}
 
 // kind: a patron id from content/patrons.js, or PLAIN; picked by weight for the spot's route progress unless given
 function spawnSpirit(S, world, x, z, decor = false, o = {}) {

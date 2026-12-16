@@ -13,7 +13,7 @@ Every spirit you make happy pays you in **Glow**, the warm light that powers eve
 
 ## Who it is for
 
-Potion Cooks is a co-op game for a family in the same room, each on their own iPad. One to five players share one cafe. Nobody needs an account or a code: every iPad on the same home Wi-Fi that opens [potioncooks.com/play](/play/) joins the same cafe. You can also play alone.
+Potion Cooks is a co-op game for a family in the same room, each on their own iPad. One to eight players share one cafe. Nobody needs an account or a code: every iPad on the same home Wi-Fi that opens [potioncooks.com/play](/play/) joins the same cafe. You can also play alone.
 
 It is built for touch on an iPad held sideways. A keyboard and mouse work too.
 
