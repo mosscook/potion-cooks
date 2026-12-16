@@ -577,7 +577,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
-  const cfg = waiter ? world.content.avatars.waiter : packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the Beast
+  const cfg = packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the avatar
   const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top

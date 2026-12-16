@@ -115,6 +115,8 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bHarvest{position:fixed;right:calc(var(--R) + 8px);bottom:calc(var(--B) + 124px);width:88px;height:88px;color:var(--c);border-color:var(--c);animation:p 1.1s infinite}
 #bHarvest .ic{width:56%;height:56%}
 #bHarvest.full{animation:none;opacity:.5}
+/* the Waiter's buttons fill the right corner: Harvest sits on top of its arc, above the right Bow */
+body[data-av=waiter] #bHarvest{right:calc(var(--R) + 14px);bottom:calc(var(--B) + 276px);width:76px;height:76px}
 /* Brew: a drink whose matching ingredient is on the pantry shelf brews a bigger batch */
 .drink .ing{position:absolute;left:-6px;bottom:-6px;width:32px;height:32px;padding:3px;border-radius:50%;background:#000;border:2px solid var(--ic);color:var(--ic)}
 .drink .ing:empty{display:none}

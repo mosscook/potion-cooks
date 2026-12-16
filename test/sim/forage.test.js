@@ -57,12 +57,23 @@ test('the Beast harvests a ripe plant into its pack; the plant regrows after a w
   assert.equal(ripe(g.S, g.world, k), true, 'grown back');
 });
 
-test('only the Beast forages, and only within reach', () => {
+test('the Beast and the Waiter both forage, only within reach, into the same pack', () => {
   const g = setup(), k = ripePlant(g, 'mossbulb'), p = outAt(g, k);
   p.av.x += 5; assert.deepEqual(types(g.cmd('harvest')), []);
-  g.cmd('avatarKind', { kind: 'waiter' }); p.av.x -= 5;
-  assert.deepEqual(types(g.cmd('harvest')).filter(t => t === 'harvested'), []);
-  assert.deepEqual(p.pack, []);
+  p.av.x -= 5; assert.ok(types(g.cmd('harvest')).includes('harvested'), 'the Beast picks');
+  // the Waiter picks too (Moss, 2026-12-16), into the pack it carries in a sling under its tank
+  const h = setup(), k2 = ripePlant(h, 'mossbulb'), q = outAt(h, k2);
+  h.cmd('avatarKind', { kind: 'waiter' }); assert.equal(q.av.kind, 'waiter');
+  const pl = h.world.plants[k2]; Object.assign(q.av, { x: pl.x + 0.4, z: pl.z, y: pl.y });
+  const ev = h.cmd('harvest').find(e => e.type === 'harvested');
+  assert.ok(ev, 'the Waiter picks'); assert.deepEqual(q.pack, [idx('mossbulb')]);
+  // swapping avatars outside keeps what you carry
+  h.cmd('avatarKind', { kind: 'beast' }); assert.deepEqual(q.pack, [idx('mossbulb')]);
+});
+
+test('a loaded pack slows the Waiter too', () => {
+  const run = n => { const h = setup(), q = outAt(h, 0); h.cmd('avatarKind', { kind: 'waiter' }); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(2)); return q.av.speed; };
+  assert.ok(run(4) < run(0) * 0.85);
 });
 
 test('the pack holds 4, and every full slot slows the Beast', () => {

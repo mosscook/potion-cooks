@@ -89,7 +89,7 @@ export function makeWaiter(opts = {}, move = null) {
   const root = new THREE.Group(); root.name = 'waiter';
   const K = o.scale ?? move?.scale ?? 1; root.scale.setScalar(K);   // body size (AVATARS.waiter.scale); the mind eye shrinks with it
   const pivot = new THREE.Group(), inner = new THREE.Group(); root.add(pivot); pivot.add(inner);
-  const lines = lineBuf(900), shadow = lineBuf(64);
+  const lines = lineBuf(1100), shadow = lineBuf(64);
   shadow.obj.material.opacity = 0.6;
   inner.add(lines.obj); root.add(shadow.obj);
   // the mace orb: a low-poly glass ball of white brew, glowing a little more on a hit
@@ -121,7 +121,7 @@ export function makeWaiter(opts = {}, move = null) {
   const setColors = () => { col.frame.set(o.color); col.metal.set(o.metal); col.brew.set(o.brew); col.dim.copy(col.frame).multiplyScalar(0.6); col.string.copy(col.metal).multiplyScalar(0.7); col.spirit.set(o.spirit.color); };
   setColors();
 
-  const A = { phase: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, hitFlash: 0, loose: -1, prevPhase: 'idle',
+  const A = { pack: [], packKey: "", phase: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, hitFlash: 0, loose: -1, prevPhase: 'idle',
     fairy: new THREE.Vector3(), fairyV: new THREE.Vector3(), fairyInit: false, fTrail: [], orbTrail: [], fp: false, mark: 0 };
   const V = () => new THREE.Vector3();
   const hub = V(), hipL = V(), hipR = V(), foot = V(), knee = V(), end = V(), sh = V(), elbow = V(), hand1 = V(), hand2 = V(), G = V(), D = V(), head = V(),
@@ -354,6 +354,17 @@ export function makeWaiter(opts = {}, move = null) {
       lines.seg(up(V(), -hl * 0.6, cy - tr2 * 0.7, cz + tr2 * 0.6), up(V(), -o.stance * 0.5, 0.02, 0), col.dim);
       lines.seg(up(V(), 0, cy + tr2, cz), up(V(), 0, cy + tr2 + 0.035, cz), col.metal);
       lines.seg(up(V(), -0.02, cy + tr2 + 0.035, cz), up(V(), 0.02, cy + tr2 + 0.035, cz), col.metal);
+      // the forage sling under the tank (Moss, 2026-12-16): a net slung between the straps, one little glowing bundle per
+      // carried ingredient (api.setPack), filling from the middle out
+      const sy = cy - tr2 - 0.012, sag = 0.03 + Math.min(1, A.pack.length / 4) * 0.025;
+      for (const dz of [-0.025, 0.025]) { let p0 = null; for (let i = 0; i <= 6; i++) { const u = i / 6, x = -hl * 0.75 + u * hl * 1.5; const p = up(V(), x, sy - Math.sin(u * Math.PI) * sag, cz + dz); if (p0) lines.seg(p0, p, col.dim); p0 = p; } }
+      A.pack.forEach((c, i) => {
+        const row = Math.floor(i / 4), k = i % 4, x = [0.5, -0.5, 1.5, -1.5][k] * hl * 0.32, r = 0.026;
+        const y = sy - Math.cos(x / (hl * 0.75) * Math.PI / 2) * sag - r * 0.6 + row * 0.03, z = cz + (row % 2 ? 0.02 : -0.01);
+        const T = up(V(), x, y + r, z), Bt = up(V(), x, y - r, z), L = up(V(), x - r, y, z), R = up(V(), x + r, y, z), F = up(V(), x, y, z + r), Bk = up(V(), x, y, z - r);
+        for (const e of [L, R, F, Bk]) { lines.seg(T, e, c); lines.seg(Bt, e, c); }
+        lines.seg(L, F, c); lines.seg(F, R, c); lines.seg(R, Bk, c); lines.seg(Bk, L, c);
+      });
       // quiver: a tube angled up off the right end, three shafts poking out
       const qa = up(V(), -hl - 0.01, cy, cz), qb = up(V(), -hl - 0.05, cy + 0.15, cz - 0.03);
       lines.seg(qa, qb, col.metal);
@@ -430,6 +441,8 @@ export function makeWaiter(opts = {}, move = null) {
     eye(out = new THREE.Vector3()) { out.set(hub.x, hub.y + o.eyeUp, hub.z + 0.03); inner.localToWorld(out); return out; },
     get fairyPos() { return A.fairy; },
     setFirstPerson(on) { A.fp = !!on; },
+    // what it carries in its forage sling, as colours in order (sim/forage.js player.pack)
+    setPack(colors = []) { const k = colors.join(','); if (k === A.packKey) return; A.packKey = k; A.pack = colors.map(c => new THREE.Color(c)); },
     set(patch = {}) {
       const sp = patch.spirit; Object.assign(o, patch); if (sp) o.spirit = { ...o.spirit, ...sp };
       if (sp) { if (Object.keys(sp).some(k => !['color', 'heat'].includes(k))) buildHead(); else ink.set(sp); }

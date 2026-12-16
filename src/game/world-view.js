@@ -312,7 +312,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
       if (v.kind === 'waiter') {
         const soft = C.lock == null ? spiritAt(S, I, C.soft, softV) : null, lock = spiritAt(S, I, C.lock, lockV);
-        v.art.update(w, dt, t, cam, v.events, { soft, lock });
+        v.art.setPack?.((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.art.update(w, dt, t, cam, v.events, { soft, lock });
         // arrows between ticks too
         const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
