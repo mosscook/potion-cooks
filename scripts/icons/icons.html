@@ -34,8 +34,8 @@ function pixel(size, kind, opts = {}) {
   const out = document.createElement('canvas'); out.width = out.height = size;
   drawGrid(out.getContext('2d'), grid, k, opts.corner ?? 0); return out;
 }
-// style A: 3D emblem on the home screen, pixel emblem in tabs. B: pixel emblem everywhere. C: the spirit alone.
-window.makeIcons = (style = 'A') => {
+// style B (the site's): pixel emblem everywhere. A: 3D emblem on the home screen, pixel emblem in tabs. C: the spirit alone.
+window.makeIcons = (style = 'B') => {
   const kind = style === 'C' ? 'eye' : 'emblem';
   const big = (size, room = 1) => style === 'A' ? emblem3d(size, room) : pixel(size, kind, { grid: size >= 180 ? 60 + (size % 60 ? 4 : 0) : size, pad: (kind === 'eye' ? 0.14 : 0.1) * room });
   const files = {

@@ -1,6 +1,6 @@
 // Make the site's icon files from the logo (designs: the "Potion Cooks brand assets" canvas).
-//   npm run icons            -> style A: the 3D emblem on home screens, the pixel emblem in browser tabs
-//   npm run icons -- B | C   -> B: the pixel emblem everywhere; C: the spirit alone (the mind eye)
+//   npm run icons            -> style B (Moss's pick, 2026-12-16): the pixel emblem at every size
+//   npm run icons -- A | C   -> A: the 3D emblem on home screens, pixel emblem in tabs; C: the spirit alone (the mind eye)
 // Renders scripts/icons/icons.html in headless Chromium and writes into src/ (served at the site root):
 // favicon.ico (16, 32, 48), icons/favicon-16|32|48.png, apple-touch-icon.png (180), icons/icon-192|512.png,
 // icons/icon-maskable-512.png. src/site.webmanifest lists them. Re-run after the logo emblem changes.
@@ -25,7 +25,7 @@ export function ico(pngs) {
   return Buffer.concat([head, ...pngs]);
 }
 
-export async function makeIcons(style = 'A') {
+export async function makeIcons(style = 'B') {
   const { chromium } = require('playwright');
   const opts = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   const browser = await chromium.launch(opts).catch(() => chromium.launch({ ...opts, executablePath: '/opt/pw-browsers/chromium' }));
@@ -47,7 +47,7 @@ export async function makeIcons(style = 'A') {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const style = (process.argv[2] || 'A').toUpperCase();
+  const style = (process.argv[2] || 'B').toUpperCase();
   if (!'ABC'.includes(style) || style.length !== 1) { console.error('style is A, B or C'); process.exit(1); }
   for (const f of await makeIcons(style)) console.log(`src/${f}`);
 }
