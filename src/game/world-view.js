@@ -13,6 +13,7 @@ import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
 import { addPlantBody, makeFruit } from '../art/plants.js';
 import { addPerchBody } from '../art/perches.js';
+import { addCacheBody, makeCacheBit } from '../art/caches.js';
 import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from '../art/brambles.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeOverseer, OVERSEER_DEFAULTS } from '../art/overseer.js';
@@ -171,6 +172,52 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     world.plants.forEach(p => addPlantBody(PB, ING[p.g].id, { p: [p.x, p.y, p.z], r: [0, p.rot, 0] }));
     const bodies = PB.build(); bodies.name = 'plantBodies'; scene.add(bodies);
     for (const p of world.plants) { const f = makeFruit(ING[p.g].id, ING[p.g].color); f.root.position.set(p.x, p.y, p.z); f.root.rotation.y = p.rot; f.root.visible = false; scene.add(f.root); fruits.push(f); }
+  }
+  // ---------------------------------------------------------------- the Waiter's energy (sim/caches.js)
+  // shrub stems and leaves and the hive stalks never change: one batch. The glowing part of each is a small object,
+  // drawn only near the beetle.
+  const CB = world.content.balance.caches || {}, HANG = CB.hive?.hang ?? 2.5, cacheBits = [];
+  if (world.caches?.length) {
+    const PB = makeBatch(); for (const c of world.caches) addCacheBody(PB, c, HANG);
+    const g = PB.build(); g.name = 'cacheBodies'; scene.add(g);
+    for (const c of world.caches) { const b = makeCacheBit(c, HANG); b.root.position.set(c.x, c.y, c.z); b.root.visible = false; scene.add(b.root); cacheBits.push(b); }
+  }
+  function cachesSync(S, B, time, dt) {
+    const T = S.caches;
+    world.caches?.forEach((c, k) => {
+      const b = cacheBits[k], near = Math.abs(c.z - B.z) < PLANT_NEAR && Math.abs(c.x - B.x) < PLANT_NEAR;
+      b.root.visible = near; if (!near) return;
+      const t = T ? T[k] ?? 0 : 0, full = CB[c.kind]?.regrow || 1;
+      b.set({ ready: t === 0, growth: t > 0 ? 1 - t / full : 0 }, time, dt);
+    });
+  }
+  // energy won: warm motes stream from the cache into the Waiter's tank
+  const EN_CAP = 160, enP = new Float32Array(EN_CAP * 3), enGeo = new THREE.BufferGeometry(), enList = [];
+  enGeo.setAttribute('position', new THREE.BufferAttribute(enP, 3).setUsage(THREE.DynamicDrawUsage));
+  const enPts = new THREE.Points(enGeo, new THREE.PointsMaterial({ color: 0xffe9a8, size: 4, sizeAttenuation: false, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+  enPts.frustumCulled = false; scene.add(enPts);
+  const enTo = new THREE.Vector3();
+  function energyBurst(e) {
+    const n = { shrub: 7, hive: 12, crack: 18 }[e.kind] || 8;
+    for (let i = 0; i < n && enList.length < EN_CAP; i++) {
+      const a = Math.random() * Math.PI * 2, up = 1 + Math.random() * 2.5;
+      enList.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 2.2, vy: up, vz: Math.sin(a) * 2.2, t: -i * 0.03, pid: e.pid });
+    }
+  }
+  function energySync(dt) {
+    let n = 0;
+    for (let i = enList.length - 1; i >= 0; i--) {
+      const m = enList[i]; m.t += dt; if (m.t < 0) continue;
+      const v = avViews.get(m.pid)?.view;
+      if (v) enTo.set(v.x, v.y + 0.45, v.z); else enTo.set(m.x, m.y + 3, m.z);
+      // flung out, then pulled home harder and harder
+      const k = Math.min(1, m.t * 1.6), dx = enTo.x - m.x, dy = enTo.y - m.y, dz = enTo.z - m.z, d = Math.hypot(dx, dy, dz) || 1;
+      m.vx += (dx / d * 30 * k - m.vx * 3 * k) * dt; m.vy += (dy / d * 30 * k - m.vy * 3 * k) * dt; m.vz += (dz / d * 30 * k - m.vz * 3 * k) * dt;
+      m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+      if (d < 0.2 || m.t > 2) { enList.splice(i, 1); continue; }
+    }
+    for (const m of enList) { if (m.t < 0 || n >= EN_CAP) continue; enP[n * 3] = m.x; enP[n * 3 + 1] = m.y; enP[n * 3 + 2] = m.z; n++; }
+    enGeo.attributes.position.needsUpdate = true; enGeo.setDrawRange(0, n); enPts.visible = n > 0;
   }
   const PLANT_NEAR = 48;
   function plantsSync(S, B, time) {
@@ -343,7 +390,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const p = I ? I.pos('s', s) : s, up = s.kind === 'duskwing' ? (s.alt || 0) * (world.patrons.duskwing?.move?.altitude ?? 0) : 0;
     return out.set(p.x, p.y + AVB.targetH + up, p.z);
   };
-  const softV = new THREE.Vector3(), lockV = new THREE.Vector3(), arrowsView = [];
+  const softV = new THREE.Vector3(), lockV = new THREE.Vector3(), arrowsView = [], bombsView = [];
   function avatarViews(S, I, dt, t, cam) {
     const alpha = I?.alpha ?? 1;
     for (const p of Object.values(S.players)) {
@@ -360,11 +407,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
       if (v.kind === 'waiter') {
         const soft = C.lock == null ? spiritAt(S, I, C.soft, softV) : null, lock = spiritAt(S, I, C.lock, lockV);
-        v.art.setPack?.((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.art.update(w, dt, t, cam, v.events, { soft, lock });
+        v.art.setPack?.((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.art.update(w, dt, t, cam, v.events, { soft, lock, groundAt: world.hgt });
         // arrows between ticks too
         const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
-        v.shots.sync(arrowsView, dt);
+        const beforeB = new Map((P.bombs || []).map(r => [r.id, r])); bombsView.length = 0;
+        for (const r of C.bombs || []) { const q = beforeB.get(r.id); bombsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
+        v.shots.sync(arrowsView, dt, bombsView);
       } else if (v.kind === 'overseer') v.art.update(w, dt, t, cam, hgt(w.x, w.z));
       else { v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
@@ -492,6 +541,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     towersSync(S, dt, time);
     wavesSync(S, B, time);
     plantsSync(S, B, time);
+    cachesSync(S, B, time, dt); energySync(dt);
     bramblesSync(S, I, B, dt, time, cam);
     for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
     if (!launching) reticle.visible = arc.visible = false;
@@ -534,9 +584,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
       const a = avViews.get(e.pid); if (!a || a.kind !== 'waiter') return;
       a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power);
+      if (e.act === 'boom') a.shots.boom(e.x, e.y, e.z, world.content.avatars.waiter.bomb?.splash ?? 1.6);
       return;
     }
     if (e.type === 'harvested') { plantPop(e); return; }
+    if (e.type === 'cache') { cacheBits[e.k]?.hit(e.act); if (e.act === 'energy') energyBurst(e); return; }
     if (e.type.startsWith('tower') || e.type === 'towerMist') { towerEvent(e); return; }
     if (e.type === 'shadowStun' || e.type === 'sapped') { shadowViews.get(e.sid)?.e.act('flare'); return; }
     if (e.type === 'bramHeart') { const b = world.brambles[e.patch]; if (b) plantPop({ ing: -1, x: b.heart.x, y: b.heart.y + 0.4, z: b.heart.z, color: 0xffcf6b }); return; }

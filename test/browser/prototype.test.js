@@ -162,6 +162,10 @@ test('Exit: pick the Waiter on the Exit pad, swing the mace, shoot the bow in fi
   await press('.wp-btn.bow.right', () => __game.me.av.mode === 'bow' && __game.wout.fp && __game.me.av.bow.draw >= 1);
   await wait(() => __game.me.av.arrows.length > 0, 'letting go shoots');
   await wait(() => __game.me.av.mode === 'mace' && !__game.wout.fp, 'back to the mace');
+  // hold Bomb: a white brew bomb goes up overhead; let go and it is lobbed (it takes a share of the tank)
+  const brew = await game(() => __game.me.av.brew);
+  await press('.wp-btn.bomb', () => __game.me.av.bomb.phase === 'hold');
+  await wait(b => __game.me.av.bomb.phase === 'none' && __game.me.av.brew < b - 0.2, 'letting go lobs the bomb', brew);
   // back in at the hatch: the pad lights the Waiter (the last pick); go out as the Beast this time
   await game(() => { __game.toHatch(); __game.send({ type: 'leave' }); });
   await wait(() => __game.me.mode === 'deck' && !document.getElementById('avPick').hidden, 'back in, on the Exit pad');

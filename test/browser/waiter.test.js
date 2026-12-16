@@ -70,6 +70,26 @@ test('waiter: Mace swings and energizes a spirit, Lock holds it, Roll and double
   } finally { await close(); }
 });
 
+test('waiter: holding Bomb lifts a white brew bomb overhead; letting go lobs it onto the locked spirit and it bursts', async () => {
+  const { page, errors, close } = await open();
+  try {
+    const touch = await touchSession(page), c = await center(page, '.wp-btn.bomb'), l = await center(page, '.wp-btn.lock');
+    await until(page, () => __viewer.play.cur.soft === 'spirit0', 'soft target');
+    // locked on, the bomb lands on the spirit however long it was held
+    await page.evaluate(() => { const q = __viewer.play.spirits.list[0]; q.e.body.pos.set(0, 0, 3 / 0.75); });
+    await touch('touchStart', [{ ...l, id: 4 }]); await page.waitForTimeout(60); await touch('touchEnd', []);
+    await until(page, () => __viewer.play.cur.lock === 'spirit0', 'locked on');
+    const hits0 = await page.evaluate(() => __viewer.play.hits);
+    await touch('touchStart', [{ ...c, id: 5 }]);
+    await until(page, () => __viewer.play.cur.bomb.phase === 'hold', 'the bomb goes up overhead');
+    await touch('touchEnd', []);
+    await until(page, () => __viewer.play.booms >= 1, 'it lands and bursts');
+    await until(page, h => __viewer.play.hits > h, 'the burst energizes the spirit', 15000, hits0);
+    assert.ok(await page.evaluate(() => __viewer.play.cur.brew < 1), 'it took brew from the tank');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('waiter: holding the right Bow button goes first person, dragging aims, letting go shoots', async () => {
   const { page, errors, close } = await open();
   try {
