@@ -33,9 +33,13 @@ export const client = {
     const flies = glows(FLIES, 0xd8ff8a, 0.32, 0.8), motes = glows(MOTES, GLADE_COLORS.spring, 0.6, 0);
     root.add(flies, motes);
     const seeds = Array.from({ length: FLIES }, (_, i) => [((i * 97) % 23) / 23 * Math.PI * 2, 2 + ((i * 53) % 17) / 17 * (G.r - 3), 0.4 + (i % 5) * 0.12]);
-    let topping = 0;
+    let topping = 0, mainCam = null;
+    // drawn only by the main view's camera: the Counter's small inset (the same forest from above) skips the glade, which
+    // keeps the Counter view inside the iPad line budget (it draws the forest twice). An empty draw range draws nothing.
+    root.traverse(o => { if (o.geometry) o.onBeforeRender = (r, sc, camera, geo) => geo.setDrawRange(0, !mainCam || camera === mainCam ? Infinity : 0); });
     return {
-      sync(S, I, dt, time) {
+      sync(S, I, dt, time, cam) {
+        mainCam = cam || null;
         root.visible = Math.abs(I.beetle.z - G.z) < K.showWithin; if (!root.visible) return;
         lamps.material.opacity = 0.42 + Math.sin(time * 1.1) * 0.08;   // a slow breath
         const fp = flies.geometry.attributes.position;
