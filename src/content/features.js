@@ -6,5 +6,6 @@ export { CACHES as caches } from './caches.js';
 export { FORAGE as forage } from './forage.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
 export { MAP as map } from './map.js';
+export { REST as rest } from './rest.js';
 export { TOWERS as towers } from './towers.js';
 export { WAVES as waves } from './waves.js';

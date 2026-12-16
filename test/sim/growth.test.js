@@ -104,11 +104,13 @@ test('winning banks a pebble per Glow left (balance.pebbles.glowPer) on top of w
 test('the save: cleaned on the way in, molts keep evolutions, a win banks every pebble, a loss a share', () => {
   const junk = cleanSave({ stage: 'dragon', evo: ['stride', 'nope', 'stride', 3], pebbles: -4, runs: '2', won: 1.7 }, world);
   assert.deepEqual(junk, { ...newSave(world), evo: ['stride'], runs: 2, won: 1 });
-  const S = newGame(world, { progress: { ...newSave(world), evo: ['bigsac'], pebbles: 30 } });
+  assert.equal(newSave(world).stage, 'larva', 'a new family starts as the larva');
+  assert.equal(cleanSave({ v: 1, stage: 'beetle', pebbles: 5 }, world).stage, 'larva', 'saves from before the larva start over as one');
+  const S = newGame(world, { progress: { ...newSave(world), stage: 'beetle', evo: ['bigsac'], pebbles: 30 } });
   assert.equal(S.cafe.max, CONTENT.balance.glow.max + 25, 'a run starts from the save');
   assert.equal(S.prog.pebbles, 30);
   S.prog.evo.push('stride'); S.prog.got = 21;
-  const base = { ...newSave(world), evo: ['bigsac'], pebbles: 30 };
+  const base = { ...newSave(world), stage: 'beetle', evo: ['bigsac'], pebbles: 30 };
   assert.deepEqual(saveAfter(base, S, 'molted', world), { ...base, evo: ['bigsac', 'stride'] });
   const won = saveAfter(base, S, 'won', world);
   assert.equal(won.pebbles, 30 + 21 + Math.floor(S.cafe.glow / PB.glowPer)); assert.equal(won.runs, 1); assert.equal(won.won, 1);

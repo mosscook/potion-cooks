@@ -121,7 +121,7 @@ test('the family save: runs start from it, a molt or the end of a run folds back
   room.useSave({ evo: ['bigsac', 'stride'], pebbles: 20, junk: 1 });
   assert.deepEqual(room.S.prog.evo, ['bigsac', 'stride']); assert.equal(room.S.prog.pebbles, 20);
   msg(room, a, { t: 'start' });
-  assert.equal(room.S.cafe.max, 150 + 25, 'the run starts from the save');
+  assert.equal(room.S.cafe.max, 70 + 25, 'the run starts from the save (a new family: the larva\'s sac, bigger)');
   room.S.prog.got = 9; room.S.beetle.z = room.world.route.town.z + 1;
   steps(room, 1);
   assert.equal(room.S.phase, 'won');

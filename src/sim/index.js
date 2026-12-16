@@ -13,6 +13,7 @@ export * from './overseer.js';
 export * from './patrons.js';
 export * from './perches.js';
 export * from './progress.js';
+export * from './rest.js';
 export * from './rng.js';
 export * from './sim.js';
 export * from './terrain.js';

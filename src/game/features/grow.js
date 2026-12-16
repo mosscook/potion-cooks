@@ -1,4 +1,4 @@
-// The cafe's Growth, molts and evolutions (sim/growth.js), in the client: its toasts. (The Growth pill, the evolution
+// The cafe's Growth, molts, evolutions and life stage (sim/growth.js), in the client: its toasts. (The Growth pill, the evolution
 // card and the pebbles on the title and end cards are in ui.js.)
 import { EVOLUTIONS, BRANCH_CSS } from '../../content/evolutions.js';
 
@@ -14,5 +14,6 @@ export const client = {
     moltStart: (e, me, ui) => ui.toast('Molting…', '#fff1cc'),
     molted: (e, me, ui) => ui.toast(`${EVO(e.id)?.name || ''}!`, tint(e.id)),
     found: (e, me, ui) => ui.toast(`High place +${ui.BAL.growth.find}`, GREEN),
+    locked: (e, me, ui) => ui.toast('Not yet', ui.GREY),   // a station the larva doesn't have (launch, automate)
   },
 };

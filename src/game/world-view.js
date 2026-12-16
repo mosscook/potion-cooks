@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
+import { makeLarvaCafe } from '../art/larva.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
@@ -143,12 +144,21 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   })();
 
   // ---------------------------------------------------------------- the beetle + cafe mode dressing
-  const beetle = makeCafeBody(looks.cafe.beetle); scene.add(beetle.g);
+  // the cafe's body for its life stage (content/evolutions.js STAGES body): the larva, or the Cozy beetle. A new body
+  // (a new family, or a metamorphosis) swaps in at the next frame, with fresh riders.
+  const BODIES = { larva: () => makeLarvaCafe(), beetle: () => makeCafeBody(looks.cafe.beetle) };
+  let bodyKind = 'beetle', beetle = BODIES.beetle(); scene.add(beetle.g);
+  function useBody(kind) {
+    if (kind === bodyKind || !BODIES[kind]) return;
+    const vis = beetle.g.visible; scene.remove(beetle.g);
+    bodyKind = kind; beetle = BODIES[kind](); beetle.g.visible = vis; scene.add(beetle.g);
+    riders.pilot = riders.gunner = riders.counter = null; servor = makeServor(); wasOpen = false;
+  }
   // riders: a player working Steer becomes the beetle's head, one working Launch sits on top of the launcher
   // each rider wears the look of the player at that station (rebuilt when someone else takes it)
   const riders = { pilot: null, gunner: null };
   function riderFor(slot, code) {
-    if (!beetle.seats) return null;
+    if (!beetle.seats?.[slot]) return null;
     const old = riders[slot]; if (old && (code === undefined || old.look === code)) return old;   // undefined: nobody there, keep the last look
     if (old) beetle.seats[slot].remove(old.g);
     const m = playerSpirit(looks, code, looks.cafe[slot + 'Scale'] ?? 0.45, { legs: false });
@@ -161,7 +171,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     return r.k;
   }
   // the Servor golem minds the serving window when no player works the counter
-  const servor = beetle.seats ? (() => { const g = makeGolem('serv'), h = new THREE.Group(); h.add(g); h.visible = false; h.position.y = -0.38; beetle.seats.counter.add(h); return { h, g, k: 0 }; })() : null;
+  const makeServor = () => beetle.seats?.counter ? (() => { const g = makeGolem('serv'), h = new THREE.Group(); h.add(g); h.visible = false; h.position.y = -0.38; beetle.seats.counter.add(h); return { h, g, k: 0 }; })() : null;
+  let servor = makeServor();
   function stepServor(on, dt, t) {
     if (!servor) return 0;
     servor.k = lerp(servor.k, on ? 1 : 0, ease(on ? 4 : 8, dt)); servor.h.visible = servor.k > 0.03;
@@ -373,9 +384,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
   function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
     const B = I.beetle, time = S.time, live = S.phase === 'play';
+    useBody(world.content.stages?.[S.prog?.stage]?.body || 'beetle');
     cafeVisuals(S.cafe.open, B, dt, time);
     beetle.g.position.set(B.x, B.y - 0.12 * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;
-    const cozy = beetle.kind === 'cozy', players = Object.values(S.players);
+    const cozy = !!beetle.setPilot, players = Object.values(S.players);
     beetle.updateLegs(B.phase, clamp(Math.abs(S.beetle.speed) / 2, 0, 1), 0, cozy ? openK : openK * 0.5);
     if (cozy) {
       // the launcher's swivel base follows the aim heading, the nozzle tips up for distance (Moss: synced to the player)
@@ -466,5 +478,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // how far you see before everything fades into black: the scene fog plus the custom line shaders (U.fogNear/Far)
   const setFog = (near, far) => { scene.fog.near = near; scene.fog.far = far; U.fogNear.value = near; U.fogFar.value = far; };
-  return { scene, beetle, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
+  return { scene, get beetle() { return beetle; }, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
 }

@@ -29,8 +29,15 @@ export const BRANCHES = ['legs', 'sac', 'shell', 'kitchen', 'crew'];
 // each branch's colour on the evolution card, toasts and the save line
 export const BRANCH_CSS = { legs: '#7fe0d0', sac: '#ffcf6b', shell: '#c08aff', kitchen: '#ffc070', crew: '#9ff5e6' };
 
-// Life stages: base numbers for the cafe, and the highest tier it may evolve to. The beetle is today's Cozy cafe
-// (its numbers are balance.js's); the larva starts the family's first save (the larva PR).
+// Life stages: base numbers for the cafe, and the highest tier it may evolve to. A new family starts as the larva
+// (start: true): slow, a small sac, short shelves, no launcher and no bots, so it crawls through a map carefully, rests
+// and hides (sim/rest.js) and grows. A town's Molting grove turns it into the beetle (a later PR). The beetle is
+// today's Cozy cafe: its numbers are balance.js's.
+//   steer, glowMax, rack, pantry: as balance.js (beetle.steerSpeed, glow.max, rack.max, forage.pantry)
+//   shellTop: where sipping spirits stand on its back (the beetle's comes from content/beetles.js)
+//   locked: deck stations it doesn't have yet (they open with the stage that has them)
+//   body: the forest model (game/world-view.js: 'larva' = art/larva.js, else the Cozy beetle)
 export const STAGES = {
+  larva: { name: 'Larva', tier: 1, start: true, steer: 1.5, glowMax: 70, rack: 8, pantry: 12, notice: 0.85, shellTop: 1.55, locked: ['launch', 'automate'], body: 'larva' },
   beetle: { name: 'Beetle', tier: 2 },
 };

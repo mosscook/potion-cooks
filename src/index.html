@@ -182,6 +182,10 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 /* Map: back to following the beetle after a drag, in the right corner */
 #bRecenter{position:fixed;right:var(--R);bottom:var(--B);width:88px;height:88px;color:#7fe0d0;border-color:#7fe0d0}
 #bRecenter .ic{width:52%;height:52%}
+/* Steer: Rest beds the cafe down (sim/rest.js), above the look stick; lit while it rests */
+#bRest{position:fixed;right:calc(var(--R) + 58px);bottom:calc(var(--B) + 186px);width:88px;height:88px;color:#c49bff;border-color:#c49bff}
+#bRest .ic{width:54%;height:54%}
+#bRest[aria-pressed=true]{background:color-mix(in srgb,#c49bff 22%,rgba(6,10,12,.6));box-shadow:0 0 18px #c49bff;animation:p 2.4s infinite}
 /* Steer: the next marker, pinned to the edge of the view while it is out of sight, pointing at it */
 #navPin{position:fixed;left:0;top:0;width:58px;height:58px;color:#ffd27a;pointer-events:none;z-index:2;filter:drop-shadow(0 0 8px rgba(255,210,122,.6))}
 #navPin span{position:absolute;inset:12px;display:block}
@@ -272,6 +276,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 <button class="btn" id="bHarvest" aria-label="Harvest" hidden></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
+<button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>
 <div id="navPin" hidden aria-label="Next marker"><i></i><span data-icon="pin"></span></div>
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>

@@ -2,9 +2,10 @@ import { CONTENT } from '../../src/content/index.js';
 import { makeWorld, newGame, addPlayer, tick, TICK } from '../../src/sim/index.js';
 
 // a fresh game with one player. `over` deep-merges into content (e.g. { balance: { glow: { start: 999 } } })
-export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play' } = {}) {
+// progress: the family save the run starts from (none: the full-grown beetle)
+export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play', progress } = {}) {
   const content = over ? merge(structuredClone(CONTENT), over) : CONTENT;
-  const world = makeWorld(content), S = newGame(world, { seed, phase });
+  const world = makeWorld(content), S = newGame(world, { seed, phase, progress });
   for (const id of players) addPlayer(S, world, id);
   const events = [];
   // run n ticks; cmds go into the first one; returns that run's events
