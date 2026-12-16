@@ -504,16 +504,19 @@ function nameTags(dt) {
   }
   for (const [pid, t] of tags) if (!seen.has(pid)) { if (!S.players[pid]) { t.el.remove(); tags.delete(pid); } else { t.el.hidden = true; t.x = null; } }
 }
-// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog)
+// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog); the Overseer, high up,
+// has its own (fog by camera distance would hide the ground it looks down on)
 const FOG = CONTENT.looks.outside?.fog || {};
 const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
+let mainFog = 'inset';   // the fog the main view was last drawn with (tests read it)
+const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m;
 function render(B) {
   const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
   const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
-  fog(mS === outside.scene ? m : 'inset');
+  mainFog = mS === outside.scene ? fogKey(m) : 'inset'; fog(mainFog);
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
@@ -661,7 +664,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },

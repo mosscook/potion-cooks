@@ -9,5 +9,7 @@ export const LOOKS = {
   beast: { scale: 0.5 },
   // outside the view fades into heavy black shadow: [near, far] distance from the camera, by what you are doing
   // (Moss 2026-12-16: a more limited distance of visibility). The mini view keeps the long overview distance.
-  outside: { fog: { exit: [4, 22], steer: [12, 52], launch: [16, 60], counter: [10, 44], title: [12, 48], end: [12, 52], inset: [38, 125] } },                                  // Beast avatar in the game: half the viewer size (Moss, 2026-12-15); makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast })
+  // overseer: the Overseer's camera floats ~17 up and back, so its fog starts past the ground under it (the on-foot
+  // exit fog left that ground nearly black; Moss 2026-12-16: "too dark, I can barely see things").
+  outside: { fog: { exit: [4, 22], overseer: [22, 52], steer: [12, 52], launch: [16, 60], counter: [10, 44], title: [12, 48], end: [12, 52], inset: [38, 125] } },                                  // Beast avatar in the game: half the viewer size (Moss, 2026-12-15); makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast })
 };

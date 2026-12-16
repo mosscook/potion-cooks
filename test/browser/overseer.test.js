@@ -24,6 +24,10 @@ test('Overseer: floats over the cafe, drops a sprinkler, pours brew in, salvages
     await page.waitForFunction(() => { const g = __game, a = g.me.av; return a.y - g.world.hgt(a.x, a.z) > g.CONTENT.avatars.overseer.altitude * 0.8; }, null, { timeout: 15000 });
     const cam = await page.evaluate(() => { const g = __game, c = g.outCam, v = new c.position.constructor(); c.getWorldDirection(v); return { down: -v.y, high: c.position.y - g.world.hgt(c.position.x, c.position.z) }; });
     assert.ok(cam.down > 0.55 && cam.high > 8, `looking down from above (${JSON.stringify(cam)})`);
+    // and the ground under it is not lost in the fog (the on-foot fog starts 4 from the camera: from up here it was black)
+    const fog = await page.evaluate(() => { const g = __game, c = g.outCam, f = g.oout.focus();
+      return { near: g.mainFog[0], ground: c.position.distanceTo(new c.position.constructor(f.x, g.world.hgt(f.x, f.z), f.z)) }; });
+    assert.ok(fog.near > fog.ground, `the ground under the Overseer is clear of fog (${JSON.stringify(fog)})`);
     assert.ok(!(await visible(page, '#bJump')), 'no jump for a floating spirit');
     // glide it out to open ground with the keyboard, then drop a sprinkler there with its button
     await page.evaluate(() => { const g = __game, B = g.S.beetle, a = g.me.av; Object.assign(a, { x: B.x + 8, z: B.z + 2, vx: 0, vz: 0 }); });

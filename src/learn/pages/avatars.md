@@ -34,5 +34,7 @@ You can't wander forever: each avatar has a **leash** and stays within reach of 
 
 Outside, the view fades into black much sooner than from inside the cafe. The forest feels big and close. Things loom out of the dark, which is part of the fun and part of the danger.
 
+The Overseer floats high above, so its dark starts further out: the ground under its balloon stays clear, and the fog closes in around the edges of its view.
+
 > [!tip] Bring it home
 > Anything you foraged empties into the pantry when you come close to the hatch, or when you Leave. A shadow spirit that catches you spills your pack, so head home with full pockets.
