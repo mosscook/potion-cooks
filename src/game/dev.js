@@ -1,6 +1,7 @@
 // Dev toggles for testing (Moss, 2026-12-16), shown only when the page is opened with ?dev (e.g. /play/?dev, or
-// index.html?solo&dev locally). Today one button, beside the sound button: force the Automate station open even where
-// the cafe's stage keeps it locked (the larva), so the bots can be tried on any cafe (sim/dev.js does the forcing).
+// index.html?solo&dev locally). Two buttons, beside the sound button: force the Automate station open, with every
+// bot switchable, even where the cafe hasn't got the bots yet (bots are upgrades), so they can all be tried on any cafe
+// (sim/dev.js does the forcing); and call a boss right now (Thornback, then the Lantern Matriarch; sim/bosses.js).
 //
 // The choice is kept on this device (localStorage), so it stays on across runs and reloads until it is turned off.
 // Each run starts without it, so whenever a run is on and the run's state differs from the choice, this sends the
@@ -15,12 +16,20 @@ export function makeDevToggles({ send, row }) {
   let want = false, sentAt = -1e9;
   try { want = localStorage.getItem(KEY) === '1'; } catch {}
   const b = document.createElement('button');
-  b.className = 'btn'; b.id = 'bDevAutomate'; b.setAttribute('aria-label', 'Dev: force Automate open');
+  b.className = 'btn'; b.id = 'bDevAutomate'; b.setAttribute('aria-label', 'Dev: all bots, without upgrades');
   b.innerHTML = icon('automate');
   b.style.cssText = 'width:56px;height:56px;pointer-events:auto;flex:none;border-style:dashed';
   const show = () => { b.setAttribute('aria-pressed', String(want)); b.style.color = b.style.borderColor = want ? '#9fb4ff' : 'var(--dim)'; };
   b.addEventListener('click', () => { want = !want; sentAt = -1e9; try { localStorage.setItem(KEY, want ? '1' : '0'); } catch {} show(); });
   row.appendChild(b); show();
+  // a second button calls a boss now (sim/bosses.js bossCall): Thornback, then the Lantern Matriarch, in turn
+  const BOSSES = ['thornback', 'matriarch']; let nextBoss = 0;
+  const bb = document.createElement('button');
+  bb.className = 'btn'; bb.id = 'bDevBoss'; bb.setAttribute('aria-label', 'Dev: call a boss');
+  bb.innerHTML = icon('feral');
+  bb.style.cssText = 'width:56px;height:56px;pointer-events:auto;flex:none;border-style:dashed;color:#ffd36b;border-color:#ffd36b';
+  bb.addEventListener('click', () => { send({ type: 'bossCall', kind: BOSSES[nextBoss] }); nextBoss = (nextBoss + 1) % BOSSES.length; });
+  row.appendChild(bb);
   return {
     // every frame: bring the run in line with the choice
     sync(S) {

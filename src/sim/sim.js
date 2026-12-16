@@ -18,11 +18,12 @@ import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { packCfg, matchingIngredient } from './forage.js';
 import { newOverseer, stepOverseer } from './overseer.js';
+import { newKite, stepKite, kiteAnchor } from './kite.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
 import { stepWalker, inTown } from './town.js';
 import * as FEATURE_LIST from './features.js';
-import { newProgress, cafeStats, molting, stationLocked } from './growth.js';
+import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
@@ -31,7 +32,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 
@@ -46,7 +47,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -251,6 +252,10 @@ function enter(S, world, p, id, ev, kind) {
     const kind = Object.hasOwn(AVATAR_MAKERS, p.avKind) ? p.avKind : A.kind;
     p.av = AVATAR_MAKERS[kind](S, { x: o.x, y: world.hgt(o.x, o.z), z: o.z, heading: B.h + Math.PI / 2 }); p.avIn = { x: 0, z: 0, jump: false }; p.avTaps = [];
   }
+  if (id === 'kite') {   // up from the tie point on the cafe's back, drifting out behind it as it rises (sim/kite.js)
+    const a = kiteAnchor(S, world), K = world.content.balance.kite, B = S.beetle;
+    p.av = newKite({ ...a, heading: B.h + Math.PI, vx: -Math.sin(B.h) * K.launch, vz: -Math.cos(B.h) * K.launch }); p.avIn = { x: 0, z: 0 };
+  }
   if (id === 'launch') { if (!isAmmo(S, world, p.ammo)) p.ammo = world.content.whiteAmmo; p.launchYaw = S.beetle.h; }
   ev.push({ type: 'entered', pid: p.id, station: id });
 }
@@ -258,6 +263,7 @@ function leave(S, pid, world = null, ev = []) {
   const p = S.players[pid]; if (!p || p.mode === 'deck') return;
   if (S.cafe.brew && S.cafe.brew.by === pid) S.cafe.brew = null;
   if (p.mode === 'exit') { if (world) for (const f of HOOKS.leftOutside) f.leftOutside(S, world, p, ev, API); delete p.av; delete p.avIn; delete p.avTaps; }   // back in through the hatch (forage: emptying the pack)
+  if (p.mode === 'kite') { delete p.av; delete p.avIn; }   // reeled back in
   p.mode = 'deck';
 }
 // loaded ammo is still usable: white always is, a coloured drink while the rack has one
@@ -267,7 +273,10 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
   else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
-  else if (p.mode === 'automate') { const bot = world.content.bots[i]; if (bot) { S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] }); } }
+  else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
+    const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
+    S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
+  }
 }
 function takeDrink(S, i) { const k = S.cafe.rack.indexOf(i); if (k < 0) return false; S.cafe.rack.splice(k, 1); return true; }
 // every Glow change goes through here, tallied by what it was for (S.ledger: tips, walk, bots, brew, shots, losses, energy (the Waiter's caches),
@@ -609,6 +618,7 @@ function land(S, world, pr, ev) {
     else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow, 'tips'); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
     if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== pr.i) s.curl = K.curl;   // a wrong drink makes it curl up
   }
+  for (const f of HOOKS.landed) if (f.landed(S, world, pr, ev, API)) hitAny = true;   // a feature's own targets (a boss: sim/bosses.js)
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
 }
 
@@ -639,12 +649,13 @@ export function stepPlayer(S, world, p, dt, ev = [], predict = false) {
     const e = Math.hypot(p.ax / D.rx, p.az / D.rz); if (e > 1) { p.ax /= e; p.az /= e; }
   } else if (p.mode === 'launch') p.launchYaw -= p.stick.x * 1.4 * dt;
   else if (p.mode === 'exit' && p.av) stepOutside(S, world, p, dt, ev, predict);
+  else if (p.mode === 'kite' && p.av) stepKiteOut(S, world, p, dt);
 }
 // the movement commands (held stick, avatar wish), shared with that client-side copy
 export const MOVE_COMMANDS = ['stick', 'avatar'];
 export function applyMove(p, c) {
   if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); }
-  else if (c.type === 'avatar' && p.mode === 'exit') {
+  else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
   }
@@ -691,6 +702,11 @@ function stepOverseerOut(S, world, p, dt) {
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
   }
+}
+// the Kite floats on its string over everything (no rocks, no hedges): only the string holds it (sim/kite.js)
+function stepKiteOut(S, world, p, dt) {
+  const K = world.content.balance.kite, a = kiteAnchor(S, world);
+  for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) stepKite(p.av, K, p.avIn || {}, dt / n, world.hgt, a);
 }
 const finite = v => Number.isFinite(+v) ? +v : 0;
 // spirits the Waiter can lock on to and energize: near ones that still want something (a flying duskwing up in the air),

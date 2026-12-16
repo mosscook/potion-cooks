@@ -122,6 +122,18 @@ the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/to
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
 replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
 
+## The Kite
+
+The Kite station (`kite`, any number of players) is an observation mode, not an avatar: the player's mode is `kite`
+(never `exit`), so no rule that reaches for avatars (shadow spirits, bosses, foraging, the map's scouting) touches it.
+`src/sim/kite.js` floats `p.av` (`kind: 'kite'`) at an altitude over the ground on a string tied to the beetle's back
+(`kiteAnchor`): the `avatar` command's wish drifts it, the string stops it `balance.kite.string` from the knot along
+the ground and tows it when the beetle walks on, and `leave` works from anywhere. It steps inside `stepPlayer`, so online
+prediction moves it like an avatar. The client half: `src/game/features/kite.js` draws every kite (`src/art/kite.js`)
+between ticks, `src/game/kite-out.js` runs its drift input and orbit camera, and `src/game/light-pools.js` darkens the
+main view to black outside two pools of light (the cafe's and the kite's, `balance.kite.light`), reading the frame's depth
+texture to find each pixel's place in the world.
+
 ## The map
 
 The Map station (`map`) keeps the cafe's chart of the route. `src/sim/map.js` holds the rules: a fog grid over the
@@ -256,7 +268,17 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   name. A tab that gets 4001 while still open (a duplicated tab copied the token) makes a new
   token and joins as its own spirit. Pages ping every 5 s, and the room drops a tokened socket it hasn't heard from
   in 30 s (close 4002 `silent`), so a socket that died without closing doesn't keep its spirit, or the room, alive.
-- **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
+- **Watchers** (`src/game/watch.js`, Moss 2026-12-16: a spectator mode for grandparents): `/play/?watch` connects with
+  `?watch=1`, or from another network a watch link `/play/?watch=ID.KEY` connects to `/watch/ID/ws?key=KEY` (ID: the
+  Room's Durable Object id; KEY: random, kept in its storage as 'watchKey'; wrong key closes 4004). The room keeps
+  watchers apart from players (`RoomCore.watch`, up to `MAX_WATCHERS`): hello with `pid: null`, every state message
+  (with `w`, the watcher count, for the players' eye button), and nothing they send but pings counts. Watchers fly a
+  kite by default (`{ t: 'kite', on }`): the room adds a player `w1`... marked `watcher`, put straight into Kite mode
+  (not through `enter`, so a larva's locks don't matter), taking only `WATCHER_COMMANDS` (avatar drift, look, name),
+  raised again on a new run, removed when it lands or the watcher goes. Room counts (roomLine) skip `watcher` players. The client
+  stands a stub `me` in for the spirit, hides the controls (`body.watching`), and lets watch.js move both cameras.
+- **Cost**: the room ticks only while a player is connected (watchers alone don't keep it ticking); empty rooms stop
+  and Cloudflare unloads them.
   A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 
 - **Your own spirit moves at once** (`src/game/predict.js`): the client keeps a copy of its own player and steps it

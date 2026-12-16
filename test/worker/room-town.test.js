@@ -30,3 +30,20 @@ test('into town from the end card, shop, then everyone boards and the next run s
   assert.equal(room.S.phase, 'play'); assert.ok(a.last('s').ev.some(e => e.type === 'roomStart'));
   assert.equal(room.S.cafe.stats.pack, room.world.content.balance.forage.pack + 2, 'the new run has the bigger pack');
 });
+
+// A watcher's kite doesn't come into town: it lands (the watcher just watches) and goes up again on the next run,
+// and the family sets off without waiting for it.
+test("a watcher's kite lands for the town and the family sets off without it", () => {
+  const room = new RoomCore({ seed: 6, save: { v: 2, stage: 'beetle', pebbles: 0 } }), a = conn(), w = conn();
+  room.join(a); room.watch(w);
+  msg(room, a, { t: 'start' }); steps(room, 2);
+  msg(room, w, { t: 'kite', on: true }); assert.ok(room.S.players.w1);
+  room.S.phase = 'won'; msg(room, a, { t: 'town' });
+  assert.equal(room.S.phase, 'town'); assert.equal(room.kites.size, 0); assert.ok(!room.S.players.w1);
+  assert.equal(w.last('hello').pid, null, 'the watcher is told its kite is down');
+  msg(room, w, { t: 'kite', on: true }); assert.equal(room.kites.size, 0, 'no kites in town');
+  steps(room, 1);
+  msg(room, a, { t: 'cmd', n: 1, c: [{ type: 'board', on: true }] }); steps(room, 1);
+  assert.equal(room.S.phase, 'play');
+  msg(room, w, { t: 'kite', on: true }); assert.equal(room.S.players.w1?.mode, 'kite', 'up again on the next run');
+});

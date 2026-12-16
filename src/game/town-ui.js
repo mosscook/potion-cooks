@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 const CSS = `
 #townUI{display:none}
 body[data-m=town] #townUI{display:block}
+body.watching #townUI{display:none}
 #bBoard{position:fixed;left:var(--L);top:var(--T);width:56px;height:56px;color:var(--teal);border-color:var(--teal);z-index:4}
 #bBoard .ic{width:52%;height:52%}
 #bBoard.on{background:color-mix(in srgb,var(--teal) 26%,rgba(6,10,12,.6));box-shadow:0 0 16px rgba(127,224,208,.5)}

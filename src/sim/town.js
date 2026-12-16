@@ -151,7 +151,7 @@ function board(S, world, p, on, ev) {
   if (!on) { const G = T(world).gate; p.tw.x = G.board[0]; p.tw.z = G.board[1] + 1; p.tw.h = 0; }   // steps back out by the hatch
   ev.push({ type: 'boarded', pid: p.id, on, all: everyoneAboard(S) });
 }
-export const everyoneAboard = S => { const ps = Object.values(S.players); return ps.length > 0 && ps.every(p => p.tw?.board); };
+export const everyoneAboard = S => { const ps = Object.values(S.players).filter(p => !p.watcher); return ps.length > 0 && ps.every(p => p.tw?.board); };
 
 export const feature = {
   id: 'town', version: 1, order: 97,

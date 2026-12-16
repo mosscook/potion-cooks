@@ -18,7 +18,7 @@ Everything else in the game is about getting there with Glow to spare.
 - Spirits appear along the route and get hungry as the cafe comes near. See [How patrons behave](patrons).
 - Groups of three to five turn up now and then, mostly wanting one drink.
 - **Swarm waves** come at a steady beat: a warning, a side, and a crowd that gets a little bigger each time. See [Swarm waves](swarm-waves).
-- An **Old Hollow**, a big boss spirit inside a walking stump, turns up once, past halfway.
+- Three **bosses** turn up once each, at their own spots: **Thornback** about a third of the way, **Old Hollow** past halfway, and the **Lantern Matriarch** near the end. A rumour comes first. See [Bosses](bosses).
 - Plants ripen and close on the **night clock**, so what you can forage changes as the night goes on. See [Foraging](foraging).
 - Serving, brewing with ingredients, clearing waves and finding high places earn **Growth**. When there is enough, the family picks an evolution and the cafe molts. See [Growth](growth).
 

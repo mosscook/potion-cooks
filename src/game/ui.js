@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -45,8 +45,8 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
   const stationOf = id => STATIONS.find(s => s.id === id);
-  $('bots').innerHTML = BOTS.map((b, i) => `<button class="btn" data-bot="${i}" aria-label="${b.name}" style="--c:${b.css}">${icon(b.station)}</button>`).join('');
-  $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
+  $('bots').innerHTML = BOTS.map((b, i) => `<button class="btn" data-bot="${i}" aria-label="${b.name}" style="--c:${b.css}">${icon(b.icon || b.station)}</button>`).join('');
+  $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b && !b.disabled) send({ type: 'drink', i: +b.dataset.bot }); });
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
@@ -163,8 +163,8 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // ---- controls
     $('bLeave').hidden = !play || m === 'deck';
     $('bLeave').disabled = m === 'exit' && !nearHatch(S, world, me);   // outside, you climb back in only at the hatch
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'town'));
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town'));
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
@@ -212,7 +212,11 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (bb) { $('botBrew').style.color = DRINKS[bb.type].css; $('botBrewArc').setAttribute('stroke-dasharray', `${(bb.t / bb.T * 239).toFixed(1)} 999`); }
     // Automate: the bot toggles
     $('bots').hidden = m !== 'automate';
-    if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('on', !!C.bots[BOTS[+b.dataset.bot].id]));
+    // a bot the cafe doesn't have yet (its evolution: bots are upgrades) shows locked, dim, and can't be pressed
+    if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => {
+      const bot = BOTS[+b.dataset.bot], has = hasBot(S, bot); b.classList.toggle('on', !!C.bots[bot.id]);
+      if (b.disabled === has) { b.disabled = !has; b.classList.toggle('locked', !has); b.setAttribute('aria-label', has ? bot.name : `${bot.name} (locked)`); }
+    });
     // ---- the cafe grows: the Growth bar fills toward the next molt (then shows the molt itself), the card picks it
     const G = S.grow, P = S.prog;
     $('growBox').hidden = !play || !G;
@@ -225,7 +229,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       const key = evoOpen ? evoChoices(world, P).join(',') + '/' + (G.next || '') : '';
       if (key !== lastEvo) {
         $('evoList').innerHTML = evoOpen ? evoChoices(world, P).map(id => { const e = EVO(id);
-          return `<button class="btn${G.next === id ? ' sel' : ''}" data-evo="${id}" aria-label="${e.name}: ${e.desc}" style="--c:${BRANCH_CSS[e.branch]}">${icon(e.branch)}<span>${e.name}</span><span class="tier">${'<i></i>'.repeat(e.tier)}</span></button>`; }).join('') : '';
+          return `<button class="btn${G.next === id ? ' sel' : ''}" data-evo="${id}" aria-label="${e.name}: ${e.desc}" style="--c:${BRANCH_CSS[e.branch]}">${icon(e.icon || e.branch)}<span>${e.name}</span><span class="tier">${'<i></i>'.repeat(e.tier)}</span></button>`; }).join('') : '';
         lastEvo = key;
       }
     } else evoOpen = false;
@@ -235,7 +239,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (sKey !== lastSave) {
       const sl = $('saveLine');   // only on the title card (the end card replaces it)
       if (sl) sl.hidden = !sKey;
-      if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
+      if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
       lastSave = sKey;
     }
     // Exit: the avatar picker on the pad (the last pick lit), Jump outside (not for the Overseer)

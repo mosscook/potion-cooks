@@ -57,5 +57,18 @@ export const PATRONS = [
     tastes: { moss: 4, ember: 2, dew: 1, white: 0 }, servings: 5, patience: 90, group: [1, 1],
     tactics: ['A big order: five drinks, mostly Moss.', 'Others follow it in: patrons near it wait longer while it is content.', 'Its stomp shakes the cafe so bots stumble, and when it turns feral the frenzy spreads far.'],
     sim: { weight: 0, boss: { at: 0.5, ahead: 38 }, pace: 0.45, calmRadius: 12, calmPatience: 0.5, stompRadius: 16, stompNeed: 25, stumble: 2.5 } },
+  // the two bosses below are run by src/sim/bosses.js (numbers in content/bosses.js), not by the patron state machine
+  { id: 'thornback', name: 'Thornback', tier: 'boss', augment: 'bramble',
+    blurb: 'A giant centipede of bramble segments. Every segment is a flame in a collar of thorns, and the head wears a crown of them.',
+    move: { kind: 'crawl', speed: 1.7, segments: 6 }, temper: 'prickly',
+    tastes: { ember: 2, dew: 2, moss: 2, white: 1 }, servings: 7, patience: 90, group: [1, 1],
+    tactics: ['Coils round the cafe so it can\'t walk, and squeezes Glow out of it.', 'Each segment wants its own drink, thrown from the launcher; the head wants an Ember with Thornrose on it.', 'The Waiter\'s mace trims a segment\'s thorns: the whole body flinches still, and a Thornrose sprig drops for the Beast.', 'Left too long, the hungry segments split off as feral thornlings.'],
+    sim: { weight: 0, needs: 'launch' } },
+  { id: 'matriarch', name: 'Lantern Matriarch', tier: 'boss', augment: 'moth',
+    blurb: 'A huge moth carrying a glowing lantern hive under her body, circled by Duskwing riders.',
+    move: { kind: 'fly', speed: 4, altitude: 2.2 }, temper: 'proud',
+    tastes: { dew: 4, white: 0, ember: 0, moss: 0 }, servings: 3, patience: 140, group: [1, 1],
+    tactics: ['Circles the cafe high up, drinking from its lights. Shut up or rest to keep her further out.', 'Only reachable when she dives: hit her with a Dew while the pantry holds Starmoth dust.', 'Her Duskwing riders drop Starmoth dust when served full.', 'Kept waiting, she settles on the shell and drinks hard until shooed off.'],
+    sim: { weight: 0, needs: 'launch' } },
 ];
 export const PATRON_IDS = PATRONS.map(p => p.id);

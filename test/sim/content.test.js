@@ -16,18 +16,21 @@ test('drinks: three, unique ids, each has a brewing game', () => {
   }
 });
 
-test('stations: the seven the game needs, pads on the deck and apart', () => {
+test('stations: the eight the game needs, pads on the deck and apart', () => {
   const S = CONTENT.stations, D = CONTENT.balance.deck;
-  assert.deepEqual(S.map(s => s.id).sort(), ['automate', 'brew', 'counter', 'exit', 'launch', 'map', 'steer']);
+  assert.deepEqual(S.map(s => s.id).sort(), ['automate', 'brew', 'counter', 'exit', 'kite', 'launch', 'map', 'steer']);
   for (const s of S) assert.ok((s.x / D.rx) ** 2 + (s.z / D.rz) ** 2 <= 1, `${s.id} pad is on the deck`);
   for (const a of S) for (const b of S) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > D.padRadius * 2, `${a.id} and ${b.id} pads overlap`);
 });
 
-test('bots: the four the sim knows, posts in the cabin', () => {
-  const D = CONTENT.balance.deck;
-  assert.deepEqual(CONTENT.bots.map(b => b.id), ['nav', 'serv', 'brew', 'lob']);
-  for (const b of CONTENT.bots) assert.ok(CONTENT.stations.some(s => s.id === b.station), `${b.id} works a real station`);
-  for (const b of CONTENT.bots) for (const [x, z] of [b.deck, b.bay]) assert.ok((x / 7) ** 2 + (z / 10) ** 2 <= 1, `${b.id} stands inside the cabin`);   // cabin ellipse, art/cabin.js
+test('bots: the five the sim knows, posts in the cabin, each one an upgrade', () => {
+  assert.deepEqual(CONTENT.bots.map(b => b.id), ['nav', 'serv', 'brew', 'lob', 'forage']);
+  for (const b of CONTENT.bots) {
+    if (b.id !== 'forage') assert.ok(CONTENT.stations.some(s => s.id === b.station), `${b.id} works a real station`);   // the Foragor works outside
+    for (const [x, z] of [b.deck, b.bay]) assert.ok((x / 7) ** 2 + (z / 10) ** 2 <= 1, `${b.id} stands inside the cabin`);   // cabin ellipse, art/cabin.js
+    const e = CONTENT.evolutions.find(o => o.id === b.evo);
+    assert.ok(e && e.branch === 'crew' && e.bot === b.id && !e.soon, `${b.id} comes with a playable Crew evolution`);
+  }
 });
 
 test('balance: yields, rack and glow make sense', () => {

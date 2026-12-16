@@ -56,6 +56,8 @@ export function cafeStats(world, prog) {
   const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1, pack: B.forage?.pack ?? 4 };
   for (const k of [...TIMES, ...PLUS]) if (typeof st[k] === 'number') out[k] = st[k];
   out.locked = [...(st.locked || [])]; if (typeof st.shellTop === 'number') out.shellTop = st.shellTop;
+  // every bot is an upgrade: the Automate station stays shut until the family owns one (a tester can force it: sim/dev.js)
+  if (!out.locked.includes('automate') && !(world.content.bots || []).some(b => ownsBot(prog, b))) out.locked.push('automate');
   for (const id of prog?.evo || []) {
     const fx = node(world, id)?.fx || {};
     for (const k of TIMES) if (typeof fx[k] === 'number') out[k] *= fx[k];
@@ -71,8 +73,15 @@ export function applyStats(S, world) {
   const st = S.cafe.stats = cafeStats(world, S.prog);
   if (S.dev?.unlock?.length) st.locked = st.locked.filter(id => !S.dev.unlock.includes(id));   // a tester forced it open (sim/dev.js)
   S.cafe.max = st.glowMax; S.cafe.glow = Math.min(S.cafe.glow, st.glowMax);
-  if (st.locked.includes('automate')) for (const k in S.cafe.bots) S.cafe.bots[k] = false;   // no Automate, no bots
+  const shut = st.locked.includes('automate');   // no Automate, no bots; and no bot the cafe doesn't have
+  for (const b of world.content.bots || []) if (S.cafe.bots[b.id] && (shut || !hasBot(S, b))) S.cafe.bots[b.id] = false;
 }
+// Bots are upgrades (Moss, 2026-12-16): a bot (content/bots.js entry) belongs to the cafe once the family owns its
+// evolution (its `evo`). hasBot: may it be switched on in this run? Also yes for every bot when a tester has forced
+// Automate open (?dev, sim/dev.js), with or without the upgrades.
+export const ownsBot = (prog, b) => !b.evo || !!prog?.evo?.includes(b.evo);
+export const hasBot = (S, b) => ownsBot(S.prog, b) || !!S.dev?.unlock?.includes('automate');
+export const botOn = (S, id) => !!S.cafe?.bots?.[id];
 // a deck station this cafe doesn't have yet (its stage's locked list): nobody can enter it
 export const stationLocked = (S, id) => !!S.cafe?.stats?.locked?.includes(id);
 

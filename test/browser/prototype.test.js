@@ -2,13 +2,13 @@
 // then check the render side of the iPad perf budget in each view.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openBrowser, openPage } from './harness.mjs';
+import { openBrowser, openPage, BOT_EVOS } from './harness.mjs';
 import { PERF_BUDGET } from '../perf-budget.js';
 
 let browser, P;
 before(async () => {
   browser = await openBrowser();
-  P = await openPage(browser, 'src', 'index.html', PERF_BUDGET.render.viewport);
+  P = await openPage(browser, 'src', 'index.html', { ...PERF_BUDGET.render.viewport, evo: BOT_EVOS });   // every bot (they are upgrades)
   await P.page.waitForFunction(() => window.__game, null, { timeout: 20000 });
 });
 after(async () => { await P?.close(); await browser?.close(); });

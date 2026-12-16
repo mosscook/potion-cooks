@@ -55,7 +55,7 @@ export const client = {
     }
     // shadow spirits have negative ids (the Waiter can lock on to them)
     function spiritAt(S, I, id, out) {
-      if (id == null || id >= 0) return undefined;
+      if (typeof id !== 'number' || id >= 0) return undefined;
       for (const P of S.brambles || []) for (const sh of P.shadows) if (sh.id === id) { const q = I ? I.pos('h', sh) : sh; return out.set(q.x, q.y + AVB.targetH, q.z); }
       return null;
     }
