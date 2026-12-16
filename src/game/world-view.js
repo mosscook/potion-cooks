@@ -321,7 +321,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         for (const r of C.bombs || []) { const q = beforeB.get(r.id); bombsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt, bombsView);
       } else if (v.kind === 'overseer') v.art.update(w, dt, t, cam, hgt(w.x, w.z));
-      else { v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
+      else {
+        // the Beast's tail swing and camouflage (sim/beast.js): the ball's angle and growth between ticks too
+        const pt = P.tail, ct = C.tail; w.camo = C.camo || 0;
+        w.tail = ct ? { on: ct.on, g: (pt?.g ?? 0) + (ct.g - (pt?.g ?? 0)) * a, a: pt ? pt.a + Math.atan2(Math.sin(ct.a - pt.a), Math.cos(ct.a - pt.a)) * a : ct.a } : null;
+        v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
     }
   }

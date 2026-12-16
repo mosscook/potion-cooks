@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, pickablePlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -16,6 +16,7 @@ import { makeNavMarker } from './nav-marker.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
+import { makeBeastOut } from './beast-out.js';
 import { makeOverseerOut } from './overseer-out.js';
 import { makeKiteOut } from './kite-out.js';
 import { kiteView } from './features/kite.js';
@@ -110,6 +111,7 @@ const townUI = makeTownUI(world, { send, toast: ui.toast, project: id => {
   return p.z < 1 ? { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H } : null;
 } });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
+const bout = makeBeastOut({ send });   // the Beast outside: Tail (hold: rooted, the look stick swings it) and Camo
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
@@ -191,8 +193,9 @@ const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's s
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
   if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter' || me.av?.kind === 'overseer') return;   // the Waiter and the Overseer send their own (waiter-out.js, overseer-out.js)
-  const v = inputVec(), w = chase.wish({ x: v.x, y: -v.y }), jump = jumpBtn.down || keys.has('Space');
-  if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
+  const a = bout.input({ move: inputVec(), look: swivel, chase, jump: jumpBtn.down || keys.has('Space') });   // running, or rooted swinging the tail (beast-out.js)
+  const moved = (k, e = 0.01) => Math.abs((a[k] || 0) - (sentAv[k] || 0)) > e;
+  if (moved('x') || moved('z') || moved('tx', 0.02) || moved('tz', 0.02) || a.jump !== sentAv.jump || !!a.tail !== !!sentAv.tail) { sentAv = a; send({ type: 'avatar', ...a }); }
 }
 let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
 // view tilt at Launch and the look offsets at the Counter window (client-only; reset when you enter the station)
@@ -235,7 +238,7 @@ addEventListener('keydown', e => {
   }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') { const go = document.querySelector('#overlay:not(.off) .go'); if (go && S.phase !== 'title') go.click(); else startGame(); } return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
-  const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
+  const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && pickablePlant(S, world, me.av) >= 0;
   if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
   else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
@@ -355,7 +358,7 @@ const gamepad = makeGamepad({
 // outside, E harvests a ripe plant in reach or climbs back in at the hatch: the Waiter's context button does that then
 function padAction() {
   if (me.mode !== 'exit' || !me.av) return null;
-  const pick = forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
+  const pick = forages(world, me.av.kind) && pickablePlant(S, world, me.av) >= 0;
   return pick || nearHatch(S, world, me) ? 'use' : null;
 }
 let padSticks = false;   // the controller moved the sticks last frame (so they go back to rest when it stops)
@@ -466,8 +469,8 @@ function updateCameras(dt, B) {
     if (v) {
       if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z) });   // looks down on a bramble maze from above   // the viewer's framing, for the half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
-      const fresh = !chase.inited;
-      chase.update(dt, v, { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
+      const fresh = !chase.inited, still = bout.tailHeld();   // swinging the tail: the look stick is the tail's, the view holds
+      chase.update(dt, v, still ? { x: 0, y: 0 } : { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
       if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
         const B = S.beetle, d = (s) => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - B.x, v.z - Math.cos(y) * 4 - B.z); };
         chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
@@ -683,7 +686,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
-  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
+  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
   sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
@@ -778,7 +781,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, inkLod: INK_LOD, wout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, inkLod: INK_LOD, wout, bout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },

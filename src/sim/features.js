@@ -42,6 +42,7 @@
 // api (from sim.js) is what a feature may call back into: addGlow(S, v, why), leave(S, pid), whiteHit(S, world, s, by, ev),
 // spawn(S, world, x, z, o), opened(S, world, ev), isLive, beetleToWorld, workerAt, queue. Add to it when a feature
 // needs more. Features never import sim.js (that would be an import cycle).
+export { feature as beast } from './beast.js';
 export { feature as bosses } from './bosses.js';
 export { feature as brambles } from './brambles.js';
 export { feature as caches } from './caches.js';

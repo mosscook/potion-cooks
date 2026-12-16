@@ -84,7 +84,7 @@ export function cacheTargets(S, world, x, z, reach, out = []) {
   return out;
 }
 export const cacheIndex = id => typeof id === 'string' && id[0] === 'c' ? +id.slice(1) : -1;
-// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb') does; roll() gives 0..1 (the sim's own generator).
+// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'tail', the Beast's tail ball) does; roll() gives 0..1 (the sim's own generator).
 // Changes S.caches and returns { act: 'energy', glow, brew } | { act: 'rustle' } (a shrub with nothing for you this
 // time) | { act: 'clank' } (a crack wants a bomb) | null (nothing there)
 export function cacheHit(S, world, k, by, roll) {
@@ -106,7 +106,7 @@ export function cacheHit(S, world, k, by, roll) {
 function energyHit(S, world, p, k, by, ev, api) {
   const r = cacheHit(S, world, k, by, () => rand(S)); if (!r) return;
   const c = world.caches[k], m = cacheCenter(world, k);
-  if (r.act === 'energy') { api.addGlow(S, r.glow, 'energy'); const cap = world.content.avatars.waiter.brew.max; p.av.brew = Math.min(cap, p.av.brew + r.brew); }
+  if (r.act === 'energy') { api.addGlow(S, r.glow, 'energy'); const cap = world.content.avatars.waiter.brew.max; if (p.av.brew != null) p.av.brew = Math.min(cap, p.av.brew + r.brew); }   // (the Beast's tail has no tank to fill)
   ev.push({ type: 'cache', act: r.act, kind: c.kind, k, x: m.x, y: m.y, z: m.z, glow: r.glow || 0, pid: p.id });
 }
 export const feature = {

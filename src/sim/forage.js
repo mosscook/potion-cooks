@@ -13,6 +13,7 @@
 // A brew uses its drink's matching ingredient from the pantry if there is one and makes a bigger batch.
 import { clamp } from './math.js';
 import { makeRandom } from './rng.js';
+import { topSpeed } from './avatar.js';
 
 const frac = v => v - Math.floor(v);
 
@@ -107,12 +108,21 @@ export function stepForage(S, world, dt) {
 export const forages = (world, kind) => (world.content.balance.forage?.avatars || ['beast']).includes(kind);
 // pack slots: balance.forage.pack, plus the bigger packs bought in town (sim/town.js, through S.cafe.stats.pack)
 export const packSize = (S, world) => S.cafe?.stats?.pack ?? world.content.balance.forage.pack;
+// how far an avatar can reach to pick: pickReach, plus balance.forage.runReach[kind] at full speed (a running Beast
+// snatches plants as it streaks past: fly-by harvesting, Moss 2026-12-16)
+export function pickReach(world, av) {
+  const F = world.content.balance.forage, run = F.runReach?.[av?.kind] || 0, cfg = world.content.avatars[av?.kind];
+  if (!run || !cfg?.maxSpeed) return F.pickReach;
+  return F.pickReach + run * clamp(Math.hypot(av.vx || 0, av.vz || 0) / topSpeed(cfg), 0, 1);
+}
+// the ripe plant an avatar can pick right now, or -1
+export const pickablePlant = (S, world, av) => nearestPlant(S, world, av.x, av.z, pickReach(world, av), true, av.y);
 // harvest the nearest ripe plant into the player's pack (for now a single tap)
 export function harvest(S, world, p, ev) {
   if (p.mode !== 'exit' || !p.av || !forages(world, p.av.kind)) return;
-  const F = world.content.balance.forage, k = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, true, p.av.y);
+  const reach = pickReach(world, p.av), k = nearestPlant(S, world, p.av.x, p.av.z, reach, true, p.av.y);
   p.pack ??= [];
-  if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
+  if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, reach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
   if (p.pack.length >= packSize(S, world)) { ev.push({ type: 'packFull', pid: p.id }); return; }
   const pl = world.plants[k], g = world.content.ingredients[pl.g];
   S.forage.plants[k] = g.regrow; p.pack.push(pl.g);
@@ -140,7 +150,7 @@ export const feature = {
   id: 'forage', version: 1, order: 52,
   init(world, S) { S.cafe.pantry = newPantry(world); return newForage(world); },
   step: (S, world, dt) => stepForage(S, world, dt),
-  commands: { harvest: { doc: 'the Beast picks the nearest ripe plant within reach into its pack', run: (S, world, p, c, ev) => harvest(S, world, p, ev) } },
+  commands: { harvest: { doc: 'the Beast picks the nearest ripe plant within reach (farther while running: pickReach) into its pack', run: (S, world, p, c, ev) => harvest(S, world, p, ev) } },
   // back at the hatch, or back in through it: the pack empties onto the pantry shelves
   avatarStepped(S, world, p, ev, api) {
     if (!p.pack?.length) return;

@@ -44,6 +44,8 @@ const P = {
   share: '<path d="M8 9H5v12h14V9h-3"/><path d="M12 15V2.5M8 6.5l4-4 4 4"/>',
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
+  tail: '<path d="M3 21c4.5 0 8-2.2 10-6.5"/><circle cx="16.5" cy="8.5" r="5" class="t"/><path d="M13.6 5.6l5.8 5.8M19.4 5.6l-5.8 5.8" stroke-opacity=".55"/><path d="M8 4.5C5.5 5 4 6.5 3.5 9" stroke-dasharray="1.6 2"/>',   // the Beast's tail swing
+  camo: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12" stroke-dasharray="2.2 2.6"/><path d="M9.5 13.5h5" stroke-opacity=".45"/>',   // the Beast's camouflage
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
   overseer: '<circle cx="12" cy="8.5" r="6.5" class="t"/><path d="M12 2v13M7.5 4l4.5 11M16.5 4L12 15"/><path d="M9.5 15.5h5l-.6 2.5h-3.8z"/><path d="M12 18v2.5M10.5 22l1.5-1.5 1.5 1.5"/>',
   // ---- the Overseer's towers and what it does with them; swarm waves; the Glow ledger

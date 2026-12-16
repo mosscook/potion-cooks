@@ -1,7 +1,7 @@
 ---
-summary: The Beast avatar: its gaits, leaps and scrambles, scouting the fog, and carrying ingredients home.
+summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, scouting the fog, and carrying ingredients home.
 status: live
-code: src/sim/avatar.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js
+code: src/sim/avatar.js, src/sim/beast.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js
 updated: 2026-12-16
 ---
 ## A big friendly frame
@@ -20,17 +20,36 @@ The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, *
 
 The Beast is the only one that can reach the high places. In the air, facing a wall whose top is within reach of its feet, it **claws up and over the lip**. That gets it up 3 from a standing jump and nearly 4 from a running leap. See [High places](high-places).
 
+## Tail swing
+
+Hold **Tail** (the button on the left, [[T]] on a keyboard, LB or LT on a controller) and the Beast **roots to the spot**: it skids to a stop and crouches, and a big white brew **applicator ball** grows on the tip of its tail. While you hold it, the **right stick swings the tail** instead of looking around (on a keyboard the move keys swing it). The ball chases the stick like a wrecking ball: flick the stick across to whip it, or stir the stick round and round to spin it. The Beast swivels on the spot to keep its tail behind it. Let go and it runs again.
+
+{{beast-tail}}
+
+A ball moving fast enough is a **white brew hit** on any spirit it swings through, like the Waiter's mace: it calms a feral, dazzles a shadow spirit, trims Thornback and shakes energy out of shrubs and hives. A really fast swing counts as two hits. The same spirit can only be hit once every half a second or so, and a ball resting against a spirit does nothing: swing it!
+
+## Camouflage
+
+**Camo** (the button next to Jump, [[C]], or Y) makes the Beast **vanish** for a few seconds. No spirit can see it, hear it or catch it, and that includes the shadow spirits in the bramble mazes: a shadow chasing it loses it and goes to look where it last saw it, and a thicket doesn't wake up for a Beast that slips in unseen. You still see your Beast as a faint shimmer. Then it has to **recharge**: the ring round the button fills back up.
+
+{{beast-camo}}
+
 ## Scouting
 
 A Beast outside clears the [Map](map-station)'s fog for **16** all around it, almost twice what the cafe uncovers on its own. Running ahead of the cafe is the best way to see what's coming.
 
 ## Foraging
 
-A **Harvest** button, wearing the ingredient's icon, appears when the Beast stands next to a ripe plant ([[E]] on a keyboard). The **cargo pack** holds **4** things, and each full slot slows the Beast by 6%. The pack empties into the cafe's pantry when you get near the hatch, or when you Leave. See [Foraging](foraging).
+A **Harvest** button, wearing the ingredient's icon, appears when the Beast is next to a ripe plant ([[E]] on a keyboard). The faster it runs, the **farther it can reach**, so you can snatch plants as you gallop past without stopping (fly-by harvesting).
+
+{{beast-reach}}
+
+ The **cargo pack** holds **4** things, and each full slot slows the Beast by 6%. The pack empties into the cafe's pantry when you get near the hatch, or when you Leave. See [Foraging](foraging).
 
 ## Careful in the brambles
 
-Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run is loud. Walk softly inside a thicket. See [Bramble mazes](brambles).
+Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run is loud. Walk softly inside a thicket, or slip through **camouflaged**. See [Bramble mazes](brambles).
 
 > [!kids] Beast tips
 > Run, jump, then jump again at the wall to climb it. Big jumps need a running start.
+> Hold Tail and wiggle the other stick to swing your big tail ball at spirits. Press Camo to hide from shadows.

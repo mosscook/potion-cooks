@@ -48,6 +48,21 @@ export const AVATARS = {
     // touch = how close to the wall counts; face = how squarely it must face it (cosine); into = how far onto the top it
     // ends; time + perUnit x height = how long the climb takes; exitSpeed = walking speed it keeps once up.
     scramble: { reach: 2, touch: 0.12, face: 0.35, into: 0.6, time: 0.14, perUnit: 0.06, exitSpeed: 1.2 },
+    // tail swing (Moss, 2026-12-16; sim/beast.js): hold Tail and the Beast roots to the spot, a big white brew applicator
+    // ball grows on its tail tip, and the look stick swings it round like a wrecking ball (the body swivels on the spot to
+    // keep the tail behind it). Let go and it runs again. Its hits are white-brew hits, like the Waiter's mace.
+    //   grow / shrink: seconds for the ball to grow in / shrink away; ready: share grown before it can hit
+    //   root: how fast it skids to a stop when it roots (1/s); reach: hips to ball centre, fully grown; ball: ball radius;
+    //   height: ball centre above the ground
+    //   the swing is a spring toward the stick: pull (1/s² per rad), drag (1/s), spin = top spin (rad/s); dead = stick
+    //   dead zone; swivel / swivelMax: how hard and how fast (rad/s) the body turns to keep the tail behind it
+    //   hitSpeed: ball speed (units/s) that counts as a hit; hardSpeed: a hit this fast counts twice; again: seconds
+    //   before the same spirit can be hit again; whoosh: ball speed that makes the swing sound
+    tail: { grow: 0.3, shrink: 0.2, ready: 0.7, root: 14, reach: 0.78, ball: 0.17, height: 0.2, dead: 0.25, pull: 110, drag: 7.5,
+      spin: 13, swivel: 12, swivelMax: 14, hitSpeed: 2.2, hardSpeed: 6.5, again: 0.45, whoosh: 4.2 },
+    // camouflage (Moss, 2026-12-16; sim/beast.js): a short burst in which no spirit can see, hear or catch the Beast
+    // (the bramble shadows included); time = seconds it lasts, recharge = seconds after it ends before it can be used again
+    camo: { time: 3, recharge: 6 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.
