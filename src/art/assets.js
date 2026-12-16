@@ -622,15 +622,17 @@ export function makeProjectile(color, kind) {
 // One very low-poly bottle per drink, so a glance at the rack tells them apart (Moss, 2026-12-15):
 //   ember = round flask with twine and a flame stopper, dew = teardrop vial on a foot with a droplet stopper and a
 //   hanging tag, moss = two-bulb gourd jug with a handle and a leaf sprout, white = plain milk bottle with a cap.
+// All squat (Moss, 2026-12-16: "less tall/thin, height and width closer to similar"): each look has `squat`
+// [sr, sy, st] = the body's width and height scale and the stopper/cork's height scale, applied to the profiles below.
 // Each bottle is two draw calls (one line mesh, one fill mesh, both vertex-coloured) and its geometry is built once
 // per kind and shared, so a full rack of 18 costs no more than the old plain cylinders. Origin is the base, +y up.
 export const BOTTLE_KINDS = ['ember', 'dew', 'moss', 'white'];
 const BOTTLE_LOOK = {
   //        body profile [radius, y] from the base up, sides, liquid level (0..1 of the body), cork colour
-  ember: { prof: [[0, 0], [0.13, 0.01], [0.23, 0.09], [0.25, 0.19], [0.2, 0.3], [0.09, 0.37], [0.065, 0.4], [0.065, 0.5]], sides: 6, fill: 0.55 },
-  dew:   { prof: [[0, 0], [0.11, 0], [0.11, 0.03], [0.05, 0.06], [0.12, 0.16], [0.16, 0.3], [0.13, 0.44], [0.07, 0.56], [0.05, 0.62], [0.05, 0.66]], sides: 5, fill: 0.62 },
-  moss:  { prof: [[0, 0], [0.19, 0.01], [0.25, 0.1], [0.22, 0.21], [0.12, 0.26], [0.15, 0.32], [0.14, 0.4], [0.07, 0.44], [0.07, 0.5]], sides: 7, fill: 0.5 },
-  white: { prof: [[0, 0], [0.17, 0], [0.18, 0.06], [0.17, 0.3], [0.11, 0.4], [0.085, 0.47], [0.09, 0.5]], sides: 6, fill: 0.78, glass: 0.08, liq: 0.26 },
+  ember: { prof: [[0, 0], [0.13, 0.01], [0.23, 0.09], [0.25, 0.19], [0.2, 0.3], [0.09, 0.37], [0.065, 0.4], [0.065, 0.5]], sides: 6, fill: 0.55, squat: [1, 0.72, 0.7] },
+  dew:   { prof: [[0, 0], [0.11, 0], [0.11, 0.03], [0.05, 0.06], [0.12, 0.16], [0.16, 0.3], [0.13, 0.44], [0.07, 0.56], [0.05, 0.62], [0.05, 0.66]], sides: 5, fill: 0.62, squat: [1.35, 0.58, 0.65] },
+  moss:  { prof: [[0, 0], [0.19, 0.01], [0.25, 0.1], [0.22, 0.21], [0.12, 0.26], [0.15, 0.32], [0.14, 0.4], [0.07, 0.44], [0.07, 0.5]], sides: 7, fill: 0.5, squat: [1, 0.72, 0.7] },
+  white: { prof: [[0, 0], [0.17, 0], [0.18, 0.06], [0.17, 0.3], [0.11, 0.4], [0.085, 0.47], [0.09, 0.5]], sides: 6, fill: 0.78, glass: 0.08, liq: 0.26, squat: [1.15, 0.84, 0.8] },
 };
 const CORK = 0xd9c9a6, TWINE = 0xb08a5a;
 const bottleCache = new Map();
@@ -651,7 +653,7 @@ function strip(L, pts, col) { const a = []; for (let i = 0; i < pts.length - 1; 
 function profR(prof, y) { for (let i = 1; i < prof.length; i++) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return prof[prof.length - 1][0]; }
 function bottleGeos(kind, color) {
   const key = kind + ':' + color; if (bottleCache.has(key)) return bottleCache.get(key);
-  const lk = BOTTLE_LOOK[kind] || BOTTLE_LOOK.white, F = { p: [], c: [] }, L = { p: [], c: [] };
+  const lk = BOTTLE_LOOK[kind] || BOTTLE_LOOK.white, F = { p: [], c: [] }, L = { p: [], c: [] }, TF = { p: [], c: [] }, TL = { p: [], c: [] };   // T* = the parts above the neck
   const col = new THREE.Color(color), dim = k => col.clone().multiplyScalar(k).getHex(), bright = col.clone().lerp(WHITE, 0.45).getHex();
   const prof = lk.prof, top = prof[prof.length - 1][1], neckR = prof[prof.length - 1][0];
   // glass: faint fill, drink-coloured facets
@@ -663,7 +665,7 @@ function bottleGeos(kind, color) {
   ring(L, lr, ly, lk.sides, bright, Math.PI / lk.sides);
   // cork
   const cork = new THREE.CylinderGeometry(neckR * 1.15, neckR * 1.0, 0.07, lk.sides, 1); cork.translate(0, top + 0.03, 0);
-  bakePart(F, L, cork, CORK, 0x2a2318);
+  bakePart(TF, TL, cork, CORK, 0x2a2318);
   const m = new THREE.Matrix4();
   if (kind === 'ember') {
     // twine twice round the neck, a little bow, and a leaning flame for a stopper
@@ -671,12 +673,12 @@ function bottleGeos(kind, color) {
     strip(L, [[0.08, 0.37, 0], [0.13, 0.3, 0.03], [0.11, 0.26, 0.05]], TWINE);
     const fl = lathe([[0, 0], [0.06, 0.035], [0.065, 0.08], [0.035, 0.15], [0, 0.24]], 4), p = fl.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * 1.6); p.setZ(i, p.getZ(i) + Math.sin(y * 18) * 0.012); }
-    bakePart(F, L, fl, bright, dim(0.45), m.makeTranslation(0, top + 0.06, 0));
+    bakePart(TF, TL, fl, bright, dim(0.45), m.makeTranslation(0, top + 0.06, 0));
     const fl2 = lathe([[0, 0], [0.03, 0.03], [0.02, 0.07], [0, 0.11]], 4); fl2.rotateZ(0.5);
-    bakePart(F, L, fl2, color, dim(0.35), m.makeTranslation(-0.04, top + 0.07, 0.02));
+    bakePart(TF, TL, fl2, color, dim(0.35), m.makeTranslation(-0.04, top + 0.07, 0.02));
   } else if (kind === 'dew') {
     // droplet stopper pointing up, and a paper tag hanging on a thread
-    bakePart(F, L, lathe([[0, 0], [0.05, 0.025], [0.065, 0.06], [0.045, 0.11], [0, 0.2]], 5), bright, dim(0.4), m.makeTranslation(0, top + 0.06, 0));
+    bakePart(TF, TL, lathe([[0, 0], [0.05, 0.025], [0.065, 0.06], [0.045, 0.11], [0, 0.2]], 5), bright, dim(0.4), m.makeTranslation(0, top + 0.06, 0));
     const ty = 0.5, tx = profR(prof, ty) + 0.01;
     strip(L, [[0.05, 0.6, 0.02], [tx + 0.02, ty, 0.05], [tx + 0.03, 0.4, 0.06]], CORK);
     const tag = new THREE.BoxGeometry(0.012, 0.1, 0.07); tag.rotateZ(0.15);
@@ -686,22 +688,27 @@ function bottleGeos(kind, color) {
     strip(L, [[0.08, 0.42, 0], [0.2, 0.43, 0], [0.27, 0.36, 0], [0.27, 0.27, 0], [0.22, 0.2, 0]], color);
     strip(L, [[0.08, 0.4, 0.02], [0.18, 0.41, 0.02], [0.24, 0.35, 0.02], [0.24, 0.28, 0.02], [0.2, 0.22, 0.02]], color);
     ring(L, profR(prof, 0.26) + 0.012, 0.26, 7, TWINE);
-    strip(L, [[0, top + 0.06, 0], [0.01, top + 0.14, 0], [-0.01, top + 0.2, 0]], bright);
+    strip(TL, [[0, top + 0.06, 0], [0.01, top + 0.14, 0], [-0.01, top + 0.2, 0]], bright);
     for (const [a, y, s] of [[0.7, 0.13, 1], [-0.9, 0.18, 0.8]]) {
       const leaf = new THREE.OctahedronGeometry(1, 0); leaf.scale(0.11 * s, 0.012, 0.045 * s); leaf.translate(0.1 * s, 0, 0); leaf.rotateZ(0.5); leaf.rotateY(a);
-      bakePart(F, L, leaf, bright, dim(0.45), m.makeTranslation(0, top + y, 0));
+      bakePart(TF, TL, leaf, bright, dim(0.45), m.makeTranslation(0, top + y, 0));
     }
   } else {
     // milk bottle: a flat paper cap and a label band
     const cap = new THREE.CylinderGeometry(neckR * 1.35, neckR * 1.35, 0.02, lk.sides); cap.translate(0, top + 0.075, 0);
-    bakePart(F, L, cap, CORK, 0x2a2318);
+    bakePart(TF, TL, cap, CORK, 0x2a2318);
     ring(L, profR(prof, 0.12) + 0.008, 0.12, lk.sides, bright, Math.PI / lk.sides); ring(L, profR(prof, 0.22) + 0.008, 0.22, lk.sides, bright, Math.PI / lk.sides);
   }
+  // squash: the body (and what hangs on it) by [sr, sy, sr]; the top parts sit on the lower neck, as wide as it, sy -> st
+  const [sr, sy, st] = lk.squat || [1, 1, 1], sq = (A, y0, ky, top0) => { for (let i = 0; i < A.length; i += 3) { A[i] *= sr; A[i + 1] = top0 + (A[i + 1] - y0) * ky; A[i + 2] *= sr; } };
+  for (const A of [F.p, L.p]) sq(A, 0, sy, 0);
+  for (const A of [TF.p, TL.p]) sq(A, top, st, top * sy);
+  F.p.push(...TF.p); F.c.push(...TF.c); L.p.push(...TL.p); L.c.push(...TL.c);
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(F.c, 3));
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3));
   const fm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const lm = new THREE.LineBasicMaterial({ vertexColors: true });
-  const out = { fg, lg, fm, lm, height: top + 0.3 }; bottleCache.set(key, out); return out;
+  const out = { fg, lg, fm, lm, height: top * sy + 0.3 * st }; bottleCache.set(key, out); return out;
 }
 // a bottle of drink `kind` ('ember' | 'dew' | 'moss' | 'white'), tinted `color` (defaults to the drink's own)
 export function makeBottle(kind = 'ember', color) {

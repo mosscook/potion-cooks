@@ -5,7 +5,7 @@
 //   icon('ember', 'big')   -> with an extra class on the <svg>
 //
 // Bottles follow the potion shapes (art/assets.js): Ember round flask + flame stopper, Dew teardrop vial,
-// Moss gourd jug + leaf, White milk bottle.
+// Moss gourd jug + leaf, White milk bottle; squat like the models (about as tall as wide, nudged up to sit centred).
 const P = {
   // ---- stations (bots reuse the icon of the station they work)
   steer: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><polygon points="12,9 14.6,12 12,15 9.4,12" class="f"/><path d="M12 3v6M12 15v6M3 12h6.4M14.6 12H21"/>',
@@ -83,10 +83,10 @@ const P = {
   thornrose: '<path d="M12 22v-9M12 17l-3-1.5M12 15l3-1.5"/><polygon points="12,3 16,6 15,11 12,13 9,11 8,6" class="t"/><path d="M10 6.5l2 2.5 2-2.5"/>',
   starmoth: '<polygon points="12,3 13.6,9 19.5,9.5 14.8,13 16.5,19.5 12,15.8 7.5,19.5 9.2,13 4.5,9.5 10.4,9" class="t"/><path d="M4 4l1 1M20 4l-1 1M19 20l-1-1"/>',
   // ---- bottles (fills marked "f" take a faint fill of the stroke colour)
-  ember: '<polygon points="9,9.5 15,9.5 19,13.5 19,18.5 15,22 9,22 5,18.5 5,13.5" class="t"/><path d="M10 9.5V6.5h4v3"/><path d="M12 6.5C10 5 11 3.5 12 1.5c1 2 2 3.5 0 5z"/>',
-  dew: '<path d="M12 7.5L18 16a6 6 0 0 1-12 0z" class="t"/><path d="M10.6 7.5V4h2.8v3.5"/><path d="M12 4c-1.3-.8-1.3-2 0-2.8 1.3.8 1.3 2 0 2.8z"/><path d="M17 12.5l3 1.5-1 2.5"/>',
-  moss: '<path d="M9.5 6.5h5L14 10l3.5 3.5V19L15 22H9l-2.5-3v-5.5L10 10z" class="t"/><path d="M14.5 11.5c2.6-.4 4 .6 4.5 2.5"/><path d="M12 6.5V4c1.5-1.8 3.5-2 5-1.5-1 2-3 2.6-5 1.5"/>',
-  white: '<path d="M9.5 2.5h5v3l2.5 3.5V22H7V9l2.5-3.5z" class="t"/><path d="M7 13h10"/>',
+  ember: '<g transform="translate(0 -1)"><polygon points="8.5,11 15.5,11 20,14.5 20,18.5 15.5,22 8.5,22 4,18.5 4,14.5" class="t"/><path d="M10 11V8.5h4V11"/><path d="M12 8.5C10 7.3 11 6 12 4.3c1 1.7 2 3 0 4.2z"/></g>',
+  dew: '<g transform="translate(0 -2)"><path d="M12 10.5l7.5 6a7.5 5.5 0 0 1-15 0z" class="t"/><path d="M10.6 10.5V8h2.8v2.5"/><path d="M12 8c-1.3-.6-1.3-1.6 0-2.3 1.3.7 1.3 1.7 0 2.3z"/><path d="M17.5 13.5l3 1.5-1 2.5"/></g>',
+  moss: '<g transform="translate(0 -1.5)"><path d="M9.5 9h5L14 11.5l4.5 3v5L16 22H8l-2.5-2.5v-5l4.5-3z" class="t"/><path d="M14.5 12.8c2.8-.3 4.5.6 5 2.2"/><path d="M12 9V7c1.5-1.5 3.5-1.7 5-1.3-1 1.7-3 2.2-5 1.3"/></g>',
+  white: '<g transform="translate(0 -2.5)"><path d="M9 8h6v2.5l3 3V22H6v-8.5l3-3z" class="t"/><path d="M6 17h12"/></g>',
 };
 
 export function icon(name, cls = '') {
