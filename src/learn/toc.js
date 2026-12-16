@@ -13,6 +13,7 @@ export const SECTIONS = [
     ['first-night', 'Your first night', 'play'],
     ['the-run', 'How a run works', 'mushroom'],
     ['playing-together', 'Playing together', 'crew'],
+    ['watching', 'Watching the family play', 'watch'],
     ['controls', 'Controls', 'keys'],
   ] },
   { id: 'cafe', title: 'The cafe', icon: 'beetle', blurb: 'The walking beetle cafe and every station inside it.', pages: [

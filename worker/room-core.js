@@ -17,10 +17,18 @@
 //                                                     avatar) from that player, and S.tick just before it applied,
 //                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
+//                   { t: 'link', id, key }            to players: the room's watch link (worker/room.js), for a grandparent
+//                                                     on another network (potioncooks.com/play/?watch=ID.KEY)
+//   watching        /room/CODE/ws?watch=1             a spectator (src/game/watch.js): no spirit, not counted in
+//                   /watch/ID/ws?key=KEY              MAX_PLAYERS, its commands are ignored. It gets hello with pid null
+//                                                     and watch: true, then every state message like a player; `w` in each
+//                                                     state message counts the watchers (players see someone is watching).
+//                                                     { t: 'full', watch: true } past MAX_WATCHERS.
 //   room closes     4001 'replaced'                   the same TOKEN connected again (another tab copied it: make a new one)
 //                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
 //                                                     player back if it is still here)
-// Extra events the room adds to the sim's own: joined { pid, players }, left { pid, station, players }, roomStart.
+// Extra events the room adds to the sim's own: joined { pid, players }, left { pid, station, players }, roomStart,
+// watching { n } (a watcher came or went).
 //
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
@@ -33,6 +41,7 @@ export const MAX_CMDS = 40;                        // commands taken from one me
 export const PING_MS = 5000;                       // a client with a TOKEN says something at least this often
 export const SILENT_TICKS = 30 * TICK_HZ;          // ...or is dropped after 30 s: a socket that died without closing
                                                    // (iPad asleep, Wi-Fi change) no longer leaves its spirit behind
+export const MAX_WATCHERS = 8;                     // spectators (grandparents following along), on top of the players
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 let sharedWorld = null;
 
@@ -45,10 +54,12 @@ export class RoomCore {
     this.cmds = []; this.events = []; this.ticks = 0;
     this.acks = {}; this.moveSeq = new Map();   // pid -> n of a movement message waiting for the next tick
     this.tokens = new Map();    // connection -> TOKEN it connected with
-    this.heard = new Map();     // connection with a TOKEN -> this.ticks when it last sent anything
+    this.heard = new Map();     // connection with a TOKEN, or a watcher -> this.ticks when it last sent anything
     this.closed = new WeakSet();   // connections the room closed itself: they never join again
+    this.watchers = new Set();  // spectators: they get the state, and nothing they send changes the game
   }
-  get size() { return this.conns.size; }
+  get size() { return this.conns.size; }   // players only: the room ticks while someone plays
+  has(conn) { return this.conns.has(conn) || this.watchers.has(conn); }
   // the save arrived from storage (after the room was made): the title card shows it, the next run starts from it
   useSave(raw) {
     this.save = cleanSave(raw, this.world);
@@ -83,9 +94,20 @@ export class RoomCore {
     send(conn, { t: 'hello', pid, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
     return pid;
   }
+  // a spectator arrives: it sees what the players see, but has no spirit and sends nothing that counts
+  watch(conn) {
+    if (this.closed.has(conn) || this.conns.has(conn)) return false;
+    if (this.watchers.has(conn)) return true;
+    if (this.watchers.size >= MAX_WATCHERS) { send(conn, { t: 'full', max: MAX_WATCHERS, watch: true }); return false; }
+    this.watchers.add(conn); this.heard.set(conn, this.ticks);
+    this.events.push({ type: 'watching', n: this.watchers.size });
+    send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+    return true;
+  }
   forget(conn) { this.conns.delete(conn); this.tokens.delete(conn); this.heard.delete(conn); }
   close(conn, code, why) { this.closed.add(conn); try { conn.close?.(code, why); } catch { /* already closed */ } }
   leave(conn) {
+    if (this.watchers.delete(conn)) { this.heard.delete(conn); this.events.push({ type: 'watching', n: this.watchers.size }); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     this.forget(conn);
     const station = this.S.players[pid]?.mode || null;
@@ -94,6 +116,7 @@ export class RoomCore {
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
   }
   message(conn, raw) {
+    if (this.watchers.has(conn)) { this.heard.set(conn, this.ticks); watcherSays(conn, raw); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     if (this.heard.has(conn)) this.heard.set(conn, this.ticks);
     if (typeof raw !== 'string' || raw.length > 16384) return;
@@ -130,8 +153,15 @@ export class RoomCore {
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
   }
   broadcast() {
-    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks });
+    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks, w: this.watchers.size });
     for (const conn of this.conns.keys()) send(conn, msg);
+    for (const conn of this.watchers) send(conn, msg);
   }
+}
+// a watcher may only ping (to stay heard); anything else it sends is dropped
+function watcherSays(conn, raw) {
+  if (typeof raw !== 'string' || raw.length > 256) return;
+  let m; try { m = JSON.parse(raw); } catch { return; }
+  if (m?.t === 'ping') send(conn, { t: 'pong', n: m.n });
 }
 function send(conn, m) { try { conn.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch { /* closing */ } }

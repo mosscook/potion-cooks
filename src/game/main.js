@@ -19,7 +19,8 @@ import { makeWaiterOut } from './waiter-out.js';
 import { makeOverseerOut } from './overseer-out.js';
 import { makeCounterUI } from './counter-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
-import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
+import { makeWatch, makeWatchShare } from './watch.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
 import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
@@ -38,20 +39,28 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => { if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
+const send = cmd => { if (WATCH) return; if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
 // playing alone, runs start from the save in this browser (online, the room has the family's save)
-function newRun(phase) { S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); me = addPlayer(S, world, PID); pending = []; prev = null; sendMe(); }
+function newRun(phase) {
+  S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); pending = []; prev = null;
+  if (WATCH) { me = WATCH_ME; return; }
+  me = addPlayer(S, world, PID); sendMe();
+}
 // your spirit's look (the spirit maker's style code) and name, kept on this device; the room hears them on joining and after a change
 let myLook = savedStyleCode(), myName = savedName(), maker = null;
 const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); };
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
+// watching (?watch, or a watch link): a spectator with no spirit of its own; `me` stands in for one so the HUD reads
+const WATCH = ROOM ? watchFromUrl() : null, WATCH_ME = { id: null, mode: 'watch', pack: [], look: null, ax: 0, az: 0 };
+let watch = null, watchView = null;
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
 function takeState(next, events, ack) {
   prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
+  if (WATCH) { me = WATCH_ME; if (events?.length) onEvents(events); return; }
   pred.reconcile(S, PID, ack?.[PID]); usePredicted();
   me = S.players[PID] || me;
   if (events?.length) onEvents(events);
@@ -86,6 +95,9 @@ const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, ma
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+// watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
+if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam }); }
+const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 showSound();
 
@@ -191,6 +203,7 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
+  if (WATCH) { if (watch?.key(e.code)) e.preventDefault(); return; }   // a watcher's keys only move its view (watch.js)
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
@@ -341,11 +354,12 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
-    if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
+    if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
     if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
+    if (e.type === 'watching' && share && e.n > share.count) ui.toast(`Someone is watching · ${e.n}`, '#7fe0d0');
   }
   if (changed) ui.sync(S, me);
 }
@@ -371,6 +385,10 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
+  if (WATCH && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
+    watchView = watch.frame(dt, S, lastI, W / H);
+    winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;
+  }
   // a low, wide lens close behind the beetle makes the forest loom (Moss, 2026-12-15)
   let off = [0, 3.6, -7.5], look = [0, 2.6, 8], fov = 62;
   if (m === 'launch') { off = [0, 7.5, -8.5]; look = [0, 0.5, 11]; fov = 58; }
@@ -526,15 +544,16 @@ function aimMinimap(B) {
   pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
 }
 function render(B) {
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
-  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+  const wv = WATCH && S.phase === 'play' ? watchView : null;
+  const m = view(), outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
+  const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   miniKind = mini ? 'map' : iS === deck.scene ? 'cabin' : 'outside';
   if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
-  mainFog = mS === outside.scene ? fogKey(m) : 'inset'; fog(mainFog);
+  mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
@@ -653,7 +672,7 @@ async function openMaker(first) {
   } });
 }
 $('bSpirit').addEventListener('click', () => openMaker(false));
-ui.hideOverlay(); openMaker(true);
+ui.hideOverlay(); if (!WATCH) openMaker(true);
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
 
@@ -664,11 +683,14 @@ function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
-    onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
+    watch: WATCH,
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; if (!WATCH) pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); },
+    onLink: l => share?.setLink(l),
     onStatus: st => {
       netStatus = st; roomLine();
       if (st === 'full') ui.toast('This cafe is full', '#c08aff');
+      if (st === 'badLink') ui.toast('This watch link is no longer open', '#c08aff');
       if (st === 'reconnecting') ui.toast('Reconnecting…', '#8ea3a6');
     },
   });
@@ -689,6 +711,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
+  get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
   sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
