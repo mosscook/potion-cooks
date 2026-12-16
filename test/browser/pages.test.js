@@ -76,6 +76,31 @@ test('diorama landing mode shows no options', async () => {
   } finally { await close(); }
 });
 
+// the landing never flashes the dev page: before the scene's module has run (readyState 'interactive' comes before any
+// module script runs) the panels, title and loading text are already hidden and the canvas is see-through; the canvas
+// fades in once a frame is drawn. A Learn link to the guidebook sits top right.
+test('diorama landing hides the dev UI from the first paint, fades in, and links to Learn', async () => {
+  const early = () => document.addEventListener('readystatechange', () => {
+    if (document.readyState !== 'interactive' || window.__early) return;
+    const disp = id => getComputedStyle(document.getElementById(id)).display;
+    window.__early = { title: document.title, shown: ['panel', 'top', 'cams', 'show', 'loading'].filter(id => disp(id) !== 'none'),
+      canvas: getComputedStyle(document.getElementById('c')).opacity, dio: !!window.__dio };
+  });
+  const { page, errors, close } = await openPage(browser, 'src', 'diorama.html?landing', { width: 1180, height: 820, init: early });
+  try {
+    assert.deepEqual(await page.evaluate(() => window.__early), { title: 'Potion Cooks', shown: [], canvas: '0', dio: false });
+    await page.waitForFunction(() => document.documentElement.classList.contains('drawn'), null, { timeout: 20000 });
+    await page.waitForTimeout(2300); // the fade and the button's entrance
+    const got = await page.evaluate(() => {
+      const a = document.getElementById('learn'), r = a.getBoundingClientRect();
+      return { canvas: getComputedStyle(document.getElementById('c')).opacity, href: new URL(a.href).pathname, label: a.getAttribute('aria-label'),
+        shown: getComputedStyle(a).display !== 'none' && getComputedStyle(a).opacity === '1', topRight: r.right > innerWidth - 40 && r.top < 40, size: r.width >= 44 && r.height >= 44 };
+    });
+    assert.deepEqual(got, { canvas: '1', href: '/learn/', label: 'Learn', shown: true, topRight: true, size: true });
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 // the landing's logo sits at the bottom centre (its own see-through layer) with a Play link to the game under it
 test('diorama landing shows the logo and a Play link to /play', async () => {
   for (const [w, h, layout] of [[1180, 820, 'row'], [820, 1180, 'stack']]) {
@@ -103,12 +128,14 @@ test('diorama landing shows the logo and a Play link to /play', async () => {
   }
 });
 
-// the plain diorama (not the landing) has no logo layer or Play link
-test('diorama without landing has no logo or Play link', async () => {
+// the plain diorama (not the landing) has no logo layer, Play or Learn link, and keeps its panels
+test('diorama without landing has no logo, Play or Learn link', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'diorama.html');
   try {
     await page.waitForFunction(() => !!window.__dio, null, { timeout: 20000 });
-    assert.deepEqual(await page.evaluate(() => ({ logo: window.__dio.LOGO, play: getComputedStyle(document.getElementById('play')).display !== 'none' })), { logo: null, play: false });
+    assert.deepEqual(await page.evaluate(() => ({ logo: window.__dio.LOGO, play: getComputedStyle(document.getElementById('play')).display !== 'none',
+      learn: getComputedStyle(document.getElementById('learn')).display !== 'none', panel: getComputedStyle(document.getElementById('panel')).display !== 'none' })),
+      { logo: null, play: false, learn: false, panel: true });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
