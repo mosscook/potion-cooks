@@ -26,6 +26,7 @@ import { makeOverseer } from '../art/overseer.js';
 import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
+import { addGlade } from '../art/glade.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
@@ -142,6 +143,10 @@ function brambleHeart() {
   const h = makeBrambleHeart();
   return { obj: h.root, view: { zoom: 1 }, tick(t, dt) { h.set(true, t, dt); } };
 }
+function glade() {   // the Lantern Glade on flat ground (sim/glade.js), seen from above at an angle
+  const BB = makeBatch(); addGlade(BB, { x: 0, z: 0, r: 11 }, () => 0);
+  return { obj: BB.build({ glassOpacity: 0.7 }), floor: false, spin: false, view: { zoom: 0.62, phi: 0.95, theta: 0.5 }, tick() {} };
+}
 function logo() {
   const l = makeLogo({ layout: 'row' }), w = group(l.root); w.position.y = l.height / 2 + 0.4;
   return { obj: w, floor: false, spin: false, box: new THREE.Box3(new THREE.Vector3(-l.width / 2, 0.4, -0.3), new THREE.Vector3(l.width / 2, l.height + 0.4, 0.3)), view: { zoom: 0.8, phi: 1.45, theta: 0 }, tick(t, dt) { l.tick(t, dt); } };
@@ -161,7 +166,7 @@ export const MODELS = {
   caches, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
-  shadow, 'bramble-heart': brambleHeart, logo,
+  shadow, 'bramble-heart': brambleHeart, glade, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

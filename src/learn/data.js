@@ -172,9 +172,17 @@ export const BLOCKS = {
       ['Speeds', `patrol ${R.patrolSpeed}, search ${R.searchSpeed}, chase ${R.chaseSpeed}`], ['A catch', `saps ${R.sapGlow} Glow, spills your pack, sends you back inside`], ['White brew', `dazzles a shadow for ${sec(R.stun)}`], ['Bramble heart', `+${R.heart.glow} Glow, back after ${R.heart.regrow} s`]]);
   },
 
+  glade() {
+    const G = C.route.glade, K = B.glade;
+    return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
+      ['Spirits', `none come in; a feral that gets in calms down, and nothing notices a cafe standing in the glade`],
+      ['The night', 'groups, rush hour and swarm waves wait while the cafe is in the glade'],
+      ['The glow spring', `after the cafe stands still for ${sec(K.settle)}, ${n(K.regen)} Glow a second, up to the ${B.glow.start} a run starts with`]]);
+  },
+
   route() {
     const R = C.route, stops = [];
-    stops.push([R.start.z, 'play', 'Start clearing', 'The cafe wakes up here at dusk.']);
+    stops.push([R.start.z, 'play', R.glade ? 'The Lantern Glade' : 'Start clearing', R.glade ? 'The cafe wakes up here at dusk, safe inside a ring of lantern mushrooms.' : 'The cafe wakes up here at dusk.']);
     for (const h of B.rest.hollows) stops.push([h.z, 'rest', 'Hollow', 'A sheltered dip under roots: rest here to refill Glow all the way, unseen.']);
     R.brambles.forEach(b => stops.push([b.z, 'feral', 'Bramble maze', `At the edge of the route. ${b.shadows} shadow spirits sleep inside.`]));
     stops.push([R.creek.z, 'dewdrop', 'The creek and the log bridge', 'Water slows the beetle. A fallen log bridges it.']);

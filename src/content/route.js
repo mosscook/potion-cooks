@@ -5,6 +5,8 @@ export const ROUTE = {
     spirits: [[-10, 418], [-4, 424], [5, 416], [12, 428], [-16, 432], [2, 436]] },
   halfWidth: 31, length: 445,
   start: { x: 0, z: 8, h: 0 },
+  // the Lantern Glade (sim/glade.js): a safe ring of lantern mushrooms round the start, its gate on the far (north) side
+  glade: { x: 0, z: 7, r: 11 },
   // Navigator's safe path
   path: [[0, 8], [0, 40], [-6, 70], [-6, 100], [4, 130], [-12, 142], [-12, 168], [0, 190], [14, 215], [10, 240], [-14, 262], [-14, 290], [0, 320], [6, 350], [0, 380], [0, 412]],
   creek: { z: 155, half: 5, fade: 4, depth: 2.2, waterY: -1.1 },
