@@ -29,6 +29,15 @@ const P = {
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
+  overseer: '<circle cx="12" cy="8.5" r="6.5" class="t"/><path d="M12 2v13M7.5 4l4.5 11M16.5 4L12 15"/><path d="M9.5 15.5h5l-.6 2.5h-3.8z"/><path d="M12 18v2.5M10.5 22l1.5-1.5 1.5 1.5"/>',
+  // ---- the Overseer's towers and what it does with them; swarm waves; the Glow ledger
+  sprinkler: '<path d="M5.5 21.5h13l-1-5h-11z"/><path d="M7.5 16.5l.5-5.5h8l.5 5.5"/><path d="M12 11V8l5-3.5"/><path d="M19.5 2.5l1.2-1M20.5 6h2M19 8.5l1.2 1.2"/>',
+  snare: '<circle cx="8" cy="15.5" r="3.6" class="t"/><circle cx="15.5" cy="13.5" r="4.6" class="t"/><circle cx="11.5" cy="7" r="2.2"/><circle cx="18.5" cy="5.5" r="1.4"/><path d="M2 21.5h20"/>',
+  dose: '<path d="M3.5 4l6.5 3-2.6 5.4-6.4-3z" class="t"/><path d="M9.6 10l2.6 1.3"/><path d="M13.2 13.2l1.6 2.4a1.9 1.9 0 1 1-3.2 0z"/><path d="M5.5 21.5h13l1-3.2H4.5z"/>',
+  salvage: '<path d="M5 14h14v7.5H5z" class="t"/><path d="M12 11V2.5"/><path d="M8 6.5l4-4 4 4"/><path d="M8.5 17.5h7"/>',
+  wave: '<path d="M2 15.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M2 20.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M12 2.5c1.5 1.7 2.5 3.1 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.5 1-2.9 2.5-4.6z" class="t"/>',
+  bounty: '<polygon points="12,2.5 14.6,9 21.5,9.5 16.2,14 18,21 12,17.2 6,21 7.8,14 2.5,9.5 9.4,9" class="t"/>',
+  savings: '<path d="M7 6.5h10l1.5 3v11.5h-13V9.5z" class="t"/><path d="M8 3h8v3.5H8z"/><path d="M9.5 16h5M9.5 12.5h5"/>',
   // ---- HUD
   glow: '<polygon points="12,2 17.5,10 15.5,19 12,22 8.5,19 6.5,10" /><polygon points="12,10 14,14.5 12,18 10,14.5" class="f"/>',
   beetle: '<polygon points="12,2.5 16.5,6 17.5,15 12,21.5 6.5,15 7.5,6"/><path d="M12 6v15M7 9.5L3 8M7 13.5L3 15M17 9.5l4-1.5M17 13.5l4 1.5"/>',

@@ -14,6 +14,7 @@ import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
+import { makeOverseerOut } from './overseer-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
@@ -69,6 +70,7 @@ const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), no
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
+const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
@@ -139,7 +141,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addE
 const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
-  if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter') return;   // the Waiter sends its own (waiter-out.js)
+  if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter' || me.av?.kind === 'overseer') return;   // the Waiter and the Overseer send their own (waiter-out.js, overseer-out.js)
   const v = inputVec(), w = chase.wish({ x: v.x, y: -v.y }), jump = jumpBtn.down || keys.has('Space');
   if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
 }
@@ -316,6 +318,16 @@ function updateCameras(dt, B) {
   else if (m === 'counter') { off = null; fov = 58; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
+  if (m === 'exit' && me.av?.kind === 'overseer') {   // the Overseer looks down from above (overseer-out.js)
+    chase = null; wout.hide();
+    const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    if (oout.frame(dt, { me, S, outside, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y } })) {
+      camPos.copy(outCam.position); camLook.copy(oout.focus());
+      outCam.aspect = W / H; outCam.updateProjectionMatrix();
+      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      updateDeckCam(m, k); return;
+    }
+  } else oout.hide();
   if (m === 'exit' && me.av?.kind === 'waiter') {   // the Waiter runs its own camera: chase, lock-on framing, first-person bow
     chase = null;
     const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
@@ -326,7 +338,7 @@ function updateCameras(dt, B) {
       updateDeckCam(m, k); return;
     }
   } else wout.hide();
-  if (m === 'exit' && me.av?.kind !== 'waiter') {   // third person behind your avatar (the Beast's chase camera from the viewer)
+  if (m === 'exit' && me.av?.kind === 'beast') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
       if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt });   // the viewer's framing, for the half-size Beast (LOOKS.beast)
@@ -450,7 +462,7 @@ function render(B) {
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
-  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postMain.uniforms.tilt.value = wout.fp ? 0 : 1; /* no tilt-shift blur looking down the bow */ postQuad.material = postMain; renderer.render(postScene, postCam);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && !oout.active ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp ? 0 : 1; /* no tilt-shift blur looking down the bow */ postQuad.material = postMain; renderer.render(postScene, postCam);
   if (m !== 'title') {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
@@ -567,7 +579,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, oout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   sound, send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },

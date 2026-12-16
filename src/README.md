@@ -133,3 +133,32 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
   crag, and the bluff by the sand (needs a running leap). Beast-only walls carry claw scratches facing the path.
 - Thornrose (rare) grows on the top of each Beast-only climb (`habitat: 'high'`). Plants up on a perch are picked
   from up there only (nearestPlant checks height).
+
+## Tower swarms, the Overseer and the Glow ledger (Moss, 2026-12-16)
+Design in the plan doc's Loop design tab ("Tower defense: the Overseer", "Tower swarms", "Energy economy").
+- **The Overseer** (`avatars.overseer`, sim/overseer.js, art/overseer.js, game/overseer-out.js): the third avatar at
+  the Exit. A little hot air balloon (Moss): the spirit rides in a thimble carriage and its flame lifts the orb balloon;
+  a single-line pincher claw lowers from the thimble to place, pour into and salvage towers. It glides (slow to start,
+  drifts to a stop), floats `altitude` over the ground, ignores rocks and walls, stays within `leash` of the cafe, and
+  nothing can hit it. The camera looks down on it from above; the look stick turns and tips the view. A ring on the
+  ground marks the spot under it.
+- **Towers** (`balance.towers`, sim/towers.js, art/towers.js): over open ground the corner button drops a Sprinkler
+  (15 Glow) and the one above it a Snare (10). Over a tower the same spots pour brew in (4 Glow: repairs, else
+  refills, else works toward the next level; 3 then 5 pours a level) and salvage it (half of what went in). Keys Z, X,
+  C, V. Sprinklers mist white brew at the nearest wanting spirits (a white-brew hit each, one tank shot a mist);
+  snares slow spirits in their foam. Ferals chew a tower nearer than the cafe; a broken one slumps until a pour. Towers
+  left 40 behind the beetle fold into the kit with their levels and drop again for free. Each tower shows its level
+  pips and a payback arc that turns gold once its tips have paid back what went in.
+- **Swarm waves** (`balance.waves`, sim/waves.js): they replace rush hour. 8 waves per map; the first after 90 s, then
+  every 75 to 90 s. A 12 s warning names the side (ahead, left, right, behind) and a pillar of light stands where it
+  gathers. Wave n spends `b0 x growth^(n-1)` on spirits by kind cost; later waves unlock tougher kinds and arrive
+  hungrier. Cleared (every one content or gone): a bounty `6 + 3n` plus a savings bonus (5% of the Glow held, up to
+  8). Not cleared within 95 s: it passes, no bounty. The HUD shows one dot per wave.
+- **Glow ledger**: every Glow change goes through `addGlow(S, v, why)` and is tallied in `S.ledger` (tips, walk,
+  bots, brew, shots, losses, towers, salvage, bounty, savings). The tally goes out with each cleared wave and the
+  game shows it as a small card of icons and numbers.
+- Tuning: test/sim/waves.test.js plays one map with a scripted Overseer: no towers loses within 4 waves, two level-1
+  sprinklers start losing by wave 6 to 8, growing towers clear the late waves cleanly.
+- Not yet: the other structures in the plan's table (barricade, web, lure, calm carpet, lookout, runner), drinks
+  other than white in sprinklers, per-map wave settings once there are more maps.
+

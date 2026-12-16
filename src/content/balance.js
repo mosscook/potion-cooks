@@ -17,7 +17,7 @@ export const BALANCE = {
     wanderSpeed: 0.8, activeAhead: 60,
     craveRadius: 50, craveRadiusOpen: 75, craveSpeed: 4.6, craveSpeedOpen: 5.6,
     queueRadius: 2.4, queueSpacing: 1.5, patience: 22, impatientSipPerSec: 1.8, impatientRefill: 6,
-    feralChase: 70, feralSpeed: 4.6, feralReach: 2.9, feralHitEvery: 2.4, feralHit: 5, feralHitOpen: 2, feralCalmAt: 36,
+    feralChase: 70, feralSpeed: 4.6, feralReach: 2.9, feralReachTower: 1.3, feralHitEvery: 2.4, feralHit: 5, feralHitOpen: 2, feralCalmAt: 36,
     // cafe-mode modifiers (Moss, 2026-12-15): patrons calmer while the cafe is open
     openDrain: 0.5, openPatience: 0.4, openSip: 0.5,
     // patron kinds (content/patrons.js) spawn next to the plain patron by weight; this is the plain one's weight
@@ -57,5 +57,36 @@ export const BALANCE = {
     stir: { speed: 2.3, speedUp: 1.18, width: 1.15, narrow: 0.1, minWidth: 0.8 },
     pour: { start: 0.12, rate: 0.3, rateUp: 1.15, bands: [0.22, 0.48, 0.74], bandJitter: 0.06, bandAbove: 0.14, bandW: 0.13, bandShrink: 0.015 },
     pick: { slots: [0.55, 1.1, 1.65, 2.2, 2.75], first: 0.35, every: 1.05, grow: 0.9, ripe: 0.8, ripeShrink: 0.1, wilt: 0.6 },
+  },
+  // tower defense (Moss 2026-12-16): towers the Overseer drops around the stopped cafe. First guesses; see the plan's
+  // "Tower swarms" and "Energy economy". Levels are 1..3: per-level numbers are arrays [lvl 1, lvl 2, lvl 3].
+  //   max: towers on the ground at once; reach: how close under the Overseer a tower must be to pour into or salvage;
+  //   minFromCafe / spacing: where a tower may stand; packDist: towers this far behind the beetle fold into the kit
+  //   (keeping their level) and drop again for free; pour: Glow per pour, what a pour repairs; ups: pours from each
+  //   level to the next; salvage: share of what you put in that comes back.
+  towers: {
+    max: 6, reach: 2.6, minFromCafe: 4.5, spacing: 2.4, packDist: 40, minGlowAfter: 2,
+    pour: { glow: 4, repair: 25 }, ups: [3, 5], salvage: 0.5,
+    kinds: {
+      // a small stone golem with a spout: mists white brew at the nearest spirits that want something (a white-brew hit each)
+      sprinkler: { cost: 15, hp: [30, 45, 60], range: [6, 7.5, 8.5], every: [1.4, 1.15, 0.95], targets: [1, 2, 2], tank: [12, 18, 24] },
+      // a spittlebug's foam patch: spirits wading through it slow right down
+      snare: { cost: 10, hp: [40, 60, 80], radius: [2.4, 3, 3.5], slow: [0.45, 0.35, 0.28] },
+    },
+  },
+  // swarm waves (Moss 2026-12-16): each map runs numbered waves, slowly harder, instead of rush hour.
+  //   wave n spends a budget of b0 x growth^(n-1) on spirits (cost per kind below; kinds unlock as the waves go on);
+  //   first / every: seconds to the first wave and from one wave's start to the next (never less than `breather` after
+  //   a clear); warn: seconds of warning, with the side it comes from; over: seconds it takes to arrive; dist / spread:
+  //   where it gathers; need: hunger on arrival, minus needDrop per wave (they turn feral sooner); maxTime: a wave not
+  //   cleared by then just passes (no bounty); bounty + perWave x n is paid on a clear, plus a savings bonus of
+  //   `interest` x the Glow you hold (at most interestMax). unlock: wave count x this = the route progress that picks
+  //   the kinds (patrons' sim.from), so tougher kinds join as the waves go on.
+  waves: {
+    on: true, count: 8, first: 90, every: [75, 90], breather: 25, warn: 12, over: 9, dist: 30, spread: 5,
+    b0: 6, growth: 1.3, unlock: 0.4, need: [26, 42], needDrop: 3, needMin: 12, maxTime: 95,
+    bounty: 6, perWave: 3, interest: 0.05, interestMax: 8,
+    cost: { spirit: 1, drifter: 1, hopper: 1.5, strider: 2, inchling: 2.5, pillbug: 3, duskwing: 3 },
+    sides: ['ahead', 'ahead', 'left', 'right', 'behind'],
   },
 };
