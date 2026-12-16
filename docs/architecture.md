@@ -247,6 +247,10 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   The biggest iPad cost today is about 1,000 draw calls a frame (every rock, mushroom and spirit is its own
   mesh); merging static decor is the first optimisation to make.
 - On a real iPad, open the prototype with `?perf` to see fps, frame time and draw calls.
+- Testers can open the game with `?dev` (e.g. potioncooks.com/play/?dev): a dashed button beside the sound button
+  forces the Automate station open for the run even where the cafe's stage locks it (the larva). The choice is kept on
+  the device until turned off; the client sends the `dev` command (src/sim/dev.js) whenever a run differs from it,
+  so it works online too. Forced stations never go into the family's save.
 
 ## Artifacts
 
