@@ -312,7 +312,7 @@ const ASSETS = [
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
     ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
-  { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove. Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
+  { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove (the same sac as the abdomen outside, sloshing with the walk). Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
     build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => setBottle(b, i < 8 ? i % 3 : -1));
       // workers: a mix of spirits and golems on the stations' work spots (cabin.posts / cabin.place), the rest parked in their bays
       const bays = { nav: [-6.0, -3.6], serv: [-5.3, -5.4], brew: [-4.3, -6.9], lob: [-3.0, -8.0] };
@@ -325,7 +325,7 @@ const ASSETS = [
         d.place(h, st, 'spirit'); e.body.heading = h.rotation.y; h.rotation.y = 0; d.root.add(h); crew.push(e);
       });
       d.root.userData.tick = (t, dt) => {
-        d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3, brewing: 0xc49bff });
+        d.tick(t, dt, { glow: V.dglow * 150, max: 150, hatchOpen: Math.sin(t * 0.5) > 0.3, brewing: 0xc49bff, phase: t * 2.2, moving: 1 });
         for (const e of crew) { e.drive(0, 0); e.tick(t, dt, cam); }
         for (const [st, who, id] of working) if (who === 'bot') d.bots[id].userData.act(t, true);
       };

@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { wire, polyline, halo, shellGeo, rimLine, shellLine, makeBeetle, BEETLE_STYLES, SHELL, RIM, LIMB, HULL } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
+import { makeGlowSac } from './glow-sac.js';
 const lerp = (a, b, k) => a + (b - a) * k;
 
 const TAU = Math.PI * 2;
@@ -45,6 +46,13 @@ export const COZY_DEFAULTS = {
 // segments of an ellipse ring (rx, rz at height y) as polyline points
 const ring = (rx, rz, y, n = 24, a0 = 0, a1 = TAU) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [Math.sin(a) * rx, y, Math.cos(a) * rz]; });
 const ellipsoid = (rx, ry, rz, w = 10, h = 7) => new THREE.SphereGeometry(1, w, h).scale(rx, ry, rz);
+
+// the plodding lumber of the body at walk phase `phase` (moving 0..1): its dip, roll, yaw sway and head nod.
+// The cabin's Glow tank uses it too, so the liquid inside sloshes in step with the walk outside.
+export function lumberAt(phase, moving, lumber = COZY_DEFAULTS.lumber) {
+  const L = lumber * moving, step = Math.abs(Math.cos(phase));   // step: 1 at each footfall (two per stride)
+  return { dy: L * (0.075 * step * step - 0.05), roll: L * 0.05 * Math.sin(phase), yaw: L * 0.032 * Math.sin(phase - 0.4), nod: L * 0.07 * Math.sin(phase * 2 + 0.7) };
+}
 
 export function makeCafeBeetle(S0 = {}, over = {}) {
   const S = { ...COZY_DEFAULTS, ...S0, ...over };
@@ -88,41 +96,9 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   // ---------------------------------------------------------------- abdomen: the energy sac (swells with Glow)
   // hinged at the back edge of the wing covers, so it grows backward and down
   const abd = new THREE.Group(); abd.position.set(0, y - 0.05 + S.abdLift, zD - ez * 0.72); body.add(abd);
-  const sac = new THREE.Group(); abd.add(sac);
-  const AR = [1.0, 0.78, 0.92].map(v => v * S.abdomen), AZ = -AR[2] * 0.62;
-  const membrane = wire(ellipsoid(AR[0], AR[1], AR[2], 12, 8).translate(0, -0.05, AZ), 0x9fd8c8, 0x041210, { fo: 0.6 }); sac.add(membrane);
-  membrane.userData.fill.material.depthWrite = false;   // see the Glow liquid through the skin
-  // the stored Glow as a liquid you can read: a cap of the sac filled to the energy level, its surface tilting and
-  // sloshing with the lumbering walk (Moss 2026-12-15). Built in a unit sphere (tilt inside it), then scaled to the sac.
-  const liqS = new THREE.Group(); liqS.position.set(0, -0.05, AZ); liqS.scale.set(AR[0] * 0.95, AR[1] * 0.95, AR[2] * 0.95); sac.add(liqS);
-  const liqT = new THREE.Group(); liqS.add(liqT);
-  const liqFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  const liqTop = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.95 }));
-  const liqRings = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: GLOW, transparent: true, opacity: 0.5 }));
-  for (const m of [liqFill, liqTop, liqRings]) { m.renderOrder = 3; m.frustumCulled = false; liqT.add(m); }
-  let liqLevel = -1;
-  const buildLiquid = (lvl) => {   // lvl 0..1 of the sac's height
-    const ys = -0.98 + 1.96 * lvl, th0 = Math.acos(Math.max(-0.999, Math.min(0.999, ys)));
-    liqFill.geometry.dispose(); liqFill.geometry = new THREE.SphereGeometry(1, 14, 7, 0, TAU, th0, Math.PI - th0);
-    const r = Math.sin(th0), top = []; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; top.push(Math.cos(a) * r, ys, Math.sin(a) * r); }
-    liqTop.geometry.dispose(); liqTop.geometry = new THREE.BufferGeometry(); liqTop.geometry.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
-    const rs = []; for (let k = 1; k <= 3; k++) { const yy = ys - (ys + 1) * k / 4, rr = Math.sqrt(Math.max(0, 1 - yy * yy)); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, b = (i + 1) / 16 * TAU; rs.push(Math.cos(a) * rr, yy, Math.sin(a) * rr, Math.cos(b) * rr, yy, Math.sin(b) * rr); } }
-    liqRings.geometry.dispose(); liqRings.geometry = new THREE.BufferGeometry(); liqRings.geometry.setAttribute('position', new THREE.Float32BufferAttribute(rs, 3));
-  };
-  const slosh = { x: 0, z: 0, vx: 0, vz: 0 };
-  // segment bands: loops across the sac like a firefly's lantern belly
-  const bands = new THREE.Group(); sac.add(bands);
-  for (let k = 0; k < 4; k++) {
-    const u = -0.1 - k * 0.24, rr = Math.sqrt(Math.max(0.04, 1 - u * u)), pts = [];
-    for (let i = 0; i <= 22; i++) { const a = i / 22 * TAU; pts.push([Math.cos(a) * AR[0] * rr * 1.01, -0.05 + Math.sin(a) * AR[1] * rr * 1.01, AZ + u * AR[2]]); }
-    bands.add(polyline(pts, 0x9fd8c8));
-  }
-  // the stored Glow: a bright core and drifting sparks, both scaled by how full the sac is
-  const coreG = new THREE.Group(); coreG.position.set(0, -0.08, AZ); sac.add(coreG);
-  const core = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(AR[1] * 0.62, 0)), new THREE.LineBasicMaterial({ color: GLOW, transparent: true, opacity: 0.9 })); coreG.add(core);
-  const coreHalo = halo(GLOW, AR[0] * 3.2, 0.5); coreG.add(coreHalo);
-  const SPARKS = 18, sparkPts = Array.from({ length: SPARKS }, (_, i) => { const a = i * 2.39996, r = 0.25 + (i % 5) * 0.12; return [Math.cos(a) * r * AR[0], Math.sin(a * 1.7) * r * AR[1] * 0.8, Math.sin(a) * r * AR[2]]; });
-  const sparks = makeDots(sparkPts, [GLOW, 0xffffff, TEAL], 3, 0.9); coreG.add(sparks);
+  // the sac itself (membrane, sloshing Glow liquid, core and sparks) is shared with the cabin's tank (art/glow-sac.js)
+  const glowSac = makeGlowSac({ size: S.abdomen }); abd.add(glowSac.root);
+  const sac = glowSac.swell, { AR, AZ } = glowSac;
   // glow conduits: tubes from the sac over the dome to the launcher (they brighten with the charge)
   const conduitMat = new THREE.LineBasicMaterial({ color: TEAL, transparent: true, opacity: 0.8 });
   for (const s of [-1, 1]) {
@@ -305,7 +281,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     // the roll and a slight yaw sway travel down the body as a wave: the head leads, the shell follows, the
     // abdomen trails and swings widest, so the segments twist against each other (Moss 2026-12-15)
     const tw = S.twist, rollAt = (amp, lag) => L * 0.05 * amp * Math.sin(phase - lag * tw), yawAt = (amp, lag) => L * 0.032 * amp * Math.sin(phase - 0.4 - lag * tw);
-    lum.dy = L * (0.075 * step * step - 0.05); lum.roll = rollAt(1, 0); lum.yaw = yawAt(1, 0); lum.nod = L * 0.07 * Math.sin(phase * 2 + 0.7); lum.sway = L * Math.sin(phase - 0.5);
+    Object.assign(lum, lumberAt(phase, moving, S.lumber)); lum.sway = L * Math.sin(phase - 0.5);
     body.position.y = lum.dy; body.rotation.z = lum.roll; body.rotation.y = lum.yaw;
     head.rotation.x = lum.nod; head.rotation.z = rollAt(0.45, -0.75) - lum.roll; head.rotation.y = yawAt(-0.7, -0.6) - lum.yaw;
     abd.rotation.z = rollAt(1.5, 1.05) - lum.roll; abd.rotation.y = yawAt(-1.6, 1.2) - lum.yaw; abd.rotation.x = -lum.nod * 0.5;
@@ -328,7 +304,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   body.add(B.build({ glassOpacity: 0.4 }));
 
   // ---------------------------------------------------------------- live state
-  let energy = 0.7, cap = 1, pilotK = 0, gunK = 0, cntK = 0, hatchK = 0, hatchTo = 0;
+  let pilotK = 0, gunK = 0, cntK = 0, hatchK = 0, hatchTo = 0;
   const api = {
     g, body, turret, pivot, legs, win, ball: null, head, abdomen: abd, hatch, style: 'cozy', kind: 'cozy', colors: C,
     launcher: { base: turret, nozzle: pivot, seat: gunSeat, muzzle },
@@ -337,8 +313,8 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     // swivel base yaw (radians, 0 = forward) and nozzle pitch (radians up)
     aim(yaw, pitch) { if (yaw !== undefined && yaw !== null) turret.rotation.y = yaw; if (pitch !== undefined && pitch !== null) pivot.rotation.x = -pitch; },
     // stored Glow and capacity: the sac's size follows capacity, its swell and brightness follow how full it is
-    setEnergy(glow, max = 150, ref = 150) { energy = Math.max(0, Math.min(1, glow / Math.max(1, max))); cap = Math.sqrt(max / ref); },
-    get energy() { return energy; },
+    setEnergy(glow, max = 150, ref = 150) { glowSac.setEnergy(glow, max, ref); },
+    get energy() { return glowSac.energy; },
     setPilot(k) { pilotK = k; },
     setGunner(k) { gunK = k; },
     setCounter(k) { cntK = k; },
@@ -346,20 +322,10 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     openHatch(on) { hatchTo = on ? 1 : 0; },
     tick(t, dt) {
       const k = 1 - Math.exp(-dt * 4);
-      // abdomen swell, breathing, glow
-      const sw = cap * (0.7 + 0.42 * energy), br = 1 + Math.sin(t * 1.6) * 0.025 * (0.4 + energy);
-      sac.scale.set(sw * br, sw * (0.92 + 0.12 * energy) * br, sw * (1 + 0.1 * energy) * br);
-      coreG.scale.setScalar(0.35 + 0.75 * energy); core.rotation.y = t * 0.5; core.rotation.x = t * 0.3;
-      core.material.opacity = 0.35 + 0.6 * energy; coreHalo.material.opacity = 0.12 + 0.5 * energy; sparks.material.opacity = 0.2 + 0.8 * energy;
-      sparks.rotation.y = t * 0.4; conduitMat.opacity = 0.25 + 0.7 * energy * (0.8 + 0.2 * Math.sin(t * 3));
-      // Glow liquid: level follows the meter, the surface sloshes against the lumber (a damped spring driven by the roll)
-      const lv = Math.round(Math.max(0.03, energy) * 50) / 50; if (lv !== liqLevel) { liqLevel = lv; buildLiquid(lv); }
-      const kd = Math.min(dt, 0.05);
-      slosh.vx += (-(slosh.x) * 18 - slosh.vx * 2.2 + lum.nod * 30) * kd; slosh.vz += (-(slosh.z) * 14 - slosh.vz * 1.8 - lum.roll * 26) * kd;
-      slosh.x += slosh.vx * kd; slosh.z += slosh.vz * kd;
-      liqT.rotation.set(slosh.x * 0.6 - abd.rotation.x, 0, slosh.z * 0.6 - abd.rotation.z - body.rotation.z);   // stays roughly level, then sloshes
-      liqFill.material.opacity = 0.12 + 0.22 * energy; liqTop.material.color.setHex(energy < 0.18 ? (Math.sin(t * 8) > 0 ? 0xff6f91 : 0xe9fffb) : 0xe9fffb);
-      membrane.userData.lines.material.color.setHex(energy < 0.18 ? (Math.sin(t * 8) > 0 ? 0xff6f91 : 0x9fd8c8) : 0x9fd8c8);
+      // the Glow sac swells, glows and sloshes against the lumber; its liquid stays level in the tilting body
+      glowSac.tick(t, dt, { nod: lum.nod, roll: lum.roll, frameX: abd.rotation.x, frameZ: abd.rotation.z + body.rotation.z });
+      const energy = glowSac.energy;
+      conduitMat.opacity = 0.25 + 0.7 * energy * (0.8 + 0.2 * Math.sin(t * 3));
       // the pilot's spirit replaces the head shell
       for (const m of headMats) m.opacity = 1 - pilotK * (m === headMats[0] ? 0.82 : 1);
       pilotGlow.material.opacity = pilotK * 0.35;
