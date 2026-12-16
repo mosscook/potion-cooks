@@ -198,7 +198,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
-  else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
+  else if (/^Digit[1-5]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') holdOff(); });
 addEventListener('blur', () => { keys.clear(); holdOff(); });

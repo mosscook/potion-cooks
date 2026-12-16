@@ -1,7 +1,7 @@
 // Foraging: plants along the route, the Beast's cargo pack, the pantry and brewing with ingredients.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types } from './helpers.js';
+import { setup, types, withBots } from './helpers.js';
 import { makeWorld, ripe, nightAt, beamOn, topSpeed, packCfg, beetleToWorld } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
@@ -126,7 +126,7 @@ test('a brew with its matching ingredient makes one more drink and uses the ingr
 test('Brewor uses a matching ingredient too', () => {
   const g = setup({ over: { balance: { glow: { start: 150 } } } }), M = idx('mossbulb');
   g.S.cafe.pantry[M] = 3; g.S.cafe.rack = [];
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 2 });   // Brewor on
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 2 });   // Brewor on
   g.run(g.secs(8));
   const starts = g.events.filter(e => e.type === 'brewStart' && e.by === 'brew');
   assert.ok(starts.length >= 1);

@@ -1,5 +1,5 @@
 import { CONTENT } from '../../src/content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK } from '../../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, applyStats } from '../../src/sim/index.js';
 
 // a fresh game with one player. `over` deep-merges into content (e.g. { balance: { glow: { start: 999 } } })
 // progress: the family save the run starts from (none: the full-grown beetle)
@@ -20,3 +20,8 @@ export const types = evs => evs.map(e => e.type);
 export function plainSpirit(S, pick = o => !o.decor) {
   const s = S.spirits.find(pick); s.kind = 'spirit'; s.left = 1; for (const k of ['hop', 'curl', 'alt', 'cling']) delete s[k]; return s;
 }
+// every bot is an upgrade (content/bots.js evo): a save that owns them all, and a helper that hands them to a run
+// before its first tick (the Automate station opens, every bot can be switched on)
+export const BOT_EVOS = CONTENT.bots.map(b => b.evo).filter(Boolean);
+export const ALL_BOTS = { stage: 'beetle', evo: BOT_EVOS };
+export function withBots(g) { for (const id of BOT_EVOS) if (!g.S.prog.evo.includes(id)) g.S.prog.evo.push(id); applyStats(g.S, g.world); return g; }

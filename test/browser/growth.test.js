@@ -21,7 +21,7 @@ test('Growth: the bar fills, the card picks Bigger sac, the cafe molts and the s
     await page.click('#growBox');
     await page.waitForSelector('#evoCard:not([hidden]) [data-evo="bigsac"]', { timeout: 15000 });
     const ids = await page.$$eval('#evoList [data-evo]', bs => bs.map(b => b.dataset.evo).sort());
-    assert.deepEqual(ids, ['bigsac', 'foragor', 'shelves', 'stride', 'thick']);
+    assert.deepEqual(ids, ['bigsac', 'brewor', 'foragor', 'navigator', 'servor', 'shelves', 'stride', 'thick']);
     await page.click('[data-evo="bigsac"]');
     await page.waitForFunction(() => __game.S.grow.next === 'bigsac', null, { timeout: 15000 });
     assert.ok(await page.$eval('#evoCard', el => el.hidden), 'the card closes');

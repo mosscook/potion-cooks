@@ -1,4 +1,4 @@
-// The Foragor in the prototype: with the evolution in the save, the golem climbs out of the stopped larva, picks a
+// The Foragor in the prototype: with the evolution in the save and switched on at Automate, the golem climbs out of the stopped larva, picks a
 // scouted plant nearby and brings it back to the pantry, with no errors from its view.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,14 @@ test('the Foragor fetches a scouted plant for the pantry', async () => {
       const p = world.plants[K]; S.beetle.x = p.x + (p.x > 0 ? -7 : 7); S.beetle.z = p.z - 3;
       return p.g;
     });
-    await page.evaluate(() => __game.enterStation('steer'));   // someone at Steer, holding still
+    // switch it on at Automate (bots are upgrades: the save owns this one), then someone at Steer, holding still
+    await page.evaluate(() => __game.enterStation('automate'));
+    await page.waitForFunction(() => __game.me.mode === 'automate', null, { timeout: 15000 });
+    assert.equal(await page.$eval('[data-bot="4"]', b => b.disabled), false);
+    assert.equal(await page.$eval('[data-bot="0"]', b => b.disabled), true, 'the Navigator is not theirs yet');
+    await page.click('[data-bot="4"]');
+    await page.waitForFunction(() => __game.S.cafe.bots.forage === true, null, { timeout: 15000 });
+    await page.evaluate(() => { __game.send({ type: 'leave' }); __game.enterStation('steer'); });
     await page.waitForFunction(() => __game.S.foragor.st !== 'in', null, { timeout: 20000 });
     await page.waitForFunction(i => __game.S.cafe.pantry[i] > 0, g, { timeout: 30000 });
     assert.equal(await page.evaluate(() => __game.S.foragor.st), 'in');

@@ -5,11 +5,12 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Every bot is an upgrade.** A cafe starts with no bots and earns each one as a **Crew** evolution: Navigator, Servor, Brewor and Foragor at tier 1, the Launchor at tier 2. The **Foragor** is on the Automate menu now, switched on and off like the others. Testers can try every bot without upgrades with `?dev`. See [Bots](bots#every-bot-is-an-upgrade).
 - **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).
 - **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
 - **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).
 - **Game controllers.** Play with an Xbox, PlayStation, Switch Pro or MFi controller: sticks to walk and look, buttons for every station and avatar, and a focus ring on the cards. See [Controls](controls#game-controller).
-- **The larva becomes a beetle.** With 3 evolutions, rest in a hollow: a cocoon wraps it, and out comes the beetle with its launcher and bots, kept in the save. Striders no longer come to a larva, which can't serve them. ([life stages](life-stages))
+- **The larva becomes a beetle.** With 3 evolutions, rest in a hollow: a cocoon wraps it, and out comes the beetle with its launcher, kept in the save. Striders no longer come to a larva, which can't serve them. ([life stages](life-stages))
 - **Serving at the Counter.** Tap a patron to take its order: tickets on a rail over the cauldron (and on screen at Brew), **special requests** with a topping from the pantry, drag a bottle to **hand it over** (Hoppers mid-hop, shy Pillbugs, slow Inchlings), a **streak**, the **bell**, a taster sip, **regulars** who come back and tell rumours, and guests on the stools. See [Serving](serving).
 - **This guide.** Potion Cooks Learn opens at potioncooks.com/learn, with live 3D models of the cafe, patrons, potions, plants, bots, avatars and towers that you can turn with a finger.
 - **The larva cafe.** A new family's cafe starts as a slow little larva, without the launcher or bots. **Rest** at Steer to refill Glow, and **hollows** on the path to refill fully, unseen. ([#41](https://github.com/mosscook/potion-cooks/pull/41))

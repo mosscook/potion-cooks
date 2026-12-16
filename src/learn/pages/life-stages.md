@@ -14,7 +14,7 @@ A family's cafe is born as a **larva** and grows into a **beetle**. Each stage h
 
 A new family starts here. The larva is a soft, chibi grub with a row of round segments and the Glow sac swollen at its tail. It crawls on tiny stub legs, with a little arched serving window on one side and a round hatch on the other.
 
-It is **slow**, with a **small sac** and **short shelves**, and it has **no launcher and no bots** yet. So a larva has to move through the forest carefully:
+It is **slow**, with a **small sac** and **short shelves**, and it has **no launcher** yet. It can have bots, but only those it has earned as evolutions (see [Bots](bots#every-bot-is-an-upgrade)). So a larva has to move through the forest carefully:
 
 - **Rest** often, and plan stops at the **hollows**, where it refills to full and nothing can see it. See [Steer and rest](steer).
 - **Scout** ahead with the Beast, so you know what is coming.
@@ -27,7 +27,7 @@ Spirits notice a larva a little less than a beetle (85% as far).
 
 ## The beetle
 
-The full Cozy cafe beetle, with the launcher on its back, the bot dock, a 150 Glow sac and an 18-bottle rack. It can take tier 2 evolutions.
+The full Cozy cafe beetle, with the launcher on its back, a 150 Glow sac and an 18-bottle rack. It can take tier 2 evolutions.
 
 {{model beetle The grown beetle, with the launcher on its back.}}
 
@@ -40,7 +40,7 @@ A larva becomes a beetle by **metamorphosis**, once it has enough evolutions (ab
 1. A toast says **Ready to change** at the start of a run once it has them.
 2. Steer the larva into a **hollow** by the path and press :rest: **Rest**.
 3. Once it has settled, a cocoon of silk wraps it. It must stay bedded down until the change is done, glowing brighter as the change comes. Nothing can see it in the hollow meanwhile.
-4. The cocoon bursts and out comes the **beetle**, with the launcher and the bot dock. It is the family's cafe for good: the save keeps it.
+4. The cocoon bursts and out comes the **beetle**, with the launcher. It is the family's cafe for good: the save keeps it.
 
 Waking it up too soon (pushing the Steer stick) starts the wait over. If a molt is going on, the cocoon waits for it to finish.
 

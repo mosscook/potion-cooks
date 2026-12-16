@@ -21,7 +21,7 @@ import { newOverseer, stepOverseer } from './overseer.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
 import * as FEATURE_LIST from './features.js';
-import { newProgress, cafeStats, molting, stationLocked } from './growth.js';
+import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
@@ -264,7 +264,10 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
   else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
-  else if (p.mode === 'automate') { const bot = world.content.bots[i]; if (bot) { S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] }); } }
+  else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
+    const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
+    S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
+  }
 }
 function takeDrink(S, i) { const k = S.cafe.rack.indexOf(i); if (k < 0) return false; S.cafe.rack.splice(k, 1); return true; }
 // every Glow change goes through here, tallied by what it was for (S.ledger: tips, walk, bots, brew, shots, losses, energy (the Waiter's caches),
