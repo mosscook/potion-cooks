@@ -103,6 +103,8 @@ later, game modes) can run with other numbers. `looks.js` says which art presets
 `CAFE_OPTIONS`...) still live next to their builders in `src/art`; the viewer's Copy settings JSON pastes into
 those or into `looks.js`.
 
+`sounds.js` is the game's sound bank: a procedural sound recipe per sim event type. See [sound.md](sound.md).
+
 ## Online play
 
 Server-authoritative: one `Room` Durable Object per cafe runs `src/sim` unchanged. Only for family in the same room
@@ -146,7 +148,7 @@ smaller deltas instead of the whole state, and keeping a run when the room is un
 
 ## Artifacts
 
-`artifacts.json` lists the three published pages. `npm run build` writes `dist/prototype`, `dist/viewer` and
-`dist/diorama`, each with its page as `index.html` and only the modules it imports (folders kept). Publish a
+`artifacts.json` lists the published pages. `npm run build` writes `dist/prototype`, `dist/viewer`,
+`dist/diorama` and `dist/sfx` (the sound generator), each with its page as `index.html` and only the modules it imports (folders kept). Publish a
 folder to its artifact replacing the old files. The pages load three.js from jsdelivr, so they need no build
 step and still open from `src/` with `npm run serve`.
