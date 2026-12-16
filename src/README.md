@@ -89,3 +89,17 @@ No instructions on screen, and icon buttons everywhere (`game/icons.js`, line ic
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
 - **Title / end:** the name and a big play button; online, five flames light up for the spirits in the cafe. A keyboard button (only on devices with a mouse) shows the keys. The end card is icons and numbers.
+
+## Foraging: ingredients, the cargo pack and the pantry (Moss, 2026-12-16)
+First step of the Loop design (plan doc, Loop design tab). Data in `content/ingredients.js` (8 ingredients: habitat,
+ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js`; art in `art/plants.js` and
+`art/cargo-pack.js`.
+- 47 plants grow along the route by habitat (sand edges and warm rocks, creek banks and wet hollows, against boulders,
+  open clearings, the log bridge and border roots), placed from their own seed so the decor is unchanged.
+- A night clock (`forage.night`, 420 s from dusk to the small hours) opens and closes each ingredient's ripe window.
+  Moonpetals only open while their own moonbeam rests on them. A picked plant grows back after `regrow` seconds.
+- Outside as the Beast, a Harvest button (wearing the ingredient's icon) shows next to a ripe plant; E does the same.
+  The pack holds 4 and each full slot slows the Beast 6%. It empties onto the pantry (24) at the hatch or on Leave.
+- Brewing a drink with its matching ingredient on the shelf (Emberberry, Dewdrop, Mossbulb) makes one extra drink;
+  Brew's drink buttons wear that ingredient's badge. Brewor does the same. Simple drinks still brew without one.
+- Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).

@@ -4,6 +4,7 @@
 // (world.decorRandom) for grass and decor and the forest looks exactly as before.
 import { makeTerrain } from './terrain.js';
 import { makeRandom } from './rng.js';
+import { placePlants } from './forage.js';
 
 export function makeWorld(content) {
   const route = content.route, T = makeTerrain(route);
@@ -24,7 +25,8 @@ export function makeWorld(content) {
   const colliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
   const bot = Object.fromEntries(content.bots.map(b => [b.id, b]));
   const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
-  return { content, route, ...T, rocks, colliders, bot, patrons, decorRandom: rnd, cafe: cafeGeometry(content) };
+  const plants = placePlants(content, T, rocks);   // ingredient plants (sim/forage.js), from their own generator
+  return { content, route, ...T, rocks, colliders, bot, patrons, plants, decorRandom: rnd, cafe: cafeGeometry(content) };
 }
 
 // numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,
