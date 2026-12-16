@@ -131,8 +131,14 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
 - **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
   A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 
-Not done yet: predicting your own spirit's movement (deck walking follows the room, about 0.1 s behind), sending
-smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
+- **Your own spirit moves at once** (`src/game/predict.js`): the client keeps a copy of its own player and steps it
+  with the sim's own `stepPlayer`/`applyMove` every tick. Each state carries `ack[pid] = { n, tick }` (the last
+  message with movement the room applied, and its tick), so the client takes the room's copy of itself and replays
+  only the ticks the room hasn't run yet. With steady lag the two agree exactly; jitter costs a correction smaller
+  than one tick's walk (`test/worker/predict.test.js`). Deck walking, the launcher swivel and the Beast and Waiter
+  outside are predicted; Waiter hits, stations and everything else stay with the room.
+
+Not done yet: sending smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
 
 ## Tests and the iPad perf budget
 
