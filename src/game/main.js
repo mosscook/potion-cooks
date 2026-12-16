@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -82,6 +82,7 @@ function snapshot() {
   const B = S.beetle, pos = new Map();
   for (const s of S.spirits) pos.set('s' + s.id, [s.x, s.y, s.z]);
   for (const p of S.projectiles) pos.set('p' + p.id, [p.x, p.y, p.z]);
+  for (const P of S.brambles || []) for (const h of P.shadows) pos.set('h' + h.id, [h.x, h.y, h.z]);
   return { beetle: { x: B.x, z: B.z, y: B.y, h: B.h, pitch: B.pitch, phase: B.phase }, pos };
 }
 function interp(alpha) {
@@ -347,7 +348,7 @@ function updateCameras(dt, B) {
   if (m === 'exit' && me.av?.kind !== 'waiter') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
-      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt });   // the viewer's framing, for the half-size Beast (LOOKS.beast)
+      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z) });   // looks down on a bramble maze from above   // the viewer's framing, for the half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited;
       chase.update(dt, v, { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));

@@ -35,6 +35,8 @@ export function makeBatch() {
       if (fill !== null) tris(geo, F, fill, m);
       return B;
     },
+    // a solid fill with no lines at all (dark skins that only hide what is behind them)
+    fill(geo, color, t) { tris(geo, F, color, toMatrix(t)); return B; },
     // lines only, all edges of a geometry (wireframe look for tiny parts)
     edges(geo, color, t, th = 1) { return B.wire(geo, color, null, t, th); },
     // a glowing pane: additive, see-through (windows, lamp glass, glowing goo)

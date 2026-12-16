@@ -7,6 +7,7 @@ import { makeRandom } from './rng.js';
 import { placePlants } from './forage.js';
 import { placeCaches } from './caches.js';
 import { makePerches, standAt } from './perches.js';
+import { makeBrambles, inPatch } from './brambles.js';
 
 export function makeWorld(content) {
   const route = content.route, T = makeTerrain(route), perches = makePerches(route, T, content.balance.forage?.high);
@@ -24,18 +25,21 @@ export function makeWorld(content) {
   }
   for (let z = 0; z < 450; z += R(7, 11)) for (const s of [-1, 1]) add(s * R(31, 37), z, R(4, 7));
   for (let i = 0; i < 90; i++) { const x = R(-28, 28), z = R(5, 440); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9 && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)) add(x, z, R(0.3, 0.8), false); }
+  // the bramble mazes (sim/brambles.js) clear the rocks where they grow (after the draws, so the generator's order holds)
+  const brambles = makeBrambles(route, T, route.worldSeed);
+  for (let i = rocks.length - 1; i >= 0; i--) { const o = rocks[i]; if (brambles.some(b => inPatch(b, o.x, o.z, o.r * 0.92 + 1))) rocks.splice(i, 1); }
   // collision circles are a touch smaller than the drawn rock. Avatars climb onto perches, so they collide with the
   // rocks only (rockColliders) and with perch walls by height (sim/perches.js); the beetle walks round both.
   const rockColliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
   const colliders = [...rockColliders, ...perches.map(o => ({ x: o.x, z: o.z, r: o.r }))];
   const bot = Object.fromEntries(content.bots.map(b => [b.id, b]));
   const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
-  const plants = placePlants(content, T, rocks, perches);   // ingredient plants (sim/forage.js), from their own generator
-  const caches = placeCaches(content, T, rocks, perches, plants);   // the Waiter's energy: shrubs, hives, cracks (sim/caches.js)
+  const plants = placePlants(content, T, rocks, perches, brambles);   // ingredient plants (sim/forage.js), from their own generator
+  const caches = placeCaches(content, T, rocks, perches, plants, brambles);   // the Waiter's energy: shrubs, hives, cracks (sim/caches.js)
   const P = content.balance.perch || { stepUp: 0.3, edge: 0.15, pad: 0.35 };
   // the surface something at height y stands on at (x, z): the ground, or a perch top it is up on
   const surfaceAt = (x, z, y) => standAt(perches, T, P, x, z, y);
-  return { content, route, ...T, rocks, colliders, rockColliders, perches, surfaceAt, bot, patrons, plants, caches, decorRandom: rnd, cafe: cafeGeometry(content) };
+  return { content, route, ...T, rocks, colliders, rockColliders, perches, brambles, surfaceAt, bot, patrons, plants, caches, decorRandom: rnd, cafe: cafeGeometry(content) };
 }
 
 // numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,

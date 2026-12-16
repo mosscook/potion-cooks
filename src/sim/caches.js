@@ -12,14 +12,15 @@
 import { makeRandom } from './rng.js';
 
 // ---------------------------------------------------------------- where they are (world building)
-// T = terrain functions, rocks = every rock from world.js, plants = ingredient plants (kept clear of). Uses its own
+// T = terrain functions, rocks = every rock from world.js, plants = ingredient plants and brambles = bramble patches
+// (both kept clear of). Uses its own
 // generator so the client's decor and the plants keep their exact sequences.
-export function placeCaches(content, T, rocks, perches = [], plants = []) {
+export function placeCaches(content, T, rocks, perches = [], plants = [], brambles = []) {
   const C = content.balance.caches; if (!C) return [];
   const route = content.route, rnd = makeRandom((route.worldSeed | 0) * 7919 + 211), R = (a, b) => a + (b - a) * rnd();
   const inner = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) < 30), border = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) >= 30);
   const z0 = 26, z1 = route.town.z - 16, out = [];
-  const clear = (x, z, pad) => !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)
+  const clear = (x, z, pad) => !brambles.some(b => x > b.x0 - pad - 1 && x < b.x1 + pad + 1 && z > b.z0 - pad - 1 && z < b.z1 + pad + 1) && !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 1.6) && !out.some(c => Math.hypot(c.x - x, c.z - z) < 3);
   const dry = (x, z) => T.creekBand(z) < 0.15 && !T.onLog(x, z);
   const band = (n, count) => [z0 + (z1 - z0) * n / count, z0 + (z1 - z0) * (n + 1) / count];
@@ -51,7 +52,7 @@ export function placeCaches(content, T, rocks, perches = [], plants = []) {
     for (let t = 0; t < 30 && list.length; t++) {
       const o = list[Math.floor(R(0, list.length))], a = Math.atan2(-Math.sign(o.x) || 1, 0) + R(-0.7, 0.7);
       const nx = Math.sin(a), nz = Math.cos(a), x = o.x + nx * o.r * 0.98, z = o.z + nz * o.r * 0.98;
-      if (!dry(x, z) || Math.abs(x) > 29 || inner.some(q => q.i !== o.i && Math.hypot(q.x - x, q.z - z) < q.r + 0.8) || out.some(c => Math.hypot(c.x - x, c.z - z) < 3)) continue;
+      if (!dry(x, z) || Math.abs(x) > 29 || brambles.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1) || inner.some(q => q.i !== o.i && Math.hypot(q.x - x, q.z - z) < q.r + 0.8) || out.some(c => Math.hypot(c.x - x, c.z - z) < 3)) continue;
       used.add(o.i);
       out.push({ kind: 'crack', x: fix(x), z: fix(z), y: T.hgt(fix(x), fix(z)), rock: o.i, nx: fix(nx), nz: fix(nz), rot: Math.atan2(nx, nz) }); break;
     }

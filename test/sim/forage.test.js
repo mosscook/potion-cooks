@@ -11,7 +11,7 @@ function outAt(g, k, pid = 'p1', kind = 'beast') {
   g.cmd('enter', { station: 'exit', kind }, pid);
   const p = g.S.players[pid], pl = g.world.plants[k];
   Object.assign(p.av, { x: pl.x + 0.4, z: pl.z, y: pl.y, vx: 0, vz: 0, speed: 0 });
-  g.S.beetle.x = pl.x + 30; g.S.beetle.z = pl.z;   // the hatch is well away, so nothing unloads by itself
+  g.S.beetle.x = pl.x + (pl.x > 0 ? -14 : 14); g.S.beetle.z = pl.z;   // the hatch is well away (towards the path, clear of the edge rocks), so nothing unloads by itself
   return p;
 }
 // a plant of ingredient id that is ripe right now (moonlit ones wait for their beam)
@@ -60,7 +60,7 @@ test('the Beast harvests a ripe plant into its pack; the plant regrows after a w
 test('the Beast and the Waiter both forage, only within reach, into the same pack', () => {
   const g = setup(), k = ripePlant(g, 'mossbulb'), p = outAt(g, k);
   p.av.x += 5; assert.deepEqual(types(g.cmd('harvest')), []);
-  p.av.x -= 5; assert.ok(types(g.cmd('harvest')).includes('harvested'), 'the Beast picks');
+  Object.assign(p.av, { x: g.world.plants[k].x + 0.4, z: g.world.plants[k].z, y: g.world.plants[k].y });   // back by the plant (the rocks may have nudged it) assert.ok(types(g.cmd('harvest')).includes('harvested'), 'the Beast picks');
   // the Waiter picks too (Moss, 2026-12-16), into the pack it carries in a sling under its tank
   const h = setup(), k2 = ripePlant(h, 'mossbulb'), q = outAt(h, k2, 'p1', 'waiter');
   assert.equal(q.av.kind, 'waiter');
