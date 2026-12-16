@@ -18,12 +18,13 @@ const frac = v => v - Math.floor(v);
 // ---------------------------------------------------------------- where plants grow (world building)
 // T = terrain functions, rocks = every rock from world.js ({ x, z, r, collide }). Uses its own generator so the
 // client's decor (world.decorRandom) keeps its exact sequence.
-export function placePlants(content, T, rocks) {
+export function placePlants(content, T, rocks, perches = []) {
   const route = content.route, ING = content.ingredients || [], rnd = makeRandom((route.worldSeed | 0) * 7919 + 101), R = (a, b) => a + (b - a) * rnd();
   const inner = rocks.filter(o => o.collide && Math.abs(o.x) < 30), border = rocks.filter(o => o.collide && Math.abs(o.x) >= 30);
   const z0 = 22, z1 = route.town.z - 14, cz = route.creek.z, CR = route.creek, LG = route.log, SD = route.sand;
   const plants = [];
-  const clearOf = (x, z, pad) => !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad);
+  const clearOf = (x, z, pad) => !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad);
+  const tops = perches.filter(o => o.beastOnly && o.peak);   // the tops of the climbs only the Beast can make
   const ok = (x, z, pad = 0.6) => Math.abs(x) < 26.5 && z > z0 && z < z1 && T.creekBand(z) < 0.2 && !T.onLog(x, z) && clearOf(x, z, pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 2.4);
   const nextTo = (o, gap) => { const a = R(0, Math.PI * 2), d = o.r * 0.92 + gap; return [o.x + Math.sin(a) * d, o.z + Math.cos(a) * d]; };
@@ -49,6 +50,11 @@ export function placePlants(content, T, rocks) {
     },
   };
   ING.forEach((g, gi) => {
+    if (g.habitat === 'high') {   // on top of the tall perches, one each (the Beast scrambles up for them)
+      tops.slice(0, g.count).forEach(o => { const a = R(0, Math.PI * 2), d = o.r * 0.35;
+        plants.push({ g: gi, x: +(o.x + Math.sin(a) * d).toFixed(2), z: +(o.z + Math.cos(a) * d).toFixed(2), y: o.top, ph: R(0, 1), rot: R(0, Math.PI * 2) }); });
+      return;
+    }
     const spot = SPOT[g.habitat]; if (!spot || !g.count) return;
     for (let n = 0; n < g.count; n++) {
       const lo = z0 + (z1 - z0) * n / g.count, hi = z0 + (z1 - z0) * (n + 1) / g.count;
@@ -78,10 +84,11 @@ export function ripe(S, world, k) {
   if (n < g.ripe[0] || n > g.ripe[1]) return false;
   return !g.moonlit || beamOn(S, world, k);
 }
-// the nearest plant within reach of (x, z) (ripe ones only when ripeOnly), or -1
-export function nearestPlant(S, world, x, z, reach, ripeOnly = true) {
+// the nearest plant within reach of (x, z) (ripe ones only when ripeOnly), or -1. With y given, only plants about
+// level with it (one up on a perch is out of reach from the ground beside it).
+export function nearestPlant(S, world, x, z, reach, ripeOnly = true, y = null) {
   let best = -1, bd = reach;
-  world.plants.forEach((p, k) => { const d = Math.hypot(p.x - x, p.z - z); if (d <= bd && (!ripeOnly || ripe(S, world, k))) { bd = d; best = k; } });
+  world.plants.forEach((p, k) => { const d = Math.hypot(p.x - x, p.z - z); if (d <= bd && (y == null || Math.abs(p.y - y) < 1) && (!ripeOnly || ripe(S, world, k))) { bd = d; best = k; } });
   return best;
 }
 // the movement config for a Beast carrying n items: every full slot slows it a little
@@ -98,9 +105,9 @@ export function stepForage(S, world, dt) {
 // harvest the nearest ripe plant into the player's pack (the Beast only, for now a single tap)
 export function harvest(S, world, p, ev) {
   if (p.mode !== 'exit' || !p.av || p.av.kind !== 'beast') return;
-  const F = world.content.balance.forage, k = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, true);
+  const F = world.content.balance.forage, k = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, true, p.av.y);
   p.pack ??= [];
-  if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, false); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
+  if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
   if (p.pack.length >= F.pack) { ev.push({ type: 'packFull', pid: p.id }); return; }
   const pl = world.plants[k], g = world.content.ingredients[pl.g];
   S.forage.plants[k] = g.regrow; p.pack.push(pl.g);

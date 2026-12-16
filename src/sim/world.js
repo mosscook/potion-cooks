@@ -5,9 +5,10 @@
 import { makeTerrain } from './terrain.js';
 import { makeRandom } from './rng.js';
 import { placePlants } from './forage.js';
+import { makePerches, standAt } from './perches.js';
 
 export function makeWorld(content) {
-  const route = content.route, T = makeTerrain(route);
+  const route = content.route, T = makeTerrain(route), perches = makePerches(route, T, content.balance.forage?.high);
   const rnd = makeRandom(route.worldSeed), R = (a, b) => a + (b - a) * rnd();
   const rocks = [];   // every rock, for drawing: { x, z, r, rot, collide }
   const add = (x, z, r, collide = true) => rocks.push({ x, z, r, rot: R(0, 6.28), collide });
@@ -16,17 +17,23 @@ export function makeWorld(content) {
   const cz = route.creek.z;
   for (let i = 0; i < 140 && solid().length < route.rocks.random; i++) {
     const x = R(-27, 27), z = R(30, 392), r = R(2.2, 4.2);
-    if (T.pathDist(x, z) < r + 5.5 || Math.abs(z - cz) < 12 || solid().some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + r + 3)) continue;
+    if (T.pathDist(x, z) < r + 5.5 || Math.abs(z - cz) < 12 || solid().some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + r + 3)
+      || perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 3)) continue;
     add(x, z, r);
   }
   for (let z = 0; z < 450; z += R(7, 11)) for (const s of [-1, 1]) add(s * R(31, 37), z, R(4, 7));
-  for (let i = 0; i < 90; i++) { const x = R(-28, 28), z = R(5, 440); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9) add(x, z, R(0.3, 0.8), false); }
-  // collision circles are a touch smaller than the drawn rock
-  const colliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
+  for (let i = 0; i < 90; i++) { const x = R(-28, 28), z = R(5, 440); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9 && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)) add(x, z, R(0.3, 0.8), false); }
+  // collision circles are a touch smaller than the drawn rock. Avatars climb onto perches, so they collide with the
+  // rocks only (rockColliders) and with perch walls by height (sim/perches.js); the beetle walks round both.
+  const rockColliders = rocks.filter(o => o.collide).map(o => ({ x: o.x, z: o.z, r: o.r * 0.92 }));
+  const colliders = [...rockColliders, ...perches.map(o => ({ x: o.x, z: o.z, r: o.r }))];
   const bot = Object.fromEntries(content.bots.map(b => [b.id, b]));
   const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
-  const plants = placePlants(content, T, rocks);   // ingredient plants (sim/forage.js), from their own generator
-  return { content, route, ...T, rocks, colliders, bot, patrons, plants, decorRandom: rnd, cafe: cafeGeometry(content) };
+  const plants = placePlants(content, T, rocks, perches);   // ingredient plants (sim/forage.js), from their own generator
+  const P = content.balance.perch || { stepUp: 0.3, edge: 0.15, pad: 0.35 };
+  // the surface something at height y stands on at (x, z): the ground, or a perch top it is up on
+  const surfaceAt = (x, z, y) => standAt(perches, T, P, x, z, y);
+  return { content, route, ...T, rocks, colliders, rockColliders, perches, surfaceAt, bot, patrons, plants, decorRandom: rnd, cafe: cafeGeometry(content) };
 }
 
 // numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,

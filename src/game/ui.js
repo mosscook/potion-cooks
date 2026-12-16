@@ -38,7 +38,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '';
   // the ripe plant my Beast could pick right now (ingredient index), or -1
-  const harvestable = (S, me) => me.mode === 'exit' && me.av?.kind === 'beast' ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true) : -1;
+  const harvestable = (S, me) => me.mode === 'exit' && me.av?.kind === 'beast' ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true, me.av.y) : -1;
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);

@@ -177,7 +177,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   // E outside as the Beast next to a ripe plant harvests it; anywhere else it enters or leaves as before
-  const pickable = me.mode === 'exit' && me.av?.kind === 'beast' && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true) >= 0;
+  const pickable = me.mode === 'exit' && me.av?.kind === 'beast' && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
   if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
   else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave

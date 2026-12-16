@@ -36,11 +36,16 @@ export const BALANCE = {
     white: { glow: 1, minGlowAfter: 2, hits: 3, needPerHit: 20, tip: 3 } },
   // the Counter (and Servor) can only serve while the cafe is open (Moss, 2026-12-15)
   counter: { onlyWhenOpen: true },
+  // high places (sim/perches.js): stepUp = the highest ledge you walk up without jumping (and how far above a top you
+  // must be before it counts as floor); edge = how far past the rim you still stand on a top; pad = a body's radius
+  // against the walls (the same as against rocks)
+  perch: { stepUp: 0.3, edge: 0.15, pad: 0.35 },
   // foraging (Moss, 2026-12-16): plants along the route, the Beast's cargo pack, the cabin pantry. First guesses.
   forage: {
     night: 420,                                      // seconds from dusk (0) to the small hours (1): ripe windows use this clock
     moonbeam: { period: 40, on: 0.45 },              // a moonlit plant is lit for this share of each period (its own phase)
     pickReach: 1.3,                                  // how close the Beast must be to a plant to harvest it
+    high: 2.5,                                       // a perch top this far over everything around it is Beast-only: habitat 'high' grows there
     pack: 4, slowPerItem: 0.06,                      // pack slots (towns sell bigger ones later); each full slot slows the Beast
     pantry: 24,                                      // cabin shelves
     unloadReach: 3.5,                                // the pack empties into the pantry this close to the hatch (or on Leave)

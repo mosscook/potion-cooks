@@ -43,6 +43,11 @@ export const AVATARS = {
     coyote: 0.1,        // seconds after running off an edge when jump still works
     jumpBuffer: 0.12,   // seconds a jump press waits for the ground
     landSlow: 0.12,     // share of speed lost on the hardest landing
+    // scramble (Moss, 2026-12-16: places only the Beast can reach): in the air, facing a wall whose top is within
+    // reach of its feet, it claws up onto the top. reach 2 + jumpHeight 1.0 = 3.0 from a stand, 3.8 from a gallop.
+    // touch = how close to the wall counts; face = how squarely it must face it (cosine); into = how far onto the top it
+    // ends; time + perUnit x height = how long the climb takes; exitSpeed = walking speed it keeps once up.
+    scramble: { reach: 2, touch: 0.12, face: 0.35, into: 0.6, time: 0.14, perUnit: 0.06, exitSpeed: 1.2 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.

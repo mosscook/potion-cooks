@@ -27,7 +27,8 @@ test('every growing ingredient has plants on open ground along the route, the sa
   for (const [gi, g] of ING.entries()) assert.equal(a.plants.filter(p => p.g === gi).length, g.count, g.id);
   for (const p of a.plants) {
     assert.ok(Math.abs(p.x) < 27 && p.z > a.route.start.z && p.z < a.route.town.z, 'inside the corridor');
-    for (const o of a.colliders) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r, 'not inside a rock');
+    if (ING[p.g].habitat === 'high') { assert.ok(a.perches.some(o => Math.abs(o.top - p.y) < 1e-9 && Math.hypot(o.x - p.x, o.z - p.z) < o.r), 'up on a perch'); continue; }
+    for (const o of a.colliders) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r, 'not inside a rock or a perch');
   }
   // building plants does not disturb the decor generator the client continues
   const plain = makeWorld({ ...CONTENT, ingredients: [] });

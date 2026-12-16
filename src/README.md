@@ -118,3 +118,15 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
 - Brewing a drink with its matching ingredient on the shelf (Emberberry, Dewdrop, Mossbulb) makes one extra drink;
   Brew's drink buttons wear that ingredient's badge. Brewor does the same. Simple drinks still brew without one.
 - Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).
+
+## High places only the Beast can reach (Moss, 2026-12-16)
+- `route.perches` lists stumps and crags with flat tops (sim/perches.js, art/perches.js). The ground is still the
+  terrain; a top only counts as floor once you are up at it, so from below it is a wall like a rock. The beetle walks
+  round them; avatars can stand on them.
+- Low steps anyone can hop onto. Beast-only tops rise at least 2.5 over everything around them: higher than the
+  Waiter's double jump (2.25). The Beast gets up by **scrambling**: in the air, facing a wall whose top is within
+  `scramble.reach` (2) of its feet, it claws up and over the lip. That is 3.0 from a standing jump, 3.8 from a run.
+- Four climbs on the first route: the old stump (one scramble), crag steps past the creek, a stair of stumps to a
+  crag, and the bluff by the sand (needs a running leap). Beast-only walls carry claw scratches facing the path.
+- Thornrose (rare) grows on the top of each Beast-only climb (`habitat: 'high'`). Plants up on a perch are picked
+  from up there only (nearestPlant checks height).
