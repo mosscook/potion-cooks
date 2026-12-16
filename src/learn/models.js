@@ -29,7 +29,7 @@ import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
 import { newOverseer } from '../sim/overseer.js';
 import { CONTENT } from '../content/index.js';
-import { MODEL_NAMES } from './model-list.js';
+import { MODEL_NAMES, BIG_BOSSES } from './model-list.js';
 
 const C = CONTENT, B = C.balance, LOOKS = C.looks;
 const ING = Object.fromEntries(C.ingredients.map(g => [g.id, g]));
@@ -142,7 +142,8 @@ export const MODELS = {
   beetle: ctx => beetle(ctx, false),
   'beetle-open': ctx => beetle(ctx, true),
   larva, cabin, spirit,
-  patrons: ctx => ({ ...row(C.patrons.map((p, i) => patron(ctx, p.id, 3 + i)), 2.1), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.8 } }),
+  patrons: ctx => ({ ...row(C.patrons.filter(p => !BIG_BOSSES.includes(p.id)).map((p, i) => patron(ctx, p.id, 3 + i)), 2.1), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.8 } }),
+  bosses: ctx => ({ ...row(BIG_BOSSES.map((id, i) => patron(ctx, id, 3 + i)), 4.2), spin: false, view: { theta: 0.15, phi: 1.15, zoom: 0.85 } }),
   ...Object.fromEntries(C.patrons.map(p => ['patron:' + p.id, ctx => patron(ctx, p.id)])),
   bottles: () => ({ ...row(BOTTLE_KINDS.map(bottle), 2.2), spin: false, view: { theta: 0.15, phi: 1.2 } }),
   ...Object.fromEntries(BOTTLE_KINDS.map(k => ['bottle:' + k, () => bottle(k)])),

@@ -43,6 +43,7 @@ export const SECTIONS = [
     ['patrons', 'How patrons behave', 'crave'],
     ['patron-kinds', 'Patron kinds', 'spirit'],
     ['swarm-waves', 'Swarm waves', 'wave'],
+    ['bosses', 'Bosses', 'feral'],
   ] },
   { id: 'growth', title: 'Glow and growth', icon: 'glow', blurb: 'The shared Glow meter, and how the cafe grows up over many runs.', pages: [
     ['glow', 'Glow', 'glow'],

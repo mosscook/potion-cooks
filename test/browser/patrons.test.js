@@ -14,7 +14,7 @@ test('viewer patrons: all kinds wander, act and change mood', async () => {
     await page.evaluate(() => { const v = window.__viewer; v.V.pmove = 1; document.getElementById('vAll').click(); });
     await page.waitForTimeout(1500);
     const start = await page.evaluate(() => window.__viewer.patrons.map(p => ({ kind: p.kind, x: p.pos.x, z: p.pos.z })));
-    assert.deepEqual(start.map(p => p.kind), ['drifter', 'hopper', 'strider', 'inchling', 'pillbug', 'duskwing', 'hollow']);
+    assert.deepEqual(start.map(p => p.kind), ['drifter', 'hopper', 'strider', 'inchling', 'pillbug', 'duskwing', 'hollow', 'thornback', 'matriarch']);
     await page.evaluate(() => window.__viewer.patrons.forEach(p => { p.act('move'); p.setMood('feral'); }));
     await page.waitForTimeout(1500);
     const end = await page.evaluate(() => window.__viewer.patrons.map(p => ({ kind: p.kind, x: p.pos.x, z: p.pos.z, mood: p.mood, finite: Number.isFinite(p.pos.x + p.pos.z) })));

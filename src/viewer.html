@@ -902,7 +902,7 @@ function patronPanel(el) {
     for (const [k, w] of Object.entries(d.tastes).sort((a, b) => b[1] - a[1])) { const s = document.createElement('span'); s.style.color = hexCss(DRINK_COLORS[k]); s.textContent = `${DRINK_NAMES[k]} ${w ? '●'.repeat(w) : '✕'}`; tr.append(s); }
     if (!short) { sub('Tactics'); const ul = add('ul', '', 'margin:2px 0 0;padding-left:18px;font-size:13px'); for (const t of d.tactics) { const li = document.createElement('li'); li.textContent = t; ul.append(li); } }
   };
-  if (V.lineup) { add('p', 'All seven side by side, left to right. Tap ◀ or ▶ to look at one up close.', 'font-size:13px;color:var(--dim)'); PATRONS.forEach(d => { card(d, true); add('div', '', 'height:8px'); }); return; }
+  if (V.lineup) { add('p', 'All of them side by side, left to right. Tap ◀ or ▶ to look at one up close.', 'font-size:13px;color:var(--dim)'); PATRONS.forEach(d => { card(d, true); add('div', '', 'height:8px'); }); return; }
   card(PATRONS.find(d => d.id === V.pkind));
   add('p', 'First guesses, kept in content/patrons.js. The game does not spawn these yet.', 'font-size:12px;color:var(--dim);margin-top:10px');
 }

@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Bosses.** **Thornback**, a bramble centipede, coils round the cafe and wants a drink for every segment; the **Lantern Matriarch** circles the lights with her Duskwing riders and wants Dew glimmering with Starmoth dust. A rumour says what each boss wants before it comes, and a content boss pays Glow, pebbles, Growth and an ingredient. Old Hollow pays a boss reward too. See [Bosses](bosses).
 - **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).
 - **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
 - **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).

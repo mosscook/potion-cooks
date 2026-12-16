@@ -30,7 +30,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 
@@ -606,6 +606,7 @@ function land(S, world, pr, ev) {
     else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow, 'tips'); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
     if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== pr.i) s.curl = K.curl;   // a wrong drink makes it curl up
   }
+  for (const f of HOOKS.landed) if (f.landed(S, world, pr, ev, API)) hitAny = true;   // a feature's own targets (a boss: sim/bosses.js)
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
 }
 

@@ -139,6 +139,25 @@ export const BLOCKS = {
     ]);
   },
 
+  // the bosses (content/bosses.js): where each turns up, what it wants, what it pays
+  bosses() {
+    const BO = B.bosses, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g])), RT = C.route;
+    const want = kind => { const w = kind === 'thornback' ? BO.thornback.head : kind === 'matriarch' ? { want: BO.matriarch.want, topping: BO.matriarch.topping } : { want: 'moss', topping: B.orders.special.toppings.hollow[0] };
+      return `${chip(w.want)} + <span class="chip" style="--c:${ING[w.topping].css}">${esc(ING[w.topping].name)}</span>`; };
+    const what = { thornback: `a ${chip('ember', 'drink')} for each of its ${BO.thornback.segs} segments, then the head:`, hollow: `five drinks, mostly`, matriarch: `${BO.matriarch.servings} of:` };
+    const rows = BO.list.map(e => {
+      const P = C.patrons.find(p => p.id === e.kind), at = e.kind === 'hollow' ? P.sim.boss.at : e.at, R = BO.reward[e.kind];
+      return [`<b>${esc(P.name)}</b>`, `${pct(at)} of the way (about ${Math.round(RT.start.z + at * (RT.town.z - RT.start.z))})`, `${what[e.kind]} ${want(e.kind)}`,
+        `+${R.glow} Glow, ${R.pebbles} pebbles, ${R.growth} Growth, ${R.gift[1]} ${esc(ING[R.gift[0]].name)}`];
+    });
+    const T = BO.thornback, M = BO.matriarch;
+    return table(['Boss', 'Turns up', 'Wants', 'Pays'], rows) + facts([
+      ['Rumour', `about ${BO.rumour} before its spot`],
+      ['Thornback', `coils within ${T.coil.at}; squeezes ${n(T.squeeze, 2)} Glow a second per hungry segment; splits after ${sec(T.patience)} coiled; a mace trim stuns it ${sec(T.trim.stun)}; ${T.whiteHits} white hits fill a segment; ${T.sprigs.n} Thornrose sprigs sprout where it coils`],
+      ['Lantern Matriarch', `drinks ${M.siphon[0]} Glow a second while the cafe is open, ${M.siphon[1]} while shut, ${M.siphon[2]} while resting; dives every ${sec(M.dive.every)}; ${M.riders} riders, each drops ${M.riderDust} Starmoth dust when served full; settles after ${sec(M.patience)} and drinks ${M.settle.siphon} a second until ${M.settle.shoo} white hits shoo her`],
+    ]);
+  },
+
   brambles() {
     const R = B.bramble;
     return facts([['Shadows per thicket', C.route.brambles.map(b => b.shadows).join(', ')], ['Sight', `a cone ${R.sight.range} long in front; hedges block it`], ['Feel', `anything within ${R.feel}`], ['Hearing', `you moving faster than ${pct(R.hear.fast)} of your top speed, within ${R.hear.range}, even through hedges`],
