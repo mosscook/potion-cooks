@@ -12,7 +12,7 @@
 //
 // State (JSON-safe): S.waves = { n, t, warn: { n, side, a } | null, active: { n, t, a, queue, made } | null }
 //   n = waves started, t = seconds until the next one starts, a = the side as a world angle.
-// hooks (from sim.js): spawn(S, world, x, z, o) -> spirit, addGlow(S, v, why), opened(S, world, ev) (the Navigator).
+// hooks (the api from sim.js, see sim/features.js): spawn(S, world, x, z, o) -> spirit, addGlow(S, v, why), opened(S, world, ev) (the Navigator).
 import { clamp } from './math.js';
 import { range, pick } from './rng.js';
 import { pickKind, PLAIN } from './patrons.js';
@@ -82,3 +82,11 @@ export function stepWaves(S, world, dt, ev, hooks) {
     hooks.opened?.(S, world, ev);
   }
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+// (rush hour stays off while waves are on: wavesOn in sim.js's crowds step)
+export const feature = {
+  id: 'waves', version: 1, order: 15, live: true,
+  init: world => newWaves(world),
+  step: (S, world, dt, ev, api) => stepWaves(S, world, dt, ev, api),
+};

@@ -12,7 +12,7 @@
 //
 // State (JSON-safe): S.towers = [{ id, kind, x, z, lvl, xp, hp, tank, cd, spent, earned, broken }], S.kit = [{ kind, lvl }].
 // spent = Glow put in (build + pours), earned = tips from spirits it satisfied: the payback ring in the view.
-// hooks (from sim.js): addGlow(S, v, why), whiteHit(S, world, s, by, ev).
+// hooks (the api from sim.js, see sim/features.js): addGlow(S, v, why), whiteHit(S, world, s, by, ev).
 import { flying, refusesWhite } from './patrons.js';
 
 export const TOWER_KINDS = ['sprinkler', 'snare'];
@@ -138,3 +138,15 @@ export function stepTowers(S, world, dt, ev, hooks) {
     for (const s of hit) { const was = s.state; hooks.whiteHit(S, world, s, 'tower', ev); if (was !== 'content' && s.state === 'content') t.earned += tip; }
   }
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+// (ferals going for a tower, feralTower / hitTower, are part of the spirits' step in sim.js)
+export const feature = {
+  id: 'towers', version: 1, order: 25,
+  init(world, S) { S.kit = []; return []; },
+  step: (S, world, dt, ev, api) => stepTowers(S, world, dt, ev, api),
+  commands: {
+    tower: { doc: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
+      run: (S, world, p, c, ev, api) => towerCommand(S, world, p, c, ev, api) },
+  },
+};

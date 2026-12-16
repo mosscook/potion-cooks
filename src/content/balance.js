@@ -1,6 +1,10 @@
 // Balance numbers for the cafe run. First guesses unless a note says Moss set them.
+// Numbers that belong to one feature live in that feature's own file (content/features.js lists them).
 // Times are seconds, distances are world units (the beetle is about 3 long), Glow is the shared fuel/health meter.
+import * as FEATURES from './features.js';
+
 export const BALANCE = {
+  ...FEATURES,                                       // each feature's own numbers, kept in its own file (content/features.js)
   glow: { start: 100, max: 150, low: 25 },
   rack: { max: 18, start: [0, 1, 2] },              // max tripled from 6 (Moss, 2026-12-15); start = drink indices
   beetle: {
@@ -40,86 +44,10 @@ export const BALANCE = {
   // must be before it counts as floor); edge = how far past the rim you still stand on a top; pad = a body's radius
   // against the walls (the same as against rocks)
   perch: { stepUp: 0.3, edge: 0.15, pad: 0.35 },
-  // foraging (Moss, 2026-12-16): plants along the route, the Beast's cargo pack, the cabin pantry. First guesses.
-  // energy the Waiter can win out on the route (Moss, 2026-12-16; sim/caches.js). Each gives `glow` to the cafe and
-  // `brew` to the Waiter's tank. shrub: leafy glowing bushes to whack with the mace (a bomb counts too); a whack pays
-  // out with `chance`, then it needs `regrow` s. hive: glowing nectar hives hanging from bent stalks, `hang` above the
-  // ground; shoot one down (an arrow, a bomb, or a mace on a double jump) and a new one grows in `regrow` s. crack:
-  // cracked plugs of rubble in big stones and the border walls; only a bomb breaks one, once per run.
-  caches: {
-    shrub: { count: 18, r: 0.42, h: 0.32, chance: 0.4, glow: 3, brew: 0.15, regrow: 25 },
-    hive: { count: 9, r: 0.32, hang: 2.1, glow: 8, brew: 0.35, regrow: 90 },
-    crack: { count: 8, r: 0.7, h: 0.45, glow: 18, brew: 0.5 },
-  },
-  forage: {
-    night: 420,                                      // seconds from dusk (0) to the small hours (1): ripe windows use this clock
-    moonbeam: { period: 40, on: 0.45 },              // a moonlit plant is lit for this share of each period (its own phase)
-    pickReach: 1.3,                                  // how close the Beast must be to a plant to harvest it
-    high: 2.5,                                       // a perch top this far over everything around it is Beast-only: habitat 'high' grows there
-    avatars: ['beast', 'waiter'],                    // who forages: the Beast (panniers) and the Waiter (a sling under its tank), Moss 2026-12-16
-    pack: 4, slowPerItem: 0.06,                      // pack slots (towns sell bigger ones later); each full slot slows the carrier
-    pantry: 24,                                      // cabin shelves
-    unloadReach: 3.5,                                // the pack empties into the pantry this close to the hatch (or on Leave)
-    brewBonus: 1,                                    // extra drinks when a brew uses its matching ingredient
-  },
-  // bramble mazes and their shadow spirits (Moss, 2026-12-16; sim/brambles.js). First guesses.
-  bramble: {
-    hedge: 0.3, pad: 0.35, fence: 2.3,               // hedge thickness, a body's radius against it, the beetle's distance from a thicket
-    linger: 6, rise: 1.4, sink: 1.2,                 // shadows stay up this long after the last avatar leaves; rising / sinking take this long
-    patrolSpeed: 1.5, searchSpeed: 2.6, chaseSpeed: 4.3, turn: 4,   // a Waiter (top 5) just outruns a chase; the Beast easily, but loudly
-    sight: { range: 7, half: 0.55 },                 // the cone in front: how far, and half its angle (radians); hedges block it
-    feel: 1.2,                                       // right up close a shadow finds you whichever way it faces
-    hear: { range: 5, fast: 0.55 },                  // hears an avatar moving faster than this share of its top speed, through hedges
-    search: 4,                                       // seconds it looks round where it heard you, or lost sight of you
-    reach: 0.6, reachUp: 1.2,                        // the catch: this close (inside the Waiter's mace lunge), and not more than reachUp above it (jump over one!)
-    sapGlow: 5, spill: true, sated: 4,               // a catch saps this much Glow, spills the pack, then the shadow rests this long
-    stun: 2.5,                                       // a white-brew hit (the Waiter's mace or an arrow) dazzles a shadow this long
-    heart: { glow: 12, regrow: 120, reach: 1.1 },    // the bramble heart in each maze's deepest cell
-  },
-  // the Map station (sim/map.js, Moss 2026-12-16): fog of visitation and navigation markers. First guesses.
-  map: {
-    cell: 3,                                         // fog grid cell size (world units)
-    beetleSight: 9,                                  // the beetle uncovers this far around itself as it walks
-    beastSight: 16,                                  // a Beast out scouting uncovers this far around itself
-    marks: 6,                                        // markers waiting at once
-    reach: 6,                                        // the beetle this close to the next marker reaches it
-    near: 2.5,                                       // a tap this close to a marker takes it away
-  },
   brew: {
     cost: 6, minGlowAfter: 2, yields: [1, 2, 2, 3],  // drinks made by 0..3 good actions
     stir: { speed: 2.3, speedUp: 1.18, width: 1.15, narrow: 0.1, minWidth: 0.8 },
     pour: { start: 0.12, rate: 0.3, rateUp: 1.15, bands: [0.22, 0.48, 0.74], bandJitter: 0.06, bandAbove: 0.14, bandW: 0.13, bandShrink: 0.015 },
     pick: { slots: [0.55, 1.1, 1.65, 2.2, 2.75], first: 0.35, every: 1.05, grow: 0.9, ripe: 0.8, ripeShrink: 0.1, wilt: 0.6 },
-  },
-  // tower defense (Moss 2026-12-16): towers the Overseer drops around the stopped cafe. First guesses; see the plan's
-  // "Tower swarms" and "Energy economy". Levels are 1..3: per-level numbers are arrays [lvl 1, lvl 2, lvl 3].
-  //   max: towers on the ground at once; reach: how close under the Overseer a tower must be to pour into or salvage;
-  //   minFromCafe / spacing: where a tower may stand; packDist: towers this far behind the beetle fold into the kit
-  //   (keeping their level) and drop again for free; pour: Glow per pour, what a pour repairs; ups: pours from each
-  //   level to the next; salvage: share of what you put in that comes back.
-  towers: {
-    max: 6, reach: 2.6, minFromCafe: 4.5, spacing: 2.4, packDist: 40, minGlowAfter: 2,
-    pour: { glow: 4, repair: 25 }, ups: [3, 5], salvage: 0.5,
-    kinds: {
-      // a small stone golem with a spout: mists white brew at the nearest spirits that want something (a white-brew hit each)
-      sprinkler: { cost: 15, hp: [30, 45, 60], range: [6, 7.5, 8.5], every: [1.4, 1.15, 0.95], targets: [1, 2, 2], tank: [12, 18, 24] },
-      // a spittlebug's foam patch: spirits wading through it slow right down
-      snare: { cost: 10, hp: [40, 60, 80], radius: [2.4, 3, 3.5], slow: [0.45, 0.35, 0.28] },
-    },
-  },
-  // swarm waves (Moss 2026-12-16): each map runs numbered waves, slowly harder, instead of rush hour.
-  //   wave n spends a budget of b0 x growth^(n-1) on spirits (cost per kind below; kinds unlock as the waves go on);
-  //   first / every: seconds to the first wave and from one wave's start to the next (never less than `breather` after
-  //   a clear); warn: seconds of warning, with the side it comes from; over: seconds it takes to arrive; dist / spread:
-  //   where it gathers; need: hunger on arrival, minus needDrop per wave (they turn feral sooner); maxTime: a wave not
-  //   cleared by then just passes (no bounty); bounty + perWave x n is paid on a clear, plus a savings bonus of
-  //   `interest` x the Glow you hold (at most interestMax). unlock: wave count x this = the route progress that picks
-  //   the kinds (patrons' sim.from), so tougher kinds join as the waves go on.
-  waves: {
-    on: true, count: 8, first: 90, every: [75, 90], breather: 25, warn: 12, over: 9, dist: 30, spread: 5,
-    b0: 6, growth: 1.3, unlock: 0.4, need: [26, 42], needDrop: 3, needMin: 12, maxTime: 95,
-    bounty: 6, perWave: 3, interest: 0.05, interestMax: 8,
-    cost: { spirit: 1, drifter: 1, hopper: 1.5, strider: 2, inchling: 2.5, pillbug: 3, duskwing: 3 },
-    sides: ['ahead', 'ahead', 'left', 'right', 'behind'],
   },
 };

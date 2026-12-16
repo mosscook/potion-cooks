@@ -13,20 +13,25 @@ import { clamp, lerp, angDiff, ease } from './math.js';
 import { isStyleCode, cleanName } from '../content/spirit-style.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
-import { newAvatar, stepAvatar, AVATAR_DT, topSpeed } from './avatar.js';
+import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
-import { newCaches, stepCaches, cacheTargets, cacheIndex, cacheHit, cacheCenter } from './caches.js';
-import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIngredient } from './forage.js';
+import { packCfg, matchingIngredient } from './forage.js';
 import { newOverseer, stepOverseer } from './overseer.js';
-import { stepTowers, towerCommand, feralTower, hitTower } from './towers.js';
-import { newWaves, stepWaves, wavesOn } from './waves.js';
-import { newBrambles, stepBrambles, hedgeWalls, patchFence, stunShadow, awakeShadows } from './brambles.js';
-import { newMap, stepMap, addMark, removeMark } from './map.js';
+import { feralTower, hitTower } from './towers.js';
+import { wavesOn } from './waves.js';
+import * as FEATURE_LIST from './features.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
+// the core state's version. Features keep their own (feature.version, recorded in S.fv), so a new feature doesn't bump this.
 export const STATE_VERSION = 8;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts); 7: towers, waves, ledger; 8: the Waiter's energy caches and bombs
+
+// feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
+const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside'];
+const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
+const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -44,10 +49,8 @@ export const COMMANDS = {
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
-  harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
-  tower: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
-  mark: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
-  unmark: 'i: at the Map station, take marker i away',
+  // ...and each feature's own commands (sim/features.js)
+  ...Object.fromEntries(Object.entries(FEATURE_COMMANDS).map(([k, c]) => [k, c.doc])),
 };
 // avatars a player can pick at the Exit hatch, and how each is made
 const AVATAR_MAKERS = {
@@ -67,14 +70,13 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
       glow: BAL.glow.start, max: BAL.glow.max, rack: [...BAL.rack.start], served: 0, ferals: 0,
       open: false, stillT: 0, navIdx: 1, navOpen: null, navOpenCD: nav.open.firstCooldown,
       bots: Object.fromEntries(bots.map(b => [b.id, false])), servT: 0, lobT: 0, lobAim: 0, turretYaw: 0, cling: 0, stumble: 0,
-      brew: null, botBrew: null, pantry: newPantry(world),
+      brew: null, botBrew: null,
     },
-    forage: newForage(world), brambles: newBrambles(world), caches: newCaches(world),
-    map: newMap(world),
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
-    towers: [], kit: [], waves: newWaves(world), ledger: {},
+    ledger: {}, fv: {},
   };
+  for (const f of FEATURES) if (f.init) { S[f.id] = f.init(world, S); S.fv[f.id] = f.version || 1; }
   const P = RT.patrons;
   for (let i = 0; i < P.count; i++) { const z = P.firstZ + i * P.every + rand(S) * P.jitterZ, x = (rand(S) - 0.5) * P.spreadX; spawnSpirit(S, world, x, z); }
   for (const [x, z] of RT.town.spirits) spawnSpirit(S, world, x, z, true);
@@ -170,24 +172,27 @@ export function tick(S, world, commands = [], dt = TICK) {
   const ev = [];
   for (const c of commands) applyCommand(S, world, c, ev);
   S.tick++; S.time += dt;
-  if (isLive(S)) { stepCrowds(S, world, dt, ev); stepWaves(S, world, dt, ev, HOOKS); }
-  stepBeetle(S, world, dt, ev);
-  stepTowers(S, world, dt, ev, HOOKS);
-  stepSpirits(S, world, dt, ev);
-  stepBots(S, world, dt, ev);
-  stepProjectiles(S, world, dt, ev);
-  stepForage(S, world, dt);
-  stepCaches(S, dt);
-  if (isLive(S)) stepMap(S, world, ev);
-  stepPlayers(S, world, dt, ev);
-  if (isLive(S)) stepBrambles(S, world, dt, ev, bramHooks(S, world, ev));
-  if (S.cafe.brew) for (const e of brewTick(S, S.cafe.brew, world.content.balance.brew, dt)) brewEvent(S, world, e, ev);
+  const live = isLive(S);
+  for (const s of STEPS) if (live || !s.live) s.step(S, world, dt, ev, API);
   if (isLive(S)) {
     if (S.beetle.z >= world.route.town.z) { S.phase = 'won'; ev.push({ type: 'won' }); }
     else if (S.cafe.glow <= 0) { S.phase = 'lost'; ev.push({ type: 'lost' }); }
   }
   return ev;
 }
+
+// The steps of a tick, in order: the core's, with each feature's slotted in by its order (sim/features.js).
+// live: only while a run is on.
+const CORE_STEPS = [
+  { id: 'crowds', order: 10, live: true, step: stepCrowds },
+  { id: 'beetle', order: 20, step: stepBeetle },
+  { id: 'spirits', order: 30, step: stepSpirits },
+  { id: 'bots', order: 40, step: stepBots },
+  { id: 'projectiles', order: 50, step: stepProjectiles },
+  { id: 'players', order: 60, step: stepPlayers },
+  { id: 'brew', order: 70, step: (S, world, dt, ev) => { if (S.cafe.brew) for (const e of brewTick(S, S.cafe.brew, world.content.balance.brew, dt)) brewEvent(S, world, e, ev); } },
+];
+const STEPS = [...CORE_STEPS, ...FEATURES.filter(f => f.step)].sort((a, b) => a.order - b.order);
 
 // ---------------------------------------------------------------- commands
 function applyCommand(S, world, c, ev) {
@@ -196,14 +201,11 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
+  if (Object.hasOwn(FEATURE_COMMANDS, c.type)) { FEATURE_COMMANDS[c.type].run(S, world, p, c, ev, API); return; }
   switch (c.type) {
     case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
     case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
-    case 'harvest': harvest(S, world, p, ev); break;
-    case 'tower': towerCommand(S, world, p, c, ev, HOOKS); break;
-    case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
-    case 'unmark': removeMark(S, world, p, c.i, ev); break;
     case 'drink': drinkAction(S, world, p, c.i | 0, ev); break;
     case 'fire': fire(S, world, p, +c.x, +c.z, ev); break;
     case 'brewTap': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b) break;
@@ -248,7 +250,7 @@ function enter(S, world, p, id, ev, kind) {
 function leave(S, pid, world = null, ev = []) {
   const p = S.players[pid]; if (!p || p.mode === 'deck') return;
   if (S.cafe.brew && S.cafe.brew.by === pid) S.cafe.brew = null;
-  if (p.mode === 'exit') { if (world) unload(S, world, p, ev); delete p.av; delete p.avIn; delete p.avTaps; }   // back in through the hatch, emptying the pack
+  if (p.mode === 'exit') { if (world) for (const f of HOOKS.leftOutside) f.leftOutside(S, world, p, ev, API); delete p.av; delete p.avIn; delete p.avTaps; }   // back in through the hatch (forage: emptying the pack)
   p.mode = 'deck';
 }
 // loaded ammo is still usable: white always is, a coloured drink while the rack has one
@@ -267,8 +269,10 @@ function addGlow(S, v, why = 'other') {
   const g = S.cafe.glow; S.cafe.glow = clamp(g + v, 0, S.cafe.max);
   if (S.ledger && S.cafe.glow !== g) S.ledger[why] = (S.ledger[why] || 0) + S.cafe.glow - g;
 }
-// what towers and waves may call back into (they live in their own files)
-const HOOKS = { addGlow, whiteHit: (...a) => whiteHit(...a), spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o), opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };
+// what features may call back into (sim/features.js lists them and documents this)
+const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHit(...a), isLive, beetleToWorld, workerAt, queue,
+  spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
+  opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };               // the Navigator opens up for a rush
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
 function makeContent(S, world, s, tip, how, by, ev) {
   const want = s.want; addGlow(S, tip, 'tips'); S.cafe.served++;
@@ -363,7 +367,7 @@ function stepBeetle(S, world, dt, ev) {
   B.h += turn * BAL.beetle.turnRate * dt * (0.35 + Math.min(1, Math.abs(B.speed) / 3));
   const f = fwd(B); B.x += f.x * B.speed * dt; B.z += f.z * B.speed * dt;
   for (const r of world.colliders) { const dx = B.x - r.x, dz = B.z - r.z, d = Math.hypot(dx, dz), m = r.r + BAL.beetle.rockPad; if (d < m && d > 0.001) { B.x = r.x + dx / d * m; B.z = r.z + dz / d * m; } }
-  if (world.brambles?.length && BAL.bramble) patchFence(world, B, BAL.bramble.fence);   // it walks round the bramble thickets
+  for (const f of HOOKS.beetleMoved) f.beetleMoved(S, world, B, API);   // e.g. it walks round the bramble thickets
   const half = world.route.halfWidth;
   B.x = clamp(B.x, -half + BAL.beetle.sideMargin, half - BAL.beetle.sideMargin); B.z = clamp(B.z, 2, world.route.length);
   const onLog = world.onLog(B.x, B.z), gy = onLog ? world.route.log.y : Math.max(world.hgt(B.x, B.z), world.WATER_Y - 0.7);
@@ -616,22 +620,6 @@ export function applyMove(p, c) {
   }
 }
 
-// ---------------------------------------------------------------- bramble mazes (sim/brambles.js)
-// what the thickets need from the rest of the game: a caught avatar is sapped (Glow, its pack) and its player is back
-// in the cafe; a bramble heart's Glow; how fast an avatar can go (fast movement is what a shadow hears)
-function bramHooks(S, world, ev) {
-  const K = world.content.balance.bramble;
-  return {
-    sap(p, sh, b) {
-      const lost = K.spill ? (p.pack?.length || 0) : 0; if (K.spill) p.pack = [];
-      addGlow(S, -K.sapGlow); leave(S, p.id);   // no world: nothing is unloaded on the way in
-      ev.push({ type: 'sapped', pid: p.id, sid: sh.id, patch: b.i, glow: K.sapGlow, lost });
-    },
-    glow: v => addGlow(S, v),
-    top: av => topSpeed(world.content.avatars[av.kind]),
-  };
-}
-
 // ---------------------------------------------------------------- avatars outside (the Exit hatch)
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
@@ -642,7 +630,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
   const cfg = packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the avatar
-  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble, BR = world.brambles?.length && world.content.balance.bramble;
+  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
       const e = stepScramble(av, SC || { exitSpeed: 1 }, dt / n); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
@@ -654,7 +642,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
       const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
       if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
     }
-    if (BR) hedgeWalls(world, av, BR.pad, BR.hedge);   // bramble hedges: thorns all the way up, nobody climbs or hops them
+    for (const f of HOOKS.avatarMoved) f.avatarMoved(S, world, av, API);   // e.g. bramble hedges
     if (perches.length) {
       perchWalls(perches, PC, av);
       const e = SC && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
@@ -663,10 +651,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
     if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
     if (!av.climb && av.y < groundAt(av.x, av.z)) av.y = groundAt(av.x, av.z);
   }
-  if (p.pack?.length && !predict) {   // back at the hatch: the pack empties onto the pantry shelves
-    const h = beetleToWorld(B, ...A.out);
-    if (Math.hypot(p.av.x - h.x, p.av.z - h.z) < world.content.balance.forage.unloadReach) unload(S, world, p, ev);
-  }
+  if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties
 }
 // the Overseer floats over everything (no rocks, no perch walls) on its own shorter leash round the cafe
 function stepOverseerOut(S, world, p, dt) {
@@ -679,7 +664,7 @@ function stepOverseerOut(S, world, p, dt) {
 }
 const finite = v => Number.isFinite(+v) ? +v : 0;
 // spirits the Waiter can lock on to and energize: near ones that still want something (a flying duskwing up in the air),
-// then the energy caches near it (sim/caches.js)
+// then each feature's targets (the energy caches, shadow spirits in the brambles)
 function avatarTargets(S, world, av) {
   const A = world.content.balance.avatar, R = A.reach;
   const out = [];
@@ -688,13 +673,13 @@ function avatarTargets(S, world, av) {
     const up = s.kind === 'duskwing' ? (s.alt || 0) * (patronOf(world, s)?.move?.altitude ?? 0) : 0;
     out.push({ id: s.id, x: s.x, y: s.y + up, z: s.z, r: A.targetR, h: A.targetH });
   }
-  for (const sh of awakeShadows(S)) if (Math.abs(sh.x - av.x) <= R && Math.abs(sh.z - av.z) <= R) out.push({ id: sh.id, x: sh.x, y: sh.y, z: sh.z, r: A.targetR, h: A.targetH });   // shadow spirits in the brambles
-  return cacheTargets(S, world, av.x, av.z, R, out);   // shrubs, hives and cracks: hit like spirits, never locked
+  for (const f of HOOKS.targets) f.targets(S, world, av, R, A, out);
+  return out;
 }
 // one Waiter step: held buttons from the last 'avatar' command, plus quick presses ('avatarTap') on the first step
 // after they arrive (a held flag is cleared first so the press always counts). Mace, arrow and bomb hits are white-brew
-// hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); hits on
-// shrubs, hives and cracks pay out energy (energyHit).
+// hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); a feature's
+// hit hook takes hits on its own targets (shrubs, hives and cracks pay out energy; shadow spirits are dazzled).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
   const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
@@ -705,8 +690,9 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
   }
   for (const e of stepWaiter(w, cfg, inp, dt, { targets, groundAt })) {
     if (predict) continue;
-    if (e.type === 'hit' && cacheIndex(e.id) >= 0) { energyHit(S, world, p, cacheIndex(e.id), e.by, ev); continue; }
-    if (e.type === 'hit' && e.id < 0) stunShadow(S, world, e.id, p.id, ev);   // a shadow spirit: dazzled for a moment
+    const mine = e.type === 'hit' && featureHit(S, world, e, p, ev);
+    if (mine === 'silent') continue;
+    if (mine) { /* a feature's own target */ }
     else if (e.type === 'hit') {
       const s = S.spirits.find(o => o.id === e.id);
       if (s && s.state !== 'content' && s.state !== 'leave') for (let k = e.hits ?? (e.power >= 1.4 ? 2 : 1); k > 0 && s.state !== 'content'; k--) whiteHit(S, world, s, p.id, ev);
@@ -715,11 +701,8 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
   }
 }
 const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom']);
-// the Waiter hit a shrub, hive or crack (sim/caches.js): its energy goes to the cafe's Glow and the Waiter's tank.
-// Event cache { act: 'energy' | 'rustle' | 'clank', kind, k, x, y, z, glow, pid }
-function energyHit(S, world, p, k, by, ev) {
-  const r = cacheHit(S, world, k, by, () => rand(S)); if (!r) return;
-  const c = world.caches[k], m = cacheCenter(world, k);
-  if (r.act === 'energy') { addGlow(S, r.glow, 'energy'); const cap = world.content.avatars.waiter.brew.max; p.av.brew = Math.min(cap, p.av.brew + r.brew); }
-  ev.push({ type: 'cache', act: r.act, kind: c.kind, k, x: m.x, y: m.y, z: m.z, glow: r.glow || 0, pid: p.id });
+// the first feature whose hit hook takes this hit: its answer (true or 'silent'), else false
+function featureHit(S, world, e, p, ev) {
+  for (const f of HOOKS.hit) { const r = f.hit(S, world, e, p, ev, API); if (r) return r; }
+  return false;
 }
