@@ -10,6 +10,7 @@ import { BEETLE_STYLES } from './beetles.js';
 import { AVATARS } from './avatars.js';
 import { PATRONS } from './patrons.js';
 import { INGREDIENTS } from './ingredients.js';
+import { EVOLUTIONS, BRANCHES, STAGES } from './evolutions.js';
 
-export { DRINKS, FERAL, WHITE, WHITE_AMMO, DECK_STATIONS, BOTS, BALANCE, ROUTE, LOOKS, BEETLE_STYLES, AVATARS, PATRONS, INGREDIENTS };
-export const CONTENT = { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_AMMO, feral: FERAL, stations: DECK_STATIONS, bots: BOTS, balance: BALANCE, route: ROUTE, looks: LOOKS, beetles: BEETLE_STYLES, avatars: AVATARS, patrons: PATRONS, ingredients: INGREDIENTS };
+export { DRINKS, FERAL, WHITE, WHITE_AMMO, DECK_STATIONS, BOTS, BALANCE, ROUTE, LOOKS, BEETLE_STYLES, AVATARS, PATRONS, INGREDIENTS, EVOLUTIONS, BRANCHES, STAGES };
+export const CONTENT = { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_AMMO, feral: FERAL, stations: DECK_STATIONS, bots: BOTS, balance: BALANCE, route: ROUTE, looks: LOOKS, beetles: BEETLE_STYLES, avatars: AVATARS, patrons: PATRONS, ingredients: INGREDIENTS, evolutions: EVOLUTIONS, branches: BRANCHES, stages: STAGES };

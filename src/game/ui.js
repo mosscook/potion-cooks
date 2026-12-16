@@ -4,8 +4,9 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
+import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const $ = id => document.getElementById(id);
@@ -18,7 +19,9 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
   const ING = world.content.ingredients || [], FOR = BAL.forage;
-  const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
+  const BREW_COST = BAL.brew.cost;
+  const EVO = id => (world.content.evolutions || []).find(e => e.id === id), MOLT = BAL.growth?.molt;
+  let evoOpen = false, lastEvo = '', lastSave = '';
   const drinksEl = $('drinks');
   for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
   // the white brew (launcher only) comes first; coloured drinks keep their indices
@@ -28,6 +31,10 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('act').addEventListener('click', () => send({ type: 'use' }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
   $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
+  // the cafe grows: tap the Growth bar for the evolution card; tap an evolution to molt into it at the next stop
+  $('growBox').addEventListener('click', () => { evoOpen = !evoOpen; lastEvo = ''; });
+  $('bEvoClose').addEventListener('click', () => { evoOpen = false; });
+  $('evoList').addEventListener('click', e => { const b = e.target.closest('[data-evo]'); if (b) { send({ type: 'evolve', id: b.dataset.evo }); evoOpen = false; } });
   // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
   // the Overseer's tower buttons: drop, pour, salvage at the ground straight under it
@@ -121,7 +128,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     $('hud').hidden = m === 'title';
     $('glowNum').textContent = Math.ceil(C.glow); $('glowBar').style.width = (C.glow / C.max * 100) + '%';
     $('glowBox').classList.toggle('low', C.glow < BAL.glow.low);
-    const rack = Array.from({ length: RACK_MAX }, (_, i) => { const d = DRINKS[C.rack[i]]; return `<span style="${d ? `background:${d.css};border-color:${d.css}` : ''}"></span>`; }).join('');
+    const rack = Array.from({ length: C.stats?.rack ?? BAL.rack.max }, (_, i) => { const d = DRINKS[C.rack[i]]; return `<span style="${d ? `background:${d.css};border-color:${d.css}` : ''}"></span>`; }).join('');
     if (rack !== lastRack) { $('rack').innerHTML = rack; lastRack = rack; }
     const pct = clamp(routeProgress(S, world), 0, 1); $('routeBar').style.width = pct * 100 + '%'; $('routeMark').style.left = pct * 100 + '%';
     $('route').setAttribute('aria-label', `${Math.round(pct * 100)}% of the way to ${RT.town.name}`);
@@ -199,6 +206,31 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     // Automate: the bot toggles
     $('bots').hidden = m !== 'automate';
     if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('on', !!C.bots[BOTS[+b.dataset.bot].id]));
+    // ---- the cafe grows: the Growth bar fills toward the next molt (then shows the molt itself), the card picks it
+    const G = S.grow, P = S.prog;
+    $('growBox').hidden = !play || !G;
+    if (play && G) {
+      const ready = growthReady(S, world), mo = G.molt;
+      $('growBar').style.width = (mo ? clamp(mo.t / MOLT.time, 0, 1) : clamp(G.pts / nextCost(S, world), 0, 1)) * 100 + '%';
+      $('growBox').classList.toggle('ready', ready && !G.next && !mo); $('growBox').classList.toggle('molting', !!mo);
+      const nTxt = String(P.evo.length || ''); if ($('evoN').textContent !== nTxt) $('evoN').textContent = nTxt;
+      if (evoOpen && (!ready || mo)) evoOpen = false;
+      const key = evoOpen ? evoChoices(world, P).join(',') + '/' + (G.next || '') : '';
+      if (key !== lastEvo) {
+        $('evoList').innerHTML = evoOpen ? evoChoices(world, P).map(id => { const e = EVO(id);
+          return `<button class="btn${G.next === id ? ' sel' : ''}" data-evo="${id}" aria-label="${e.name}: ${e.desc}" style="--c:${BRANCH_CSS[e.branch]}">${icon(e.branch)}<span>${e.name}</span><span class="tier">${'<i></i>'.repeat(e.tier)}</span></button>`; }).join('') : '';
+        lastEvo = key;
+      }
+    } else evoOpen = false;
+    $('evoCard').hidden = !evoOpen;
+    // the title card: the family's pebbles and evolutions so far
+    const sKey = m === 'title' && P ? P.pebbles + '/' + P.evo.join(',') : '';
+    if (sKey !== lastSave) {
+      const sl = $('saveLine');   // only on the title card (the end card replaces it)
+      if (sl) sl.hidden = !sKey;
+      if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
+      lastSave = sKey;
+    }
     // Exit: the avatar picker on the pad (the last pick lit), Jump outside (not for the Overseer)
     $('bJump').hidden = m !== 'exit' || av === 'overseer';
     $('avPick').hidden = !atExit;
@@ -244,6 +276,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     $('card').innerHTML = won
       ? `<h1>${icon('mushroom', 'big')}</h1><div class="stats">${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('glow', Math.ceil(C.glow), 'Glow left', '#ffcf6b')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`
       : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
+    // what lasts: pebbles banked from this run, and the molts it made
+    if (S.prog) $('card').insertAdjacentHTML('beforeend', `<div class="stats">${stat('pebble', `+${runPebbles(S, world, won)}<small>${S.prog.pebbles + runPebbles(S, world, won)}</small>`, 'Pebbles', '#d9c9a8')}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
     $('card').insertAdjacentHTML('beforeend', `<div class="gorow"><button class="btn go" id="bAgain" aria-label="Play again">${icon('replay')}</button>${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}</div>`);
     $('card').querySelector('h1 .ic').style.cssText = 'width:96px;height:96px;margin:auto;filter:drop-shadow(0 0 14px currentColor)';
     $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit);

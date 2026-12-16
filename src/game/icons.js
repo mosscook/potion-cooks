@@ -39,6 +39,14 @@ const P = {
   dose: '<path d="M3.5 4l6.5 3-2.6 5.4-6.4-3z" class="t"/><path d="M9.6 10l2.6 1.3"/><path d="M13.2 13.2l1.6 2.4a1.9 1.9 0 1 1-3.2 0z"/><path d="M5.5 21.5h13l1-3.2H4.5z"/>',
   salvage: '<path d="M5 14h14v7.5H5z" class="t"/><path d="M12 11V2.5"/><path d="M8 6.5l4-4 4 4"/><path d="M8.5 17.5h7"/>',
   wave: '<path d="M2 15.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M2 20.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M12 2.5c1.5 1.7 2.5 3.1 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.5 1-2.9 2.5-4.6z" class="t"/>',
+  // ---- the cafe grows (sim/growth.js): Growth, pebbles, and one icon per evolution branch
+  grow: '<path d="M12 21.5V11"/><path d="M12 13.5C8 13.5 5 11 5 6.5c4 0 7 2.5 7 7z" class="t"/><path d="M12 11c0-4 2.5-7 7-7 0 4.5-3 7-7 7z" class="t"/>',
+  pebble: '<path d="M3.5 15c0-4.2 3.8-7.5 8.5-7.5s8.5 3 8.5 6.7c0 3.6-3.4 5.3-8.5 5.3S3.5 18.4 3.5 15z" class="t"/><path d="M8 12.5l3.2-1.4"/>',
+  legs: '<path d="M5 4l4 6.5L6 20M12 4l4 6.5-3 9.5M19 4l-1.5 6.5L20 20"/>',
+  sac: '<path d="M12 3c4.2 4.2 7 8 7 11.5a7 7 0 0 1-14 0C5 11 7.8 7.2 12 3z" class="t"/><path d="M8 15.5h8"/>',
+  shell: '<path d="M3 17.5C3 11 7 6 12 6s9 5 9 11.5z" class="t"/><path d="M12 6v11.5M3 17.5h18M7 9.5l2.5 8M17 9.5l-2.5 8"/>',
+  kitchen: '<path d="M3 20.5h18M3 12h18"/><path d="M6 12V8h3v4M14 12V6.5h3V12M7 20.5v-5h3v5M15 20.5v-4h3v4"/>',
+  crew: '<polygon points="7,4 17,4 19.5,10 17,20.5 7,20.5 4.5,10" class="t"/><path d="M9 11.5h6M12 4v3"/>',
   bounty: '<polygon points="12,2.5 14.6,9 21.5,9.5 16.2,14 18,21 12,17.2 6,21 7.8,14 2.5,9.5 9.4,9" class="t"/>',
   savings: '<path d="M7 6.5h10l1.5 3v11.5h-13V9.5z" class="t"/><path d="M8 3h8v3.5H8z"/><path d="M9.5 16h5M9.5 12.5h5"/>',
   // ---- HUD
