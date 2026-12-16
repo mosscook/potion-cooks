@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **The bots play as a team.** The Navigator follows Map markers, stops for the Foragor when the pantry runs low, rests and hides in hollows, waits for avatars outside and stops for molts. The Servor rescues the line first and steps back for a person at the Counter, the Brewor brews for the ticket rail, and the Launchor guards avatars and towers. Bots doze while the cafe rests. See [Bots](bots).
 - **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).
 - **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
 - **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).

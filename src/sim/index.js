@@ -5,6 +5,7 @@ export * from './avatar.js';
 export * from './brambles.js';
 export * from './brew.js';
 export * from './caches.js';
+export * from './crew.js';
 export * from './dev.js';
 export * from './forage.js';
 export * from './foragor.js';

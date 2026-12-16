@@ -33,5 +33,7 @@ Drag the chart to look along the route. A centre button in the right corner brin
 > [!tip] Scout, then plan
 > Send a Beast ahead to clear the fog, then mark a path past the ripe plants and into the next hollow. The steerer just follows the gold beacon.
 
+The **Navigator** bot follows markers too: with nobody at Steer, it walks to each one in turn, round the rocks, then back to the safe path. See [Bots](bots#navigator).
+
 > [!plan] Not yet
-> The Navigator bot doesn't follow markers yet, markers aren't kept between runs, and the chart can't zoom.
+> Markers aren't kept between runs, and the chart can't zoom.

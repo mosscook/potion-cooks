@@ -4,6 +4,8 @@
 // picks it, and carries it back to the pantry. It only picks what it can reach from the ground (never a perch top,
 // never inside a bramble maze), and it hurries home as soon as the cafe walks on. Each trip costs a little Glow.
 // So scouting (the Beast lifts the fog) and stopping in the right place (planned at the Map) feed the brewing.
+// With the Navigator on, the cafe stops for it when the pantry runs low (sim/crew.js); it goes first for a topping a
+// ticket is waiting for, and keeps away from ferals (it turns back if one comes near).
 // Numbers: content/foragor.js.
 //
 //   S.foragor   { st: 'in' | 'out' | 'pick' | 'back', x, y, z, h (heading), k (plant) | -1, carry (ingredient) | -1,
@@ -20,17 +22,22 @@ import { inPatch } from './brambles.js';
 const F = world => world.content.balance.foragor;
 export const hasForagor = S => !!S.prog?.evo?.includes('foragor');
 
-// the plants it may go for from the cafe at (x, z): ripe, scouted, on the ground, outside the thickets, in reach
+// the plants it may go for from the cafe at (x, z): ripe, scouted, on the ground, outside the thickets, in reach,
+// with no feral near; a topping a ticket on the rail is waiting for counts as nearer (team play: sim/crew.js)
 export function foragorTarget(S, world, x, z) {
-  const P = F(world); let best = -1, bd = P.reach;
+  const P = F(world), T = world.content.balance.crew?.forage || {}, wanted = toppingsWanted(S);
+  let best = -1, bd = Infinity;
   world.plants.forEach((p, k) => {
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d > bd || p.y - world.hgt(p.x, p.z) > 0.8 || !ripe(S, world, k) || !isSeen(S, world, p.x, p.z)) return;
-    if ((world.brambles || []).some(b => inPatch(b, p.x, p.z, 0.5))) return;
-    best = k; bd = d;
+    const d = Math.hypot(p.x - x, p.z - z), sc = d - (wanted.has(p.g) ? T.wanted || 0 : 0);
+    if (d > P.reach || sc >= bd || p.y - world.hgt(p.x, p.z) > 0.8 || !ripe(S, world, k) || !isSeen(S, world, p.x, p.z)) return;
+    if ((world.brambles || []).some(b => inPatch(b, p.x, p.z, 0.5)) || feralNear(S, p.x, p.z, T.danger)) return;
+    best = k; bd = sc;
   });
   return best;
 }
+// ingredients a ticket on the rail wants as a topping that the pantry doesn't hold
+const toppingsWanted = S => new Set((S.orders?.rail || []).filter(t => t.top >= 0 && !t.topped && !(S.cafe.pantry?.[t.top] > 0)).map(t => t.top));
+const feralNear = (S, x, z, r) => !!r && S.spirits.some(s => s.state === 'feral' && Math.hypot(s.x - x, s.z - z) < r);
 // where it climbs in and out: the hatch, beside the cafe (world point)
 const hatch = (S, world, api) => api.beetleToWorld(S.beetle, ...world.content.balance.avatar.out);
 
@@ -58,7 +65,7 @@ export function stepForagor(S, world, dt, ev, api) {
     Object.assign(fo, { st: 'out', k, t: 0 }); ev.push({ type: 'forageOut', plant: k, ing: world.plants[k].g });
   } else if (fo.st === 'out') {
     const p = world.plants[fo.k];
-    if (moving || !ripe(S, world, fo.k)) { Object.assign(fo, { st: 'back', t: 0 }); }   // the cafe walks on, or someone else picked it
+    if (moving || !ripe(S, world, fo.k) || feralNear(S, fo.x, fo.z, world.content.balance.crew?.forage?.danger)) { Object.assign(fo, { st: 'back', t: 0 }); }   // the cafe walks on, someone else picked it, or a feral comes
     else if (walk(fo, p.x, p.z, P.speed, dt) < P.pickReach) Object.assign(fo, { st: 'pick', t: 0 });
   } else if (fo.st === 'pick') {
     if (moving) Object.assign(fo, { st: 'back', t: 0 });

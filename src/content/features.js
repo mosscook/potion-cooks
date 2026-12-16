@@ -3,6 +3,7 @@
 // parallel touch different lines. A new feature adds its file and one line here, and leaves balance.js alone.
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
+export { CREW as crew } from './crew.js';
 export { FORAGE as forage } from './forage.js';
 export { FORAGOR as foragor } from './foragor.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';

@@ -4,10 +4,10 @@
 // path) the Glow comes back faster and all the way, and nothing notices the cafe at all. The rest of the family can
 // go out scouting and foraging meanwhile. Pushing the Steer stick wakes it up. Numbers: content/rest.js.
 //
-//   S.rest   { on, t (seconds resting), hollow: index | -1 }
+//   S.rest   { on, t (seconds resting), hollow: index | -1, by: who bedded it down (a player id, or 'nav') }
 //
 // Command: rest { on }: the Steer player beds the cafe down (on: true) or gets it up (on: false).
-// Events: restStart { hollow }, restEnd { why: 'woke' | 'molt' | 'end' }, rested (the Glow is back to what this
+// Events: restStart { hollow, pid }, restEnd { why: 'woke' | 'molt' | 'end' | 'nav' }, rested (the Glow is back to what this
 //         spot gives), and Glow comes in as addGlow(S, v, 'rest') (the wave ledger shows it).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
@@ -35,13 +35,18 @@ const capHere = (world, rest) => rest.hollow >= 0 ? R(world).hollowCap : R(world
 
 export function restCommand(S, world, p, on, ev) {
   const r = S.rest; if (!r || p.mode !== 'steer') return;
-  if (on && !r.on) {
-    if (S.grow?.molt) return;   // already lying still, shedding its skin
-    r.on = true; r.t = 0; r.full = false; r.hollow = hollowAt(world, S.beetle.x, S.beetle.z);
-    ev.push({ type: 'restStart', hollow: r.hollow, pid: p.id });
-  } else if (!on && r.on) stopRest(S, 'woke', ev);
+  if (on && !r.on) startRest(S, world, p.id, ev);
+  else if (!on && r.on) stopRest(S, 'woke', ev);
 }
-function stopRest(S, why, ev) { const r = S.rest; r.on = false; r.t = 0; r.hollow = -1; ev.push({ type: 'restEnd', why }); }
+// bed the cafe down where it stands. by: the player's id, or 'nav' when the Navigator does it (sim/crew.js)
+export function startRest(S, world, by, ev) {
+  const r = S.rest; if (!r || r.on || S.grow?.molt) return false;   // (a molting cafe is already lying still, shedding its skin)
+  r.on = true; r.t = 0; r.full = false; r.hollow = hollowAt(world, S.beetle.x, S.beetle.z); r.by = by;
+  ev.push({ type: 'restStart', hollow: r.hollow, pid: by });
+  return true;
+}
+// get it up again (why: 'woke' | 'molt' | 'end' | 'nav', the Navigator moving on)
+export function stopRest(S, why, ev) { const r = S.rest; r.on = false; r.t = 0; r.hollow = -1; delete r.by; ev.push({ type: 'restEnd', why }); }
 
 export function stepRest(S, world, dt, ev, api) {
   const r = S.rest; if (!r?.on) return;

@@ -19,6 +19,7 @@
 //           spiritPoint(sid, out) }: see world-view.js
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
+export { client as crew } from './crew.js';
 export { client as dev } from './dev.js';
 export { client as forage } from './forage.js';
 export { client as foragor } from './foragor.js';
