@@ -22,7 +22,7 @@ export const EVOLUTIONS = [
   { id: 'shelves',   branch: 'kitchen', tier: 1, name: 'Shelves',     desc: '+4 rack',                                fx: { rack: 4 } },
   { id: 'larder',    branch: 'kitchen', tier: 2, name: 'Larder',      desc: '+8 pantry',                              fx: { pantry: 8 } },
   { id: 'kettle',    branch: 'kitchen', tier: 3, name: 'Kettle',      desc: 'Each brew makes one more drink',         fx: { brewExtra: 1 } },
-  { id: 'foragor',   branch: 'crew',    tier: 1, name: 'Foragor',     desc: 'The foraging bot',                       fx: {}, soon: true },
+  { id: 'foragor',   branch: 'crew',    tier: 1, name: 'Foragor',     desc: 'A bot picks scouted plants near the stopped cafe', fx: {} },
   { id: 'tireless',  branch: 'crew',    tier: 2, name: 'Tireless',    desc: 'Bots cost 30% less Glow',                fx: { bots: 0.7 } },
 ];
 export const BRANCHES = ['legs', 'sac', 'shell', 'kitchen', 'crew'];
