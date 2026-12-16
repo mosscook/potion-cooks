@@ -48,7 +48,7 @@ its rules, its slice of the state and its glue in its own file and **registers**
   `order` among the core steps (crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70);
   `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.kit`);
   `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `avatarStepped`, `targets`, `hit`,
-  `leftOutside`) reach into the core steps where a feature needs to. A feature calls back into the core through the
+  `leftOutside`, `freeze`...) reach into the core steps where a feature needs to. A feature calls back into the core through the
   `api` it is given (`addGlow`, `leave`, `whiteHit`, `spawn`, `opened`...), never by importing `sim.js`.
 - `src/sim/features.js` lists the features, one line each, sorted by file name.
 - `src/content/<feature>.js` holds its balance numbers, merged into `BALANCE` under its key by
@@ -262,6 +262,10 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   only the ticks the room hasn't run yet. With steady lag the two agree exactly; jitter costs a correction smaller
   than one tick's walk (`test/worker/predict.test.js`). Deck walking, the launcher swivel and the Beast and Waiter
   outside are predicted; Waiter hits, stations and everything else stay with the room.
+- **The shared pause** (`src/sim/pause.js`, `src/game/pause.js`): anyone sends `pause { on }` and the whole room
+  stops. It is a sim feature with a `freeze` hook: while it is truthy, `tick` takes only movement input (so a stick
+  let go is heard) and commands marked `frozen: true`, runs no steps and leaves `S.tick` and `S.time` alone. The room
+  keeps sending state, so every iPad shows the veil; the predictor stands still and snaps to the room's copy.
 
 Not done yet: sending smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
 
