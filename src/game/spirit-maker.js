@@ -1,5 +1,5 @@
 // The spirit maker: a simple, touch-first character customiser for the player's own ink spirit. Pick a hair cut,
-// a flame shape, colours, legs and spark from big picture tiles, fine-tune with a few sliders, and copy the style
+// a flame shape, colours and moves from big picture tiles, fine-tune with a few sliders, and copy the style
 // code to save or share a look (paste one to wear it). The look is kept on this device and the game uses it.
 // openSpiritMaker() builds the whole thing (its own canvas and renderer) inside `parent`; src/spirit.html opens it
 // full page, and the game opens it over the title card. Styles are content/spirit-style.js data.
@@ -37,25 +37,14 @@ const LEGS = [
   { id: 'jelly', name: 'Jelly', patch: { legs: true, move: 'tentacles', legLen: 0.45, stance: 0.08, knee: 0 } },
   { id: 'float', name: 'Float', patch: { legs: false } },
 ];
-const SPARKS = [
-  { id: 'chunky', name: 'Chunky ink', patch: { chunk: 4, passes: 3, jitter: 0, roil: 0, dark: true, blobs: 2 } },
-  { id: 'clean', name: 'Clean line', patch: { chunk: 1, passes: 1, jitter: 0, roil: 0, dark: true, blobs: 0.6 } },
-  { id: 'sketch', name: 'Sketchy', patch: { chunk: 2, passes: 2, jitter: 0.016, roil: 0.3, dark: true, blobs: 1 } },
-  { id: 'roil', name: 'Roiling', patch: { chunk: 2, passes: 2, jitter: 0, roil: 0.8, dark: true, blobs: 1.4 } },
-  { id: 'calm', name: 'Calm', patch: { flicker: 0.7, sway: 0.6, blobs: 0, roil: 0.25 } },
-  { id: 'wild', name: 'Wild', patch: { flicker: 2.5, sway: 2, blobs: 2, roil: 0.9, jitter: 0.012 } },
-  { id: 'hollow', name: 'See-through', patch: { dark: false } },
-];
 const LABELS = { hairLen: 'Length', hairSize: 'Thickness', hairDroop: 'Floaty · Heavy', hairSide: 'Side', hairSwing: 'Bounce',
   height: 'Tall', width: 'Wide', lean: 'Lean', hook: 'Tip curl', licks: 'Side licks', lickSize: 'Lick size', goo: 'Gooey',
-  heat: 'Hot middle', core: 'Inner flame', glow: 'Glow', legLen: 'Leg length · height', stance: 'Stance · width', knee: 'Knees',
-  flicker: 'Flicker', sway: 'Sway', blobs: 'Sparks', roil: 'Roil', jitter: 'Wobble' };
+  heat: 'Hot middle', core: 'Inner flame', glow: 'Glow', legLen: 'Leg length · height', stance: 'Stance · width', knee: 'Knees' };
 const TABS = [
   { id: 'hair', name: 'Hair', tiles: HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, patch: { hair: id } })), sliders: ['hairLen', 'hairSize', 'hairDroop', 'hairSide', 'hairSwing'], az: 1.05, head: true, hairColor: true },
   { id: 'flame', name: 'Flame', tiles: BODIES, sliders: ['height', 'width', 'lean', 'hook', 'licks', 'lickSize', 'goo'], az: 0.5, head: true },
   { id: 'colour', name: 'Colour', swatches: true, sliders: ['heat', 'core', 'glow'] },
   { id: 'legs', name: 'Moves', tiles: LEGS, sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
-  { id: 'spark', name: 'Spark', tiles: SPARKS, sliders: ['flicker', 'sway', 'blobs', 'roil', 'jitter'], az: 0.5, head: true },
   { id: 'save', name: 'Save' },
 ];
 const hex = n => '#' + n.toString(16).padStart(6, '0');
@@ -163,9 +152,9 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   const TS = 112, thumbRT = new THREE.WebGLRenderTarget(TS, TS), thumbScene = new THREE.Scene(), thumbCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   const pix = new Uint8Array(TS * TS * 4), tc = Object.assign(document.createElement('canvas'), { width: TS, height: TS }), tctx = tc.getContext('2d'), img = tctx.createImageData(TS, TS);
   const thumbCache = new Map(), thumbQueue = [];
-  function drawThumb(st, az = 0.6, head = false, sparks = false) {
-    const key = encodeStyle(st) + '@' + az + (head ? 'h' : '') + (sparks ? 's' : ''); if (thumbCache.has(key)) return thumbCache.get(key);
-    const e = makeInkSpirit({ ...INK_DEFAULTS, ...styleInk(st), glow: 0, ...(sparks ? {} : { blobs: 0 }) }); thumbScene.add(e.root);
+  function drawThumb(st, az = 0.6, head = false) {
+    const key = encodeStyle(st) + '@' + az + (head ? 'h' : ''); if (thumbCache.has(key)) return thumbCache.get(key);
+    const e = makeInkSpirit({ ...INK_DEFAULTS, ...styleInk(st), glow: 0, blobs: 0 }); thumbScene.add(e.root);
     thumbCam.position.set(Math.sin(az) * 6, 1.4, Math.cos(az) * 6); thumbCam.lookAt(0, 0.7, 0); thumbScene.updateMatrixWorld(true);
     for (let k = 0; k < 8; k++) { e.body.heading = 0; e.tick(1.3 + k / 20, 1 / 20, thumbCam); }
     // frame the spirit: its outline box in its view plane, up on its legs (or just the flame, for head = true)
@@ -180,7 +169,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     if (thumbCache.size > 300) thumbCache.delete(thumbCache.keys().next().value);
     thumbCache.set(key, url); return url;
   }
-  const queueThumb = (imgEl, st, az, head = false, sparks = false) => { const key = encodeStyle(st) + '@' + az + (head ? 'h' : '') + (sparks ? 's' : ''); if (thumbCache.has(key)) { imgEl.src = thumbCache.get(key); return; } thumbQueue.push({ imgEl, st, az, head, sparks }); };
+  const queueThumb = (imgEl, st, az, head = false) => { const key = encodeStyle(st) + '@' + az + (head ? 'h' : ''); if (thumbCache.has(key)) { imgEl.src = thumbCache.get(key); return; } thumbQueue.push({ imgEl, st, az, head }); };
 
   // ---------------------------------------------------------------- panel
   function sliderRow(k) {
@@ -216,7 +205,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     for (const b of body.querySelectorAll('[data-tile]')) {
       const o = T.tiles.find(x => x.id === b.dataset.tile);
       b.classList.toggle('on', Object.entries(o.patch).every(([k, v]) => same(style[k], cleanStyle({ ...style, [k]: v })[k])));
-      if (full) queueThumb(b.querySelector('img'), { ...style, ...o.patch }, T.az, T.head, T.id === 'spark');
+      if (full) queueThumb(b.querySelector('img'), { ...style, ...o.patch }, T.az, T.head);
     }
     for (const g of body.querySelectorAll('[data-sw]')) for (const b of g.children) b.classList.toggle('on', same(+b.dataset.c, style[g.dataset.sw]));
     for (const i of body.querySelectorAll('input[data-k]')) if (document.activeElement !== i) i.value = style[i.dataset.k];
@@ -269,7 +258,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   function surprise() {
     const pick = a => a[Math.floor(Math.random() * a.length)], r = (a, b) => a + Math.random() * (b - a);
     const col = pick(PALETTE), hair = Math.random() < 0.85 ? pick(HAIR_IDS.slice(1)) : 'none';
-    return { ...pick(BODIES).patch, ...pick(LEGS).patch, ...pick(SPARKS.slice(0, 4)).patch, hair, color: col,
+    return { ...pick(BODIES).patch, ...pick(LEGS).patch, hair, color: col,
       hairColor: Math.random() < 0.4 ? pick(PALETTE.filter(c => c !== col)) : -1, hairLen: r(0.7, 1.5), hairSize: r(0.8, 1.3), hairSide: Math.random() < 0.6 ? 0 : r(-1, 1),
       hairDroop: r(0.5, 1), seed: 1 + Math.floor(Math.random() * 36), heat: r(0.4, 0.9) };
   }
@@ -324,7 +313,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     // picture tiles: a few per frame, after the look settles
     if (saveT > 0 && (saveT -= dt) <= 0) saveStyleCode(codeNow());
     if (thumbsDirty > 0 && !sliding && (thumbsDirty -= dt) <= 0) refresh(true);
-    for (let n = 0; n < 3 && thumbQueue.length; n++) { const q = thumbQueue.shift(); if (q.imgEl.isConnected) q.imgEl.src = drawThumb(q.st, q.az, q.head, q.sparks); }
+    for (let n = 0; n < 3 && thumbQueue.length; n++) { const q = thumbQueue.shift(); if (q.imgEl.isConnected) q.imgEl.src = drawThumb(q.st, q.az, q.head); }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
