@@ -1,9 +1,12 @@
 // The game's sound bank: one procedural recipe (see src/audio/sfx.js) per sim event, by event type.
 // Made with the sound generator (src/sfx.html): its "Game sounds" tab lets you audition each one, swap in a
 // new sound and copy the changes back here. kind/seed/mood say which generator roll it started from.
+// also: more sim event types that play the same sound. The game plays them in game/sound.js.
 export const SOUND_EVENTS = [
   { id: "served", label: "Drink served" },
   { id: "calmed", label: "Feral spirit calmed" },
+  { id: "brewStart", label: "Start brewing" },
+  { id: "brewStep", label: "Brewing game: good move" },
   { id: "brewed", label: "Drink brewed" },
   { id: "launched", label: "Drink launched" },
   { id: "splash", label: "Drink lands" },
@@ -33,11 +36,14 @@ export const SOUND_EVENTS = [
   { id: "empty", label: "Brew tank empty" },
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
+  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy"] },
 ];
 
 export const SOUNDS = {
   served: {"kind":"chime","seed":4,"mood":0.35,"dur":0.85,"gain":0.7,"vary":0.4,"layers":[{"type":"tone","wave":"triangle","pitch":85,"notes":[2,4,9],"step":0.054,"env":{"a":0.004,"hold":0},"level":0.6,"fm":{"ratio":4.2,"index":0.66,"decay":0.178}}],"verb":{"size":1.61,"mix":0.09},"crush":0,"wobble":{"rate":11.85,"depth":0.66}},
   calmed: {"kind":"sparkle","seed":2,"mood":0.4,"dur":0.867,"gain":0.55,"vary":0.5,"layers":[{"type":"tone","wave":"sine","pitch":89,"notes":[2,6,10,14,10,8,6,8],"step":0.048,"env":{"a":0.002,"hold":0},"level":0.5,"fm":{"ratio":3.01,"index":0.35,"decay":0.04}},{"type":"noise","color":"white","filter":"highpass","freq":6000,"freqEnd":9000,"q":1,"env":{"a":0.01,"hold":0.1},"level":0.069,"dur":0.3}],"echo":{"time":0.162,"fb":0.32,"mix":0.19},"crush":0},
+  "brewStart": {"kind":"bubble","seed":6,"mood":0.3,"dur":0.571,"gain":0.75,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":71,"notes":[1,0,3,3,3,4,3],"step":0.063,"glide":9,"glideEach":true,"env":{"a":0.003,"hold":0.1},"level":0.7}],"crush":0},
+  "brewStep": {"kind":"blip","seed":22,"mood":0.2,"dur":0.106,"gain":0.5,"vary":0,"cooldown":0.03,"layers":[{"type":"tone","wave":"triangle","pitch":81,"notes":[2,7,12],"step":0.047,"glide":4.5,"env":{"a":0.002,"hold":0.4},"level":0.45}],"verb":{"size":1.42,"mix":0.11},"crush":0,"wobble":{"rate":7.04,"depth":0.3}},
   brewed: {"kind":"bubble","seed":3,"mood":0.4,"dur":0.574,"gain":0.75,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":68,"notes":[-1,-1,1,1,3,-2,1],"step":0.058,"glide":9.7,"glideEach":true,"env":{"a":0.003,"hold":0.1},"level":0.7}],"crush":0},
   launched: {"kind":"whoosh","seed":5,"mood":0.4,"dur":0.485,"gain":0.7,"vary":1,"layers":[{"type":"noise","color":"pink","filter":"bandpass","freq":1945.698,"freqEnd":604.087,"q":1.2,"env":{"a":0.241,"hold":0.1},"level":0.7}],"crush":0},
   splash: {"kind":"pop","seed":2,"mood":0.4,"dur":0.235,"gain":0.8,"vary":1.5,"layers":[{"type":"tone","wave":"triangle","pitch":71,"glide":1.1,"env":{"a":0.002,"hold":0},"level":0.7},{"type":"noise","color":"white","filter":"bandpass","freq":983.766,"freqEnd":1010.245,"q":3.9,"env":{"a":0.002,"hold":0},"level":0.21,"dur":0.156}],"verb":{"size":1.06,"mix":0.12},"crush":0.69},
@@ -67,4 +73,5 @@ export const SOUNDS = {
   empty: {"kind":"dirge","seed":8,"mood":0.6,"dur":1.44,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":69,"notes":[12,11,7,6,2],"step":0.145,"detune":11,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":5.77,"depth":0.4}}],"verb":{"size":2.12,"mix":0.43},"echo":{"time":0.276,"fb":0.31,"mix":0.36},"crush":0,"wobble":{"rate":3.01,"depth":0.27}},
   won: {"kind":"jingle","seed":2,"mood":0.25,"dur":1.012,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":72,"notes":[4,9,12,14],"step":0.123,"env":{"a":0.004,"hold":0.2},"level":0.45,"fm":{"ratio":3.5,"index":0.51,"decay":0.15}},{"type":"tone","wave":"sine","pitch":48,"notes":[0],"step":0.245,"env":{"a":0.01,"hold":0.3},"level":0.3}],"crush":0.54},
   lost: {"kind":"dirge","seed":5,"mood":0.8,"dur":1.371,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":63,"notes":[15,14,12,8,7],"step":0.168,"glide":-2,"detune":16,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":5.76,"depth":0.38}}],"echo":{"time":0.241,"fb":0.46,"mix":0.29},"crush":0,"wobble":{"rate":7.8,"depth":0.68}},
+  nope: {"kind":"blip","dur":0.18,"gain":0.5,"vary":0,"cooldown":0.25,"layers":[{"type":"tone","wave":"square","pitch":60,"notes":[0,-6],"step":0.07,"env":{"a":0.002,"hold":0.5},"level":0.35}],"crush":0.45,"verb":{"size":0.6,"mix":0.12}},
 };

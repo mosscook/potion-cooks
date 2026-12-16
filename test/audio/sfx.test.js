@@ -40,5 +40,5 @@ test('the bank has one valid sound per listed event, and each is an event the si
   const dir = new URL('../../src/sim/', import.meta.url);
   let src = '';
   for (const f of await readdir(dir)) if (f.endsWith('.js')) src += await readFile(new URL(f, dir), 'utf8');
-  for (const id of ids) assert.ok(src.includes(`push({ type: '${id}'`), `the sim never sends a '${id}' event`);
+  for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) assert.ok(src.includes(`{ type: '${t}'`), `the sim never sends a '${t}' event`);
 });

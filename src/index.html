@@ -91,6 +91,8 @@ button[disabled]{opacity:.38}
 #bJump{min-width:200px;min-height:84px;font-size:26px;border-color:#9fb4ff;color:#9fb4ff;touch-action:none}
 #avPick{position:fixed;left:50%;bottom:calc(118px + var(--sb));transform:translateX(-50%);display:flex;gap:0;border:2px solid #9fb4ff;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.6);z-index:4}
 #avPick[hidden]{display:none}
+#bSound{pointer-events:auto;min-height:48px;width:52px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--dim);flex:none}
+#bSound .off,#bSound.muted .on{display:none}#bSound.muted .off{display:inline}#bSound.muted{color:#e07a7a}
 #avPick button{min-width:104px;min-height:52px;border:0;border-radius:0;font-size:20px;color:#9fb4ff;background:transparent;touch-action:manipulation}
 #avPick button+button{border-left:2px solid #9fb4ff}
 #avPick button.sel{background:#9fb4ff;color:#0a0c10}
@@ -135,6 +137,7 @@ button[disabled]{opacity:.38}
 <div id="hud">
   <div id="glowBox"><div class="lbl"><span>Glow</span><b id="glowNum">100</b></div><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div>
   <div id="route"><div class="lbl"><span>To Mushroom Hollow</span><b id="routePct">0%</b></div><div class="bar"><i id="routeBar"></i></div><div id="alerts"></div></div>
+  <button id="bSound" aria-label="Sound" aria-pressed="true" title="Sound on or off (M)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
 </div>
 <div id="toasts"></div>
 <div id="stick"><div id="knobBase"><div id="knob"></div></div><div class="tip">Drag to move</div></div>
@@ -159,7 +162,7 @@ button[disabled]{opacity:.38}
     <li>Glow is your fuel and health. Reach Mushroom Hollow before it runs out.</li>
   </ul>
   <button class="go" id="bStart">Start the trip</button>
-  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: WASD to move, E to enter, Q to leave, A/D to swivel the launcher and up/down arrows to tilt the view (or the right-hand look stick, which looks around in every outside view), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games. At Steer the keys drive and the mouse looks around (click to lock the mouse, Esc frees it). Out through the Exit hatch: pick the Beast or the Waiter, WASD runs, arrows look, Space jumps; as the Waiter J swings the mace, K or Shift rolls, L locks on, Tab switches spirits and F (hold) draws the bow.</p>
+  <p class="note">Touch: drag on the left to move, buttons on the right. Keyboard: M turns sound on or off, WASD to move, E to enter, Q to leave, A/D to swivel the launcher and up/down arrows to tilt the view (or the right-hand look stick, which looks around in every outside view), 1 2 3 for drinks, 4 for the white brew at Launch or Launchor at Automate, Space for the brewing games. At Steer the keys drive and the mouse looks around (click to lock the mouse, Esc frees it). Out through the Exit hatch: pick the Beast or the Waiter, WASD runs, arrows look, Space jumps; as the Waiter J swings the mace, K or Shift rolls, L locks on, Tab switches spirits and F (hold) draws the bow.</p>
 </div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>

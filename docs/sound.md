@@ -32,17 +32,17 @@ A recipe has 1 to 4 layers plus shared effects:
 **Mood** (0 whimsical to 1 eerie) steers the generator: bright pentatonic and lydian runs at one end;
 whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longer reverb at the other.
 
-## Using it in the game (not wired in yet)
+## In the game
 
-```js
-import { createSfx } from '../audio/sfx.js';
-import { SOUNDS } from '../content/sounds.js';
-const sfx = createSfx({ bank: SOUNDS });      // unlocks itself on the first touch (iPad Safari needs one)
-for (const e of events) sfx.play(e.type);     // unknown types are ignored
-```
+`src/game/sound.js` (`makeSound()`) plays the bank for every sim event in `main.js`'s `onEvents`, solo or online:
 
-It caps live voices (12) and runs everything through a compressor. On iPad, Web Audio follows the
-silent switch / Control Center mute.
+- Cafe-wide moments (served, feral, rush, stomp, won...) play for everyone in the cafe.
+- A player's own moves (avatar jumps, swings and shots, stepping onto a station, brew-game steps,
+  "can't do that" refusals) play only for that player. Avatar hits on patrons play for everyone.
+- An entry's `also` list in `sounds.js` maps more event types onto one sound (all the refusals -> `nope`).
+- The speaker button in the HUD (or **M**) mutes; it is remembered in `localStorage`.
+- `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
+  short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
 
 ## Changing the bank
 
