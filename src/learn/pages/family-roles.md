@@ -28,7 +28,7 @@ Steer, and stop to serve. Switch on **Servor** and **Brewor** while you walk, an
 Add a **Builder**: the Overseer, dropping and tending towers whenever the cafe stops or a wave is called.
 
 > [!kids] Young players
-> Good first jobs: the **Counter** (match the colours), the **Beast** (run, jump, climb, pick berries) and the **Overseer** (fly the balloon, drop towers; nothing can hurt it). The bramble mazes are spooky in a fun way, and a good dare for the brave.
+> Good first jobs: the **Counter** (match the colours), the **Beast** (run, jump, climb, pick berries) and the **Overseer** (fly the balloon, drop towers; nothing can hurt it) and the **Kite** (float up and call out what you see). The bramble mazes are spooky in a fun way, and a good dare for the brave.
 
 ## Things worth saying out loud
 

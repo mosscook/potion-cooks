@@ -8,6 +8,8 @@
 //   /room/here/ws a WebSocket into the cafe for the player's own network: every device behind the same
 //                 public IP (one home Wi-Fi) lands in the same Room Durable Object (worker/room.js)
 //   /room/CODE/ws a WebSocket into the room named CODE (for testing, or a family split across networks)
+//   /watch/ID/ws  a watcher's WebSocket into the room whose Durable Object id is ID (64 hex), from a watch link
+//                 (/play/?watch=ID.KEY); the room checks ?key= itself (worker/room.js)
 //   /learn/SLUG    the Learn guide's article SLUG: the guide's one page (src/learn/index.html) with that article's
 //                 title, which then fetches src/learn/pages/SLUG.md itself; 404 for a slug the guide doesn't have
 //   anything else is a plain file from src/ (e.g. /diorama, /viewer, /art/assets.js, /learn/)
@@ -34,6 +36,12 @@ export default {
       return env.ROOMS.getByName(name).fetch(request);
     }
     if (path.startsWith('/room/')) return new Response('No such room', { status: 404 });
+    const watch = path.match(/^\/watch\/([0-9a-f]{64})\/ws$/);
+    if (watch) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+      let id; try { id = env.ROOMS.idFromString(watch[1]); } catch { return new Response('No such room', { status: 404 }); }
+      return env.ROOMS.get(id).fetch(request);
+    }
 
     if (path === '/play') return Response.redirect(new URL('/play/' + url.search, url), 308);
 

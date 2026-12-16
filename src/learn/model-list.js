@@ -21,6 +21,7 @@ export const MODEL_NAMES = {
   beast: 'The Beast avatar with its cargo pack',
   waiter: 'The Waiter avatar with its mace and brew tank',
   overseer: 'The Overseer hot air balloon',
+  kite: 'A spirit flying as a diamond kite on its string, with a tail of bows',
   'tower:sprinkler': 'A Sprinkler tower',
   'tower:snare': 'A Snare tower',
   shadow: 'A shadow spirit on patrol',

@@ -25,6 +25,7 @@ export { client as forage } from './forage.js';
 export { client as foragor } from './foragor.js';
 export { client as glade } from './glade.js';
 export { client as grow } from './grow.js';
+export { client as kite } from './kite.js';
 export { client as map } from './map.js';
 export { client as metamorph } from './metamorph.js';
 export { client as rest } from './rest.js';

@@ -30,6 +30,8 @@ Add `?solo` to the address ([potioncooks.com/play/?solo](/play/?solo)) to play a
 
 Grandparents in another house? Everyone can open the same named room by adding `?room=` and a code of four to eight letters or numbers, for example `potioncooks.com/play/?room=OWLS`.
 
+Would they rather just watch? Tap the **eye** button by the sound button and send them the link. See [Watching the family play](watching).
+
 > [!tip] Talk to each other
 > The game is designed so that one person can't see everything. The steerer sees the road ahead, the planner sees the map, the person outside sees what is ripe, and the person at the counter sees the line. Say what you see.
 

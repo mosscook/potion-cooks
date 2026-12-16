@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -17,9 +17,13 @@ import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeOverseerOut } from './overseer-out.js';
+import { makeKiteOut } from './kite-out.js';
+import { kiteView } from './features/kite.js';
+import { makeLightPools } from './light-pools.js';
 import { makeCounterUI } from './counter-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
-import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
+import { makeWatch, makeWatchShare } from './watch.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
 import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
@@ -38,20 +42,31 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => { if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
+const send = cmd => { if (WATCH && !(PID && WATCH_SENDS.includes(cmd.type))) return; if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
 // playing alone, runs start from the save in this browser (online, the room has the family's save)
-function newRun(phase) { S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); me = addPlayer(S, world, PID); pending = []; prev = null; sendMe(); }
+function newRun(phase) {
+  S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); pending = []; prev = null;
+  if (WATCH) { me = WATCH_ME; return; }
+  me = addPlayer(S, world, PID); sendMe();
+}
 // your spirit's look (the spirit maker's style code) and name, kept on this device; the room hears them on joining and after a change
 let myLook = savedStyleCode(), myName = savedName(), maker = null;
 const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); };
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
+// watching (?watch, or a watch link): a spectator with no spirit of its own; `me` stands in for one so the HUD reads
+const WATCH = ROOM ? watchFromUrl() : null, WATCH_ME = { id: null, mode: 'watch', pack: [], look: null, ax: 0, az: 0 };
+let watch = null, watchView = null, kiteAsked = -1e9;
+// a watcher flying its kite has a player id of its own ('w1'...) and sends only these (worker/room-core.js WATCHER_COMMANDS)
+const WATCH_SENDS = ['avatar', 'look', 'name'];
+const following = () => WATCH && !PID;   // a watcher with its kite landed: the follow cameras (watch.js)
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
 function takeState(next, events, ack) {
   prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
+  if (following()) { me = WATCH_ME; if (events?.length) onEvents(events); return; }
   pred.reconcile(S, PID, ack?.[PID]); usePredicted();
   me = S.players[PID] || me;
   if (events?.length) onEvents(events);
@@ -71,6 +86,7 @@ renderer.setClearColor(0x000000, 1);
 renderer.info.autoReset = false;   // count draw calls over a whole frame (main view, inset, post passes)
 const rtOpts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true };
 const rtMain = new THREE.WebGLRenderTarget(4, 4, rtOpts), rtInset = new THREE.WebGLRenderTarget(4, 4, rtOpts);
+rtMain.depthTexture = new THREE.DepthTexture(4, 4);   // the Kite's light pools read where each pixel is (light-pools.js)
 const postMain = postMat(rtMain.texture, 1), postInset = postMat(rtInset.texture, 0.5);
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQuad.frustumCulled = false; postScene.add(postQuad);
@@ -82,10 +98,14 @@ const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
+const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+// watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
+if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
+const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 showSound();
 
@@ -191,6 +211,7 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
+  if (WATCH) { if (watch?.key(e.code, !!PID)) e.preventDefault(); return; }   // a watcher's keys fly its kite or move its view (watch.js)
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
@@ -218,7 +239,7 @@ function groundAt(e) {
 }
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range, { color: (CONTENT.drinks[me.ammo] || CONTENT.white).color }); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
-const LOOK_MODES = ['launch', 'steer', 'exit', 'counter'];
+const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'kite'];
 // a tap on the 3D view: pick jars and bulbs in the brew nook, lock a spirit (Waiter), or lob a drink at the ground (Launch)
 function worldTap(e) {
   if (me.mode === 'brew') {
@@ -341,17 +362,18 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
-    if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
+    if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
-    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); if (PID) { pred.reset(S.players[PID]); usePredicted(); } sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
+    if (e.type === 'watching' && share && e.n > share.count) ui.toast(`Someone is watching · ${e.n}`, '#7fe0d0');
   }
   if (changed) ui.sync(S, me);
 }
 
 // ---------------------------------------------------------------- cameras + render
-const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'title'];
+const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'kite', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : 'end';
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
 const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
@@ -371,12 +393,26 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
+  if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
+    watchView = watch.frame(dt, S, lastI, W / H);
+    winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;
+  }
   // a low, wide lens close behind the beetle makes the forest loom (Moss, 2026-12-15)
   let off = [0, 3.6, -7.5], look = [0, 2.6, 8], fov = 62;
   if (m === 'launch') { off = [0, 7.5, -8.5]; look = [0, 0.5, 11]; fov = 58; }
   else if (m === 'counter') { off = null; fov = 58; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
+  if (m === 'kite') {   // flying a kite on its string: orbit it with the look stick (kite-out.js)
+    chase = null;
+    const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    if (kout.frame(dt, { me, S, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y } })) {
+      camPos.copy(outCam.position); camLook.copy(kout.focus());
+      outCam.aspect = W / H; outCam.updateProjectionMatrix();
+      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      updateDeckCam(m, k); return;
+    }
+  } else kout.hide();
   if (m === 'exit' && me.av?.kind === 'overseer') {   // the Overseer looks down from above (overseer-out.js)
     chase = null; wout.hide();
     const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
@@ -516,7 +552,7 @@ const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m
 const MINI = CONTENT.looks.outside?.minimap || { halfH: 18, see: 15 }, miniDir = new THREE.Vector3();
 let miniKind = 'cabin';   // what the mini view showed last frame (tests read it)
 function aimMinimap(B) {
-  const v = outside.avatarView(PID) || me.av; outCam.getWorldDirection(miniDir);
+  const v = outside.avatarView(PID) || kiteView(PID) || me.av; outCam.getWorldDirection(miniDir);
   mapView.aimLocal(v.x, v.z, miniDir.x, miniDir.z, MINI.halfH, inset.w / inset.h, MINI.see);
   const pin = $('cafePin'), p = mapView.toLocal(B.x, B.z), on = Math.abs(p.x) < 0.88 && Math.abs(p.y) < 0.84;
   pin.hidden = on; if (on) return;
@@ -526,17 +562,19 @@ function aimMinimap(B) {
   pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
 }
 function render(B) {
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
-  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+  const wv = following() && S.phase === 'play' ? watchView : null;
+  const m = view(), outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
+  const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   miniKind = mini ? 'map' : iS === deck.scene ? 'cabin' : 'outside';
   if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
-  mainFog = mS === outside.scene ? fogKey(m) : 'inset'; fog(mainFog);
+  mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
+  if (m === 'kite' && kout.pools()) mainTex = lightPools.render(renderer, rtMain, mC, kout.pools());   // only the cafe's light and the kite's own show
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
   if (av) {   // speed blur streaks out from the running Beast (returns the frame untouched when it is still)
     fxFocus.set(av.x, (av.y || 0) + chase.height * 0.9, av.z);
@@ -600,7 +638,8 @@ function frame(now) {
   U.time.value = now / 1000;
   pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
   let n = 0; const t0 = performance.now();
-  if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
+  if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
+  if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
   else {
     acc += dt;
     while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
@@ -653,7 +692,7 @@ async function openMaker(first) {
   } });
 }
 $('bSpirit').addEventListener('click', () => openMaker(false));
-ui.hideOverlay(); openMaker(true);
+ui.hideOverlay(); if (!WATCH) openMaker(true);
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
 
@@ -664,11 +703,14 @@ function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
-    onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
+    watch: WATCH,
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); },
+    onLink: l => share?.setLink(l),
     onStatus: st => {
       netStatus = st; roomLine();
       if (st === 'full') ui.toast('This cafe is full', '#c08aff');
+      if (st === 'badLink') ui.toast('This watch link is no longer open', '#c08aff');
       if (st === 'reconnecting') ui.toast('Reconnecting…', '#8ea3a6');
     },
   });
@@ -677,7 +719,7 @@ function setupRoom() {
 // the spirits in the family cafe, as five flames (lit: here); they pulse while connecting
 function roomLine() {
   const el = $('roomLine'); if (!el) return;
-  const n = netStatus === 'open' ? Object.keys(S.players).length : 0, key = netStatus + n;
+  const n = netStatus === 'open' ? Object.values(S.players).filter(p => !p.watcher).length : 0, key = netStatus + n;
   if (key === lastRoomLine) return; lastRoomLine = key;
   el.innerHTML = Array.from({ length: 5 }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
   el.dataset.n = n; el.dataset.status = netStatus; el.classList.toggle('wait', netStatus !== 'open');
@@ -686,10 +728,12 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
+  get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
   sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },
