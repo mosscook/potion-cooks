@@ -4,13 +4,13 @@
 // also: more sim event types that play the same sound. The game plays them in game/sound.js.
 export const SOUND_EVENTS = [
   { id: "served", label: "Drink served" },
-  { id: "calmed", label: "Feral spirit calmed", also: ["calmed","bramHeart"] },
+  { id: "calmed", label: "Feral spirit calmed", also: ["calmed","bramHeart","topped","gift","rumour"] },
   { id: "brewStart", label: "Start brewing" },
   { id: "brewStep", label: "Brewing game: good move" },
   { id: "brewed", label: "Drink brewed" },
   { id: "launched", label: "Drink launched" },
   { id: "splash", label: "Drink lands" },
-  { id: "snatched", label: "Spirit snatches a drink" },
+  { id: "snatched", label: "Spirit snatches a drink", also: ["snatched","caught"] },
   { id: "miss", label: "Shot misses" },
   { id: "deflected", label: "Bounces off a shell" },
   { id: "refused", label: "Drink refused" },
@@ -46,9 +46,13 @@ export const SOUND_EVENTS = [
   { id: "shadowRise", label: "Shadows rise in the brambles" },
   { id: "shadowSpot", label: "A shadow spots you" },
   { id: "sapped", label: "Sapped by a shadow" },
+  { id: "ordered", label: "Counter takes an order" },
+  { id: "bell", label: "Counter bell" },
+  { id: "regular", label: "A regular is coming" },
+  { id: "streak", label: "Serving streak" },
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
-  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","towerNo","markFog","marksFull"] },
+  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","towerNo","markFog","marksFull","railFull"] },
 ];
 
 export const SOUNDS = {
@@ -97,5 +101,9 @@ export const SOUNDS = {
   towerUp: {"kind":"blip","seed":19,"mood":0.4,"dur":0.2,"gain":0.5,"vary":0,"cooldown":0.05,"layers":[{"type":"tone","wave":"triangle","pitch":76,"notes":[0,7,12],"step":0.05,"env":{"a":0.002,"hold":0.4},"level":0.45}],"verb":{"size":1.3,"mix":0.15},"crush":0},
   towerBroken: {"kind":"thud","seed":4,"mood":0.7,"dur":0.5,"gain":0.85,"vary":1,"layers":[{"type":"tone","wave":"sawtooth","pitch":36,"glide":-8,"env":{"a":0.003,"hold":0.05},"level":0.6},{"type":"noise","color":"brown","filter":"lowpass","freq":1200,"freqEnd":150,"q":1,"env":{"a":0.002,"hold":0},"level":0.55,"dur":0.3}],"verb":{"size":1.5,"mix":0.25},"crush":0.5},
   mist: {"kind":"whoosh","seed":23,"mood":0.3,"dur":0.3,"gain":0.35,"vary":1,"cooldown":0.25,"layers":[{"type":"noise","color":"white","filter":"bandpass","freq":5200,"freqEnd":2400,"q":1.4,"env":{"a":0.05,"hold":0.1},"level":0.5}],"crush":0},
+  ordered: {"kind":"blip","seed":41,"mood":0.3,"dur":0.12,"gain":0.45,"vary":0.3,"cooldown":0.05,"layers":[{"type":"tone","wave":"triangle","pitch":84,"notes":[0,5],"step":0.045,"env":{"a":0.002,"hold":0.3},"level":0.45}],"crush":0},
+  bell: {"kind":"chime","seed":42,"mood":0.3,"dur":1.4,"gain":0.6,"vary":0,"cooldown":0.3,"layers":[{"type":"tone","wave":"sine","pitch":88,"notes":[0,12],"step":0.02,"env":{"a":0.002,"hold":0},"level":0.55,"fm":{"ratio":3.5,"index":1.2,"decay":0.6}}],"verb":{"size":1.8,"mix":0.3},"crush":0},
+  regular: {"kind":"jingle","seed":43,"mood":0.3,"dur":0.6,"gain":0.5,"vary":0,"cooldown":0.2,"layers":[{"type":"tone","wave":"triangle","pitch":70,"notes":[0,4,7],"step":0.09,"env":{"a":0.004,"hold":0.2},"level":0.4}],"verb":{"size":1.4,"mix":0.25},"crush":0},
+  streak: {"kind":"blip","seed":44,"mood":0.4,"dur":0.35,"gain":0.5,"vary":0,"cooldown":0.1,"layers":[{"type":"tone","wave":"triangle","pitch":79,"notes":[0,7,12],"step":0.05,"env":{"a":0.002,"hold":0.4},"level":0.45}],"verb":{"size":1.3,"mix":0.15},"crush":0},
   nope: {"kind":"blip","dur":0.18,"gain":0.5,"vary":0,"cooldown":0.25,"layers":[{"type":"tone","wave":"square","pitch":60,"notes":[0,-6],"step":0.07,"env":{"a":0.002,"hold":0.5},"level":0.35}],"crush":0.45,"verb":{"size":0.6,"mix":0.12}},
 };

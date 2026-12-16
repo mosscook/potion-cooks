@@ -30,7 +30,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 
@@ -40,7 +40,7 @@ export const COMMANDS = {
   use: 'enter the station whose pad you stand on (kind: the avatar, at the Exit), or leave the one you work',
   enter: "station: work a station (only one player per station); at 'exit', kind: 'beast' | 'waiter' picks the avatar you step out as",
   leave: 'go back to the deck (from outside only when your avatar is back at the hatch: nearHatch)',
-  drink: 'i: serve (Counter), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
+  drink: 'i: serve (Counter; sid: hand it to that patron in line), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
   fire: 'x, z: lob the loaded drink at a ground point (Launch)',
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
@@ -209,7 +209,7 @@ function applyCommand(S, world, c, ev) {
     case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
     case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
-    case 'drink': drinkAction(S, world, p, c.i | 0, ev); break;
+    case 'drink': drinkAction(S, world, p, c.i | 0, ev, Number.isInteger(c.sid) ? c.sid : null); break;
     case 'fire': fire(S, world, p, +c.x, +c.z, ev); break;
     case 'brewTap': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b) break;
       if (b.type === 0) brewEvent(S, world, stirTap(S, b, world.content.balance.brew), ev);
@@ -259,9 +259,9 @@ function leave(S, pid, world = null, ev = []) {
 }
 // loaded ammo is still usable: white always is, a coloured drink while the rack has one
 function isAmmo(S, world, i) { return i === world.content.whiteAmmo || S.cafe.rack.includes(i); }
-function drinkAction(S, world, p, i, ev) {
+function drinkAction(S, world, p, i, ev, sid = null) {
   if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && i === world.content.whiteAmmo))) return;
-  if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev);
+  if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
   else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
   else if (p.mode === 'automate') { const bot = world.content.bots[i]; if (bot) { S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] }); } }
@@ -283,24 +283,36 @@ const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHi
   spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
   opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };               // the Navigator opens up for a rush
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
-function makeContent(S, world, s, tip, how, by, ev) {
+// (o: more for the served event, e.g. aimed: handed to that patron at the window)
+function makeContent(S, world, s, tip, how, by, ev, o = null) {
   const want = s.want; addGlow(S, tip, 'tips'); S.cafe.served++;
   const full = servedOne(S, world, s);
-  ev.push({ type: 'served', sid: s.id, want, tip, how, by, left: s.left });
+  ev.push({ type: 'served', sid: s.id, want, tip, how, by, left: s.left, ...o });
   if (full) { s.state = 'content'; s.fade = 0; return; }
   if (s.state === 'impatient') s.state = 'wait';
   if (s.state === 'wait') s.patience = patienceOf(world, s);
   else s.state = 'crave';   // a feral one calms down for the next drink
 }
-function serveAtCounter(S, world, i, by, ev) {
+// serve drink i at the window: to the first patron in line who wants it and will take it now, or (sid) handed to
+// that patron (sim/orders.js: tickets, special requests, the streak and the kinds' ways of taking a drink, through
+// the canServe and serveBonus hooks)
+function serveAtCounter(S, world, i, by, ev, sid = null) {
   const T = world.content.balance.tips, bot = by === 'serv';
   if (world.content.balance.counter.onlyWhenOpen && !S.cafe.open) { if (!bot) ev.push({ type: 'cafeNotOpen', pid: by }); return false; }
-  const s = queue(S).find(q => q.want === i);
+  const takes = q => HOOKS.canServe.every(f => f.canServe(S, world, q) !== false);
+  let s;
+  if (sid != null) {
+    s = queue(S).find(q => q.id === sid);
+    if (!s) { ev.push({ type: 'nobodyWants', i, pid: by }); return false; }
+    if (s.want !== i) { if (rackCount(S, i)) ev.push({ type: 'notTheirs', sid, i, by, pid: by, hand: true }); else ev.push({ type: 'outOf', i, pid: by }); return false; }
+    if (!takes(s)) { ev.push({ type: 'deflected', sid, by, pid: by, hand: true }); return false; }
+  } else s = queue(S).find(q => q.want === i && takes(q));
   if (!s) { if (!bot) ev.push({ type: 'nobodyWants', i, pid: by }); return false; }
   if (!takeDrink(S, i)) { if (!bot) ev.push({ type: 'outOf', i, pid: by }); return false; }
-  const quick = s.patience > T.quickAbove;
-  const tip = s.state === 'impatient' ? T.impatient : quick ? T.quick : T.served;
-  makeContent(S, world, s, tip, bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', by, ev);
+  const quick = s.patience > T.quickAbove, how = bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', aimed = sid != null;
+  let tip = s.state === 'impatient' ? T.impatient : quick ? T.quick : T.served, bonus = 0;
+  for (const f of HOOKS.serveBonus) bonus += f.serveBonus(S, world, s, { i, by, how, aimed, tip }, ev, API) || 0;
+  makeContent(S, world, s, tip + bonus, how, by, ev, { aimed, ...(bonus && { bonus }) });
   return true;
 }
 function startBrew(S, world, p, i, ev) {
@@ -582,7 +594,7 @@ function land(S, world, pr, ev) {
   ev.push({ type: 'splash', x: pr.tx, y: world.hgt(pr.tx, pr.tz), z: pr.tz, i: pr.i });
   let hitAny = false;
   for (const s of S.spirits) {
-    if (s.decor || s.state === 'content' || s.state === 'leave' || flying(s)) continue;   // a flying duskwing is out of reach
+    if (s.decor || s.state === 'content' || s.state === 'leave' || flying(s)) continue;   // a flying duskwing is out of reach (and guests lingering on the stools are content)
     if (Math.hypot(s.x - pr.tx, s.z - pr.tz) > L.splash) continue;
     hitAny = true;
     const K = patronOf(world, s)?.sim;
