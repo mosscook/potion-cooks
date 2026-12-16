@@ -7,11 +7,13 @@
 //   each frame while you are the Waiter outside: wout.frame(dt, { me, S, I, outside, move, look, jumpHeld, keys })
 //   wout.hide() otherwise. wout.tapAt(x, y, ...) for a tap on the 3D view (locks the spirit under it).
 //
-// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow, B (hold) bomb; Space jumps (the game's own keys).
+// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow, B (hold) bomb (arrows aim it); Space jumps (the game's own keys).
+// The held Bomb button is an aim stick: slide the thumb the way to throw, farther for a longer throw (a pad's right stick
+// does the same while X is held).
 import * as THREE from 'three';
 import { topSpeed, patchAt } from '../sim/index.js';
 import { makeChaseCam, SPEED_LOOKS } from './avatar-play.js';
-import { makeWaiterButtons, makeReticle } from './waiter-play.js';
+import { makeWaiterButtons, makeReticle, makeBombAim } from './waiter-play.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -30,6 +32,7 @@ function placeButtons(els, W, H, at) {
 export function makeWaiterOut({ world, send, camera, host = document.body }) {
   const cfg = world.content.avatars.waiter;
   const btns = makeWaiterButtons(host, placeButtons), reticle = makeReticle(host);
+  const bombAim = makeBombAim();
   btns.setVisible(false); reticle.set(false);
   const K = cfg.scale ?? 1;   // framing follows the body size
   const chase = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.42, groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z), speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
@@ -99,24 +102,30 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     const yaw = inBow ? o.aimYaw : chase.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
     const w = { x: fx * m.y - fz * m.x, z: fz * m.y + fx * m.x };
     const bombHeld = b.bomb || keys.has('KeyB');
+    // the bomb's aim: the Bomb button's thumb slide, else the right stick (a pad), else the arrow keys
+    const akx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), aky = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+    const ba = bombAim.frame(bombHeld && !bowNow, chase.yaw, { px: { x: b.bombDX, y: b.bombDY }, stick: left ? null : lookIn, keys: { x: akx, y: aky } }, dt);
     const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, bomb: bombHeld, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
+    if (ba) { held.bombYaw = ba.yaw; held.bombDist = ba.dist; }
     const p = o.sent;
-    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || p.bomb !== held.bomb || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))) { o.sent = held; send({ type: 'avatar', ...held }); }
+    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || p.bomb !== held.bomb || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))
+      || (ba && (p.bombYaw == null || Math.abs(p.bombYaw - ba.yaw) > 0.004 || Math.abs(p.bombDist - ba.dist) > 0.004))) { o.sent = held; send({ type: 'avatar', ...held }); }
+    o.bombAim = ba;
     // locked and not aiming: flick the look stick sideways to switch spirits
-    const fl = av.lock != null && !bowNow ? (lookIn.x > 0.75 ? 1 : lookIn.x < -0.75 ? -1 : 0) : 0;
+    const fl = av.lock != null && !bowNow && !bombHeld ? (lookIn.x > 0.75 ? 1 : lookIn.x < -0.75 ? -1 : 0) : 0;
     if (fl && fl !== flick) tap('cycle', { dir: fl });
     flick = fl;
 
     // ---- camera: chase behind; framing the locked spirit; first person while the bow is up
     const cv = { x: v.x, y: v.y, z: v.z, vx: v.vx, vz: v.vz, heading: v.heading, ground: v.ground };
-    let lk = bowNow || left ? { x: 0, y: 0 } : lookIn;
+    let lk = bowNow || left || bombHeld ? { x: 0, y: 0 } : lookIn;   // while the bomb is held the right stick aims it
     const locked = av.lock != null && outside.spiritPos(S, I, av.lock, lockP);
     if (locked) {
       const want = Math.atan2(lockP.x - v.x, lockP.z - v.z);
       chase.yaw += angDiff(chase.yaw, want) * damp(5, dt);
       // look along the line to the spirit from a little to the right, so the frame never hides it
       cv.x += (lockP.x - v.x) * 0.3 - Math.cos(chase.yaw) * 0.55; cv.z += (lockP.z - v.z) * 0.3 + Math.sin(chase.yaw) * 0.55; cv.vx = cv.vz = 0;
-      lk = { x: 0, y: bowNow ? 0 : lookIn.y };
+      lk = { x: 0, y: bowNow || bombHeld ? 0 : lookIn.y };
     }
     const fresh = !chase.inited;
     chase.update(dt, cv, lk, { x: 0, y: 0 }, topSpeed(cfg));

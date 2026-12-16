@@ -208,6 +208,7 @@ import { makeForagor } from './art/foragor.js';
 import { makeCargoPack } from './art/cargo-pack.js';
 import { makeOverseer } from './art/overseer.js';
 import { makeTower, makeMists } from './art/towers.js';
+import { makeSkyTreasure } from './art/sky.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
 import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
@@ -536,16 +537,33 @@ V.tkind = 'sprinkler'; V.tlvl = 1; V.tbroken = false; V.ttank = 1; V.tpaid = 0.4
 const TOWER_VARIANTS = [
   { id: 'sprinkler', name: 'Sprinkler', desc: 'A small stone golem with a spout on its head that turns to the spirit it mists, and a glass tank of white brew on its back that empties as it works. The ring shows its reach.' },
   { id: 'snare', name: 'Snare', desc: 'A spittlebug squatting in its foam: a lumpy patch of bubbles that slows the spirits wading through it.' },
+  { id: 'lure', name: 'Lure', desc: 'A glowworm lantern hanging from a bent stalk, the decoy: ferals inside the dotted ring of its pull come to chew it instead of the cafe, and calm down a little with every bite.' },
+  { id: 'glowcap', name: 'Glowcap', desc: 'A clump of mushrooms with gold spots: a bead of Glow swells under the big cap and pops up into the cafe\'s sac when it ripens, while the cafe stands near. The arc fills with the Glow it has ripened.' },
 ];
 let towerFX = null;
 function towerModel(kind) {
   const K = CB.towers.kinds[kind], at = a => Array.isArray(a) ? a[Math.min(a.length, V.tlvl) - 1] : a, tw = makeTower(kind), g = wrap(tw.root), mists = makeMists(g);
-  const st = { id: 1, kind, lvl: V.tlvl, hp: at(K.hp), tank: at(K.tank) * V.ttank, broken: V.tbroken, spent: 10, earned: 10 * V.tpaid };
-  g.userData.fit = kind === 'sprinkler' ? tw.root.children[0] : tw.root;
-  g.userData.tick = (t, dt) => { tw.update(st, dt, t, { range: at(K.range), radius: at(K.radius), tank: at(K.tank) }); mists.step(dt); };
+  const st = { id: 1, kind, lvl: V.tlvl, hp: at(K.hp), tank: at(K.tank) * V.ttank, cd: 0, broken: V.tbroken, spent: 10, earned: 10 * V.tpaid };
+  g.userData.fit = kind === 'snare' ? tw.root : tw.root.children[0];
+  g.userData.tick = (t, dt) => {
+    if (kind === 'glowcap' && !st.broken) { st.cd -= dt; if (st.cd <= 0) { st.cd = at(K.every); tw.ripe(); } }   // ripens on a loop
+    tw.update(st, dt, t, { range: at(K.range), radius: at(K.radius), tank: at(K.tank), pull: at(K.pull), every: at(K.every) }); mists.step(dt); };
   towerFX = { mist() { if (kind !== 'sprinkler' || st.broken || !st.tank) return; const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
     tw.aim(x, z); setTimeout(() => mists.add({ x: 0, y: 1.5, z: 0 }, [{ x, y: 0.4, z }]), 250); } };
   return g;
+}
+
+// ---- sky treasures the Overseer catches (art/sky.js)
+V.skind = 'puff';
+const SKY_VARIANTS = [
+  { id: 'puff', name: 'Glow puff', desc: 'A dandelion puff: a dome of fine seed hairs over a stem, carrying a bead of Glow for the cafe.' },
+  { id: 'pebble', name: 'Pebble seed', desc: 'A winged maple seed spinning slowly on the breeze, a pebble for the family save where its seed should be.' },
+  ...['sprinkler', 'snare', 'lure', 'glowcap'].map(k => ({ id: 'seed:' + k, name: `${k[0].toUpperCase() + k.slice(1)} seed`, desc: `A ${k} seed sprouting inside a soap bubble: catch it for a free level 1 ${k} in the kit.` })),
+];
+let skyFX = null;
+function skyModel(id) {
+  const [kind, tower] = id.split(':'), m = makeSkyTreasure(kind, tower), g = wrap(m.root); skyFX = m;
+  g.userData.tick = (t, dt) => m.update(t, dt); return g;
 }
 
 // ---- ingredient plants (art/plants.js)
@@ -732,7 +750,11 @@ const ASSETS = [
     desc: 'Towers the Overseer drops. Diamond pips at the foot show the level; the arc round the base fills as the tower earns back its Glow and turns gold once paid for. Broken, it slumps and goes grey.',
     variants: TOWER_VARIANTS, vkey: 'tkind',
     build() { return V.lineup ? row(TOWER_VARIANTS.map(v => towerModel(v.id)), 7) : towerModel(V.tkind); },
-    ctl: () => [chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), slider('Brew left', 'ttank', 0, 1, 0.05), slider('Paid back', 'tpaid', 0, 1.2, 0.05), ...(V.tkind === 'sprinkler' || V.lineup ? [button('Mist a spirit', () => towerFX?.mist())] : [])] },
+    ctl: () => [chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), ...(V.tkind === 'sprinkler' || V.lineup ? [slider('Brew left', 'ttank', 0, 1, 0.05)] : []), slider('Paid back', 'tpaid', 0, 1.2, 0.05), ...(V.tkind === 'sprinkler' || V.lineup ? [button('Mist a spirit', () => towerFX?.mist())] : [])] },
+  { id: 'sky', group: 'Towers', name: 'Sky treasures', fn: 'makeSkyTreasure(kind, tower)', zoom: 0.9,
+    desc: 'Treasures drifting high over the route that only the Overseer can catch, by gliding its balloon through them.', variants: SKY_VARIANTS, vkey: 'skind',
+    build() { return V.lineup ? row(SKY_VARIANTS.map(v => skyModel(v.id)), 2) : skyModel(V.skind); },
+    ctl: () => [button('Catch', () => { skyFX?.caught(); setTimeout(() => rebuild(), 900); })] },
   { id: 'plant', group: 'Forest', name: 'Ingredient plants', fn: 'makePlant(id, color) · addPlantBody() + makeFruit()', zoom: 0.8, minFit: 0.5,
     desc: 'The plants foraged along the route, at game size.', variants: PLANT_VARIANTS, vkey: 'plant',
     build() { if (V.lineup) return row(PLANT_IDS.map(plantModel), 1.4); V.plantG = plantModel(V.plant); return V.plantG; },

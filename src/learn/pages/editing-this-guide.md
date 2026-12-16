@@ -73,6 +73,7 @@ Never copy a number from the game's content into an article if a data block show
 | `{{towers}}` | Tower kinds and levels |
 | `{{waves}}` | Wave budgets and bounties |
 | `{{caches}}` | Shrubs, hives and stones |
+| `{{beast-tail}}` `{{beast-camo}}` `{{beast-reach}}` | The Beast's tail swing, camouflage and running pick reach |
 | `{{brambles}}` | Shadow spirit numbers |
 | `{{glade}}` | The Lantern Glade's rules and numbers |
 | `{{route}}` | Landmarks along the route |

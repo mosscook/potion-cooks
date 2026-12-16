@@ -115,20 +115,33 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
-        ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${B.towers.kinds.sprinkler.cost} or ${B.towers.kinds.snare.cost}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
+        ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
   },
 
   towers() {
-    const T = B.towers, S = T.kinds.sprinkler, N = T.kinds.snare;
+    const T = B.towers, S = T.kinds.sprinkler, N = T.kinds.snare, L = T.kinds.lure, G = T.kinds.glowcap;
     return grid([
       card('Sprinkler', 'sprinkler', '#f2efe6', `<p>A little stone golem with a spout. It mists white brew at the nearest spirits that want something: each mist is a white-brew hit.</p>` +
         table(['Level', 'Range', 'Mist every', 'Spirits at once', 'Tank', 'Health'], [0, 1, 2].map(k => [k + 1, S.range[k], sec(S.every[k]), S.targets[k], S.tank[k], S.hp[k]])) + facts([['Build', `${S.cost} Glow`]]), 'wide', 'tower:sprinkler'),
       card('Snare', 'snare', '#9ff5e6', `<p>A spittlebug's foam patch. Spirits wading through it slow right down.</p>` +
         table(['Level', 'Radius', 'Speed inside', 'Health'], [0, 1, 2].map(k => [k + 1, N.radius[k], pct(N.slow[k]), N.hp[k]])) + facts([['Build', `${N.cost} Glow`]]), 'wide', 'tower:snare'),
+      card('Lure', 'lure', '#b6f08c', `<p>A glowworm lantern on a bent stalk: the decoy. Feral spirits inside its pull go for it first, even when the cafe or another tower is nearer, and every bite on it calms them a little. It harms no one.</p>` +
+        table(['Level', 'Pull', 'Health'], [0, 1, 2].map(k => [k + 1, L.pull[k], L.hp[k]])) + facts([['Build', `${L.cost} Glow`]]), 'wide', 'tower:lure'),
+      card('Glowcap', 'glowcap', '#ffcf6b', `<p>A clump of mushrooms that ripens Glow into the cafe's sac while the cafe stands within ${G.light} of it: an investment that pays back over time. Soft, so keep ferals off it.</p>` +
+        table(['Level', 'Glow', 'Every', 'Per minute', 'Health'], [0, 1, 2].map(k => [k + 1, G.glow[k], sec(G.every[k]), Math.round(G.glow[k] * 60 / G.every[k] * 10) / 10, G.hp[k]])) + facts([['Build', `${G.cost} Glow`], ['Pays back its build', `in about ${Math.round(G.cost / (G.glow[0] / G.every[0]) / 60 * 10) / 10} minutes at level 1`]]), 'wide', 'tower:glowcap'),
     ]) + facts([['Pour', `${T.pour.glow} Glow: repairs ${T.pour.repair}, else refills, else counts toward the next level`], ['Pours to level up', `${T.ups[0]} to level 2, ${T.ups[1]} more to level 3`], ['Salvage', `gives back ${pct(T.salvage)} of what went in`], ['At most', `${T.max} towers down at once`], ['Packing up', `towers ${T.packDist} behind the cafe fold into the kit and drop again for free`]]);
+  },
+
+  sky() {
+    const K = B.sky, n = Object.values(K.kinds).reduce((a, k) => a + k.weight, 0), share = id => `about ${Math.round(K.count * K.kinds[id].weight / n)} of ${K.count}`;
+    return grid([
+      card('Glow puff', 'glow', '#ffcf6b', `<p>A dandelion puff carrying a bead of Glow.</p>` + facts([['Gives', `+${K.kinds.puff.glow} Glow`], ['How many', share('puff')]])),
+      card('Pebble seed', 'pebble', '#d9c9a8', `<p>A winged maple seed carrying a pebble for the family save.</p>` + facts([['Gives', `${K.kinds.pebble.pebbles} pebbles`], ['How many', share('pebble')]])),
+      card('Tower seed', 'treasure', '#9ff5e6', `<p>A tower seed in a bubble, tinted for the tower it grows into: a free level 1 tower in the kit.</p>` + facts([['Gives', 'a sprinkler, snare, lure or glowcap, free'], ['How many', share('seed')]])),
+    ]) + facts([['Height', `${K.height[0]} to ${K.height[1]} above the ground`], ['Catch', `glide within ${K.pick} of one`], ['Each run', 'they are all back']]);
   },
 
   waves() {
@@ -172,6 +185,21 @@ export const BLOCKS = {
       ['Speeds', `patrol ${R.patrolSpeed}, search ${R.searchSpeed}, chase ${R.chaseSpeed}`], ['A catch', `saps ${R.sapGlow} Glow, spills your pack, sends you back inside`], ['White brew', `dazzles a shadow for ${sec(R.stun)}`], ['Bramble heart', `+${R.heart.glow} Glow, back after ${R.heart.regrow} s`]]);
   },
 
+  // the Beast's tail swing, camouflage and fly-by reach (sim/beast.js, content/avatars.js, content/forage.js)
+  'beast-tail'() {
+    const T = C.avatars.beast.tail;
+    return facts([['Rooted', `it stops in about ${sec(3 / T.root)} and can't run or jump while you hold Tail`], ['The ball', `grows in ${sec(T.grow)}, swings ${n(T.reach)} out from the hips`],
+      ['A hit', `the ball moving faster than ${n(T.hitSpeed)} a second; faster than ${n(T.hardSpeed)} counts twice`], ['Same spirit again', `after ${sec(T.again)}`]]);
+  },
+  'beast-camo'() {
+    const K = C.avatars.beast.camo;
+    return facts([['Lasts', sec(K.time)], ['Recharge', `${sec(K.recharge)} after it wears off`], ['Hidden from', 'every spirit: unseen, unheard, uncaught']]);
+  },
+  'beast-reach'() {
+    const F = B.forage, r = F.runReach?.beast || 0;
+    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)]]);
+  },
+
   glade() {
     const G = C.route.glade, K = B.glade;
     return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
@@ -207,8 +235,8 @@ export const BLOCKS = {
       ['Jump', `${A.beast.jumpHeight} standing, ${A.beast.jumpHeightRun} running, scrambles up walls`, `${A.waiter.jumpHeight}, plus a double jump`, 'no need'],
       ['Scouts the map', `yes, ${B.map.beastSight} around it`, 'no', 'no'],
       ['Forages', B.forage.avatars.includes('beast') ? 'yes, cargo pack' : 'no', B.forage.avatars.includes('waiter') ? 'yes, a sling' : 'no', 'no'],
-      ['Helps spirits', 'no', 'white brew mace, bow and bombs', 'builds towers'],
-      ['Can be caught', 'by shadow spirits', 'by shadow spirits', 'never'],
+      ['Helps spirits', 'white brew tail ball', 'white brew mace, bow and bombs', 'builds towers'],
+      ['Can be caught', 'by shadow spirits (not while camouflaged)', 'by shadow spirits', 'never'],
     ]);
   },
 
@@ -249,13 +277,13 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
   // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)
   pad() {
-    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
+    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Beast|Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
   },
 };
 

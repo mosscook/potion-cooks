@@ -318,7 +318,7 @@ export const feature = {
     if (b.st === 'leave') return 'silent';
     if (b.kind === 'matriarch') { if (b.st === 'settle') shoo(S, world, b, p.id, ev); else ev.push({ type: 'bossRefused', bid: b.id, by: p.id }); return true; }
     const T = K(world).thornback, s = part ? b.segs[part - 1] : null;
-    if (e.by === 'mace' && (!s || s.cd <= 0)) {
+    if ((e.by === 'mace' || e.by === 'tail') && (!s || s.cd <= 0)) {   // the Beast's tail ball trims like the mace
       b.stun = Math.max(b.stun, T.trim.stun); let sprig = false;
       if (s) { s.cd = T.trim.cd; if (!s.trim) { s.trim = true; sprig = true; S.bosses.sprigs.push({ x: +(s.x + (s.x - S.beetle.x) * 0.5).toFixed(2), z: +(s.z + (s.z - S.beetle.z) * 0.5).toFixed(2), t: T.sprigs.life, ing: T.head.topping }); } }
       ev.push({ type: 'bossTrim', bid: b.id, part, by: p.id, sprig });

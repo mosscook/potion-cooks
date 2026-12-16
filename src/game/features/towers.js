@@ -1,10 +1,10 @@
-// Towers (sim/towers.js), in the client: sprinklers and snares on the ground, set down by the Overseer's claw, their
+// Towers (sim/towers.js), in the client: sprinklers, snares, lures and glowcaps on the ground, set down by the Overseer's claw, their
 // mists, and their toasts. (The Overseer's buttons are in ui.js, its view in overseer-out.js.)
 import * as THREE from 'three';
 import { halo } from '../../art/assets.js';
 import { makeTower, makeMists } from '../../art/towers.js';
 
-const name = kind => kind === 'snare' ? 'Snare' : 'Sprinkler';
+const NAMES = { sprinkler: 'Sprinkler', snare: 'Snare', lure: 'Lure', glowcap: 'Glowcap' }, name = kind => NAMES[kind] || 'Tower';
 export const client = {
   id: 'towers',
   toasts: {
@@ -16,7 +16,7 @@ export const client = {
   },
   view({ scene, world, hgt, pop, avatarArt, spiritPoint }) {
     const TW = world.content.balance.towers, towerViews = new Map(), mists = makeMists(scene), dropping = new Map();
-    const towerStats = t => { const K = TW?.kinds[t.kind] || {}; const at = a => Array.isArray(a) ? a[t.lvl - 1] : a; return { range: at(K.range), radius: at(K.radius), tank: at(K.tank) }; };
+    const towerStats = t => { const K = TW?.kinds[t.kind] || {}; const at = a => Array.isArray(a) ? a[t.lvl - 1] : a; return { range: at(K.range), radius: at(K.radius), tank: at(K.tank), pull: at(K.pull), every: at(K.every) }; };
     function sync(S, I, dt, time) {
       const seen = new Set();
       for (const t of S.towers || []) {
@@ -31,6 +31,9 @@ export const client = {
     }
     const mistTo = new THREE.Vector3(), mistFrom = new THREE.Vector3();
     function onEvent(e) {
+      if (e.type === 'glowcapRipe') {   // a bead of Glow pops up out of the cap
+        towerViews.get(e.id)?.ripe(); pop(0xffcf6b, e.x, hgt(e.x, e.z) + 0.9, e.z, 0.9, 0.6); return true;
+      }
       if (!e.type.startsWith('tower')) return false;
       const v = towerViews.get(e.id);
       if (e.pid && (e.type === 'towerBuilt' || e.type === 'towerPour' || e.type === 'towerSalvaged')) avatarArt(e.pid)?.reach?.();   // the balloon's claw reaches down

@@ -150,6 +150,16 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bHarvest{position:fixed;right:calc(var(--R) + 8px);bottom:calc(var(--B) + 124px);width:88px;height:88px;color:var(--c);border-color:var(--c);animation:p 1.1s infinite}
 #bHarvest .ic{width:56%;height:56%}
 #bHarvest.full{animation:none;opacity:.5}
+/* Exit as the Beast: Tail (hold) on the left over the move stick roots it and turns the look stick into the tail swing;
+   Camo beside Jump, its ring filling back up while it recharges */
+#bTail,#bCamo{position:fixed;color:var(--avatar);border-color:var(--avatar);touch-action:none}
+#bTail{left:var(--L);top:42%;width:96px;height:96px;margin-top:-48px}
+#bTail .ic,#bCamo .ic{width:54%;height:54%}
+#bTail.down{background:color-mix(in srgb,var(--avatar) 24%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
+#bCamo{right:calc(var(--R) + 124px);bottom:var(--B);width:80px;height:80px;--k:1}
+#bCamo::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
+#bCamo.wait{opacity:.45}
+#bCamo.on{animation:p .5s infinite;background:color-mix(in srgb,var(--avatar) 20%,rgba(6,10,12,.6))}
 /* the Waiter's buttons fill the right corner: Harvest sits on top of its arc, above the right Bow */
 body[data-av=waiter] #bHarvest{right:calc(var(--R) + 14px);bottom:calc(var(--B) + 276px);width:76px;height:76px}
 /* Brew: a drink whose matching ingredient is on the pantry shelf brews a bigger batch */
@@ -189,15 +199,17 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-/* Exit as the Overseer: drop a tower (Sprinkler in the corner, Snare above it) over open ground, or pour and salvage
-   (same spots) over a tower; the look stick moves up out of their way */
+/* Exit as the Overseer: drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
+   Glowcap between them), or pour and salvage (corner and above) over a tower; the look stick moves up out of their way */
 body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 150px)}
 #ovBtns .ov{position:fixed;color:var(--ov,#ffe9a8);border-color:var(--ov,#ffe9a8)}
 #ovBtns .main{right:var(--R);bottom:var(--B);width:104px;height:104px}
 #ovBtns .alt{right:calc(var(--R) + 12px);bottom:calc(var(--B) + 124px);width:80px;height:80px}
+#ovBtns .side{right:calc(var(--R) + 124px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
+#ovBtns .diag{right:calc(var(--R) + 108px);bottom:calc(var(--B) + 108px);width:72px;height:72px}
 #ovBtns .ov .ic{width:52%;height:52%}
 #ovBtns .ov.kit .n{background:var(--ov,#ffe9a8);color:#000}
-#bSnare{--ov:#d8f0e8}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
+#bSnare{--ov:#d8f0e8}#bLure{--ov:#b6f08c}#bGlowcap{--ov:#ffcf6b}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
 /* swarm waves: one dot per wave of this map (filled = cleared, hollow ring = passed, blinking = coming) */
 #waveBox{color:#ffd36b}
 #waveDots{display:flex;gap:4px}
@@ -293,7 +305,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 @media (hover:none){#bKeys,#keysCard{display:none!important}}
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
-body.watching #bHarvest,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #overlay,
+body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #overlay,
 body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
 body.watching #growBox{pointer-events:none}
 body.watching #hud{left:var(--L)}
@@ -340,6 +352,8 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 <div id="ovBtns" hidden role="group" aria-label="Towers">
   <button class="btn ov main" id="bSprinkler" data-ov="build" data-kind="sprinkler" aria-label="Drop a sprinkler" data-icon="sprinkler"><span class="n"></span></button>
   <button class="btn ov alt" id="bSnare" data-ov="build" data-kind="snare" aria-label="Drop a snare" data-icon="snare"><span class="n"></span></button>
+  <button class="btn ov side" id="bLure" data-ov="build" data-kind="lure" aria-label="Drop a lure" data-icon="lure"><span class="n"></span></button>
+  <button class="btn ov diag" id="bGlowcap" data-ov="build" data-kind="glowcap" aria-label="Drop a glowcap" data-icon="glowcap"><span class="n"></span></button>
   <button class="btn ov main" id="bPour" data-ov="pour" aria-label="Pour brew in" data-icon="dose"><span class="n"></span></button>
   <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
 </div>
@@ -354,6 +368,8 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 <button class="btn" id="bStir" aria-label="Stir" hidden></button>
 <button class="btn" id="bJump" aria-label="Jump" hidden data-icon="jump"></button>
 <button class="btn" id="bHarvest" aria-label="Harvest" hidden></button>
+<button class="btn" id="bTail" aria-label="Tail swing" hidden data-icon="tail"></button>
+<button class="btn" id="bCamo" aria-label="Camouflage" hidden data-icon="camo"></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
 <button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>
@@ -369,7 +385,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
   <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
   <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
-  <b>Z X · C · V</b><span>sprinkler, snare · pour · salvage</span><b>M</b><span>sound on · off</span>
+  <b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>M</b><span>sound on · off</span>
   <b>P</b><span>pause · carry on, for everyone</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>

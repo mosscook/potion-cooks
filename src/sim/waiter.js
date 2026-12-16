@@ -12,6 +12,9 @@
 //        bow       bow button held: archery mode. The arrow draws while held and looses on release.
 //        bomb      bomb button held: lifts a white brew bomb overhead, throws farther the longer it is held, lobs it on
 //                  release (onto the locked target if any). bombTap: a press that may already be over (it still lifts and throws)
+//        bombYaw, bombDist  while the bomb is held, where it is aimed (Moss 2026-12-16: the held Bomb button is an aim
+//                  stick, like the bow): a world yaw and a share 0..1 of minDist..maxDist. Once aimed, the throw goes
+//                  there (not at the locked spirit, and holding no longer winds it farther) and the Waiter faces it
 //        shotTap   a quick bow press while locked on that may already be over (it still shoots at the locked spirit)
 //        aimYaw, aimPitch   where the bow points (world yaw like heading, pitch up +), from the first-person camera
 //        lock      lock button held (a press locks the soft target, or lets go)
@@ -39,7 +42,7 @@ export function newWaiter({ x = 0, y = 0, z = 0, heading = 0, seed = 1 } = {}) {
     bow: { phase: 'idle', t: 0, draw: 0, hold: 0, spread: 0, nocked: false },
     aimYaw: heading, aimPitch: 0,
     arrows: [], nextArrow: 1, brew: 1, rng: seed | 0,
-    bomb: { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }, bombs: [],
+    bomb: { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false, aimed: false, yaw: 0, dist: 0 }, bombs: [],
   };
 }
 
@@ -100,11 +103,13 @@ export function bowSpread(s, cfg) {
 // where a bomb thrown now would go: leaves from overhead, lands `charge` of the way from minDist to maxDist ahead, or on
 // the target tg ({ x, y, z, h }) if given. Returns the start point, velocity, landing point and flight time. Pure: the
 // client draws the arc from it.
+// Aimed (s.bomb.aimed), it lands at the aim's yaw and distance instead, whatever is locked.
 export function bombThrow(s, cfg, tg = null, groundAt = null) {
-  const C = cfg.bomb, K = cfg.scale ?? 1, h = s.heading;
+  const C = cfg.bomb, K = cfg.scale ?? 1, h = s.heading, A = s.bomb?.aimed ? s.bomb : null;
   const x = s.x + Math.sin(h) * 0.06 * K, y = s.y + C.height * K, z = s.z + Math.cos(h) * 0.06 * K;
   let tx, ty, tz;
-  if (tg) { tx = tg.x; tz = tg.z; ty = tg.y + (tg.h || 0); }
+  if (A) { const d = lerp(C.minDist, C.maxDist, clamp(A.dist, 0, 1)); tx = s.x + Math.sin(A.yaw) * d; tz = s.z + Math.cos(A.yaw) * d; ty = groundAt ? groundAt(tx, tz) : 0; }
+  else if (tg) { tx = tg.x; tz = tg.z; ty = tg.y + (tg.h || 0); }
   else { const d = lerp(C.minDist, C.maxDist, clamp(s.bomb?.charge || 0, 0, 1)); tx = s.x + Math.sin(h) * d; tz = s.z + Math.cos(h) * d; ty = groundAt ? groundAt(tx, tz) : 0; }
   const T = clamp(Math.hypot(tx - x, tz - z) * C.flightPerUnit, ...C.flight), g = C.gravity;
   return { x, y, z, vx: (tx - x) / T, vy: (ty - y + 0.5 * g * T * T) / T, vz: (tz - z) / T, tx, ty, tz, T };
@@ -241,7 +246,11 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     bb.cd = Math.max(0, bb.cd - dt);
     if (bombP && bb.phase === 'none' && s.mode === 'mace' && s.roll <= 0 && bb.cd <= 0) {
       if (s.brew < BM.cost) ev.push({ type: 'empty', bomb: true });
-      else { bb.phase = 'lift'; bb.t = 0; bb.charge = 0; bb.seen = false; bb.release = false; sw.n = -1; sw.queued = false; ev.push({ type: 'lift' }); }
+      else { bb.phase = 'lift'; bb.t = 0; bb.charge = 0; bb.seen = false; bb.release = false; bb.aimed = false; sw.n = -1; sw.queued = false; ev.push({ type: 'lift' }); }
+    }
+    // aiming: the held button dragged like a stick. The last aim stays if the release arrives without one.
+    if (bb.phase !== 'none' && input.bombDist != null && Number.isFinite(+input.bombDist) && Number.isFinite(+input.bombYaw)) {
+      bb.aimed = true; bb.yaw = wrapAngle(+input.bombYaw); bb.dist = clamp(+input.bombDist, 0, 1);
     }
     if (bb.phase !== 'none') {
       // let go once it has been seen held; a press that came only as a tap (its held state never arrived during the lift)
@@ -249,10 +258,11 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
       bb.t += dt; if (bombHeld) bb.seen = true; else if (bb.seen) bb.release = true;
       if (bb.phase === 'lift' && bb.t >= BM.lift) { bb.phase = 'hold'; bb.t = 0; if (!bb.seen) bb.release = true; }
       if (bb.phase === 'hold') {
-        if (!bb.release) bb.charge = Math.min(1, bb.charge + dt / BM.charge);
+        if (!bb.release) bb.charge = bb.aimed ? bb.dist : Math.min(1, bb.charge + dt / BM.charge);
         else {
+          if (bb.aimed) s.heading = bb.yaw;
           const b = bombThrow(s, cfg, tg, world.groundAt), id = s.nextArrow++;
-          s.brew -= BM.cost; bb.phase = 'none'; bb.t = 0; bb.cd = BM.cooldown;
+          s.brew -= BM.cost; bb.phase = 'none'; bb.t = 0; bb.cd = BM.cooldown; bb.aimed = false;
           s.bombs.push({ id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, t: 0 });
           ev.push({ type: 'lob', id, x: b.tx, z: b.tz, charge: bb.charge }); bb.charge = 0;
         }
@@ -269,6 +279,7 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
   if (bb.phase !== 'none') target *= BM.moveScale;
   let face = null, turn = lerp(cfg.turnSlow, cfg.turnFast, sp01) * (s.ground ? 1 : cfg.airTurn);
   if (s.mode === 'bow') { face = s.aimYaw; turn = 40; }
+  else if (bb.phase !== 'none' && bb.aimed) { face = bb.yaw; turn = 30; }
   else if (tg) { face = Math.atan2(tg.x - s.x, tg.z - s.z); turn = L.turn; }
   else if (target > 0 && !swinging) face = Math.atan2(dx, dz);
   const h0 = s.heading;

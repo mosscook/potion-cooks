@@ -8,7 +8,7 @@
 //   each frame while you are the Overseer outside: oout.frame(dt, { me, S, outside, move, look, keys })  -> true
 //   oout.hide() otherwise.
 //
-// Keys: Z drops a sprinkler, X a snare, C pours brew in, V salvages (the buttons: game/ui.js #ovBtns).
+// Keys: Z drops a sprinkler, X a snare, R a lure, G a glowcap, C pours brew in, V salvages (the buttons: game/ui.js #ovBtns).
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +18,7 @@ export function makeOverseerOut({ world, send, camera }) {
   const o = { active: false, yaw: 0, pitch: 1.05, dist: 17, sent: null };
   const PITCH = [0.62, 1.42];
   const focus = new THREE.Vector3(), want = new THREE.Vector3(), pos = new THREE.Vector3();
-  const KEYS = { KeyZ: { act: 'build', kind: 'sprinkler' }, KeyX: { act: 'build', kind: 'snare' }, KeyC: { act: 'pour' }, KeyV: { act: 'salvage' } };
+  const KEYS = { KeyZ: { act: 'build', kind: 'sprinkler' }, KeyX: { act: 'build', kind: 'snare' }, KeyR: { act: 'build', kind: 'lure' }, KeyG: { act: 'build', kind: 'glowcap' }, KeyC: { act: 'pour' }, KeyV: { act: 'salvage' } };
   addEventListener('keydown', e => { if (!o.active || e.repeat || !KEYS[e.code]) return; send({ type: 'tower', ...KEYS[e.code] }); });
 
   o.hide = () => { if (!o.active) return; o.active = false; o.sent = null; };

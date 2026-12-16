@@ -4,6 +4,7 @@ export const FORAGE = {
   night: 420,                                      // seconds from dusk (0) to the small hours (1): ripe windows use this clock
   moonbeam: { period: 40, on: 0.45 },              // a moonlit plant is lit for this share of each period (its own phase)
   pickReach: 1.3,                                  // how close the Beast must be to a plant to harvest it
+  runReach: { beast: 2.2 },                        // extra reach at full speed, by avatar (fly-by harvesting, Moss 2026-12-16): grows with speed
   high: 2.5,                                       // a perch top this far over everything around it is Beast-only: habitat 'high' grows there
   avatars: ['beast', 'waiter'],                    // who forages: the Beast (panniers) and the Waiter (a sling under its tank), Moss 2026-12-16
   pack: 4, slowPerItem: 0.06,                      // pack slots (towns sell bigger ones later); each full slot slows the carrier

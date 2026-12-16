@@ -18,6 +18,7 @@
 import { clamp, angDiff } from './math.js';
 import { makeRandom, rand } from './rng.js';
 import { topSpeed } from './avatar.js';
+import { camouflaged } from './beast.js';
 
 // ---------------------------------------------------------------- the mazes (world building)
 export function makeBrambles(route, T, seed = 1) {
@@ -160,20 +161,21 @@ export function stepBrambles(S, world, dt, ev, hooks) {
     else for (const p of inside) if (Math.hypot(p.av.x - b.heart.x, p.av.z - b.heart.z) < K.heart.reach) {
       P.heart = K.heart.regrow; hooks.glow(K.heart.glow); ev.push({ type: 'bramHeart', pid: p.id, patch: i, glow: K.heart.glow }); break;
     }
-    // waking and sleeping
-    if (inside.length) {
+    // waking and sleeping: only to avatars they can sense (a camouflaged Beast slips in unnoticed, sim/beast.js)
+    const felt = inside.filter(p => !camouflaged(p.av));
+    if (felt.length) {
       P.idle = 0;
       if (!P.on) { P.on = true; for (const sh of P.shadows) if (sh.st === 'hidden' || sh.st === 'sink') { sh.st = 'rise'; sh.t = 0; } ev.push({ type: 'shadowRise', patch: i }); }
     } else if (P.on && (P.idle += dt) > K.linger) {
       P.on = false; for (const sh of P.shadows) if (sh.st !== 'hidden') { sh.st = 'sink'; sh.t = 0; sh.tgt = null; }
       ev.push({ type: 'shadowSink', patch: i });
     }
-    for (const sh of P.shadows) stepShadow(S, world, b, P, sh, inside, dt, ev, hooks, K);
+    for (const sh of P.shadows) stepShadow(S, world, b, P, sh, felt, dt, ev, hooks, K);
   });
 }
 
 function stepShadow(S, world, b, P, sh, inside, dt, ev, hooks, K) {
-  sh.t += dt; inside = inside.filter(p => p.mode === 'exit' && p.av);   // someone sapped earlier this tick is home already
+  sh.t += dt; inside = inside.filter(p => p.mode === 'exit' && p.av && !camouflaged(p.av));   // someone sapped earlier this tick is home already; a Beast that has just vanished can't be sensed
   if (sh.st === 'hidden') return;
   if (sh.st === 'rise') { if (sh.t >= K.rise) { sh.st = 'patrol'; sh.t = 0; } return; }
   if (sh.st === 'sink') {   // back down into its lair

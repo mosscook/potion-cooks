@@ -3,6 +3,10 @@
 //   Sprinkler  a small stone golem with a spout: mists white brew at the nearest spirits that want something. Each mist
 //              is a white-brew hit (3 satisfy a spirit, like the mace or the launcher) and uses one shot of its tank.
 //   Snare      a spittlebug's foam patch: spirits wading through it slow right down.
+//   Lure       a glowworm lantern on a bent stalk, the decoy: ferals within its pull go for it first, even when the
+//              cafe or another tower is nearer, and each bite on it calms them a little (any tower bite does).
+//   Glowcap    a mushroom that ripens Glow into the cafe's sac while the cafe stands in its light: an investment that
+//              pays back over time (its payback arc fills with the Glow it has ripened).
 //
 // The Overseer works the ground straight under it: build drops a new tower there (or one from the kit), pour drops a
 // dose of brew into the tower under it (repairs it, else refills its tank, else works toward the next level), salvage
@@ -11,11 +15,12 @@
 // their levels and drop again for free: building and pouring cost Glow, keeping does not.
 //
 // State (JSON-safe): S.towers = [{ id, kind, x, z, lvl, xp, hp, tank, cd, spent, earned, broken }], S.kit = [{ kind, lvl }].
-// spent = Glow put in (build + pours), earned = tips from spirits it satisfied: the payback ring in the view.
+// spent = Glow put in (build + pours), earned = tips from spirits it satisfied (a glowcap: the Glow it ripened): the
+// payback ring in the view.
 // hooks (the api from sim.js, see sim/features.js): addGlow(S, v, why), whiteHit(S, world, s, by, ev).
 import { flying, refusesWhite } from './patrons.js';
 
-export const TOWER_KINDS = ['sprinkler', 'snare'];
+export const TOWER_KINDS = ['sprinkler', 'snare', 'lure', 'glowcap'];
 const T = world => world.content.balance.towers;
 export const towerStat = (world, t, key) => { const v = T(world).kinds[t.kind][key]; return Array.isArray(v) ? v[t.lvl - 1] : v; };
 
@@ -40,7 +45,7 @@ export function spotProblem(S, world, x, z) {
 export const buildCost = (S, world, kind) => S.kit.some(k => k.kind === kind) ? 0 : T(world).kinds[kind].cost;
 
 function newTower(S, world, kind, lvl, x, z) {
-  const t = { id: S.nextId++, kind, x: +x.toFixed(2), z: +z.toFixed(2), lvl, xp: 0, hp: 0, tank: 0, cd: 0, spent: 0, earned: 0, broken: false };
+  const t = { id: S.nextId++, kind, x: +x.toFixed(2), z: +z.toFixed(2), lvl, xp: 0, hp: 0, tank: 0, cd: kind === 'glowcap' ? towerStat(world, { kind, lvl }, 'every') : 0, spent: 0, earned: 0, broken: false };
   t.hp = towerStat(world, t, 'hp'); if (kind === 'sprinkler') t.tank = towerStat(world, t, 'tank');
   return t;
 }
@@ -88,9 +93,16 @@ export function towerCommand(S, world, p, c, ev, hooks) {
   }
 }
 
-// a feral spirit's nearest tower that is closer than the cafe (dB), still standing, within its chase range; or null
-export function feralTower(S, s, dB, chase) {
-  let best = null, bd = Math.min(dB, chase);
+// the tower a feral spirit goes for: the nearest standing lure whose pull reaches it, else its nearest standing tower
+// that is closer than the cafe (dB) and within its chase range; or null
+export function feralTower(S, s, dB, chase, world) {
+  let best = null, bd = Infinity;
+  if (world) for (const t of S.towers) {
+    if (t.broken || t.kind !== 'lure') continue;
+    const d = Math.hypot(t.x - s.x, t.z - s.z); if (d < towerStat(world, t, 'pull') && d < bd) { bd = d; best = t; }
+  }
+  if (best) return best;
+  bd = Math.min(dB, chase);
   for (const t of S.towers) { if (t.broken) continue; const d = Math.hypot(t.x - s.x, t.z - s.z); if (d < bd) { bd = d; best = t; } }
   return best;
 }
@@ -102,7 +114,8 @@ export function hitTower(S, world, t, s, dmg, ev) {
 }
 
 const WANTS = new Set(['crave', 'feral', 'wait', 'impatient']);
-// each tick, before the spirits move: towers left behind fold into the kit, snares mark who wades in them, sprinklers mist
+// each tick, before the spirits move: towers left behind fold into the kit, snares mark who wades in them, glowcaps
+// ripen, sprinklers mist
 export function stepTowers(S, world, dt, ev, hooks) {
   const B = T(world), b = S.beetle, live = S.phase === 'play';
   for (let i = S.towers.length - 1; i >= 0; i--) {
@@ -119,6 +132,16 @@ export function stepTowers(S, world, dt, ev, hooks) {
     if (t.kind === 'snare') {
       const r = towerStat(world, t, 'radius'), k = towerStat(world, t, 'slow');
       for (const s of S.spirits) if (!s.decor && !flying(s) && s.state !== 'content' && s.state !== 'leave' && Math.hypot(s.x - t.x, s.z - t.z) < r) s.snared = k;
+      continue;
+    }
+    if (t.kind === 'lure') continue;   // it just stands there glowing: the ferals come to it (feralTower)
+    if (t.kind === 'glowcap') {        // ripens while the cafe stands in its light (not in the Lantern Glade, where the night waits)
+      if (S.glade?.in || Math.hypot(t.x - b.x, t.z - b.z) > towerStat(world, t, 'light')) continue;
+      t.cd -= dt; if (t.cd > 0) continue;
+      t.cd = towerStat(world, t, 'every');
+      const before = S.cafe.glow; hooks.addGlow(S, towerStat(world, t, 'glow'), 'glowcap');
+      const got = S.cafe.glow - before; t.earned = +(t.earned + got).toFixed(2);
+      if (got > 0) ev.push({ type: 'glowcapRipe', id: t.id, x: t.x, z: t.z, glow: +got.toFixed(2) });
       continue;
     }
     // sprinkler: a mist every `every` seconds at its `targets` nearest wanting spirits in range, one tank shot a mist
@@ -146,7 +169,7 @@ export const feature = {
   init(world, S) { S.kit = []; return []; },
   step: (S, world, dt, ev, api) => stepTowers(S, world, dt, ev, api),
   commands: {
-    tower: { doc: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
+    tower: { doc: "act: 'build' (kind: 'sprinkler' | 'snare' | 'lure' | 'glowcap') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
       run: (S, world, p, c, ev, api) => towerCommand(S, world, p, c, ev, api) },
   },
 };
