@@ -13,25 +13,26 @@ import { clamp, lerp, angDiff, ease } from './math.js';
 import { isStyleCode, cleanName } from '../content/spirit-style.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
-import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
+import { newAvatar, stepAvatar, AVATAR_DT, topSpeed } from './avatar.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIngredient } from './forage.js';
 import { newOverseer, stepOverseer } from './overseer.js';
 import { stepTowers, towerCommand, feralTower, hitTower } from './towers.js';
 import { newWaves, stepWaves, wavesOn } from './waves.js';
+import { newBrambles, stepBrambles, hedgeWalls, patchFence, stunShadow, awakeShadows } from './brambles.js';
 import { newMap, stepMap, addMark, removeMark } from './map.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 6;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: towers, waves, ledger
+export const STATE_VERSION = 7;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts); 7: towers, waves, ledger
 
 // command types a player can send, with their fields
 export const COMMANDS = {
   stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel with x)',
-  use: 'enter the station whose pad you stand on, or leave the one you work',
-  enter: 'station: work a station (only one player per station)',
-  leave: 'go back to the deck',
+  use: 'enter the station whose pad you stand on (kind: the avatar, at the Exit), or leave the one you work',
+  enter: "station: work a station (only one player per station); at 'exit', kind: 'beast' | 'waiter' picks the avatar you step out as",
+  leave: 'go back to the deck (from outside only when your avatar is back at the hatch: nearHatch)',
   drink: 'i: serve (Counter), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
   fire: 'x, z: lob the loaded drink at a ground point (Launch)',
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
@@ -39,7 +40,7 @@ export const COMMANDS = {
   pickSpore: 'k: pick moss bulb k',
   avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1); lock with id locks that spirit: a quick press, never lost between sends",
-  avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as (swaps it on the spot when already outside)",
+  avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
   harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
@@ -67,7 +68,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
       bots: Object.fromEntries(bots.map(b => [b.id, false])), servT: 0, lobT: 0, lobAim: 0, turretYaw: 0, cling: 0, stumble: 0,
       brew: null, botBrew: null, pantry: newPantry(world),
     },
-    forage: newForage(world),
+    forage: newForage(world), brambles: newBrambles(world),
     map: newMap(world),
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
@@ -177,6 +178,7 @@ export function tick(S, world, commands = [], dt = TICK) {
   stepForage(S, world, dt);
   if (isLive(S)) stepMap(S, world, ev);
   stepPlayers(S, world, dt, ev);
+  if (isLive(S)) stepBrambles(S, world, dt, ev, bramHooks(S, world, ev));
   if (S.cafe.brew) for (const e of brewTick(S, S.cafe.brew, world.content.balance.brew, dt)) brewEvent(S, world, e, ev);
   if (isLive(S)) {
     if (S.beetle.z >= world.route.town.z) { S.phase = 'won'; ev.push({ type: 'won' }); }
@@ -193,9 +195,9 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
   switch (c.type) {
-    case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev); } else leave(S, p.id, world, ev); break;
-    case 'enter': enter(S, world, p, c.station, ev); break;
-    case 'leave': leave(S, p.id, world, ev); break;
+    case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
+    case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
+    case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'harvest': harvest(S, world, p, ev); break;
     case 'tower': towerCommand(S, world, p, c, ev, HOOKS); break;
     case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
@@ -211,17 +213,25 @@ function applyCommand(S, world, c, ev) {
     case 'avatar': applyMove(p, c); break;
     case 'avatarTap': { if (p.mode !== 'exit' || !p.av || !TAP_ACTS.includes(c.act)) break;
       p.avTaps ??= []; if (p.avTaps.length < 8) p.avTaps.push({ act: c.act, dir: Math.sign(+c.dir || 0), id: c.id ?? null }); break; }
-    case 'avatarKind': { if (!Object.hasOwn(AVATAR_MAKERS, c.kind) || !world.content.avatars[c.kind]) break;
-      p.avKind = c.kind;
-      if (p.mode === 'exit' && p.av && p.av.kind !== c.kind) {   // swap on the spot, keeping where you stand and face
-        const o = p.av; p.av = AVATAR_MAKERS[c.kind](S, { x: o.x, y: o.y, z: o.z, heading: o.heading }); p.avTaps = [];
-        ev.push({ type: 'avatarKind', pid: p.id, kind: c.kind });
-      }
-      break; }
+    case 'avatarKind': if (p.mode !== 'exit') pickAvatar(world, p, c.kind); break;   // no swapping outside (Moss, 2026-12-16)
   }
 }
-function enter(S, world, p, id, ev) {
+const pickAvatar = (world, p, kind) => { if (Object.hasOwn(AVATAR_MAKERS, kind) && world.content.avatars[kind]) p.avKind = kind; };
+// is my avatar back by the hatch, close enough to climb in? (balance.avatar.returnReach)
+export function nearHatch(S, world, p) {
+  if (p.mode !== 'exit' || !p.av) return true;
+  const A = world.content.balance.avatar, h = beetleToWorld(S.beetle, ...A.out);
+  return Math.hypot(p.av.x - h.x, p.av.z - h.z) <= A.returnReach;
+}
+// outside, Leave (or going to any station) only works back at the hatch; far off it says so with a tooFar event
+function canLeave(S, world, p, ev) {
+  if (nearHatch(S, world, p)) return true;
+  ev.push({ type: 'tooFar', pid: p.id }); return false;
+}
+// leave() itself has no distance check (only the player's own commands do), so game rules can still bring you in
+function enter(S, world, p, id, ev, kind) {
   const st = stationOf(world, id); if (!st || p.mode === id) return;
+  if (id === 'exit' && kind !== undefined) pickAvatar(world, p, kind);   // pick the avatar on the way out
   const other = !st.multi && workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id, world, ev);
   p.mode = id; p.ax = st.x; p.az = st.z;
@@ -351,6 +361,7 @@ function stepBeetle(S, world, dt, ev) {
   B.h += turn * BAL.beetle.turnRate * dt * (0.35 + Math.min(1, Math.abs(B.speed) / 3));
   const f = fwd(B); B.x += f.x * B.speed * dt; B.z += f.z * B.speed * dt;
   for (const r of world.colliders) { const dx = B.x - r.x, dz = B.z - r.z, d = Math.hypot(dx, dz), m = r.r + BAL.beetle.rockPad; if (d < m && d > 0.001) { B.x = r.x + dx / d * m; B.z = r.z + dz / d * m; } }
+  if (world.brambles?.length && BAL.bramble) patchFence(world, B, BAL.bramble.fence);   // it walks round the bramble thickets
   const half = world.route.halfWidth;
   B.x = clamp(B.x, -half + BAL.beetle.sideMargin, half - BAL.beetle.sideMargin); B.z = clamp(B.z, 2, world.route.length);
   const onLog = world.onLog(B.x, B.z), gy = onLog ? world.route.log.y : Math.max(world.hgt(B.x, B.z), world.WATER_Y - 0.7);
@@ -603,6 +614,22 @@ export function applyMove(p, c) {
   }
 }
 
+// ---------------------------------------------------------------- bramble mazes (sim/brambles.js)
+// what the thickets need from the rest of the game: a caught avatar is sapped (Glow, its pack) and its player is back
+// in the cafe; a bramble heart's Glow; how fast an avatar can go (fast movement is what a shadow hears)
+function bramHooks(S, world, ev) {
+  const K = world.content.balance.bramble;
+  return {
+    sap(p, sh, b) {
+      const lost = K.spill ? (p.pack?.length || 0) : 0; if (K.spill) p.pack = [];
+      addGlow(S, -K.sapGlow); leave(S, p.id);   // no world: nothing is unloaded on the way in
+      ev.push({ type: 'sapped', pid: p.id, sid: sh.id, patch: b.i, glow: K.sapGlow, lost });
+    },
+    glow: v => addGlow(S, v),
+    top: av => topSpeed(world.content.avatars[av.kind]),
+  };
+}
+
 // ---------------------------------------------------------------- avatars outside (the Exit hatch)
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
@@ -613,7 +640,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
   const cfg = packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the avatar
-  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
+  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble, BR = world.brambles?.length && world.content.balance.bramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
       const e = stepScramble(av, SC || { exitSpeed: 1 }, dt / n); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
@@ -625,6 +652,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
       const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
       if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
     }
+    if (BR) hedgeWalls(world, av, BR.pad, BR.hedge);   // bramble hedges: thorns all the way up, nobody climbs or hops them
     if (perches.length) {
       perchWalls(perches, PC, av);
       const e = SC && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
@@ -657,6 +685,7 @@ function avatarTargets(S, world, av) {
     const up = s.kind === 'duskwing' ? (s.alt || 0) * (patronOf(world, s)?.move?.altitude ?? 0) : 0;
     out.push({ id: s.id, x: s.x, y: s.y + up, z: s.z, r: A.targetR, h: A.targetH });
   }
+  for (const sh of awakeShadows(S)) if (Math.abs(sh.x - av.x) <= R && Math.abs(sh.z - av.z) <= R) out.push({ id: sh.id, x: sh.x, y: sh.y, z: sh.z, r: A.targetR, h: A.targetH });   // shadow spirits in the brambles
   return out;
 }
 // one Waiter step: held buttons from the last 'avatar' command, plus quick presses ('avatarTap') on the first step
@@ -671,7 +700,8 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
   }
   for (const e of stepWaiter(w, cfg, inp, dt, { targets, groundAt })) {
     if (predict) continue;
-    if (e.type === 'hit') {
+    if (e.type === 'hit' && e.id < 0) stunShadow(S, world, e.id, p.id, ev);   // a shadow spirit: dazzled for a moment
+    else if (e.type === 'hit') {
       const s = S.spirits.find(o => o.id === e.id);
       if (s && s.state !== 'content' && s.state !== 'leave') for (let k = e.power >= 1.4 ? 2 : 1; k > 0 && s.state !== 'content'; k--) whiteHit(S, world, s, p.id, ev);
     }

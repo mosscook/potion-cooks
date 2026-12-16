@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -84,6 +84,7 @@ function snapshot() {
   const B = S.beetle, pos = new Map();
   for (const s of S.spirits) pos.set('s' + s.id, [s.x, s.y, s.z]);
   for (const p of S.projectiles) pos.set('p' + p.id, [p.x, p.y, p.z]);
+  for (const P of S.brambles || []) for (const h of P.shadows) pos.set('h' + h.id, [h.x, h.y, h.z]);
   return { beetle: { x: B.x, z: B.z, y: B.y, h: B.h, pitch: B.pitch, phase: B.phase }, pos };
 }
 function interp(alpha) {
@@ -359,7 +360,7 @@ function updateCameras(dt, B) {
   if (m === 'exit' && me.av?.kind === 'beast') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
-      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt });   // the viewer's framing, for the half-size Beast (LOOKS.beast)
+      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z) });   // looks down on a bramble maze from above   // the viewer's framing, for the half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited;
       chase.update(dt, v, { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));
@@ -463,12 +464,16 @@ function nameTags(dt) {
   }
   for (const [pid, t] of tags) if (!seen.has(pid)) { if (!S.players[pid]) { t.el.remove(); tags.delete(pid); } else { t.el.hidden = true; t.x = null; } }
 }
+// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog)
+const FOG = CONTENT.looks.outside?.fog || {};
+const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 function render(B) {
   const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
   const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
+  fog(mS === outside.scene ? m : 'inset');
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
@@ -479,6 +484,7 @@ function render(B) {
   postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
+  fog('inset');
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
@@ -619,6 +625,8 @@ window.__game = {
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   sound, send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
+  // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
+  toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },
   // what a tap at CSS px (x, y) would hit: the element on top, and whether the ray meets the ground

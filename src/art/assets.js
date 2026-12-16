@@ -10,7 +10,9 @@ import { DECK_STATIONS } from '../content/stations.js';
 import { BEETLE_STYLES } from '../content/beetles.js';
 export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared clock for every shader (set U.time.value each frame)
-export const U = { time: { value: 0 } };
+// shared uniforms: the clock, and where custom line shaders fade to black (match scene.fog; the game tightens
+// them outside, see makeWorldView().setFog)
+export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 } };
 
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -133,14 +135,14 @@ export function makeGrass(A) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(A.aT, 1));
   g.setAttribute('aP', new THREE.Float32BufferAttribute(A.aP, 1)); g.setAttribute('aH', new THREE.Float32BufferAttribute(A.aH, 1));
-  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time },
+  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
     vertexShader: `attribute float aT, aP, aH; uniform float time; varying float vD, vT; varying vec3 vW;
       void main(){ vec3 p = position; float b = aT * aT * aH;
         p.x += (cos(aP) * 0.2 + sin(time * 1.1 + aP * 3.0 + p.z * 0.05) * 0.05) * b; p.z += sin(aP) * 0.2 * b;
         vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float time; varying float vD, vT; varying vec3 vW; ${GL_NOISE}
+    fragmentShader: `uniform float time, fogNear, fogFar; varying float vD, vT; varying vec3 vW; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.06,0.11,0.08), vec3(0.32,0.46,0.36), m) * (0.55 + 0.7 * vT);
-        gl_FragColor = vec4(c * (1.0 - smoothstep(38.0,125.0,vD)), 1.0); }` }));
+        gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` }));
   grass.frustumCulled = false; return grass;
 }
 

@@ -27,5 +27,13 @@ export const ROUTE = {
     { x: -18.8, z: 248.4, r: 1.6, h: 5.83, kind: 'crag' },         // ...to a crag only the Beast can scramble up
     { x: 14.5, z: 280.5, r: 2.6, h: 3.32, kind: 'crag' },          // the bluff by the sand: needs a running leap
   ],
+  // bramble mazes (sim/brambles.js): dark thickets at the outer edges, x, z = centre, cols x rows cells of `cell` units,
+  // `shadows` shadow spirits sleep under each. The side facing the path has two doors. Moss, 2026-12-16.
+  brambles: [
+    { x: 22, z: 64, cols: 5, rows: 7, cell: 2.4, shadows: 2 },
+    { x: -22, z: 102, cols: 5, rows: 7, cell: 2.4, shadows: 2 },
+    { x: 22, z: 308, cols: 5, rows: 7, cell: 2.4, shadows: 3 },
+    { x: -22, z: 372, cols: 5, rows: 7, cell: 2.4, shadows: 3 },
+  ],
   patrons: { count: 30, firstZ: 34, every: 11.8, jitterZ: 6, spreadX: 44 },
 };

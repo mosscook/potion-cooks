@@ -11,7 +11,7 @@ export const BALANCE = {
   },
   cafe: { openAfter: 2.5, openAfterAtCounter: 0.3 }, // still seconds before the beetle opens for service
   deck: { walkSpeed: 6.5, padRadius: 1.5, rx: 6.2, rz: 9.2, start: [0, 0.3] },   // roomier cabin (Moss, 2026-12-15); start clear of the Map table and its pad
-  avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60, reach: 14, targetR: 0.3, targetH: 0.42 },   // kind: the default avatar (players pick Beast or Waiter at the Exit); reach: how far the Waiter looks for spirits; targetR/H: a patron's hit sphere (radius, height of its middle). Exit: out = where the avatar steps out (beetle-local x, y, z), leash = how far it may roam
+  avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60, returnReach: 4, reach: 14, targetR: 0.3, targetH: 0.42 },   // kind: the default avatar (players pick Beast or Waiter at the Exit); reach: how far the Waiter looks for spirits; targetR/H: a patron's hit sphere (radius, height of its middle). Exit: out = where the avatar steps out (beetle-local x, y, z), leash = how far it may roam, returnReach = how close to the hatch it must be to climb back in (Leave)
   spirits: {
     need: [55, 100], drain: [0.9, 1.8], craveBelow: 45,
     wanderSpeed: 0.8, activeAhead: 60,
@@ -51,6 +51,20 @@ export const BALANCE = {
     pantry: 24,                                      // cabin shelves
     unloadReach: 3.5,                                // the pack empties into the pantry this close to the hatch (or on Leave)
     brewBonus: 1,                                    // extra drinks when a brew uses its matching ingredient
+  },
+  // bramble mazes and their shadow spirits (Moss, 2026-12-16; sim/brambles.js). First guesses.
+  bramble: {
+    hedge: 0.3, pad: 0.35, fence: 2.3,               // hedge thickness, a body's radius against it, the beetle's distance from a thicket
+    linger: 6, rise: 1.4, sink: 1.2,                 // shadows stay up this long after the last avatar leaves; rising / sinking take this long
+    patrolSpeed: 1.5, searchSpeed: 2.6, chaseSpeed: 4.3, turn: 4,   // a Waiter (top 5) just outruns a chase; the Beast easily, but loudly
+    sight: { range: 7, half: 0.55 },                 // the cone in front: how far, and half its angle (radians); hedges block it
+    feel: 1.2,                                       // right up close a shadow finds you whichever way it faces
+    hear: { range: 5, fast: 0.55 },                  // hears an avatar moving faster than this share of its top speed, through hedges
+    search: 4,                                       // seconds it looks round where it heard you, or lost sight of you
+    reach: 0.6, reachUp: 1.2,                        // the catch: this close (inside the Waiter's mace lunge), and not more than reachUp above it (jump over one!)
+    sapGlow: 5, spill: true, sated: 4,               // a catch saps this much Glow, spills the pack, then the shadow rests this long
+    stun: 2.5,                                       // a white-brew hit (the Waiter's mace or an arrow) dazzles a shadow this long
+    heart: { glow: 12, regrow: 120, reach: 1.1 },    // the bramble heart in each maze's deepest cell
   },
   // the Map station (sim/map.js, Moss 2026-12-16): fog of visitation and navigation markers. First guesses.
   map: {
