@@ -7,6 +7,7 @@ const GREY = '#8ea3a6';
 
 export function makeUI(world, { send, onStart }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
+  const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
   const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
   const drinksEl = $('drinks'), panel = $('panel');
   // the white brew button (launcher only) comes first; coloured drinks keep their indices
@@ -31,13 +32,20 @@ export function makeUI(world, { send, onStart }) {
       case 'cafeClosed': toast('Cafe closed', GREY); break;
       case 'navStop': toast(e.crowd === 'rush' ? 'Navigator stopped to open the cafe for the rush' : e.crowd === 'group' ? 'Navigator stopped to open the cafe for the group'
         : e.big ? 'Big line! Navigator stopped to open the cafe' : 'Navigator stopped to open the cafe', '#7fe0d0'); break;
-      case 'group': toast(`A group of ${e.n} spirits is coming, mostly for ${DRINKS[e.want].name}`, DRINKS[e.want].css); break;
+      case 'group': toast(`A group of ${e.n} ${e.kind && e.kind !== 'spirit' ? (PATRON(e.kind)?.plural || PATRON(e.kind)?.name + 's') : 'spirits'} is coming, mostly for ${DRINKS[e.want].name}`, DRINKS[e.want].css); break;
       case 'rush': toast(`Rush hour! A swarm of ${e.n} spirits is coming`, '#ffd36b'); break;
       case 'rushOver': toast('The rush is thinning out', GREY); break;
       case 'navMoveOn': toast('Navigator closed the cafe and moved on', '#7fe0d0'); break;
       case 'served': {
-        const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral', white: 'Filled up on white' }[e.how] || 'Served';
-        toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip} Glow`, DRINKS[e.want].css); break; }
+        const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral', white: 'Filled up on white', snatched: 'Snatched mid-air' }[e.how] || 'Served';
+        const more = e.left > 0 ? ` · ${e.left} more to go` : '';
+        toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip} Glow${more}`, DRINKS[e.want].css); break; }
+      case 'boss': toast(`${PATRON(e.kind)?.name || 'Something big'} lumbers out of the dark. Open up and serve it!`, '#ffd36b'); break;
+      case 'stomp': toast(e.frenzy ? 'Stomp! The beetle stumbles and the line riles up' : 'Stomp! The beetle stumbles', '#ffd36b'); break;
+      case 'snatched': toast('A Duskwing snatched the drink!', '#e8d8b0'); break;
+      case 'refused': if (e.by === me?.id) toast('A Strider turns its nose up at white', GREY); break;
+      case 'deflected': if (e.by === me?.id) toast('It bounced off the curled shell', GREY); break;
+      case 'driftedOff': if (e.startled) toast('Startled by Ember, a Drifter drifted off', GREY); break;
       case 'nobodyWants': toast(`Nobody at the window wants ${d.name}`, d.css); break;
       case 'outOf': toast(`No ${d.name} in the rack. Brew some!`, d.css); break;
       case 'noAmmo': toast(`No ${d.name} loaded. Brew some!`, d.css); break;

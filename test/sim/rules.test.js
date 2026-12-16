@@ -1,7 +1,7 @@
 // Game rules, driven only through commands, the way a player (or a server) would.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types } from './helpers.js';
+import { setup, types, plainSpirit } from './helpers.js';
 import { queue, right, tick, topSpeed } from '../../src/sim/index.js';
 
 // put spirit s in front of the window, waiting for drink `want`
@@ -31,7 +31,7 @@ test('serving the right drink at the counter tips Glow', () => {
   const g = setup();
   g.cmd('enter', { station: 'counter' }); g.run(g.secs(1));   // the cafe opens a moment after the counter is manned
   assert.equal(g.S.cafe.open, true);
-  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 1);
+  const s = plainSpirit(g.S); atWindow(g, s, 1);
   const glow = g.S.cafe.glow, rack = g.S.cafe.rack.length;
   const ev = g.cmd('drink', { i: 1 }).find(e => e.type === 'served');
   assert.ok(ev, 'served'); assert.equal(ev.how, 'quick'); assert.equal(ev.tip, 16);
@@ -106,18 +106,18 @@ test('a full rack cannot brew', () => {
 
 test('ferals hit for 5, or 2 while the cafe is open', () => {
   const g = setup(); g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -0.01 });
-  const f = g.S.spirits.find(o => !o.decor); Object.assign(f, { state: 'feral', need: 0, x: g.S.beetle.x + 1, z: g.S.beetle.z, hitCD: 0 });
+  const f = plainSpirit(g.S); Object.assign(f, { state: 'feral', need: 0, x: g.S.beetle.x + 1, z: g.S.beetle.z, hitCD: 0 });
   let hit = g.run(1).find(e => e.type === 'feralHit');
   assert.deepEqual([hit.dmg, hit.braced], [5, false]);
   const g2 = setup(); g2.run(g2.secs(3)); assert.ok(g2.S.cafe.open);
-  const f2 = g2.S.spirits.find(o => !o.decor); Object.assign(f2, { state: 'feral', need: 0, x: g2.S.beetle.x + 1, z: g2.S.beetle.z, hitCD: 0 });
+  const f2 = plainSpirit(g2.S); Object.assign(f2, { state: 'feral', need: 0, x: g2.S.beetle.x + 1, z: g2.S.beetle.z, hitCD: 0 });
   hit = g2.run(1).find(e => e.type === 'feralHit');
   assert.deepEqual([hit.dmg, hit.braced], [2, true]);
 });
 
 test('a launched drink that lands on a spirit that wants it serves it', () => {
   const g = setup(); g.cmd('enter', { station: 'launch' });
-  const s = g.S.spirits.find(o => !o.decor), B = g.S.beetle;
+  const s = plainSpirit(g.S), B = g.S.beetle;
   Object.assign(s, { state: 'wander', want: 2, x: B.x + 3, z: B.z + 15, need: 90, drain: 0, vx: 0, vz: 0 });
   g.S.cafe.rack = [2, 2]; g.cmd('drink', { i: 2 });
   g.cmd('fire', { x: s.x, z: s.z });
@@ -145,7 +145,7 @@ test('Navigator alone walks the whole route without getting stuck', () => {
 
 test('Servor serves the queue from the rack', () => {
   const g = setup(); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 1 });
-  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 0);
+  const s = plainSpirit(g.S); atWindow(g, s, 0);
   const ev = g.run(g.secs(4)).find(e => e.type === 'served');   // once the stopped cafe opens
   assert.equal(ev.how, 'servor'); assert.equal(ev.sid, s.id);
 });
@@ -159,7 +159,7 @@ test('Brewor tops up a low rack', () => {
 
 test('impatient spirits climb on the shell and sip Glow', () => {
   const g = setup(); g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -0.01 });
-  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 0, 0.01);
+  const s = plainSpirit(g.S); atWindow(g, s, 0, 0.01);
   assert.ok(types(g.run(2)).includes('impatient'));
   const glow = g.S.cafe.glow; g.run(g.secs(1));
   assert.ok(g.S.cafe.glow < glow - 1);
@@ -179,7 +179,7 @@ test('the counter only serves while the cafe is open', () => {
   const g = setup();
   g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 }); g.run(g.secs(2));   // walking: the cafe is shut
   g.cmd('stick', { x: 0, y: 0 }); g.cmd('leave'); g.cmd('enter', { station: 'counter' });
-  const s = g.S.spirits.find(o => !o.decor); atWindow(g, s, 1);
+  const s = plainSpirit(g.S); atWindow(g, s, 1);
   assert.equal(g.S.cafe.open, false);
   assert.ok(types(g.cmd('drink', { i: 1 })).includes('cafeNotOpen'));
   assert.equal(s.state, 'wait');
@@ -191,7 +191,7 @@ test('Servor waits for the cafe to open too', () => {
   const g = setup();
   g.S.cafe.bots.serv = true;
   g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 });
-  const s = g.S.spirits.find(o => !o.decor);
+  const s = plainSpirit(g.S);
   for (let k = 0; k < g.secs(3); k++) { atWindow(g, s, 1, 22); g.run(1); }
   assert.equal(s.state, 'wait', 'not served while walking');
   g.cmd('stick', { x: 0, y: 0 }); g.run(g.secs(6));
@@ -202,7 +202,7 @@ test('White brew: always loaded, costs a little Glow, three hits fill any spirit
   const g = setup(), W = g.content.balance.launch.white;
   g.cmd('enter', { station: 'launch' });
   assert.equal(g.S.players.p1.ammo, g.content.whiteAmmo, 'white is the default ammo');
-  const s = g.S.spirits.find(o => !o.decor), B = g.S.beetle;
+  const s = plainSpirit(g.S), B = g.S.beetle;
   const rack = g.S.cafe.rack.length;
   for (let k = 1; k <= 3; k++) {
     Object.assign(s, { state: 'wander', x: B.x + 4, z: B.z + 10, vx: 0, vz: 0, need: 50 });

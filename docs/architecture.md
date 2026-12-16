@@ -5,7 +5,7 @@ multiplayer server, while the pages keep working as Claude artifacts.
 
 ```
 src/
-  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks, avatars (plain data)
+  content/   game data: drinks, stations, bots, balance, route, beetle presets, looks, avatars, patrons (plain data)
   sim/       game rules: state, commands, tick, events                                    (no three.js, no DOM)
   game/      prototype client: input -> commands, state -> drawing, HUD                   (browser)
   art/       3D model builders and their presets, shared by every page                    (browser)
@@ -69,6 +69,24 @@ not in the game yet).
   (`api.fairy`, a world-space group) that hovers over the locked spirit.
 - `src/game/waiter-play.js`: buttons on top of the stick pad (Mace, Roll, Lock, a Bow button on each side), the lock
   camera, first-person archery with the triangle reticle, practice spirits and arrow / hit effects.
+
+## Patrons
+
+Patron spirits come in kinds, each with its own movement, tastes and tactics. Plain ink spirits (`kind: 'spirit'`)
+still make up part of every crowd.
+
+- `src/content/patrons.js`: one entry per kind: tier (common, augmented, boss), `tastes` (how much each drink pleases
+  it; the order is picked from these), `servings` (drinks before it is full), `patience`, group size, and a `sim`
+  block of rule numbers (spawn weight, how far along the route it starts showing up, speed, and the kind's tactic).
+- `src/sim/patrons.js`: kind picking, orders, per-kind speed and the small per-kind state (hopper hop clock, pillbug
+  curl, duskwing altitude). `src/sim/sim.js` holds the tactics: drifters drift off instead of turning feral and
+  startle at Ember, hoppers jump the line, striders stand off (launcher only, refuse white), inchlings take two
+  queue slots and cling to slow the beetle, pillbug knights curl (drinks bounce off) and ram, duskwings circle and
+  drain Glow and snatch drinks in flight, and Old Hollow (a boss, once per run past halfway) calms the line around it
+  but stomps when kept waiting, so bots stumble and ferals spread. Everything is in `S.spirits`, so the room server
+  and clients need nothing extra.
+- `src/art/patrons.js`: `makePatron(kind)` rigs. In the game, `world-view.js` places each rig where the sim has it
+  (`place`) and passes the kind's state (hop, curl, altitude); legs, wings and segments animate in the view.
 
 ## Content
 

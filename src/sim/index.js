@@ -6,3 +6,4 @@ export * from './math.js';
 export { makeRandom } from './rng.js';
 export { AVATAR_HZ, AVATAR_DT, newAvatar, stepAvatar, speedForStick, gaitFor, speedScale, topSpeed } from './avatar.js';
 export { newWaiter, stepWaiter, pickTarget, cycleTarget, swingTimes, bowSpread } from './waiter.js';
+export { PLAIN, patronOf, pickKind, pickWant, flying } from './patrons.js';

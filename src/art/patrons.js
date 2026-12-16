@@ -8,6 +8,8 @@
 //               p.tick(t, dt, camera)
 //   p.act('move') does the kind's signature move (drift up, pounce, stand tall, rear up, curl and roll, dive, stomp);
 //   p.setMood('crave' | 'content' | 'feral') recolours and calms or riles the flame.
+// In the game the sim moves patrons: each frame p.place(x, z, vx, vz, { face, hop, curl, alt }) puts it where the
+// sim says (root-space units) and the rig only animates (gait from the velocity, hop / curl / flight from the extras).
 // The root stays put; the patron walks about inside it (p.pos, p.heading). Lines are drawn in two buffers: one that
 // rides the body (frames, tucked legs) and one in root space (planted legs, shadows, shock rings).
 import * as THREE from 'three';
@@ -96,7 +98,7 @@ const RIGS = {
     return {
       act() { if (!act) act = 1; },
       tick(t, dt) {
-        c.steer(dt, 2.5, 2.5); const k = S.speed / Math.max(0.1, c.def.move.speed);
+        c.steer(dt, 2.5, 2.5); const k = Math.min(1.5, S.speed / Math.max(0.1, c.def.move.speed));
         let rise = 0, spin = 0; if (act > 0) { act = Math.max(0, act - dt / 2.6); const p = 1 - act; rise = Math.sin(Math.PI * p) * 1.1; spin = ease(p) * TAU; if (p > 0.25 && p < 0.27) sp.e.act('flare'); }
         const hover = 0.42 + 0.07 * Math.sin(t * 1.7 + S.seed) + rise;
         body.position.set(S.pos.x, 0, S.pos.z); body.rotation.set(Math.min(0.35, k * 0.25), S.heading + spin, clamp(-S.turn * 0.1, -0.3, 0.3));
@@ -122,6 +124,12 @@ const RIGS = {
       tick(t, dt) {
         const wx = S.want.x, wz = S.want.y, wsp = Math.hypot(wx, wz), feral = S.mood === 'feral';
         if (wsp > 0.05) H.dir = Math.atan2(wx, wz);
+        if (S.ext) {   // the sim hops it: o.hop = -1 crouching, 0..1 through the air, undefined sitting
+          c.steer(dt, 3, 4); const hk = S.o.hop; H.T = 0.45; H.big = 1;
+          if (hk === undefined || hk === null) { if (H.ph === 'air') H.cr = 0.8; H.ph = 'sit'; H.y = 0; }
+          else if (hk < 0) { H.ph = 'crouch'; H.y = 0; }
+          else { if (H.ph !== 'air') sp.e.jump(0.5); H.ph = 'air'; H.at = hk * H.T; H.y = 4 * 0.5 * hk * (1 - hk); }
+        } else {
         if (H.ph === 'sit') { H.k -= dt; H.tw -= dt * (feral ? 3 : 1);
           if (H.k <= 0 && (wsp > 0.1 || H.pounce)) { H.ph = 'crouch'; H.k = H.pounce ? 0.4 : 0.2; H.big = H.pounce ? 2 : Math.min(1.3, 0.6 + wsp / def.move.speed * 0.6); }
           else if (H.tw <= 0 && S.mood !== 'content') { H.ph = 'crouch'; H.k = 0.12; H.big = 0.3; H.tw = 1.2 + rnd() * 3; } }
@@ -133,6 +141,7 @@ const RIGS = {
           if (H.at >= H.T) { H.ph = 'sit'; H.y = 0; H.k = 0.14; H.cr = 0.8; S.vel.set(0, 0); } }
         else S.vel.set(0, 0);
         S.speed = S.vel.length();
+        }
         // leg poses: crouch folds them tighter, take-off kicks the hind legs out straight, the air folds them back
         const cT = H.ph === 'crouch' ? 1 : 0; H.cr += (cT - H.cr) * Math.min(1, dt * (cT ? 16 : 7));
         const ext = H.ph === 'air' ? (H.at < 0.1 ? H.at / 0.1 : clamp(1 - (H.at - 0.1) / (H.T * 0.55))) : 0; H.ext = ext;
@@ -169,9 +178,9 @@ const RIGS = {
         sway += (Math.sin(t * 7) * 0.04 * Math.min(1, S.speed) - sway) * Math.min(1, dt * 4);
         body.position.set(S.pos.x, 0, S.pos.z); body.rotation.set(0, S.heading, sway); body.updateMatrix();
         sp.g.position.set(0, bh, 0);
-        const lead = 0.3 * 0.9;
+        const lead = clamp(0.3 - S.speed * 0.015, 0.15, 0.3) * 0.9;
         feet.update(dt, (i, out) => out.set(Math.sin(ANG[i]) * 1.3, 0, Math.cos(ANG[i]) * 1.4).applyMatrix4(body.matrix).add(loc.set(S.vel.x * lead, 0, S.vel.y * lead)).setY(0),
-          { stride: S.speed > 0.05 ? 0.42 : 0.12, dur: 0.3, lift: 0.3 });
+          { stride: S.speed > 0.05 ? Math.max(0.42, S.speed * 0.22) : 0.12, dur: clamp(0.3 - S.speed * 0.015, 0.15, 0.3), lift: 0.3 });
         const col = sp.e.body.pal.outer;
         feet.L.forEach((f, i) => { H.set(Math.sin(ANG[i]) * 0.14, bh + 0.08, Math.cos(ANG[i]) * 0.14).applyMatrix4(body.matrix);
           pole.set(f.p.x - H.x, 0, f.p.z - H.z).normalize().multiplyScalar(0.4); pole.y = 1;
@@ -193,7 +202,7 @@ const RIGS = {
         c.steer(dt, 1.5, 2, true);
         const k = S.speed / def.move.speed; ph += dt * (1.2 + 5 * k);
         const pulse = 0.25 + 1.5 * Math.max(0, Math.sin(ph)) ** 2;
-        S.pos.x += S.vel.x * dt * pulse; S.pos.z += S.vel.y * dt * pulse;
+        if (!S.ext) { S.pos.x += S.vel.x * dt * pulse; S.pos.z += S.vel.y * dt * pulse; }
         const last = trail[0]; if (!last || Math.hypot(last[0] - S.pos.x, last[1] - S.pos.z) > 0.03) { trail.unshift([S.pos.x, S.pos.z]); if (trail.length > 160) trail.pop(); }
         let rear = 0; if (act > 0) { act = Math.max(0, act - dt / 2); rear = Math.sin(Math.PI * (1 - act)); }
         // place segments along the trail at GAP spacing (straight back along the heading past its end)
@@ -229,11 +238,12 @@ const RIGS = {
       act() { if (rollT <= 0) rollT = 3; },
       tick(t, dt) {
         let target = 0, rolling = false;
-        if (rollT > 0) { rollT -= dt; if (rollT > 2.6) target = 1; else if (rollT > 0.45) { target = 1; rolling = true; } else target = 0; }
+        if (S.ext) { c.steer(dt, 3, 3); target = S.o.curl ? 1 : 0; }
+        else if (rollT > 0) { rollT -= dt; if (rollT > 2.6) target = 1; else if (rollT > 0.45) { target = 1; rolling = true; } else target = 0; }
         cu += (target - cu) * Math.min(1, dt * (target ? 9 : 5));
         if (rolling) { const w = Math.hypot(S.want.x, S.want.y); if (w > 0.05) S.heading += angDiff(S.heading, Math.atan2(S.want.x, S.want.y)) * Math.min(1, dt * 1.5);
           const v = def.move.rollSpeed * Math.min(1, (2.6 - rollT) * 3); S.vel.set(Math.sin(S.heading) * v, Math.cos(S.heading) * v); S.pos.x += S.vel.x * dt; S.pos.z += S.vel.y * dt; S.speed = v; }
-        else if (cu < 0.3) c.steer(dt, 3, 3); else { S.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); S.speed = S.vel.length(); }
+        else if (S.ext) { /* placed */ } else if (cu < 0.3) c.steer(dt, 3, 3); else { S.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); S.speed = S.vel.length(); }
         // roll the ball; while uncurling, ease the roll back to upright
         if (cu > 0.7) rho += S.speed / 0.6 * dt; else rho += (Math.round(rho / TAU) * TAU - rho) * Math.min(1, dt * 10);
         walk += dt * S.speed * 9 * (1 - cu);
@@ -276,9 +286,10 @@ const RIGS = {
       act() { if (diveT <= 0) diveT = 1.8; },
       tick(t, dt) {
         c.steer(dt, 2.2, 2.2);
-        let p = 1, swoop = 0; if (diveT > 0) { diveT -= dt; p = 1 - diveT / 1.8; swoop = Math.sin(Math.PI * clamp(p)); S.pos.x += Math.sin(S.heading) * 1.4 * swoop * dt; S.pos.z += Math.cos(S.heading) * 1.4 * swoop * dt; }
-        alt = def.move.altitude - (def.move.altitude - 0.35) * swoop ** 1.4;
-        const k = S.speed / def.move.speed; fl += dt * (8 + 3 * k) * (swoop > 0.4 ? 0.3 : 1);
+        let p = 1, swoop = 0; if (diveT > 0) { diveT -= dt; p = 1 - diveT / 1.8; swoop = Math.sin(Math.PI * clamp(p)); if (!S.ext) { S.pos.x += Math.sin(S.heading) * 1.4 * swoop * dt; S.pos.z += Math.cos(S.heading) * 1.4 * swoop * dt; } }
+        const top = S.ext ? lerp(0.32, S.o.altitude ?? def.move.altitude, S.o.alt ?? 1) : def.move.altitude;
+        alt = top - (top - 0.32) * swoop ** 1.4;
+        const k = Math.min(1.5, S.speed / def.move.speed); fl += dt * (8 + 3 * k) * (swoop > 0.4 ? 0.3 : 1);
         const beta = swoop > 0.4 ? lerp(0.15 + 0.85 * Math.sin(fl), 0.55, (swoop - 0.4) / 0.6) : 0.15 + 0.85 * Math.sin(fl), beta2 = swoop > 0.4 ? beta : 0.15 + 0.8 * Math.sin(fl - 0.6);
         const bob = -0.06 * Math.sin(fl);
         body.position.set(S.pos.x, alt + bob, S.pos.z);
@@ -337,8 +348,8 @@ const RIGS = {
         bob += (0 - bob) * Math.min(1, dt * 6); roll += (0 - roll) * Math.min(1, dt * 3);
         body.position.set(S.pos.x, bob + lift, S.pos.z); body.rotation.set(0, S.heading, roll); body.updateMatrix();
         sp.g.position.set(0, 1.22, 0);
-        const landed = feet.update(dt, (i, out) => out.set(Math.sin(ANG[i]) * 1.05, 0, Math.cos(ANG[i]) * 1.05).applyMatrix4(body.matrix).add(loc.set(S.vel.x * 0.5, 0, S.vel.y * 0.5)).setY(0),
-          { stride: S.speed > 0.04 ? 0.38 : 0.1, dur: 0.55, lift: 0.28 });
+        const landed = feet.update(dt, (i, out) => out.set(Math.sin(ANG[i]) * 1.05, 0, Math.cos(ANG[i]) * 1.05).applyMatrix4(body.matrix).add(loc.set(S.vel.x * 0.4, 0, S.vel.y * 0.4)).setY(0),
+          { stride: S.speed > 0.04 ? Math.max(0.38, S.speed * 0.3) : 0.1, dur: clamp(0.55 - S.speed * 0.05, 0.25, 0.55), lift: 0.28 });
         if (landed) { bob = -0.05; roll = (feet.last ? 1 : -1) * 0.05; }
         const fc = frame;
         // stump: bottom ring, jagged rim, inner rim, bark lines, a knot and two cracks
@@ -369,16 +380,22 @@ export function makePatron(kind = 'drifter', opts = {}) {
   const def = PATRONS.find(p => p.id === kind) || PATRONS[0], look = PATRON_LOOKS[def.id] || {}, fav = favouriteOf(def);
   const root = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'YXZ'; root.add(body); root.name = 'patron:' + def.id;
   const bl = new Lines(), rl = new Lines(); body.add(bl.obj); root.add(rl.obj);
-  const S = { pos: new V3(opts.x || 0, 0, opts.z || 0), vel: new THREE.Vector2(), want: new THREE.Vector2(), heading: opts.heading || 0, speed: 0, turn: 0, mood: 'crave', seed: opts.seed ?? 1, drag: 1 };
+  const S = { pos: new V3(opts.x || 0, 0, opts.z || 0), vel: new THREE.Vector2(), want: new THREE.Vector2(), heading: opts.heading || 0, speed: 0, turn: 0, mood: 'crave', seed: opts.seed ?? 1, drag: 1, ext: false, o: {} };
   const frame = new THREE.Color(look.frame ?? 0xffffff), spirits = [];
   const c = { def, look, S, root, body, bl, rl, frame,
     // a legless ink spirit in a group of its own (scale k), under the body unless another parent is given
     mk(over = {}, k = 1, parent = body) {
-      const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, ...look.ink, color: DRINK_COLORS[fav], seed: S.seed * 7 + spirits.length * 13, ...opts.ink, ...over, legs: false, mounted: true });
+      const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, ...look.ink, color: opts.color ?? DRINK_COLORS[fav], seed: S.seed * 7 + spirits.length * 13, ...opts.ink, ...over, legs: false, mounted: true });
       const g = new THREE.Group(); g.scale.setScalar(k); g.add(e.root); parent.add(g); const r = { e, g, base: { ...e.opts } }; spirits.push(r); return r;
     },
     // ease velocity toward the wanted one and turn to face where it goes; noMove leaves the position to the rig
     steer(dt, accel = 3, turnRate = 3, noMove = false) {
+      if (S.ext) {   // placed by the sim: only face the way it goes (or toward S.face when standing)
+        S.speed = S.vel.length(); const h0 = S.heading;
+        if (S.speed > 0.25) S.heading += angDiff(S.heading, Math.atan2(S.vel.x, S.vel.y)) * Math.min(1, dt * turnRate * 1.5);
+        else if (S.face !== undefined) S.heading += angDiff(S.heading, S.face) * Math.min(1, dt * 2);
+        S.turn = dt > 0 ? angDiff(h0, S.heading) / dt : 0; return;
+      }
       const mul = S.mood === 'feral' ? 1.4 : S.mood === 'content' ? 0.7 : 1, max = def.move.speed * mul;
       let wx = S.want.x, wz = S.want.y; const wl = Math.hypot(wx, wz); if (wl > max) { wx *= max / wl; wz *= max / wl; }
       const k = Math.min(1, dt * accel); S.vel.x += (wx - S.vel.x) * k; S.vel.y += (wz - S.vel.y) * k; S.speed = S.vel.length();
@@ -392,7 +409,10 @@ export function makePatron(kind = 'drifter', opts = {}) {
   const p = {
     root, kind: def.id, def, fav, spirits,
     get pos() { return S.pos; }, get heading() { return S.heading; }, get mood() { return S.mood; }, get speed() { return def.move.speed; },
-    drive(vx, vz) { S.want.set(vx, vz); },
+    drive(vx, vz) { S.want.set(vx, vz); S.ext = false; },
+    place(x, z, vx, vz, o = {}) { S.ext = true; S.pos.x = x; S.pos.z = z; S.vel.set(vx, vz); S.face = o.face; S.o = o; },
+    // recolour for the drink it wants now (kept through moods)
+    setColor(hex) { for (const r of spirits) { r.base.color = hex; if (S.mood !== 'feral') r.e.set({ color: hex }); } },
     act(name = 'move') { if (name === 'move') rig.act && rig.act(); else spirits.forEach(r => r.e.act(name)); },
     setMood(m) {
       S.mood = m;

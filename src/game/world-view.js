@@ -8,6 +8,7 @@ import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeGolem } from '../art/golems.js';
+import { makePatron } from '../art/patrons.js';
 import { lerp, clamp, ease, fwd, right, topSpeed } from '../sim/index.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
@@ -191,15 +192,37 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // ---------------------------------------------------------------- spirits
   const P = looks.patrons, calm = Object.fromEntries(Object.keys(P.wild).map(k => [k, INK_DEFAULTS[k]]));
   const views = new Map();
+  // patron kinds (content/patrons.js): the art rig walks inside a holder scaled to the patron size, placed each
+  // frame where the sim says; the icon and sip line hang on their own holder at the spirit
+  const ICON_Y = { strider: 2.6, hollow: 3.4, duskwing: 1.6, drifter: 1.7 };
+  function patronView(s) {
+    const k = (s.decor ? P.decorScale : 1) * P.scale, p = makePatron(s.kind, { seed: s.seed, color: drinks[s.want].color, ink: P.ink, heading: (s.seed * 2.39996) % 6.28 });
+    const g = new THREE.Group(); g.scale.setScalar(k); g.add(p.root); scene.add(g);
+    const h = new THREE.Group(); scene.add(h);
+    const icon = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: drinks[s.want].color })); icon.position.y = ICON_Y[s.kind] ?? 1.5; icon.scale.setScalar(0.7); icon.visible = false; h.add(icon);
+    const sip = polyline([[0, 0, 0], [0, 1, 0]], drinks[s.want].color, { o: 0.8 }); sip.visible = false; sip.frustumCulled = false; scene.add(sip);
+    const mats = new Set(); p.root.traverse(o => { if (o.material) mats.add(o.material); });
+    return { patron: p, kind: s.kind, g, h, k, icon, sip, mats: [...mats], look: 'calm', want: s.want, hop: 0, scale: 1 };
+  }
+  function dropView(id, v) { scene.remove(v.g); scene.remove(v.sip); if (v.h) scene.remove(v.h); views.delete(id); }
   function spiritView(s) {
-    let v = views.get(s.id); if (v) return v;
+    let v = views.get(s.id);
+    if (v && v.kind === s.kind) return v;
+    if (v) dropView(s.id, v);   // a new run reuses ids for other kinds
+    if (world.patrons[s.kind]) { v = patronView(s); views.set(s.id, v); return v; }
     const m = inkSpirit(drinks[s.want].color, (s.decor ? P.decorScale : 1) * P.scale, s.seed, P.ink);
     m.e.body.heading = (s.seed * 2.39996) % 6.28;
     const icon = new THREE.LineSegments(iconEdges, new THREE.LineBasicMaterial({ color: drinks[s.want].color })); icon.position.y = 1.5; icon.scale.setScalar(0.7); icon.visible = false; m.g.add(icon);
     const sip = polyline([[0, 0, 0], [0, 1, 0]], drinks[s.want].color, { o: 0.8 }); sip.visible = false; sip.frustumCulled = false; scene.add(sip);
-    v = { ...m, icon, sip, look: 'calm' }; m.g.position.set(s.x, s.y, s.z); scene.add(m.g); views.set(s.id, v); return v;
+    v = { ...m, kind: s.kind, icon, sip, look: 'calm' }; m.g.position.set(s.x, s.y, s.z); scene.add(m.g); views.set(s.id, v); return v;
   }
   function setLook(v, s) {
+    if (v.patron) {   // patrons: mood from the state, colour from the drink it wants now (it changes between servings)
+      if (v.want !== s.want) { v.want = s.want; v.patron.setColor(drinks[s.want].color); v.icon.material.color.setHex(drinks[s.want].color); v.sip.material.color.setHex(drinks[s.want].color); }
+      const mood = s.state === 'feral' ? 'feral' : s.state === 'content' || s.state === 'decor' ? 'content' : 'crave';
+      if (mood !== v.look) { v.look = mood; v.patron.setMood(mood); }
+      return;
+    }
     const look = s.state === 'feral' ? 'feral' : 'calm'; if (look === v.look) return; v.look = look;
     v.e.set({ color: look === 'feral' ? feral : drinks[s.want].color, ...(look === 'feral' ? P.wild : calm) });
     if (v.eye) v.eye.material.color.setHex(look === 'feral' ? 0xff3355 : 0xffffff);
@@ -232,6 +255,33 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   reticle.visible = false; scene.add(reticle);
   const rangeRing = polyline(circlePts(world.content.balance.launch.range, 96), 0xff6f91, { loop: true, o: 0.35 }); rangeRing.visible = false; scene.add(rangeRing);
 
+  // one patron's frame: place the rig where the sim has it, hand it the kind's extras, fade it out when it leaves
+  function patronStep(v, s, p, B, dt, time, cam, live) {
+    const K = world.patrons[s.kind].sim, near = Math.abs(p.z - B.z) < 95;
+    v.g.visible = v.h.visible = near; v.g.position.set(0, p.y, 0); v.h.position.set(p.x, p.y, p.z);
+    setLook(v, s);
+    if (near) {
+      const vx = dt > 0 && v.px !== undefined ? (p.x - v.px) / dt : 0, vz = dt > 0 && v.pz !== undefined ? (p.z - v.pz) / dt : 0; v.px = p.x; v.pz = p.z;
+      const o = { face: Math.atan2(B.x - p.x, B.z - p.z) };
+      if (s.kind === 'hopper') {   // keep our own hop clock, nudged back to the sim's when it drifts
+        const cyc = K.crouch + K.air; v.hop = (v.hop + dt) % cyc; const d = ((s.hop - v.hop) % cyc + cyc * 1.5) % cyc - cyc / 2; if (Math.abs(d) > 0.12) v.hop = s.hop;
+        const moving = Math.hypot(s.wvx, s.wvz) > 0.05 || Math.hypot(vx, vz) > 0.2;
+        o.hop = moving ? (v.hop < K.crouch ? -1 : (v.hop - K.crouch) / K.air) : undefined;
+      }
+      if (s.kind === 'pillbug') o.curl = s.curl > 0 || s.state === 'feral';
+      if (s.kind === 'duskwing') { o.alt = s.alt; o.altitude = K.altitude / v.k; }
+      v.patron.place(p.x / v.k, p.z / v.k, vx / v.k, vz / v.k, o);
+      v.patron.tick(s.t, dt, cam);
+    }
+    if (s.state === 'content' || s.state === 'leave') for (const mt of v.mats) { mt.transparent = true; mt.opacity = 1 - s.fade; }
+    v.icon.rotation.y += dt * 2;
+    if (s.kind === 'duskwing') v.icon.position.y = (ICON_Y.duskwing ?? 1.5) + s.alt * K.altitude;
+    const blink = (s.state === 'wait' && s.patience < 7) || s.state === 'impatient';
+    v.icon.visible = near && ['crave', 'wait', 'impatient'].includes(s.state) && (!blink || Math.sin(time * 14) > -0.2);
+    v.sip.visible = s.state === 'impatient' && live;
+    if (v.sip.visible) { const a = v.sip.geometry.attributes.position; a.setXYZ(0, p.x, p.y + 0.3, p.z); a.setXYZ(1, B.x, B.y + 2.2, B.z); a.needsUpdate = true; }
+  }
+
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
   function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
@@ -259,6 +309,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const seen = new Set();
     for (const s of S.spirits) {
       const v = spiritView(s), p = I.pos('s', s); seen.add(s.id);
+      if (v.patron) { patronStep(v, s, p, B, dt, time, cam, live); continue; }
       v.g.position.set(p.x, p.y, p.z);
       setLook(v, s);
       const lifeK = s.state === 'feral' ? 1.1 : 0.8 + 0.2 * clamp(s.need / 100, 0, 1);  // shrink a little as they go hungry; ferals swell
@@ -271,7 +322,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       v.sip.visible = s.state === 'impatient' && live;
       if (v.sip.visible) { const a = v.sip.geometry.attributes.position; a.setXYZ(0, p.x, p.y + 0.3, p.z); a.setXYZ(1, B.x, B.y + 2.2, B.z); a.needsUpdate = true; }
     }
-    for (const [id, v] of views) if (!seen.has(id)) { scene.remove(v.g); scene.remove(v.sip); views.delete(id); }
+    for (const [id, v] of views) if (!seen.has(id)) dropView(id, v);
     // drinks in flight
     const live2 = new Set();
     for (const p of S.projectiles) {
@@ -292,8 +343,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   function onEvent(e) {
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
-    else if (e.type === 'served' && v) { v.e.act('flare'); v.e.jump(0.8); }
-    else if (e.type === 'feral' && v) v.e.act('startle');
+    else if (e.type === 'served' && v) { if (v.patron) v.patron.act('flare'); else { v.e.act('flare'); v.e.jump(0.8); } }
+    else if (e.type === 'feral' && v) (v.patron || v.e).act('startle');
+    else if ((e.type === 'snatched' || e.type === 'refused') && v?.patron) v.patron.act('flare');
+    else if (e.type === 'stomp' && v?.patron) v.patron.act('move');   // Old Hollow's stomp, with its shock rings
+    else if (e.type === 'driftedOff' && v?.patron) v.patron.act('move');
   }
   function aimAt(p, B, range) {
     const dx = p.x - B.x, dz = p.z - B.z, d = Math.hypot(dx, dz);
