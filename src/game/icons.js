@@ -43,6 +43,17 @@ const P = {
   spirit: '<path d="M12 3c2.8 3 5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9 9.2 6 12 3z"/><circle cx="12" cy="14" r="1.6" class="f"/>',
   served: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M8.5 13.5l2.5 2.5 4-4.5"/>',
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
+  // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
+  pack: '<path d="M5 9h14l-1.5 12h-11z" class="t"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M5.5 13.5h13"/><path d="M12 13.5v3"/>',
+  pantry: '<path d="M2.5 21.5h19M2.5 13h19"/><path d="M5 13V7h4v6M11 13V9h4v4M16.5 13V6h3v7"/><path d="M5.5 21.5v-5.5h5v5.5M13.5 21.5v-4h5v4"/>',
+  emberberry: '<path d="M12 2.5v6M12 8.5L7 12M12 8.5l5 3.5M12 4.5l4-1.5"/><polygon points="7,12 9.6,14.6 7,17.2 4.4,14.6" class="t"/><polygon points="17,12 19.6,14.6 17,17.2 14.4,14.6" class="t"/><polygon points="12,15.5 14.8,18.3 12,21.1 9.2,18.3" class="t"/>',
+  dewdrop: '<path d="M5 22C6 15 8.5 10 13 6.5"/><path d="M9.5 22c0-4 1.2-7 3.5-9"/><path d="M17.5 3.5l3 4.6a3.3 3.3 0 1 1-6 0z" class="t"/>',
+  mossbulb: '<path d="M2.5 20.5c2-4 5.5-5.5 9.5-5.5s7.5 1.5 9.5 5.5z"/><polygon points="8,7.5 10.2,10.2 9.6,14 6.4,14 5.8,10.2" class="t"/><polygon points="15.5,5 17.8,8 17.2,12.5 13.8,12.5 13.2,8" class="t"/>',
+  moonpetal: '<path d="M12 22v-9.5"/><polygon points="12,2.5 13.7,7.5 12,11 10.3,7.5" class="t"/><polygon points="21,9 15.6,11.4 12,11 14.4,8" class="t"/><polygon points="3,9 9.6,8 12,11 8.4,11.4" class="t"/><polygon points="18,18 13.8,13.6 12,11 15.6,12.6" class="t"/><polygon points="6,18 8.4,12.6 12,11 10.2,13.6" class="t"/>',
+  puffcap: '<path d="M2.5 12.5C3.5 6.5 7.5 4 12 4s8.5 2.5 9.5 8.5z" class="t"/><path d="M10 12.5l-.5 9h5l-.5-9"/><path d="M7.5 9h1M12.5 7h1M16 9.5h1"/>',
+  ambersap: '<path d="M2 6h11.5l5.5-3.5"/><path d="M13.5 6l3.5 4"/><path d="M9 6v3.5"/><path d="M9 11l3 4.4a3.4 3.4 0 1 1-6 0z" class="t"/>',
+  thornrose: '<path d="M12 22v-9M12 17l-3-1.5M12 15l3-1.5"/><polygon points="12,3 16,6 15,11 12,13 9,11 8,6" class="t"/><path d="M10 6.5l2 2.5 2-2.5"/>',
+  starmoth: '<polygon points="12,3 13.6,9 19.5,9.5 14.8,13 16.5,19.5 12,15.8 7.5,19.5 9.2,13 4.5,9.5 10.4,9" class="t"/><path d="M4 4l1 1M20 4l-1 1M19 20l-1-1"/>',
   // ---- bottles (fills marked "f" take a faint fill of the stroke colour)
   ember: '<polygon points="9,9.5 15,9.5 19,13.5 19,18.5 15,22 9,22 5,18.5 5,13.5" class="t"/><path d="M10 9.5V6.5h4v3"/><path d="M12 6.5C10 5 11 3.5 12 1.5c1 2 2 3.5 0 5z"/>',
   dew: '<path d="M12 7.5L18 16a6 6 0 0 1-12 0z" class="t"/><path d="M10.6 7.5V4h2.8v3.5"/><path d="M12 4c-1.3-.8-1.3-2 0-2.8 1.3.8 1.3 2 0 2.8z"/><path d="M17 12.5l3 1.5-1 2.5"/>',

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant } from '../sim/index.js';
 import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -161,7 +161,10 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
-  if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
+  // E outside as the Beast next to a ripe plant harvests it; anywhere else it enters or leaves as before
+  const pickable = me.mode === 'exit' && me.av?.kind === 'beast' && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true) >= 0;
+  if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
+  else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
