@@ -3,16 +3,23 @@
 // WebSockets in a Durable Object.
 //
 // Messages are JSON text.
+//   connecting      /room/CODE/ws?me=TOKEN            TOKEN (8-40 of A-Z a-z 0-9 _ -) is the page's own random id, kept
+//                                                     for the tab's life (src/game/net.js); a connection with the TOKEN of
+//                                                     a player still here takes that player over (see join)
 //   client -> room  { t: 'cmd', n, c: [command, ...] } commands as in src/sim COMMANDS, without pid (the room adds it);
 //                                                     n counts up with each message
 //                   { t: 'start' }                    start a run (from the title or end card)
-//                   { t: 'ping', n }                  -> { t: 'pong', n }
+//                   { t: 'ping', n }                  -> { t: 'pong', n }; a client with a TOKEN pings every PING_MS, and
+//                                                     one silent for SILENT_TICKS is dropped
 //   room -> client  { t: 'hello', pid, max, hz, S }   your player id and the whole state, on joining
 //                   { t: 's', S, ev, ack }            state + the events since the last one, `hz` times a second;
 //                                                     ack[pid] = { n, tick }: the last message with movement (stick,
 //                                                     avatar) from that player, and S.tick just before it applied,
 //                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
+//   room closes     4001 'replaced'                   the same TOKEN connected again (another tab copied it: make a new one)
+//                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
+//                                                     player back if it is still here)
 // Extra events the room adds to the sim's own: joined { pid, players }, left { pid, station, players }, roomStart.
 //
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
@@ -23,6 +30,10 @@ import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS, M
 export const MAX_PLAYERS = 5;                      // family on separate iPads (Moss, 2026-12-15)
 export const SEND_EVERY = 3;                       // ticks per state message: 30 Hz sim, 10 updates a second
 export const MAX_CMDS = 40;                        // commands taken from one message
+export const PING_MS = 5000;                       // a client with a TOKEN says something at least this often
+export const SILENT_TICKS = 30 * TICK_HZ;          // ...or is dropped after 30 s: a socket that died without closing
+                                                   // (iPad asleep, Wi-Fi change) no longer leaves its spirit behind
+export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 let sharedWorld = null;
 
 export class RoomCore {
@@ -33,6 +44,9 @@ export class RoomCore {
     this.conns = new Map();     // connection -> pid
     this.cmds = []; this.events = []; this.ticks = 0;
     this.acks = {}; this.moveSeq = new Map();   // pid -> n of a movement message waiting for the next tick
+    this.tokens = new Map();    // connection -> TOKEN it connected with
+    this.heard = new Map();     // connection with a TOKEN -> this.ticks when it last sent anything
+    this.closed = new WeakSet();   // connections the room closed itself: they never join again
   }
   get size() { return this.conns.size; }
   // the save arrived from storage (after the room was made): the title card shows it, the next run starts from it
@@ -42,28 +56,47 @@ export class RoomCore {
   }
   pidOf(conn) { return this.conns.get(conn) || null; }
 
-  // a connection arrives: give it the lowest free player id, or tell it the room is full
-  join(conn) {
+  // a connection arrives: give it the lowest free player id, or tell it the room is full. A TOKEN already held by
+  // a connection here means the same page came back on a new socket while the room still thought the old one was
+  // open (Moss, 2026-12-16: the old spirit stayed behind at its station with their name): the new connection takes
+  // over that player where it stands, and the old socket is closed.
+  join(conn, token = null) {
+    if (this.closed.has(conn) || this.conns.has(conn)) return this.conns.get(conn) || null;
+    if (!tokenOk(token)) token = null;
+    const old = token && [...this.tokens].find(([c, t]) => t === token && this.conns.has(c))?.[0];
+    if (old) {
+      const pid = this.conns.get(old);
+      this.forget(old); this.close(old, 4001, 'replaced');
+      this.conns.set(conn, pid); this.tokens.set(conn, token); this.heard.set(conn, this.ticks);
+      this.moveSeq.delete(pid); delete this.acks[pid];   // a reloaded page counts its messages from 1 again
+      send(conn, { t: 'hello', pid, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+      return pid;
+    }
     if (this.conns.size >= MAX_PLAYERS) { send(conn, { t: 'full', max: MAX_PLAYERS }); return null; }
     const used = new Set(this.conns.values());
     let n = 1; while (used.has('p' + n)) n++;
     const pid = 'p' + n;
     this.conns.set(conn, pid);
+    if (token) { this.tokens.set(conn, token); this.heard.set(conn, this.ticks); }
     addPlayer(this.S, this.world, pid);
     this.events.push({ type: 'joined', pid, players: this.conns.size });
     send(conn, { t: 'hello', pid, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
     return pid;
   }
+  forget(conn) { this.conns.delete(conn); this.tokens.delete(conn); this.heard.delete(conn); }
+  close(conn, code, why) { this.closed.add(conn); try { conn.close?.(code, why); } catch { /* already closed */ } }
   leave(conn) {
     const pid = this.conns.get(conn); if (!pid) return;
-    this.conns.delete(conn);
+    this.forget(conn);
     const station = this.S.players[pid]?.mode || null;
     removePlayer(this.S, pid);   // their station is simply left empty (Moss, 2026-12-15)
     delete this.acks[pid]; this.moveSeq.delete(pid);
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
   }
   message(conn, raw) {
-    const pid = this.conns.get(conn); if (!pid || typeof raw !== 'string' || raw.length > 16384) return;
+    const pid = this.conns.get(conn); if (!pid) return;
+    if (this.heard.has(conn)) this.heard.set(conn, this.ticks);
+    if (typeof raw !== 'string' || raw.length > 16384) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'cmd') {
@@ -94,6 +127,7 @@ export class RoomCore {
       if (why) { this.save = saveAfter(this.save, this.S, why, this.world); try { this.onSave?.(this.save); } catch { /* storage hiccup: kept in memory */ } }
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
+    if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
   }
   broadcast() {
     const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks });

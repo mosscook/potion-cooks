@@ -224,6 +224,13 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
 - **Client** (`src/game/net.js`, `main.js`): online, `send` queues commands for the room instead of the local
   tick, and each state from the room replaces `S`; drawing interpolates between the last two states. Views are
   unchanged. It reconnects on its own after a drop.
+- **Coming back** (`?me=TOKEN` on the WebSocket URL): each tab makes a random token and keeps it in sessionStorage.
+  An iPad that slept or changed Wi-Fi can reconnect before the room notices its old socket is dead; the token tells
+  the room it is the same page, so the new socket takes over that spirit where it stands (station and all) and the
+  old socket is closed with 4001 `replaced`. Before this the old spirit stayed behind as a copy with the player's
+  name (Moss, 2026-12-16). A tab that gets 4001 while still open (a duplicated tab copied the token) makes a new
+  token and joins as its own spirit. Pages ping every 5 s, and the room drops a tokened socket it hasn't heard from
+  in 30 s (close 4002 `silent`), so a socket that died without closing doesn't keep its spirit, or the room, alive.
 - **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
   A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 
