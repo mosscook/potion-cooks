@@ -34,7 +34,8 @@ test('with enough evolutions, resting in a hollow turns the larva into the beetl
   const done = g.events.find(e => e.type === 'metamorphosed');
   assert.equal(done?.stage, 'beetle');
   assert.equal(g.S.prog.stage, 'beetle');
-  assert.ok(!stationLocked(g.S, 'launch') && !stationLocked(g.S, 'automate'), 'the launcher and the bot dock are there');
+  assert.ok(!stationLocked(g.S, 'launch'), 'the launcher is there');
+  assert.ok(stationLocked(g.S, 'automate'), 'bots are upgrades: no bot dock until the family owns one');
   assert.ok(g.S.cafe.max >= CONTENT.balance.glow.max, 'the beetle sac, plus its evolutions');
   // and it is saved
   const save = saveAfter(newSave(world), g.S, saveMoment([done]), world);

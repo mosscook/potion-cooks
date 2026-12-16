@@ -1,6 +1,6 @@
 // Dev toggles (Moss, 2026-12-16): a way for a tester to switch on things the game wouldn't allow yet. Today: force a
-// station the cafe's stage keeps locked (the larva has no Automate) open for this run, so the bots can be tried on any
-// cafe. The client shows its toggle only on pages opened with ?dev (game/dev.js); the sim takes the command from anyone.
+// station the cafe keeps locked open for this run. Forcing Automate open also makes every bot switchable, without the
+// evolutions that normally give them (bots are upgrades: growth.js hasBot), so the bots can be tried on any cafe. The client shows its toggle only on pages opened with ?dev (game/dev.js); the sim takes the command from anyone.
 //
 //   S.dev   { unlock: [station ids forced open] }   kept for the run only, never in the family's save
 //
@@ -19,7 +19,7 @@ export function devCommand(S, world, p, c, ev, api) {
   if (!S.dev || typeof id !== 'string' || !world.content.stations.some(s => s.id === id) || devUnlocked(S, id) === on) return;
   S.dev.unlock = on ? [...S.dev.unlock, id] : S.dev.unlock.filter(k => k !== id);
   applyStats(S, world);
-  // locked again: whoever is working it goes back to the deck (applyStats already switched the bots off for Automate)
+  // locked again: whoever is working it goes back to the deck (applyStats already switched off the bots the cafe doesn't own)
   if (!on && S.cafe.stats.locked.includes(id)) for (const q of Object.values(S.players)) if (q.mode === id) api.leave(S, q.id, world, ev);
   ev.push({ type: 'dev', unlock: id, on, pid: p.id });
 }

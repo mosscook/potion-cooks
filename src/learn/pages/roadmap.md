@@ -5,7 +5,6 @@ updated: 2026-12-16
 ---
 ## Being built now
 
-- **The Foragor**, a foraging bot unlocked by the first Crew evolution. It fetches scouted plants for the pantry when the cafe stands still. (Open change [#42](https://github.com/mosscook/potion-cooks/pull/42).)
 - **Camps**: spirits gathered at spots ahead, whose wants stay hidden until someone scouts them, and an order board.
 
 ## Next in the game loop

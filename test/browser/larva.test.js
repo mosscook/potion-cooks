@@ -51,7 +51,8 @@ test('a larva with three evolutions, resting in a hollow, becomes the beetle: it
     await page.waitForFunction(() => __game.S.prog.stage === 'beetle', null, { timeout: 30000 });
     await page.waitForFunction(() => __game.outside.beetle.kind !== 'larva', null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')).stage), 'beetle');
-    assert.equal(await page.evaluate(() => __game.S.cafe.stats.locked.length), 0, 'Launch and Automate are open');
+    // Launch opens; Automate stays shut, since these three evolutions bring no bot (bots are upgrades)
+    assert.deepEqual(await page.evaluate(() => __game.S.cafe.stats.locked), ['automate'], 'Launch is open');
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

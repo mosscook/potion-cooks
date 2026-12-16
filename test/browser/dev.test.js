@@ -24,8 +24,10 @@ test('?dev: the Automate toggle opens it on a larva, the bots work, and turning 
     assert.equal(await page.evaluate(() => localStorage.getItem('potionCooks.dev.automate')), '1');
     await page.evaluate(() => __game.enterStation('automate'));
     await page.waitForFunction(() => __game.me.mode === 'automate', null, { timeout: 15000 });
-    await page.evaluate(() => __game.send({ type: 'drink', i: 0 }));
-    await page.waitForFunction(() => Object.values(__game.S.cafe.bots).some(Boolean), null, { timeout: 15000 });
+    // every bot, none of them owned: all five buttons work
+    await page.waitForFunction(() => [...document.querySelectorAll('#bots [data-bot]')].every(b => !b.disabled), null, { timeout: 15000 });
+    for (let i = 0; i < await page.evaluate(() => __game.CONTENT.bots.length); i++) await page.click(`[data-bot="${i}"]`);
+    await page.waitForFunction(() => Object.values(__game.S.cafe.bots).every(Boolean), null, { timeout: 15000 });
     await page.click('#bDevAutomate');
     await page.waitForFunction(() => !__game.S.dev.unlock.includes('automate') && __game.me.mode === 'deck', null, { timeout: 15000 });
     assert.ok(await page.evaluate(() => Object.values(__game.S.cafe.bots).every(on => !on)));
