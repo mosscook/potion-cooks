@@ -50,7 +50,7 @@ export const AVATARS = {
   // control, a double jump and a roll dash) rather than the Beast's heavy momentum. Combat numbers are first guesses.
   waiter: {
     name: 'Waiter',
-    desc: 'A tall stick frame with a brew tank on its back, a brew mace and a bow. The spirit rides on top; its mind eye floats beside it.',
+    desc: 'A spirit-sized stick frame with a brew tank on its back, a brew mace and a bow. The spirit rides on top; its mind eye floats beside it.',
     speedCurve: [[0.12, 0.5], [0.5, 1.7], [0.51, 2.1], [0.85, 3.9], [0.86, 4.4], [1, 5]],
     gaits: [
       { id: 'stand', name: 'Stand', from: 0 },

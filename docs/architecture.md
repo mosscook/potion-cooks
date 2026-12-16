@@ -54,7 +54,7 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
 - `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
-The second is the **Waiter**, a tall stick frame that energizes spirits with white brew (viewer Avatars › Waiter, and
+The second is the **Waiter**, a spirit-sized stick frame (`AVATARS.waiter.scale`) that energizes spirits with white brew (viewer Avatars › Waiter, and
 in the game through the Exit hatch). Each player picks Beast or Waiter (`avatarKind`, kept as `player.avKind`); the
 picker shows while outside and swaps the avatar on the spot.
 
