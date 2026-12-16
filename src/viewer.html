@@ -42,7 +42,7 @@
 })();
 </script>
 <title>Spirit cafe asset viewer</title>
-<meta name="claude:search" content="A 3D model viewer for the Spirit Cafe game's low-poly wireframe assets: the walking beetle cafe, flame-head spirits on stick legs, forest spirits in each mood, helper bots, the deck interior, rocks, mushrooms, grass, the log bridge and lanterns. Pick an asset, spin it on a turntable, switch its variants and compare it against a spirit for scale. The Beast avatar, a wolf-like line frame with a flame head, can be run, turned and jumped with on-screen thumbsticks in third person. The Waiter avatar, a tall stick frame with a brew tank, mace and bow, double jumps, rolls, locks on to practice spirits and shoots in first person. Glowing wireframe on black with a tilt-shift miniature look, made for iPad touch.">
+<meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and Overseer avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -50,7 +50,7 @@
 *{touch-action:manipulation}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
 :root{--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:rgba(6,10,12,.82);--glow:#ffcf6b;--teal:#7fe0d0;
-  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sideW:250px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -59,25 +59,47 @@ h1,h2,h3,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 button{font-size:16px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 button.on{border-color:var(--teal);box-shadow:0 0 12px rgba(127,224,208,.45)}
-#side{position:fixed;left:calc(12px + var(--sl));top:calc(12px + var(--st));bottom:calc(12px + var(--sb));width:230px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 12px;overflow-y:auto}
-#side h1{font-size:26px;line-height:1.05;margin:0 0 2px;color:var(--glow)}
-#side .sub{color:var(--dim);font-size:13px;margin:0 0 10px}
-#side h3{font-size:14px;color:var(--dim);margin:14px 4px 6px;font-weight:400}
-#list button{display:block;width:100%;text-align:left;margin:0 0 6px;font-size:17px}
-#list button.on{color:var(--teal)}
-#info{position:fixed;right:calc(12px + var(--sr));top:calc(12px + var(--st));width:min(300px,34vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px;pointer-events:none}
-#info h2{margin:0;font-size:24px}
+#side{position:fixed;left:calc(12px + var(--sl));top:calc(12px + var(--st));bottom:calc(12px + var(--sb));width:var(--sideW);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 10px 12px;overflow-y:auto;overscroll-behavior:contain;z-index:12;transition:transform .22s ease,opacity .22s;touch-action:pan-y}
+#side .shead{display:flex;align-items:flex-start;gap:6px}
+#side h1{font-size:24px;line-height:1.05;margin:2px 2px 2px;color:var(--glow);flex:1}
+#side .sub{color:var(--dim);font-size:13px;margin:0 2px 8px}
+#find{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:#04080a;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;margin:0 0 6px;-webkit-user-select:text;user-select:text}
+#find:focus{outline:none;border-color:var(--teal)}
+.ib{min-width:44px;padding:0;font-size:20px;line-height:1}
+#list .gh{display:flex;width:100%;align-items:center;gap:6px;background:none;border:0;border-radius:10px;min-height:40px;padding:0 6px;margin:6px 0 2px;color:var(--dim);font-size:15px;text-align:left}
+#list .gh .n{font:12px system-ui,sans-serif;color:var(--dim);opacity:.8;margin-left:auto}
+#list .gh::before{content:'▾';font-size:12px;width:12px;transition:transform .15s}
+#list .gs.shut .gh::before{transform:rotate(-90deg)}
+#list .gs.shut .items{display:none}
+#list .item{display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin:0 0 5px;font-size:17px;min-height:44px}
+#list .item .tag{margin-left:auto;font:12px system-ui,sans-serif;color:var(--dim);white-space:nowrap}
+#list .item.on{color:var(--teal);border-color:var(--teal)}
+#list .vars{display:flex;flex-wrap:wrap;gap:5px;margin:-1px 0 8px 10px;padding-left:8px;border-left:2px solid var(--line)}
+#list .vars button{min-height:36px;font-size:14px;padding:0 10px;border-radius:10px}
+#list .vars button.on{color:var(--teal)}
+#list .none{color:var(--dim);font-size:14px;margin:10px 4px}
+#sideOpen{position:fixed;left:calc(12px + var(--sl));top:calc(12px + var(--st));z-index:11;display:none}
+body.sideOff #side{transform:translateX(calc(-100% - 24px));opacity:0;pointer-events:none}
+body.sideOff #sideOpen{display:block}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:11;display:none}
+#info{position:fixed;right:calc(12px + var(--sr));top:calc(12px + var(--st));width:min(310px,32vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 14px;cursor:pointer}
+#info h2{margin:0;font-size:22px;line-height:1.15}
 #info p{margin:4px 0;color:var(--dim);font-size:14px}
-#info code{color:var(--teal);font-size:13px}
-#ctl{position:fixed;left:calc(256px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#info code{color:var(--teal);font-size:13px;word-break:break-word}
+#info.short #iDesc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#info .more{font-size:12px;color:var(--teal)}
+#ctl{position:fixed;left:calc(var(--sideW) + 24px + var(--sl));right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 #ctl .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px}
 #ctl .grp span{font-size:13px;color:var(--dim);padding:0 4px}
 input[type=range]{width:140px;accent-color:var(--teal);height:32px}
-#vbar{position:fixed;left:calc(256px + var(--sl));right:calc(min(300px,34vw) + 36px + var(--sr));width:fit-content;margin:0 auto;top:calc(12px + var(--st));display:flex;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px}
-#vbar .vn{font-family:"Pixelify Sans",system-ui,sans-serif;font-size:18px;min-width:120px;text-align:center;color:var(--glow)}
+#vbar{position:fixed;left:calc(var(--sideW) + 24px + var(--sl));right:calc(min(310px,32vw) + 36px + var(--sr));width:fit-content;margin:0 auto;top:calc(12px + var(--st));display:flex;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px}
+#vbar .vn{font-family:"Pixelify Sans",system-ui,sans-serif;font-size:18px;min-width:120px;text-align:center;color:var(--glow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vAll .s{display:none}
 #vbar .vc{font-size:13px;color:var(--dim);padding-right:4px}
-body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
-#tune{position:fixed;right:calc(12px + var(--sr));top:calc(200px + var(--st));bottom:calc(12px + var(--sb));width:min(300px,34vw);background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px;overflow-y:auto}
+body.tuning #ctl{right:calc(min(310px,32vw) + 36px + var(--sr))}
+body.sideOff #ctl{left:calc(12px + var(--sl))}
+body.sideOff #vbar{left:calc(68px + var(--sl))}
+#tune{position:fixed;right:calc(12px + var(--sr));top:calc(200px + var(--st));bottom:calc(12px + var(--sb));width:min(310px,32vw);overscroll-behavior:contain;touch-action:pan-y;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px;overflow-y:auto}
 #tune h3{margin:0 0 6px;font-size:16px;color:var(--glow)}
 #tune .row{display:grid;grid-template-columns:86px 1fr 38px;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
 #tune .row input{width:100%}
@@ -96,35 +118,69 @@ body.tuning #ctl{right:calc(min(300px,34vw) + 36px + var(--sr))}
 .hint{position:fixed;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);font-size:13px;color:var(--dim);pointer-events:none;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:8px}
 #playbar{position:fixed;left:calc(12px + var(--sl));right:calc(12px + var(--sr));top:calc(12px + var(--st));display:none;justify-content:space-between;align-items:flex-start;z-index:8;pointer-events:none}
 #playbar button{pointer-events:auto}
-body.play #side,body.play #info,body.play #vbar,body.play #ctl,body.play .hint{display:none!important}
+body.play #side,body.play #info,body.play #vbar,body.play #ctl,body.play .hint,body.play #sideOpen,body.play #scrim{display:none!important}
 body.play #playbar{display:flex}
 body.play #tune{top:calc(70px + var(--st));bottom:calc(210px + var(--sb));z-index:8}
 #tune h4{margin:10px 0 4px;font-size:13px;color:var(--teal);font-weight:400}
-@media (max-width:820px){#side{bottom:auto;right:calc(12px + var(--sr));width:auto;max-height:none;padding:8px;display:flex;gap:8px;overflow-x:auto;align-items:center}
-  #side h1,#side .sub,#side h3{display:none}#list{display:flex;gap:6px}#list button{width:auto;white-space:nowrap;margin:0}
-  #info{top:auto;bottom:calc(92px + var(--sb));width:min(300px,60vw)}#ctl{left:calc(12px + var(--sl))}.hint{display:none}
-  #vbar{top:calc(72px + var(--st));left:calc(12px + var(--sl));right:calc(12px + var(--sr))}#tune{top:calc(130px + var(--st));width:min(260px,70vw);bottom:calc(150px + var(--sb))}body.tuning #ctl{right:calc(12px + var(--sr))}}
+/* Middling widths (iPad in portrait, split view): the variant bar takes the top row, the info card sits under it */
+@media (min-width:761px) and (max-width:1100px) and (min-height:521px){
+  #vbar{right:calc(12px + var(--sr))}
+  #info{top:calc(76px + var(--st))}
+  body.novar #info{top:calc(12px + var(--st))}
+  #tune{top:calc(240px + var(--st));bottom:calc(130px + var(--sb))}
+  body.tuning #ctl{right:calc(12px + var(--sr))}
+}
+/* Narrow screens (phones, iPad split view) and short ones (phones on their side): the list becomes a sheet that slides
+   in over the model, the info card shrinks to a title strip (tap it for the rest), the controls are one scrolling row
+   along the bottom and a panel is a sheet above them. */
+@media (max-width:760px),(max-height:520px){
+  :root{--sideW:min(330px,86vw)}
+  #side{top:0;bottom:0;left:0;border-radius:0 16px 16px 0;border-left:0;padding:calc(10px + var(--st)) 10px calc(12px + var(--sb)) calc(10px + var(--sl));z-index:21;background:rgba(6,10,12,.96)}
+  body:not(.sideOff) #scrim{display:block;z-index:20}
+  #side h1{font-size:22px}
+  .hint{display:none}
+  #vbar{left:calc(66px + var(--sl))!important;right:calc(12px + var(--sr));width:auto;margin:0;padding:4px 6px}
+  #vbar .vn{flex:1;min-width:0;font-size:16px}#vbar .vc{display:none}
+  #vAll .l{display:none}#vAll .s{display:inline}
+  #info{left:calc(12px + var(--sl));right:calc(12px + var(--sr));width:auto;top:calc(68px + var(--st));padding:6px 12px;border-radius:12px}
+  body.novar #info{top:calc(12px + var(--st));left:calc(68px + var(--sl))}
+  #info h2{font-size:17px}
+  #info.short #iDesc,#info.short #iFnP,#info.short #iStats{display:none}
+  #info:not(.short){max-height:45vh;overflow-y:auto}
+  #ctl{left:calc(8px + var(--sl))!important;right:calc(8px + var(--sr))!important;bottom:calc(8px + var(--sb));flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;padding-bottom:2px}
+  #ctl::-webkit-scrollbar{display:none}
+  #ctl .grp{flex-wrap:nowrap;flex:none}
+  #ctl button{white-space:nowrap}
+  input[type=range]{width:110px}
+  #tune{left:calc(8px + var(--sl));right:calc(8px + var(--sr));width:auto;top:auto!important;bottom:calc(70px + var(--sb))!important;max-height:42vh;z-index:9}
+  body.play #tune{top:calc(64px + var(--st))!important;bottom:auto!important;max-height:40vh}
+  #toast{bottom:calc(76px + var(--sb))}
+}
+@media (max-height:520px){#tune{max-height:55vh;left:auto;width:min(320px,55vw)}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<nav id="side">
-  <h1>Spirit Cafe assets</h1>
-  <p class="sub">Every model here is built in <b>assets.js</b>, the same file the game uses.</p>
+<nav id="side" aria-label="Assets">
+  <div class="shead"><h1>Potion Cooks assets</h1><button id="sideClose" class="ib" aria-label="Hide the asset list">⟨</button></div>
+  <p class="sub"><span id="aCount"></span>, built by the same code the game uses.</p>
+  <input id="find" type="search" placeholder="Find an asset" aria-label="Find an asset" autocomplete="off" spellcheck="false">
   <div id="list"></div>
 </nav>
+<div id="scrim"></div>
+<button id="sideOpen" class="ib" aria-label="Show the asset list">☰</button>
 <div class="hint" id="hint">Drag to turn · pinch or scroll to zoom</div>
-<div id="vbar" hidden><button id="vPrev" aria-label="Previous variant">◀</button><span class="vn" id="vName"></span><span class="vc" id="vCount"></span><button id="vNext" aria-label="Next variant">▶</button><button id="vAll">Line up all</button></div>
+<div id="vbar" hidden><button id="vPrev" aria-label="Previous variant">◀</button><span class="vn" id="vName"></span><span class="vc" id="vCount"></span><button id="vNext" aria-label="Next variant">▶</button><button id="vAll"><span class="l">Line up all</span><span class="s">All</span></button></div>
 <div id="playbar"><button id="pBack">◀ Assets</button><button id="pTune">Tune</button></div>
 <div id="tune" hidden></div>
 <div id="toast"></div>
-<div id="info"><h2 id="iName"></h2><p id="iDesc"></p><p><code id="iFn"></code></p><p id="iStats"></p></div>
+<div id="info" class="short" role="button" tabindex="0" aria-label="Asset details: tap to show more or less"><h2 id="iName"></h2><p id="iDesc"></p><p id="iFnP"><code id="iFn"></code></p><p id="iStats"></p></div>
 <div id="ctl"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { DRINKS, FERAL, DECK_STATIONS, U, postMat, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
+import { DRINKS, FERAL, DECK_STATIONS, U, postMat, halo, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck, makeBottle, setBottle, BOTTLE_KINDS,
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
   makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
@@ -146,6 +202,25 @@ import { BALANCE } from './content/balance.js';
 import { AVATARS } from './content/avatars.js';
 import { LOOKS } from './content/looks.js';
 import { makeLogo, LOGO_LAYOUTS } from './art/logo.js';
+import { makeLarvaCafe } from './art/larva.js';
+import { makeGlowSac } from './art/glow-sac.js';
+import { makeForagor } from './art/foragor.js';
+import { makeCargoPack } from './art/cargo-pack.js';
+import { makeOverseer } from './art/overseer.js';
+import { makeTower, makeMists } from './art/towers.js';
+import { makePlant, PLANT_IDS } from './art/plants.js';
+import { addPerchBody } from './art/perches.js';
+import { addHollow } from './art/hollow.js';
+import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from './art/brambles.js';
+import { HAIR_STYLES, HAIR_IDS } from './art/hair.js';
+import { makeBrambles, rayToWall } from './sim/brambles.js';
+import { newAvatar } from './sim/avatar.js';
+import { newOverseer } from './sim/overseer.js';
+import { CONTENT } from './content/index.js';
+import { makeTown } from './art/town.js';
+import { addGlade } from './art/glade.js';
+import { makeKite } from './art/kite.js';
+import { townSpots } from './sim/town.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -182,7 +257,7 @@ function spiritLook(m, want, state) {
 
 // ---------------------------------------------------------------- asset catalogue
 const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
-  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
+  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: !matchMedia('(max-width:760px),(max-height:520px)').matches };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- Potion Cooks logo (art/logo.js)
 V.logoLayout = 'row'; V.logoSway = true; V.logoIntro = 0;
@@ -276,7 +351,7 @@ function flameModel(over = {}) {
 V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfrenzy = 0.15; V.hspread = true; V.hlook = 'moss';
 let liveInks = [], liveHorde = null;
 // ---------------------------------------------------------------- patron types (art/patrons.js + content/patrons.js)
-V.pkind = 'drifter'; V.pmove = 0; V.pmood = 'crave';
+V.pkind = 'drifter'; V.bkind = 'hollow'; V.pmove = 0; V.pmood = 'crave';
 let livePatrons = [];
 // shown at the game's patron size, so the spirit for scale beside it is the plain patron they all grew from
 function patronModel(kind, seed = 3) {
@@ -325,12 +400,215 @@ function liveChips(lbl, names, key, vals, onSet) {
   const bs = names.map((n, i) => { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', V[key] === vals[i]); b.onclick = () => { V[key] = vals[i]; bs.forEach(x => x.classList.toggle('on', x === b)); onSet && onSet(vals[i]); }; g.append(b); return b; });
   return g;
 }
+// ---------------------------------------------------------------- the rest of the game's models (2026-12-16 review): each built
+// by the same art module the game uses, posed the way the game drives it
+const C = CONTENT, CB = C.balance, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g]));
+const flat = () => 0;
+const wrap = (...xs) => { const g = new THREE.Group(); xs.forEach(x => g.add(x)); return g; };
+// drive an ink body from a position it is moved to (as world-view.js inkStep does in the game)
+function inkFollow(m, e, x, z, dt, t) {
+  const vx = dt > 0 && m.px !== undefined ? (x - m.px) / dt : 0, vz = dt > 0 && m.pz !== undefined ? (z - m.pz) / dt : 0; m.px = x; m.pz = z;
+  const ks = 1 / (m.flame?.scale.x || 1); e.body.pos.set(0, 0, 0); e.drive(vx * ks, vz * ks); e.tick(t, dt, cam);
+}
+const turnTo = (e, h, dt, k = 6) => { const B = e.body; B.heading += Math.atan2(Math.sin(h - B.heading), Math.cos(h - B.heading)) * Math.min(1, dt * k); };
+function seatRider(seat, k, seed, list) { const e = makeInkSpirit({ ...inkPreset('moss'), seed, legs: false }), h = new THREE.Group(); h.scale.setScalar(k); h.add(e.root); seat.add(h); list.push(e); }
+
+// ---- hair cuts (art/hair.js), on the game's ink spirit
+V.hcut = 'ponytail';
+const HAIR_VARIANTS = HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, desc: HAIR_STYLES[id].desc + ' One of the hair cuts in the spirit maker; your spirit wears it in the game.' }));
+
+// ---- shadow spirits (art/brambles.js), one up close
+V.smood = 'patrol'; V.sfan = true;
+const SHADOW_VARIANTS = [
+  { id: 'patrol', name: 'Patrol', desc: 'A shadow spirit on its rounds: a dark ink spirit on smoky tendrils with a dim violet ember for a mind eye. Its sight fan is drawn on the ground; hedges cut it short.' },
+  { id: 'search', name: 'Search', desc: 'It heard something moving fast nearby (or lost sight of you): it turns amber and looks round where the sound came from.' },
+  { id: 'chase', name: 'Chase', desc: 'It saw you. Pink, quick and startled, it chases until you leave its thicket. A catch saps Glow, spills the pack and sends you back to the cafe.' },
+  { id: 'stun', name: 'Dazzled', desc: 'Hit by the Waiter\'s mace or an arrow: white and spinning for a couple of seconds, blind.' },
+];
+let shadowRise = 1;
+function shadowModel(mood) {
+  const s = makeShadowSpirit(7, LOOKS.patrons.scale * 1.2), w = wrap(s.g, s.fan), m = { flame: s.flame }, BK = CB.bramble;
+  w.scale.setScalar(1.6); s.set(mood); s.rise(1); w.userData.fit = s.g; shadowRise = 1;
+  w.userData.tick = (t, dt) => {
+    if (shadowRise < 1) { shadowRise = Math.min(1, shadowRise + dt / (BK.rise || 1.2)); s.rise(shadowRise); }
+    const h = mood === 'patrol' ? Math.sin(t * 0.5) * 0.9 : mood === 'search' ? Math.sin(t * 1.7) * 1.5 : mood === 'chase' ? Math.sin(t * 3) * 0.15 : s.e.body.heading;
+    const x = mood === 'chase' ? Math.sin(t * 6) * 0.04 : 0;
+    turnTo(s.e, h, dt, 10); inkFollow(m, s.e, x, 0, dt, t);
+    s.fanAt(0, 0, s.e.body.heading, BK.sight.half, () => BK.sight.range, flat, V.sfan && mood !== 'stun' && shadowRise > 0.6);
+    s.flame.rotation.y = mood === 'stun' ? s.flame.rotation.y + dt * 6 : 0;
+  };
+  return w;
+}
+
+// ---- bramble maze (sim/brambles.js world building + art/brambles.js): a thicket from the route, its heart and its shadows
+V.mseed = 1; V.mfans = true;
+let mazeAlarm = 0;
+function mazeModel() {
+  const P = { ...(C.route.brambles?.[0] || { cols: 5, rows: 7, cell: 2.4, shadows: 2 }), x: 0, z: 0 };
+  const [b] = makeBrambles({ brambles: [P] }, { hgt: flat }, V.mseed), BK = CB.bramble, g = new THREE.Group();
+  const B = makeBatch(); addBrambleBody(B, b, flat); g.add(B.build());
+  const heart = makeBrambleHeart(); heart.root.position.set(b.heart.x, 0, b.heart.z); g.add(heart.root);
+  const cen = k => b.centres[k];
+  const shadows = b.lairs.map((k, i) => { const s = makeShadowSpirit(3 + i * 11, LOOKS.patrons.scale * 1.2); g.add(s.g, s.fan); s.set('patrol'); s.rise(1);
+    const [x, z] = cen(k); return { s, m: { flame: s.flame }, cell: k, to: k, prev: -1, x, z, h: 0 }; });
+  g.userData.tick = (t, dt) => {
+    heart.set(true, t, dt); mazeAlarm = Math.max(0, mazeAlarm - dt);
+    for (const q of shadows) {
+      const mood = mazeAlarm > 0 ? 'chase' : 'patrol', sp = mood === 'chase' ? (BK.chaseSpeed || 3.2) : (BK.patrolSpeed || 1);
+      const [tx, tz] = cen(q.to), dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { const opts = b.links[q.to].filter(c => c !== q.prev); const nx = (opts.length ? opts : b.links[q.to])[Math.floor(Math.random() * (opts.length || b.links[q.to].length))]; q.prev = q.to; q.to = nx; }
+      else { const st = Math.min(d, sp * dt); q.x += dx / d * st; q.z += dz / d * st; q.h = Math.atan2(dx, dz); }
+      q.s.set(mood); q.s.g.position.set(q.x, 0, q.z); turnTo(q.s.e, q.h, dt, BK.turn || 4); inkFollow(q.m, q.s.e, q.x, q.z, dt, t);
+      q.s.fanAt(q.x, q.z, q.h, BK.sight.half, a => rayToWall(b, q.x, q.z, Math.sin(a), Math.cos(a), BK.sight.range), flat, V.mfans);
+    }
+  };
+  return g;
+}
+
+// ---- the cafe's life stages: larva (art/larva.js), cocoon (the silk cage of game/features/metamorph.js), Cozy beetle
+V.stage = 'larva'; V.lwalk = true; V.lglow = 0.7; V.cocoon = 0.6;
+const STAGE_VARIANTS = [
+  { id: 'larva', name: 'Larva', desc: 'The cafe\'s first life stage: a soft, chibi grub of round segments that crawls on three pairs of stub legs, the last segment swollen into the Glow sac. The pilot\'s spirit is its head; a little serving window on its flank. No launcher yet.' },
+  { id: 'cocoon', name: 'Cocoon', desc: 'Ready to change, the larva rests in a hollow and a cage of silk lines wraps it, brightening and beating faster as the change comes, until it bursts and the beetle steps out.' },
+  { id: 'beetle', name: 'Cozy beetle', desc: 'What hatches: the Cozy cafe beetle with its launcher, counter and the full Glow sac. All its options are on the Beetle cafe page.' },
+];
+function stageModel(id) {
+  if (id === 'beetle') return beetleModel('cozy');
+  const b = makeLarvaCafe(), riders = [], M = C.stages?.larva?.glowMax || 60, g = wrap(b.g);
+  if (b.seats.pilot) { seatRider(b.seats.pilot, LOOKS.cafe.pilotScale, 11, riders); b.setPilot(1); }
+  let cage = null, glow = null;
+  if (id === 'cocoon') {
+    cage = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1, 1).scale(1.35, 0.95, 2.3)), new THREE.LineBasicMaterial({ color: 0xfff1cc, transparent: true, opacity: 0.5, depthWrite: false }));
+    glow = halo(0xfff1cc, 7, 0.3); cage.position.y = glow.position.y = 0.9; g.add(cage, glow);
+  }
+  g.userData.tick = (t, dt) => {
+    b.setEnergy(V.lglow * M, M); b.updateLegs(t * 2.2, id === 'larva' && V.lwalk ? 1 : 0, 0, 0); b.tick(t, dt);
+    for (const e of riders) { e.drive(0, 0); e.tick(t, dt, cam); }
+    if (cage) { const u = V.cocoon; cage.rotation.z = Math.sin(t * 0.7) * 0.04; cage.material.opacity = 0.25 + 0.55 * u; glow.material.opacity = (0.1 + 0.4 * u) * (0.85 + 0.15 * Math.sin(t * (2 + u * 6))); }
+  };
+  return g;
+}
+
+// ---- the Glow sac (art/glow-sac.js): the beetle's abdomen outside and the tank in the cabin
+V.sglow = 0.6; V.scap = 150; let sacKick = 0;
+function sacModel() {
+  const s = makeGlowSac({ size: 1.4 }), g = wrap(s.root); s.root.position.y = 1.5;
+  g.userData.tick = (t, dt) => { sacKick *= Math.exp(-dt * 1.5); s.setEnergy(V.sglow * V.scap, V.scap, 150);
+    s.tick(t, dt, { nod: Math.sin(t * 2.2) * 0.04 + Math.sin(t * 7) * sacKick, roll: Math.sin(t * 1.1) * 0.03 + Math.cos(t * 5) * sacKick * 0.6 }); };
+  return g;
+}
+
+// ---- the Beast's cargo pack (art/cargo-pack.js), on a standing Beast at its game size
+V.packN = 3;
+function packModel() {
+  const art = makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast }, AVATARS.beast, { groundAt: flat }), s = newAvatar('beast', { x: 0, z: 0 }); s.ground = true;
+  const pack = makeCargoPack(BEAST_DEFAULTS.height * (LOOKS.beast?.scale ?? 1), CB.forage?.pack ?? 4); art.root.add(pack.root);
+  pack.set(['emberberry', 'dewdrop', 'moonpetal', 'mossbulb', 'thornrose'].slice(0, V.packN).map(id => ING[id].color));
+  const g = wrap(art.root); g.userData.tick = (t, dt) => { art.update(s, dt, t, cam); pack.follow(art.anim); };
+  return g;
+}
+
+// ---- the Overseer (art/overseer.js): the hot air balloon avatar that drops towers
+V.ovDrift = true; let ovArt = null;
+function overseerModel() {
+  const art = makeOverseer({}, AVATARS.overseer), s = newOverseer({ x: 0, y: 0, z: 0 }); art.setRing?.(0x9ff5e6); ovArt = art;
+  let a = 0; const g = wrap(art.root);
+  g.userData.tick = (t, dt) => {
+    if (V.ovDrift) { a += dt * 0.35; const R = 1.6, sp = a; s.x = Math.cos(sp) * R; s.z = Math.sin(sp) * R; s.vx = -Math.sin(sp) * R * 0.35; s.vz = Math.cos(sp) * R * 0.35; s.heading = Math.atan2(s.vx, s.vz); s.speed = R * 0.35; s.yawRate = 0.35; }
+    else { s.vx = s.vz = s.speed = s.yawRate = 0; }
+    s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, cam, 0);
+  };
+  return g;
+}
+
+// ---- Foragor (art/foragor.js), next to the four golems
+const forageModel = () => { const f = makeForagor(1), g = wrap(f.g);
+  g.userData.tick = (t, dt) => { const w = V.gwork, k = t % 4; f.set({ walking: w && k < 2.6 ? 1 : 0, picking: w && k > 2.8 && k < 3.6, carry: w && k > 3.2 ? '#ff6a4d' : null }, t, dt); }; return g; };
+
+// ---- towers the Overseer drops (art/towers.js)
+V.tkind = 'sprinkler'; V.tlvl = 1; V.tbroken = false; V.ttank = 1; V.tpaid = 0.4;
+const TOWER_VARIANTS = [
+  { id: 'sprinkler', name: 'Sprinkler', desc: 'A small stone golem with a spout on its head that turns to the spirit it mists, and a glass tank of white brew on its back that empties as it works. The ring shows its reach.' },
+  { id: 'snare', name: 'Snare', desc: 'A spittlebug squatting in its foam: a lumpy patch of bubbles that slows the spirits wading through it.' },
+];
+let towerFX = null;
+function towerModel(kind) {
+  const K = CB.towers.kinds[kind], at = a => Array.isArray(a) ? a[Math.min(a.length, V.tlvl) - 1] : a, tw = makeTower(kind), g = wrap(tw.root), mists = makeMists(g);
+  const st = { id: 1, kind, lvl: V.tlvl, hp: at(K.hp), tank: at(K.tank) * V.ttank, broken: V.tbroken, spent: 10, earned: 10 * V.tpaid };
+  g.userData.fit = kind === 'sprinkler' ? tw.root.children[0] : tw.root;
+  g.userData.tick = (t, dt) => { tw.update(st, dt, t, { range: at(K.range), radius: at(K.radius), tank: at(K.tank) }); mists.step(dt); };
+  towerFX = { mist() { if (kind !== 'sprinkler' || st.broken || !st.tank) return; const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    tw.aim(x, z); setTimeout(() => mists.add({ x: 0, y: 1.5, z: 0 }, [{ x, y: 0.4, z }]), 250); } };
+  return g;
+}
+
+// ---- ingredient plants (art/plants.js)
+V.plant = PLANT_IDS[0]; V.pripe = true; let plantPick = null;
+const HABITAT = { sand: 'on sun-warmed sand', creek: 'on the creek banks', rock: 'against rocks', clearing: 'in moonlit clearings', high: 'on high perches', shade: 'in deep shade', bramble: 'in the brambles' };
+const PLANT_VARIANTS = PLANT_IDS.map(id => { const g = ING[id] || { name: id };
+  return { id, name: g.name, desc: `${g.name}: grows ${HABITAT[g.habitat] || 'by the path'}${g.drink ? `, goes into ${DRINK_NAMES[g.drink] || g.drink}` : ''}${g.trait ? `, adds ${g.trait}` : ''}. Picked by a ${g.harvest || 'tug'}; grows back in ${g.regrow || 60} s.${g.moonlit ? ' Lit by a moonbeam while ripe.' : ''}` }; });
+function plantModel(id) {
+  const ing = ING[id] || {}, p = makePlant(id, ing.color ?? 0xffffff), g = wrap(p.root); let grow = 1;
+  g.userData.tick = (t, dt) => { if (grow < 1) grow = Math.min(1, grow + dt / 4); p.fruit.set({ grown: grow >= 1, ripe: V.pripe && grow >= 1, growth: grow, beam: !!ing.moonlit && V.pripe && grow >= 1 }, t); };
+  g.userData.pick = () => { grow = 0; }; return g;
+}
+
+// ---- high places (art/perches.js)
+V.perch = 'stair';
+const PERCH_VARIANTS = [
+  { id: 'stump', name: 'Stump', desc: 'An old cut stump with growth rings and a split across its flat top. Low ones anyone can hop onto.' },
+  { id: 'crag', name: 'Crag', desc: 'A rock column with strata round it and moss on top. Tall ones only the Beast reaches, leaping at the wall and scrambling up: claw scratches up the side that faces the path give it away.' },
+  { id: 'stair', name: 'Stair', desc: 'A stair of stumps anyone can climb, up to a crag only the Beast can scramble up (as on the route). Rare ingredients grow on top.' },
+];
+function perchModel(id) {
+  const list = id === 'stump' ? [{ x: 0, z: 0, r: 1.4, h: 1.2, kind: 'stump' }] : id === 'crag' ? [{ x: 0, z: 0, r: 1.8, h: 5.8, kind: 'crag', beastOnly: true }]
+    : [{ x: 2.6, z: 1.4, r: 1, h: 1.1, kind: 'stump' }, { x: 1.1, z: 0.4, r: 1.1, h: 2.1, kind: 'stump' }, { x: -0.6, z: -0.7, r: 1.2, h: 3.1, kind: 'stump' }, { x: -2.9, z: -2.1, r: 1.6, h: 5.8, kind: 'crag', beastOnly: true }];
+  const B = makeBatch(); for (const o of list) addPerchBody(B, { ...o, top: o.h, base: 0, rim: 0, beastOnly: !!o.beastOnly, peak: true }); return B.build();
+}
+
+// ---- a rest hollow (art/hollow.js)
+V.hrest = true;
+function hollowModel() {
+  const r = CB.rest?.r || 4, B = makeBatch(); addHollow(B, 0, 0, flat, r); const g = wrap(B.build()), glow = halo(0x8be36b, 9, 0); glow.position.y = 1.2; g.add(glow);
+  g.userData.tick = t => { glow.visible = V.hrest; glow.material.opacity = 0.18 + Math.sin(t * 1.3) * 0.08; }; return g;
+}
+
+// ---- Mushroom Hollow (art/town.js) and its townsfolk (content/town.js npcs: a patron rig, or a plain ink spirit)
+const TOWN_WORLD = { content: CONTENT }, TN = CB.town;
+function townModel() { const t = makeTown(TN, townSpots(TOWN_WORLD)), g = wrap(t.root); g.userData.tick = tt => t.tick(tt); return g; }
+V.folk = TN?.npcs?.[0]?.id;
+const FOLK_VARIANTS = (TN?.npcs || []).map(n => ({ id: n.id, name: n.name, desc: `${n.name}, ${PATRONS.some(p => p.id === n.kind) ? 'a ' + PATRONS.find(p => p.id === n.kind).name.toLowerCase() : 'a plain spirit'} of Mushroom Hollow: "${n.lines?.[0] || ''}"` }));
+function folkModel(id) {
+  const n = TN.npcs.find(x => x.id === id), seed = [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  if (PATRONS.some(p => p.id === n.kind)) { const p = makePatron(n.kind, { seed, ...(n.color && { color: n.color }) }), w = wrap(p.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6); p.setMood('content');
+    w.userData.tick = (t, dt) => { const q = p.pos; p.drive(-q.x * 0.8, -q.z * 0.8); p.tick(t, dt, cam); }; livePatrons.push(p); return w; }
+  const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: n.color ?? 0x9ff5e6, seed: seed % 97 }), w = wrap(e.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6);
+  w.userData.tick = (t, dt) => { e.drive(0, 0); e.tick(t, dt, cam); }; return w;
+}
+// ---- the Lantern Glade (art/glade.js): the safe ring where a run begins
+function gladeModel() {
+  const G = { x: 0, z: 0, r: C.route.glade?.r || 11 }, B = makeBatch(), spots = addGlade(B, G, flat), g = wrap(B.build({ glassOpacity: 0.7 }));
+  const lamps = spots.lamps.map(([x, y, z, sz]) => { const h = halo(0xffa84a, (sz || 1) * 2.6, 0.5); h.position.set(x, y, z); g.add(h); return h; });
+  g.userData.tick = t => lamps.forEach((h, i) => { h.material.opacity = 0.4 + 0.12 * Math.sin(t * 1.3 + i * 1.7); }); return g;
+}
+// ---- the Kite (art/kite.js): your spirit on a diamond kite, its string tied to an anchor post standing in for the cafe
+V.kwind = true;
+function kiteModel() {
+  const k = makeKite({}), g = wrap(k.root), anchor = { x: 0, y: 0.6, z: -4 }, post = polyline([[0, 0, -4], [0, 0.6, -4]], 0x7a8a90); g.add(post);
+  const v = { x: 0, y: 3, z: 0, vx: 0, vz: 0, yawRate: 0, taut: 1 }; let px = 0, pz = 0;
+  g.userData.tick = (t, dt) => { const w = V.kwind ? 1 : 0.2, x = Math.sin(t * 0.5) * 1.6 * w, z = Math.cos(t * 0.37) * 0.6 * w, y = 3 + Math.sin(t * 0.8) * 0.4 * w;
+    v.vx = dt > 0 ? (x - px) / dt : 0; v.vz = dt > 0 ? (z - pz) / dt : 0; v.yawRate = v.vx * 0.3; px = x; pz = z; Object.assign(v, { x, y, z, taut: V.kwind ? 1 : 0.4 });
+    k.update(v, dt, t, cam, anchor); };
+  return g;
+}
 const GOLEMS = {
   nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
   serv: { name: 'Servor', desc: 'Squat and wide: a tabletop slab for shoulders, an apron, a tray of cups held out front.' },
   brew: { name: 'Brewor', desc: 'A round boulder with a glowing hollow belly, moss and a sprout on its head, a stone ladle arm that stirs.' },
   lob: { name: 'Launchor', desc: 'Low and braced on splayed legs, one big stacked-stone throwing arm with a sling cup.' },
+  forage: { name: 'Foragor', desc: 'The foraging bot (art/foragor.js): a little stone golem with a woven basket on its back, a sprout on its head and a leaf rune. Its stubby legs swing as it walks, it bobs down to pick, and the basket glows in the colour of what it carries.' },
 };
+const BOT_IDS = [...GOLEM_IDS, 'forage'];
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
     desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
@@ -338,11 +616,27 @@ const ASSETS = [
   { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
     desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
     build() { startPlay('waiter'); return new THREE.Group(); } },
+  { id: 'overseer', group: 'Avatars', name: 'Overseer', fn: 'makeOverseer(opts, cfg)', zoom: 0.9,
+    desc: 'A little hot air balloon: your spirit rides in a thimble carriage and its flame fills the orb balloon above, glowing through in your colour. A single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
+    build: () => overseerModel(), ctl: () => [toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
+  { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
+    desc: 'Two line-frame panniers slung either side of the Beast\'s spine with a strap over the back, and one glowing bundle per ingredient it carries, filling left, right, left, right. Shown at game size.',
+    build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
+  { id: 'kite', group: 'Avatars', name: 'Kite', fn: 'makeKite({ spirit })', zoom: 0.8, ref: false,
+    desc: 'Your spirit flying as a little diamond kite on a string tied to the cafe\'s back: nearly flat, nose a little up, the spirit riding where the spars cross. It dips and banks with its drift, a tail of bows streams behind, and the string sags when slack.',
+    build: () => kiteModel(), ctl: () => [toggle('Windy', 'kwind')] },
   { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
     ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
+  { id: 'stages', group: 'Cafe', name: 'Life stages', fn: 'makeLarvaCafe() · cocoon · makeCafeBody(\'cozy\')', gap: 8,
+    desc: 'The cafe grows up: larva, cocoon, beetle.', variants: STAGE_VARIANTS, vkey: 'stage',
+    build() { return V.lineup ? row(STAGE_VARIANTS.map(v => stageModel(v.id)), 7) : stageModel(V.stage); },
+    ctl: () => V.stage === 'beetle' && !V.lineup ? [toggle('Walk', 'walk')] : [toggle('Crawl', 'lwalk'), slider('Glow stored', 'lglow', 0, 1, 0.05), ...(V.stage === 'cocoon' || V.lineup ? [slider('Change', 'cocoon', 0, 1, 0.05)] : [])] },
+  { id: 'sac', group: 'Cafe', name: 'Glow sac', fn: 'makeGlowSac({ size })', ref: false,
+    desc: 'The cafe\'s energy store, one model in two places: the beetle\'s abdomen outside and the tank in the cabin alcove. A membrane with lantern bands, Glow liquid that stays level and sloshes with the walk, and a bright core whose sparks grow with the charge. It swells as it fills and is sized by its capacity.',
+    build: () => sacModel(), ctl: () => [slider('Glow stored', 'sglow', 0, 1, 0.05), slider('Capacity', 'scap', 60, 300, 10), button('Slosh', () => { sacKick = 0.35; })] },
   { id: 'deck', group: 'Cafe', name: 'Cabin interior', fn: 'makeCabin(stations, rackMax)', desc: 'Inside the beetle: Steer cockpit in the head dome, Launch column with its ladder, Counter with the serving window, Brew corner with stove, jars and the drink rack, the Automate bot dock, the Exit hatch with the Beast suit, and the Glow tank in the abdomen alcove (the same sac as the abdomen outside, sloshing with the walk). Every station has a work spot for a spirit and one for its bot (Workers shows a mix). Drawn at its own larger scale.',
     build() { const d = makeCabin(DECK_STATIONS, 18); d.bottles.forEach((b, i) => setBottle(b, i < 8 ? i % 3 : -1));
       // workers: a mix of spirits and golems on the stations' work spots (cabin.posts / cabin.place), the rest parked in their bays
@@ -362,30 +656,37 @@ const ASSETS = [
       };
       return d.root; }, ref: false,
     ctl: () => [toggle('Workers', 'dwork'), slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
-  { id: 'bot', group: 'Cafe', name: 'Bots', fn: 'makeGolem(job)', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies on single-line stick legs and arms, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
-    variants: GOLEM_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
+  { id: 'bot', group: 'Bots', name: 'Crew bots', fn: 'makeGolem(job) · makeForagor()', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies on single-line stick legs and arms, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
+    variants: BOT_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
     build() {
-      const mk = id => { const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };
-      return V.lineup ? row(GOLEM_IDS.map(mk), 2.6) : mk(V.botk); },
+      const mk = id => { if (id === 'forage') return forageModel(); const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };
+      return V.lineup ? row(BOT_IDS.map(mk), 2.6) : mk(V.botk); },
     ctl: () => [toggle('Working', 'gwork')] },
-  { id: 'cafe', group: 'Mobile cafe', name: 'Cafe builder', fn: 'makeCafe(cfg)', desc: 'The mobile cafe as a modular creature: pick a base form, life stage, mode, launcher nozzle, locomotion, upgrades and the creatures living on it.',
+  { id: 'cafe', group: 'Explorations', name: 'Cafe builder', fn: 'makeCafe(cfg)', desc: 'The mobile cafe as a modular creature: pick a base form, life stage, mode, launcher nozzle, locomotion, upgrades and the creatures living on it.',
     variants: keysOf('form').map(id => ({ id, ...CO.form[id] })), vkey: 'cform', panel: 'cafe', gap: 8,
     onVariant() { V.cafe.form = V.cform; },
     build() { V.cafe.form = V.cform; return V.lineup ? cafeLineup() : cafeModel(); },
     ctl: () => [toggle('Walk', 'walk')] },
-  { id: 'nozzle', group: 'Mobile cafe', name: 'Launcher nozzles', fn: 'makeLauncher(nozzle, mags)', desc: 'The brew launcher with each swappable nozzle, plus spare drum magazines for extra capacity.',
+  { id: 'nozzle', group: 'Explorations', name: 'Launcher nozzles', fn: 'makeLauncher(nozzle, mags)', desc: 'The brew launcher with each swappable nozzle, plus spare drum magazines for extra capacity.',
     variants: keysOf('nozzle').map(id => ({ id, ...CO.nozzle[id] })), vkey: 'nozzleId',
     build() { const mk = id => { const g = makeLauncher(id, V.mags || 0); const w = new THREE.Group(); w.add(g); w.scale.setScalar(1.6); w.userData.tick = t => g.userData.tick(t); return w; };
       return V.lineup ? row(keysOf('nozzle').map(mk), 4.5) : mk(V.nozzleId); },
     ctl: () => [chips('Spare mags', ['0', '1', '2'], 'mags')] },
-  { id: 'critter', group: 'Mobile cafe', name: 'Ecosystem', fn: 'makeLanternMoth() etc.', desc: 'Small creatures that live with the cafe and help it.',
+  { id: 'critter', group: 'Explorations', name: 'Ecosystem', fn: 'makeLanternMoth() etc.', desc: 'Small creatures that live with the cafe and help it.',
     variants: keysOf('critters').map(id => ({ id, ...CO.critters[id] })), vkey: 'critterId',
     build() { const mk = id => { const g = CRITTER_BUILDERS[id](); const w = new THREE.Group(); w.add(g); w.scale.setScalar(2.2); w.position.y = id === 'moth' || id === 'canary' ? 1.6 : 0; w.userData.tick = t => g.userData.tick && g.userData.tick(t, 1); return w; };
       return V.lineup ? row(keysOf('critters').map(mk), 4.2) : mk(V.critterId); } },
   { id: 'patron', group: 'Patrons', name: 'Patrons', fn: 'makePatron(kind)', panel: 'patron', panelName: 'Profile', zoom: 0.75,
-    desc: 'Seven kinds of patron, each the base ink spirit adapted to its nature; the strong ones wear a suit. Outline = favourite drink.',
-    variants: PATRONS.map(d => ({ id: d.id, name: d.name, desc: patronDesc(d) })), vkey: 'pkind',
-    build() { livePatrons = []; if (V.lineup) return row(PATRON_IDS.map((id, i) => patronModel(id, 3 + i)), 3.6); return patronModel(V.pkind); },
+    desc: 'The patron kinds, each the base ink spirit adapted to its nature; the strong ones wear a suit. Outline = favourite drink.',
+    variants: PATRONS.filter(d => d.tier !== 'boss').map(d => ({ id: d.id, name: d.name, desc: patronDesc(d) })), vkey: 'pkind',
+    build() { livePatrons = []; if (V.lineup) return row(this.variants.map((v, i) => patronModel(v.id, 3 + i)), 3.6); return patronModel(V.pkind); },
+    ctl: () => [liveChips('Move', ['Stand', 'Wander'], 'pmove', [0, 1]),
+      liveChips('Mood', ['Craving', 'Content', 'Feral'], 'pmood', ['crave', 'content', 'feral'], m => livePatrons.forEach(p => p.setMood(m))),
+      button('Signature move', () => livePatrons.forEach(p => p.act('move'))), button('Startle', () => livePatrons.forEach(p => p.act('startle')))] },
+  { id: 'boss', group: 'Patrons', name: 'Bosses', fn: 'makePatron(kind)', panel: 'patron', panelName: 'Profile', zoom: 0.8,
+    desc: 'The big ones, each with a rumour before it shows up: Old Hollow the walking stump, Thornback the bramble centipede that coils round the cafe, and the Lantern Matriarch, a great moth that circles and dives.',
+    variants: PATRONS.filter(d => d.tier === 'boss').map(d => ({ id: d.id, name: d.name, desc: patronDesc(d) })), vkey: 'bkind',
+    build() { livePatrons = []; if (V.lineup) return row(this.variants.map((v, i) => patronModel(v.id, 3 + i)), 6.5); return patronModel(V.bkind); },
     ctl: () => [liveChips('Move', ['Stand', 'Wander'], 'pmove', [0, 1]),
       liveChips('Mood', ['Craving', 'Content', 'Feral'], 'pmood', ['crave', 'content', 'feral'], m => livePatrons.forEach(p => p.setMood(m))),
       button('Signature move', () => livePatrons.forEach(p => p.act('move'))), button('Startle', () => livePatrons.forEach(p => p.act('startle')))] },
@@ -396,6 +697,15 @@ const ASSETS = [
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]),
       button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare'))),
       button('Startle', () => liveInks.forEach(e => e.act('startle'))), button('Bow', () => liveInks.forEach(e => e.act('bow')))] },
+  { id: 'hair', group: 'Spirits', name: 'Hair cuts', fn: "makeInkSpirit({ hair })", zoom: 0.62, ref: false,
+    desc: 'Hair cuts for ink spirits: extra flame parts on the crown that join the body\'s outline in one silhouette and stream behind as it runs.',
+    variants: HAIR_VARIANTS, vkey: 'hcut',
+    build() { liveInks = []; const base = { ...inkPreset('moss'), hairColor: -1 }; if (V.lineup) return row(HAIR_IDS.map((id, i) => inkModel({ ...base, hair: id, seed: 3 + i })), 1.9); return inkModel({ ...base, hair: V.hcut }); },
+    ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
+  { id: 'shadow', group: 'Spirits', name: 'Shadow spirit', fn: 'makeShadowSpirit(seed, k)', zoom: 0.8,
+    desc: 'The shadow spirits that sleep under the bramble mazes and rise when an avatar steps in.', variants: SHADOW_VARIANTS, vkey: 'smood',
+    build() { return V.lineup ? row(SHADOW_VARIANTS.map(v => shadowModel(v.id)), 2.4) : shadowModel(V.smood); },
+    ctl: () => [toggle('Sight fan', 'sfan'), button('Rise', () => { shadowRise = 0; })] },
   { id: 'horde', group: 'Spirits', name: 'Patron horde', fn: 'makeInkHorde({ count, frenzy, spread })', desc: 'A crowd of ink patrons with solid black fills, drawn in three draw calls. Frenzy sets how many are wild; with Spread on it jumps to neighbours.', ref: false,
     build() { const h = makeInkHorde({ count: V.hcount, frenzy: V.hfrenzy, spread: V.hspread, look: V.hlook }), w = new THREE.Group(); w.add(h.root); w.scale.setScalar(1.9); liveHorde = h; let acc = 0;
       w.userData.tick = (t, dt) => { h.tick(t, dt, cam); acc += dt; if (acc > 0.5) { acc = 0; $('iStats').textContent = `${h.patrons.length} patrons · ${h.stats.lines} lines · ${h.stats.ms.toFixed(1)} ms a frame`; } };
@@ -407,6 +717,33 @@ const ASSETS = [
         liveChips('Spread', ['On', 'Off'], 'hspread', [true, false], v => liveHorde && liveHorde.set({ spread: v })),
         liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
         button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
+  { id: 'tower', group: 'Towers', name: 'Towers', fn: 'makeTower(kind) · makeMists()', zoom: 0.9,
+    desc: 'Towers the Overseer drops. Diamond pips at the foot show the level; the arc round the base fills as the tower earns back its Glow and turns gold once paid for. Broken, it slumps and goes grey.',
+    variants: TOWER_VARIANTS, vkey: 'tkind',
+    build() { return V.lineup ? row(TOWER_VARIANTS.map(v => towerModel(v.id)), 7) : towerModel(V.tkind); },
+    ctl: () => [chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), slider('Brew left', 'ttank', 0, 1, 0.05), slider('Paid back', 'tpaid', 0, 1.2, 0.05), ...(V.tkind === 'sprinkler' || V.lineup ? [button('Mist a spirit', () => towerFX?.mist())] : [])] },
+  { id: 'plant', group: 'Forest', name: 'Ingredient plants', fn: 'makePlant(id, color) · addPlantBody() + makeFruit()', zoom: 0.8, minFit: 0.5,
+    desc: 'The plants foraged along the route, at game size.', variants: PLANT_VARIANTS, vkey: 'plant',
+    build() { if (V.lineup) return row(PLANT_IDS.map(plantModel), 1.4); V.plantG = plantModel(V.plant); return V.plantG; },
+    ctl: () => [toggle('Ripe', 'pripe'), button('Pick', () => V.plantG?.userData.pick())] },
+  { id: 'perch', group: 'Forest', name: 'High places', fn: 'addPerchBody(batch, perch)',
+    desc: 'Stumps and crags with flat tops you can stand on.', variants: PERCH_VARIANTS, vkey: 'perch',
+    build() { return V.lineup ? row(PERCH_VARIANTS.map(v => perchModel(v.id)), 8) : perchModel(V.perch); } },
+  { id: 'hollow', group: 'Forest', name: 'Rest hollow', fn: 'addHollow(batch, x, z, hgt, r)',
+    desc: 'A sheltered dip by the path where the cafe beds down unseen and gets its Glow back: old roots arch over a round dip like the ribs of a basket, moss along their feet. The green glow is the cafe resting safely.',
+    build: () => hollowModel(), ctl: () => [toggle('Resting', 'hrest')] },
+  { id: 'maze', group: 'Forest', name: 'Bramble maze', fn: 'makeBrambles(route) · addBrambleBody() · makeBrambleHeart()', zoom: 0.8,
+    desc: 'A thicket from the route\'s outer edges: twisted thorny hedges on a black floor, arches over the two doors, the bramble heart glowing in the deepest cell, and its shadow spirits patrolling with their sight fans (cut short by the hedges).',
+    build: () => mazeModel(), ctl: () => [toggle('Sight fans', 'mfans'), button('Raise the alarm', () => { mazeAlarm = 4; }), button('New maze', () => { V.mseed++; rebuild(); })] },
+  { id: 'glade', group: 'Forest', name: 'Lantern Glade', fn: 'addGlade(batch, glade, hgt)',
+    desc: 'The safe ring where a run begins: lantern mushrooms with low stones between them, a faint gold ward line, a root gate hung with lanterns to the north and a signpost to town, stepping stones, the glow spring where the sac tops up, a log bench, moss and night flowers.',
+    build: () => gladeModel() },
+  { id: 'town', group: 'Town', name: 'Mushroom Hollow', fn: 'makeTown(TOWN, townSpots(world))', zoom: 0.8,
+    desc: 'The little town between runs: mushroom houses and shops round a square with a well, trees and a pond, and the gate where the cafe parks. Swaying shop signs and glowing lamps.',
+    build: () => townModel() },
+  { id: 'folk', group: 'Town', name: 'Townsfolk', fn: 'makePatron(kind) · makeInkSpirit()', zoom: 0.75,
+    desc: 'The people of Mushroom Hollow: shopkeepers and folk out and about, each a patron rig or a plain spirit.', variants: FOLK_VARIANTS, vkey: 'folk',
+    build() { livePatrons = []; return V.lineup ? row(FOLK_VARIANTS.map(v => folkModel(v.id)), 3.4) : folkModel(V.folk); } },
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
@@ -433,14 +770,14 @@ const ASSETS = [
     ctl: () => [button('New clump', () => { V.grass++; rebuild(); })] },
   { id: 'log', group: 'Forest', name: 'Log bridge', fn: 'makeLog()', desc: 'The fallen log the beetle walks over to cross the creek. 23 long.', build() { const g = makeLog(); g.position.y = 1.2; return g; } },
   { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
-  { id: 'bottle', group: 'Cafe', name: 'Potion bottles', fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
+  { id: 'bottle', group: 'Cafe', name: 'Potion bottles', minFit: 1, fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
     build() { const B = BOTTLE_KINDS.map(k => { const b = makeBottle(k); b.scale.setScalar(3); return b; }); const g = new THREE.Group(); B.forEach((b, i) => { b.position.set((i % 2 - 0.5) * 2.2, 0, (Math.floor(i / 2) - 0.5) * 2.2); g.add(b); }); g.userData.tick = t => B.forEach((b, i) => { b.rotation.y = t * 0.6 + i; }); return g; } },
   { id: 'logo', group: 'Brand', name: 'Logo', fn: "makeLogo({ layout })", ref: false, zoom: 0.8,
     desc: 'The Potion Cooks logo for the landing page.', variants: LOGO_VARIANTS, vkey: 'logoLayout',
     build() { return V.lineup ? (() => { const items = LOGO_VARIANTS.map(v => logoModel(v.id)), g = new THREE.Group(); let y = 0;
       items.forEach(m => { const h = m.userData.logo.height; m.position.y = y + h / 2; y += h + 1.2; g.add(m); }); g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick(t, dt)); return g; })() : logoModel(V.logoLayout); },
     ctl: () => [toggle('Sway', 'logoSway'), button('Replay intro', () => rebuild())] },
-  { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color, kind)', desc: 'A drink lobbed by the launcher: its bottle tumbling in a glow.',
+  { id: 'drink', group: 'Cafe', name: 'Launched drink', fn: 'makeProjectile(color, kind)', desc: 'A drink lobbed by the launcher: its bottle tumbling in a glow.',
     build() { const g = makeProjectile(DRINKS[V.want].color, DRINKS[V.want].id); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
 ];
 
@@ -480,20 +817,22 @@ let fitR = 6;
 function rebuild() {
   if (model) stage.remove(model);
   model = current.build(); stage.add(model);
-  const box = new THREE.Box3().setFromObject(model), sph = box.getBoundingSphere(new THREE.Sphere());
-  fitR = Math.max(1.5, sph.radius); orbit.target.set(0, Math.max(0.6, sph.center.y), 0);
+  const box = new THREE.Box3().setFromObject(model.userData.fit || model), sph = box.getBoundingSphere(new THREE.Sphere());
+  fitR = Math.max(current.minFit ?? 1.5, sph.radius); orbit.target.set(sph.center.x, Math.max(0.6, sph.center.y), sph.center.z);
+  if (!play) { scene.fog.near = Math.max(60, fitR * 5); scene.fog.far = Math.max(160, fitR * 12); }   // big models (the town) stay clear
   $('iStats').textContent = stats(model);
 }
 function hashFor() { return current.id + (current.variants ? '/' + V[current.vkey] : ''); }
 function showInfo() {
   const va = current.variants && !V.lineup ? current.variants.find(v => v.id === V[current.vkey]) : null;
-  const LD = current.panel === 'patron' ? 'Patrons' : current.panel === 'ember' ? EMBER_LINE[V.eline] : current.panel === 'flamehead' ? 'Presets' : current.panel === 'flame' ? 'Techniques' : current.panel === 'ink' ? 'Presets' : LINE_DIMS[V.lineBy];
+  const LD = current.panel === 'patron' ? current.name : current.panel === 'ember' ? EMBER_LINE[V.eline] : current.panel === 'flamehead' ? 'Presets' : current.panel === 'flame' ? 'Techniques' : current.panel === 'ink' ? 'Presets' : LINE_DIMS[V.lineBy];
   const allLbl = current.panel && LD ? 'all ' + LD.toLowerCase() : 'all variants';
   $('iName').textContent = current.name + (va ? ' · ' + va.name : V.lineup && current.variants ? ' · ' + allLbl : '');
   $('iDesc').textContent = va ? va.desc : current.desc; $('iFn').textContent = current.fn.replace('style', va ? `'${va.id}'` : 'style');
   const vb = $('vbar'); vb.hidden = !current.variants;
   if (current.variants) { const i = current.variants.findIndex(v => v.id === V[current.vkey]); $('vName').textContent = V.lineup ? (current.panel ? LD : 'All') : current.variants[i].name; $('vCount').textContent = V.lineup ? 'side by side' : `${i + 1} / ${current.variants.length}`; $('vAll').classList.toggle('on', V.lineup); }
-  $('hint').hidden = !!current.variants;
+  $('hint').hidden = !!current.variants; document.body.classList.toggle('novar', !current.variants);
+  buildList(); placeTune();
   if (location.hash.slice(1) !== hashFor()) history.replaceState(null, '', '#' + hashFor());
 }
 function select(id, keepZoom) {
@@ -505,6 +844,7 @@ function select(id, keepZoom) {
   if (current.variants && vid && current.variants.some(v => v.id === vid) && V[current.vkey] !== vid) { V[current.vkey] = vid; current.onVariant && current.onVariant(); }
   document.querySelectorAll('#list button').forEach(b => b.classList.toggle('on', b.dataset.id === current.id));
   rebuild(); buildControls(); showInfo(); buildTune();
+  $('list').querySelector('.item.on')?.scrollIntoView({ block: 'nearest' });
   if (!keepZoom) orbit.dist = (fitR * 3.8 + 3) * (current.zoom || 1);
 }
 function cycle(d) {
@@ -902,9 +1242,10 @@ function patronPanel(el) {
     for (const [k, w] of Object.entries(d.tastes).sort((a, b) => b[1] - a[1])) { const s = document.createElement('span'); s.style.color = hexCss(DRINK_COLORS[k]); s.textContent = `${DRINK_NAMES[k]} ${w ? '●'.repeat(w) : '✕'}`; tr.append(s); }
     if (!short) { sub('Tactics'); const ul = add('ul', '', 'margin:2px 0 0;padding-left:18px;font-size:13px'); for (const t of d.tactics) { const li = document.createElement('li'); li.textContent = t; ul.append(li); } }
   };
-  if (V.lineup) { add('p', 'All of them side by side, left to right. Tap ◀ or ▶ to look at one up close.', 'font-size:13px;color:var(--dim)'); PATRONS.forEach(d => { card(d, true); add('div', '', 'height:8px'); }); return; }
-  card(PATRONS.find(d => d.id === V.pkind));
-  add('p', 'First guesses, kept in content/patrons.js. The game does not spawn these yet.', 'font-size:12px;color:var(--dim);margin-top:10px');
+  const mine = PATRONS.filter(d => current.variants.some(v => v.id === d.id));
+  if (V.lineup) { add('p', 'All of them side by side, left to right. Tap ◀ or ▶ to look at one up close.', 'font-size:13px;color:var(--dim)'); mine.forEach(d => { card(d, true); add('div', '', 'height:8px'); }); return; }
+  card(PATRONS.find(d => d.id === V[current.vkey]));
+  add('p', 'Numbers are first guesses, kept in content/patrons.js.', 'font-size:12px;color:var(--dim);margin-top:10px');
 }
 function buildTune() {
   const el = $('tune'); el.innerHTML = '';
@@ -936,12 +1277,60 @@ function buildTune() {
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it to Claude to keep this flame'), () => { window.prompt('Copy these settings', txt); }); }));
   el.append(btns);
 }
-{
-  const list = $('list'); let grp = '';
-  for (const a of ASSETS) {
-    if (a.group !== grp) { grp = a.group; const h = document.createElement('h3'); h.textContent = grp; list.append(h); }
-    const b = document.createElement('button'); b.textContent = a.name; b.dataset.id = a.id; b.onclick = () => select(a.id); list.append(b);
+// ---------------------------------------------------------------- the asset list: groups that fold, a find box, the open asset's variants
+// On a phone (or a phone on its side) the list is a sheet over the model: ☰ opens it, picking an asset closes it.
+const NARROW = matchMedia('(max-width:760px),(max-height:520px)'), narrow = () => NARROW.matches;
+const GROUPS = ['Spirits', 'Patrons', 'Avatars', 'Cafe', 'Bots', 'Towers', 'Forest', 'Town', 'Brand', 'Explorations'];
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('viewer.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('viewer.' + k, JSON.stringify(v)); } catch {} } };
+const shut = new Set(store.get('shut', ['Explorations']));
+let sideW = 0;
+function setSide(on, remember) { document.body.classList.toggle('sideOff', !on); if (!on) $('find').blur(); sideW = on && !narrow() ? $('side').offsetWidth + 12 : 0; if (remember && !narrow()) store.set('side', on); }
+$('sideOpen').onclick = () => setSide(true, true); $('sideClose').onclick = () => setSide(false, true); $('scrim').onclick = () => setSide(false);
+$('find').oninput = () => buildList();
+$('find').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('list').querySelector('.item')?.click(); if (e.key === 'Escape') { $('find').value = ''; buildList(); } });
+addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== $('find') && !current?.play) { e.preventDefault(); setSide(true); $('find').focus(); } });
+// the side panel (Profile, Tune...) starts just under the info card, however tall that is now
+function placeTune() { const t = $('tune'); if (narrow() || document.body.classList.contains('play')) { t.style.top = ''; return; } t.style.top = Math.round($('info').getBoundingClientRect().bottom + 10) + 'px'; }
+const flipInfo = () => { $('info').classList.toggle('short'); placeTune(); };
+$('info').onclick = flipInfo;
+$('info').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipInfo(); } };
+$('aCount').textContent = ASSETS.length + ' models';
+const hay = a => [a.name, a.group, a.desc, a.fn, ...(a.variants || []).flatMap(v => [v.name, v.id])].join(' ').toLowerCase();
+function pickVariant(id) {
+  if (id === '*') { if (!V.lineup) $('vAll').click(); return; }
+  V.lineup = false; V[current.vkey] = id; current.onVariant && current.onVariant(); rebuild(); buildControls(); showInfo(); buildTune();
+  orbit.dist = (fitR * 3.8 + 3) * (current.zoom || 1);
+}
+function buildList() {
+  const list = $('list'), q = $('find').value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  const keep = list.closest('#side').scrollTop; list.innerHTML = ''; let n = 0;
+  for (const g of [...GROUPS, ...new Set(ASSETS.map(a => a.group).filter(x => !GROUPS.includes(x)))]) {
+    const items = ASSETS.filter(a => a.group === g && words.every(w => hay(a).includes(w)));
+    if (!items.length) continue; n += items.length;
+    const sec = document.createElement('section'), isShut = !words.length && shut.has(g) && current?.group !== g; sec.className = 'gs' + (isShut ? ' shut' : '');
+    const h = document.createElement('button'); h.className = 'gh'; h.setAttribute('aria-expanded', String(!isShut));
+    h.append(g); const cnt = document.createElement('span'); cnt.className = 'n'; cnt.textContent = items.length; h.append(cnt);
+    h.onclick = () => { const s2 = !sec.classList.contains('shut'); sec.classList.toggle('shut', s2); h.setAttribute('aria-expanded', String(!s2)); s2 ? shut.add(g) : shut.delete(g); store.set('shut', [...shut]); };
+    const box = document.createElement('div'); box.className = 'items'; sec.append(h, box); list.append(sec);
+    for (const a of items) {
+      const b = document.createElement('button'); b.className = 'item' + (a === current ? ' on' : ''); b.dataset.id = a.id; b.setAttribute('aria-current', a === current ? 'true' : 'false');
+      const nm = document.createElement('span'); nm.textContent = a.name; const tag = document.createElement('span'); tag.className = 'tag';
+      tag.textContent = a.play ? 'play' : a.variants ? String(a.variants.length) : ''; b.append(nm, tag);
+      b.onclick = () => { if (a !== current) select(a.id); if (narrow()) setSide(false); };
+      box.append(b);
+      // the open asset (or one whose variant matched the search) lists its variants right under it
+      const vm = a.variants && words.length && a !== current ? a.variants.filter(v => words.every(w => (v.name + ' ' + v.id).toLowerCase().includes(w))) : null;
+      if (a.variants && a.variants.length > 1 && (a === current || vm?.length)) {
+        const vs = document.createElement('div'); vs.className = 'vars';
+        for (const v of a === current ? a.variants : vm) { const c = document.createElement('button'); c.textContent = v.name; c.classList.toggle('on', a === current && !V.lineup && V[a.vkey] === v.id);
+          c.onclick = () => { if (a !== current) select(a.id + '/' + v.id); else pickVariant(v.id); if (narrow()) setSide(false); }; vs.append(c); }
+        if (a === current) { const c = document.createElement('button'); c.textContent = 'All'; c.classList.toggle('on', !!V.lineup); c.setAttribute('aria-label', 'Line up all ' + a.name.toLowerCase()); c.onclick = () => { pickVariant('*'); if (narrow()) setSide(false); }; vs.append(c); }
+        box.append(vs);
+      }
+    }
   }
+  if (!n) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing called that.'; list.append(p); }
+  list.closest('#side').scrollTop = keep;
 }
 
 // ---------------------------------------------------------------- orbit (touch + mouse)
@@ -963,8 +1352,11 @@ function resize() {
   W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
   const sc = Math.min(1, 560 / H); rt.setSize(Math.max(4, Math.round(W * sc)), Math.max(4, Math.round(H * sc))); post.uniforms.res.value.set(rt.width, rt.height);
   cam.aspect = W / H; cam.updateProjectionMatrix();
+  sideW = document.body.classList.contains('sideOff') || narrow() ? 0 : $('side').offsetWidth + 12;
+  if (typeof placeTune === 'function') placeTune();
 }
 addEventListener('resize', resize);
+NARROW.addEventListener?.('change', () => { setSide(!narrow()); buildList(); });
 addEventListener('hashchange', () => { if (location.hash.slice(1) !== hashFor()) select(location.hash.slice(1)); });
 let last = performance.now(), t = 0;
 function frame(now) {
@@ -982,7 +1374,7 @@ function frame(now) {
   }
   cam.position.set(tg.x + Math.sin(o.theta) * Math.sin(o.phi) * o.dist, tg.y + Math.cos(o.phi) * o.dist, tg.z + Math.cos(o.theta) * Math.sin(o.phi) * o.dist); cam.lookAt(tg);
   // keep the narrow side panel from covering the model on wide screens
-  cam.setViewOffset(W, H, W > 820 ? -120 : 0, 0, W, H);
+  cam.setViewOffset(W, H, -sideW / 2, 0, W, H);
   if (model && model.userData.tick) model.userData.tick(t, dt);
   refSpirit.g.visible = view.ref && current.ref !== false; const rx = Math.cos(o.theta), rz = -Math.sin(o.theta), rd = fitR * 0.9 + 1.8; refSpirit.g.position.set(rx * rd, 0, rz * rd);
   if (refSpirit.g.visible) { const e = refSpirit.e; e.body.heading = o.theta + Math.sin(t * 0.7) * 0.4; e.drive(0, 0); e.tick(t, dt, cam); }
@@ -993,9 +1385,10 @@ function frame(now) {
 }
 await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
 resize();
+setSide(!narrow() && store.get('side', true));
 select(location.hash.slice(1) || 'beetle');
 requestAnimationFrame(frame);
-window.__viewer = { get patrons() { return livePatrons; }, select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
+window.__viewer = { assets: ASSETS, stage, get patrons() { return livePatrons; }, select, V, view, orbit, cycle, get play() { return play; }, get cam() { return cam; }, get live() { return liveSpirit; }, get flames() { return liveFlames; }, get inks() { return liveInks; }, get horde() { return liveHorde; }, get liveFH() { return liveFH; }, get fitR() { return fitR; } };
 </script>
 </body>
 </html>

@@ -12,6 +12,7 @@ its own files and plugs into the game through small registries, instead of editi
 | Sim exports for the client | `src/sim/glowworms.js` | `src/sim/index.js` (`export * from './glowworms.js'`) |
 | Toasts, its part of the forest view, interpolated positions | `src/game/features/glowworms.js` exporting `client` | `src/game/features/index.js` |
 | Models | `src/art/glowworms.js` | (imported by the client file) |
+| Asset viewer page | an entry in `ASSETS` in `src/viewer.html` (its group in `GROUPS`; the viewer test fails while an art module has no page) | |
 | Sim tests | `test/sim/glowworms.test.js` | |
 | Browser tests | `test/browser/glowworms.test.js` | |
 | Docs | a section in `docs/architecture.md`, or `docs/glowworms.md` | |
