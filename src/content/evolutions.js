@@ -26,6 +26,8 @@ export const EVOLUTIONS = [
   { id: 'tireless',  branch: 'crew',    tier: 2, name: 'Tireless',    desc: 'Bots cost 30% less Glow',                fx: { bots: 0.7 } },
 ];
 export const BRANCHES = ['legs', 'sac', 'shell', 'kitchen', 'crew'];
+// each branch's colour on the evolution card, toasts and the save line
+export const BRANCH_CSS = { legs: '#7fe0d0', sac: '#ffcf6b', shell: '#c08aff', kitchen: '#ffc070', crew: '#9ff5e6' };
 
 // Life stages: base numbers for the cafe, and the highest tier it may evolve to. The beetle is today's Cozy cafe
 // (its numbers are balance.js's); the larva starts the family's first save (the larva PR).

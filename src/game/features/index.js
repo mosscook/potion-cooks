@@ -1,0 +1,26 @@
+// The client side of each feature, one file each in src/game/features/: toasts for its events, its part of the
+// forest view, and what main.js draws between ticks. One line per feature, sorted by file name, so features added
+// in parallel touch different lines. A new feature adds its file and one line here instead of editing ui.js,
+// world-view.js and main.js. The client feature shape:
+//
+//   export const client = {
+//     id: 'brambles',
+//     toasts: { sapped(e, me, ui) { ui.toast('Sapped', '#c08aff'); } },   // sim event type -> toast (ui.js); events
+//                                                                        // with someone else's pid never get here
+//     positions(S, put) { put('h', shadow); },     // things to interpolate between ticks: put(kind letter, { id, x, y, z })
+//                                                 // (main.js); views read them back with I.pos(kind, obj)
+//     view(ctx) { return { sync, onEvent, spiritAt }; },   // its part of the forest view (world-view.js), made once:
+//       sync(S, I, dt, time, cam)                  every frame (I.beetle = the interpolated beetle)
+//       onEvent(e)                                 a sim event: return true if it was yours (no one else sees it then)
+//       spiritAt(S, I, id, out)                    where a Waiter target id of yours is drawn (out set), null if gone,
+//                                                  undefined if the id isn't yours
+//   }
+//   ctx = { scene, world, hgt, looks, near, inkStep, pop(color, x, y, z, size?), avatarView(pid), avatarArt(pid),
+//           spiritPoint(sid, out) }: see world-view.js
+export { client as brambles } from './brambles.js';
+export { client as caches } from './caches.js';
+export { client as forage } from './forage.js';
+export { client as grow } from './grow.js';
+export { client as map } from './map.js';
+export { client as towers } from './towers.js';
+export { client as waves } from './waves.js';

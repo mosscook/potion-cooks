@@ -37,6 +37,8 @@ scripts/     serve.mjs (local server), build-artifacts.mjs (dist/<page>/ for pub
 
 ### Features plug in; they don't edit sim.js
 
+The short version, as a checklist: [adding-a-feature.md](adding-a-feature.md).
+
 Many threads build features at once, and they used to collide in the same lines of `sim.js` (imports, the state
 version, `COMMANDS`, `newGame`, `tick`, the command switch), `balance.js` and `sim/index.js`. Now a feature keeps
 its rules, its slice of the state and its glue in its own file and **registers** itself:
@@ -53,7 +55,13 @@ its rules, its slice of the state and its glue in its own file and **registers**
   `src/content/features.js` (also one line each, sorted).
 - `src/sim/index.js` re-exports every sim module with `export *`, so new exports need no change there.
 - Each feature's state version is its own (`feature.version`, recorded in `S.fv`); `STATE_VERSION` is the core's.
-- `test/sim/features.test.js` checks the registry. Give a feature its own test files
+- **Client side**: `src/game/features/<feature>.js` exports `client = { id, toasts, positions, view }` and has one
+  sorted line in `src/game/features/index.js`. `toasts` maps sim event types to toasts (`ui.js` calls them);
+  `positions` adds things `main.js` interpolates between ticks; `view(ctx)` makes the feature's part of the forest
+  view once and returns `{ sync, onEvent, spiritAt }` (`world-view.js` calls them). The fields and the ctx are
+  documented at the top of `src/game/features/index.js`. Brambles, caches, forage, the map, towers and waves are
+  set up this way.
+- `test/sim/features.test.js` checks the registries. Give a feature its own test files
   (`test/sim/<feature>.test.js`, `test/browser/<feature>.test.js`) rather than adding to the shared ones.
 
 Forage, the map, the bramble mazes, the Waiter's energy caches, towers and swarm waves are registered this way. Older parts (crowds, the beetle, patrons, bots,
@@ -64,7 +72,8 @@ brewing, avatars) are still core steps in `sim.js`; move one out when you next n
 `src/game/main.js` runs the sim locally: each frame it reads touch and keys, queues commands, runs as many 30 Hz
 ticks as the clock needs, then draws. Views (`world-view.js`, `deck-view.js`, `nook-view.js`) only read state
 and react to events; positions are interpolated between the last two ticks so motion stays smooth at 60 or 120 Hz.
-Visual-only motion (ink flames, legs, bubbles, camera) lives in the views, not the sim.
+Visual-only motion (ink flames, legs, bubbles, camera) lives in the views, not the sim. A feature's own toasts and its part of the forest view live in
+`src/game/features/` (see "Features plug in" above), not in `ui.js` and `world-view.js`.
 
 ## Avatars
 
