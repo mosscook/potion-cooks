@@ -20,7 +20,7 @@ Only **one player** can work a station at a time, except Exit and Map, which tak
 
 ## Locked stations
 
-Some stations open only as the cafe grows. A **larva** cafe has no Launch and no Automate yet; entering them does nothing. They open when it becomes a beetle. See [Life stages](life-stages).
+Some stations open only as the cafe grows. A **larva** cafe has no Launch yet; it opens when the cafe becomes a beetle. **Automate** opens once the cafe has earned its first bot, at any stage (every bot is an upgrade: see [Bots](bots#every-bot-is-an-upgrade)). See [Life stages](life-stages).
 
 ## Which station when?
 

@@ -13,6 +13,7 @@ import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeLarvaCafe } from '../art/larva.js';
 import { makeCabin } from '../art/cabin.js';
 import { makeGolem } from '../art/golems.js';
+import { makeForagor } from '../art/foragor.js';
 import { makeInkSpirit, INK_DEFAULTS, inkPreset } from '../art/ink.js';
 import { makePatron } from '../art/patrons.js';
 import { makePlant } from '../art/plants.js';
@@ -90,6 +91,7 @@ function bottle(kind) {
   return { obj: b, view: { zoom: 1 }, tick() {} };
 }
 function golem(id) {
+  if (id === 'forage') { const f = makeForagor(1); return { obj: f.g, view: { zoom: 1 }, tick(t, dt) { f.set({ walking: 1, picking: false, carry: '#ff6a4d' }, t, dt ?? 0.016); } }; }
   const g = makeGolem(id);
   return { obj: g, view: { zoom: 1 }, tick(t) { g.userData.act(t, true, id === 'lob' ? (t % 2.2) / 1.2 : 0); } };
 }

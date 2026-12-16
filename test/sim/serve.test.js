@@ -3,7 +3,7 @@
 // taster sip, regulars with their rumours and gifts, and guests lingering on the stools.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types } from './helpers.js';
+import { setup, types, withBots } from './helpers.js';
 import { CONTENT } from '../../src/content/index.js';
 import { ticketOf, seatAt, cleanSave, saveAfter, newSave, isSeen } from '../../src/sim/index.js';
 
@@ -65,7 +65,7 @@ test("the Servor serves a ticket but never puts the topping on", () => {
   S.cafe.rack = [0];
   S.orders.rail.push({ sid: s.id, kind: 'spirit', list: [0], got: 0, top: ing('emberberry'), topped: false, reg: -1, usual: false });
   S.cafe.pantry[ing('emberberry')] = 1;
-  g.cmd('enter', { station: 'automate' });
+  withBots(g); g.cmd('enter', { station: 'automate' });
   const out = [...g.cmd('drink', { i: 1 }), ...g.run(g.secs(4))];   // Servor on (bot 1)
   assert.ok(out.some(x => x.type === 'served' && x.how === 'servor'), types(out).join());
   assert.equal(S.cafe.pantry[ing('emberberry')], 1);

@@ -8,6 +8,7 @@
 //     steer x walking speed · glowMax + sac size · walk x Glow per step · terrain x how much sand and water slow it ·
 //     hit x feral hits · notice x how far patrons and ferals notice the cafe · rack + / pantry + shelf space ·
 //     brewExtra + drinks per brew · bots x Glow the bots cost
+//   bot: the Automate bot it gives the cafe (content/bots.js); icon: its icon on the card (default: the branch's)
 //   soon: true = not playable yet (its rule comes in a later PR): shown greyed, never offered.
 export const EVOLUTIONS = [
   { id: 'stride',    branch: 'legs',    tier: 1, name: 'Stride',      desc: 'Walk 20% faster',                        fx: { steer: 1.2 } },
@@ -22,7 +23,12 @@ export const EVOLUTIONS = [
   { id: 'shelves',   branch: 'kitchen', tier: 1, name: 'Shelves',     desc: '+4 rack',                                fx: { rack: 4 } },
   { id: 'larder',    branch: 'kitchen', tier: 2, name: 'Larder',      desc: '+8 pantry',                              fx: { pantry: 8 } },
   { id: 'kettle',    branch: 'kitchen', tier: 3, name: 'Kettle',      desc: 'Each brew makes one more drink',         fx: { brewExtra: 1 } },
-  { id: 'foragor',   branch: 'crew',    tier: 1, name: 'Foragor',     desc: 'A bot picks scouted plants near the stopped cafe', fx: {} },
+  // the Crew: every bot is an upgrade (Moss, 2026-12-16). Tier 1 bots work on a larva; the Launchor needs the beetle's launcher.
+  { id: 'navigator', branch: 'crew',    tier: 1, name: 'Navigator',   desc: 'A bot walks the cafe along the safe path', fx: {}, bot: 'nav', icon: 'steer' },
+  { id: 'servor',    branch: 'crew',    tier: 1, name: 'Servor',      desc: 'A bot serves the window from the rack',  fx: {}, bot: 'serv', icon: 'counter' },
+  { id: 'brewor',    branch: 'crew',    tier: 1, name: 'Brewor',      desc: 'A bot brews when the rack runs low',     fx: {}, bot: 'brew', icon: 'brew' },
+  { id: 'foragor',   branch: 'crew',    tier: 1, name: 'Foragor',     desc: 'A bot picks scouted plants near the stopped cafe', fx: {}, bot: 'forage', icon: 'pantry' },
+  { id: 'launchor',  branch: 'crew',    tier: 2, name: 'Launchor',    desc: 'A bot lobs drinks at craving and feral spirits', fx: {}, bot: 'lob', icon: 'launch' },
   { id: 'tireless',  branch: 'crew',    tier: 2, name: 'Tireless',    desc: 'Bots cost 30% less Glow',                fx: { bots: 0.7 } },
 ];
 export const BRANCHES = ['legs', 'sac', 'shell', 'kitchen', 'crew'];
@@ -30,14 +36,15 @@ export const BRANCHES = ['legs', 'sac', 'shell', 'kitchen', 'crew'];
 export const BRANCH_CSS = { legs: '#7fe0d0', sac: '#ffcf6b', shell: '#c08aff', kitchen: '#ffc070', crew: '#9ff5e6' };
 
 // Life stages: base numbers for the cafe, and the highest tier it may evolve to. A new family starts as the larva
-// (start: true): slow, a small sac, short shelves, no launcher and no bots, so it crawls through a map carefully, rests
+// (start: true): slow, a small sac, short shelves, no launcher and no bots yet, so it crawls through a map carefully, rests
 // and hides (sim/rest.js) and grows. Metamorphosis in a hollow turns it into the beetle (sim/metamorph.js). The beetle is
 // today's Cozy cafe: its numbers are balance.js's.
 //   steer, glowMax, rack, pantry: as balance.js (beetle.steerSpeed, glow.max, rack.max, forage.pantry)
 //   shellTop: where sipping spirits stand on its back (the beetle's comes from content/beetles.js)
-//   locked: deck stations it doesn't have yet (they open with the stage that has them)
+//   locked: deck stations it doesn't have yet (they open with the stage that has them). Automate is locked at any stage
+//           until the family owns a bot (cafeStats in sim/growth.js).
 //   body: the forest model (game/world-view.js: 'larva' = art/larva.js, else the Cozy beetle)
 export const STAGES = {
-  larva: { name: 'Larva', tier: 1, start: true, steer: 1.5, glowMax: 70, rack: 8, pantry: 12, notice: 0.85, shellTop: 1.55, locked: ['launch', 'automate'], body: 'larva' },
+  larva: { name: 'Larva', tier: 1, start: true, steer: 1.5, glowMax: 70, rack: 8, pantry: 12, notice: 0.85, shellTop: 1.55, locked: ['launch'], body: 'larva' },
   beetle: { name: 'Beetle', tier: 2 },
 };

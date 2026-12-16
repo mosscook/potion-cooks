@@ -13,7 +13,7 @@ test('gamepad: every binding is a known button and a key the game handles', () =
   for (const place of PLACES) for (const [btn, code] of Object.entries(padBindings(place))) {
     assert.ok(BUTTONS.includes(btn), `${btn} is a button`);
     if (code[0] === '@') { assert.match(code, /^@(growth|avatar[+-]1)$/); continue; }
-    assert.ok(src.includes(`'${code}'`) || src.includes(`${code}: `) || (/^Digit/.test(code) && src.includes('Digit[1-4]')), `${JSON.stringify(place)}: ${btn} -> ${code} is handled`);
+    assert.ok(src.includes(`'${code}'`) || src.includes(`${code}: `) || (/^Digit/.test(code) && src.includes('Digit[1-5]')), `${JSON.stringify(place)}: ${btn} -> ${code} is handled`);
   }
 });
 

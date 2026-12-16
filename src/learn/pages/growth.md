@@ -36,3 +36,4 @@ Greyed entries are designed but not in the game yet.
 > - Always running out of Glow on the way? **Bigger sac**, then **Slow burn**.
 > - Long lines? **Shelves**.
 > - Never reaching town? **Stride**.
+> - Not enough players? A **Crew** bot: each one is a [bot](bots) the cafe keeps.
