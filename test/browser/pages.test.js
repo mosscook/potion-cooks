@@ -10,6 +10,19 @@ after(() => browser?.close());
 
 const PAGES = [['prototype', 'index.html', () => !!window.__game], ['viewer', 'viewer.html', () => !!window.__viewer], ['diorama', 'diorama.html', () => !!document.querySelector('canvas')]];
 
+// iPad: no page pinch-zoom or double-tap zoom. Safari ignores user-scalable=no, so each page cancels
+// Safari's pinch gesture events itself; touch-action stops the rest (none on the page, manipulation on taps).
+function zoomGuards() {
+  const g = new Event('gesturestart', { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(g);
+  const b = document.querySelector('button');
+  return {
+    viewport: /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content),
+    gesture: g.defaultPrevented, page: getComputedStyle(document.body).touchAction,
+    button: b && getComputedStyle(b).touchAction,
+  };
+}
+
 for (const [name, file, ready] of PAGES) {
   for (const [root, path] of [['src', file], [`dist/${name}`, 'index.html']]) {
     test(`${name} boots from ${root}/`, async () => {
@@ -18,6 +31,7 @@ for (const [name, file, ready] of PAGES) {
         await page.waitForFunction(ready, null, { timeout: 20000 });
         await page.waitForTimeout(1500);
         assert.deepEqual(errors, []);
+        assert.deepEqual(await page.evaluate(zoomGuards), { viewport: true, gesture: true, page: 'none', button: 'manipulation' });
       } finally { await close(); }
     });
   }
