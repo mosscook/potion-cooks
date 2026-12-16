@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## Up on a string
 
-The :kite: Kite station is a wooden reel by the front right wall of the cabin, its string running up through a round skylight in the shell. Enter it and your spirit floats up out of the cafe as a little diamond kite, with your flame where the two spars cross and a tail of bows streaming behind.
+The :kite: Kite station is a wooden reel by the front right wall of the cabin, its string running up through a round skylight in the shell. Enter it and your spirit floats up out of the cafe on a little diamond kite, riding on top where the two spars cross, with a tail of bows streaming behind. The kite lies nearly flat with its nose a little up, dips its nose as it speeds up and banks into turns.
 
 It is a way to **look around**. Nothing out there can touch a kite: patrons, ferals, shadow spirits and bosses all leave it alone, so it is a calm job for the smallest players, and a good look-out for everyone.
 

@@ -1,8 +1,8 @@
 // The Kite (Moss, 2026-12-16): the player's spirit flying as a little diamond kite on a string tied to the cafe's back.
-// The spirit rides where the two spars cross, so its flame is the kite's face; a short bridle meets the string, a tail
-// of bows streams away downwind, and a small halo in the spirit's colour is all the light it makes. The sail leans back
-// from the string like a real kite, rolls a little on the breeze, and the string sags while there is slack and pulls
-// straight at full length.
+// The kite lies nearly flat, nose a little up (Moss, 2026-12-16), and the spirit rides upright on top where the two
+// spars cross. It dips its nose as it speeds up, lifts it as it slows, and banks into a drift or a turn. A short bridle
+// under it meets the string, a tail of bows streams out behind, and a small halo in the spirit's colour is all the light
+// it makes. The string sags while there is slack and pulls straight at full length.
 // Everything here is visual: it reads the Kite's sim state (src/sim/kite.js).
 //
 //   const k = makeKite({ spirit: inkOpts });   scene.add(k.root);
@@ -15,7 +15,9 @@ import { makeBatch } from './batch.js';
 
 export const KITE_DEFAULTS = {
   size: 1.0,          // the diamond's height from the cross to its tip below, about (the whole kite is ~1.7 tall)
-  lean: 0.5,          // how far the sail leans back from the string (radians)
+  tilt: 0.22,         // the sail's nose-up tilt at rest, from flat (radians)
+  pitch: 0.05,        // nose down per unit of forward speed (and up when it slows: accel)
+  bank: 0.07,         // roll per unit of sideways drift (and into turns)
   head: 0.5,          // the spirit's height at the cross
   tail: 7,            // bows on the tail
   frame: 0xfff1cc,    // spars, rim, bridle and string
@@ -39,8 +41,11 @@ export function makeKite(opts = {}) {
   const o = { ...KITE_DEFAULTS, ...opts, spirit: { ...KITE_DEFAULTS.spirit, ...(opts.spirit || {}) } };
   const s = o.size, col = new THREE.Color(o.spirit.color ?? 0x9ff5e6);
   const root = new THREE.Group(); root.name = 'kite';
-  // rig: turned to face the string's knot, leaned back from it, rolling on the breeze. Its +z points at the cafe.
+  // rig: turned the way the kite faces (+z forward), pitched and banked by its motion. sail: the diamond laid nearly flat
+  // in it, nose (TOP) forward and a little up, its +y side (where the seams are) facing the sky.
   const rig = new THREE.Group(); root.add(rig);
+  const sailGroup = new THREE.Group(); sailGroup.rotation.set(Math.PI / 2 - o.tilt, Math.PI, 0); rig.add(sailGroup); sailGroup.updateMatrix();
+  const inRig = (p, out = new THREE.Vector3()) => out.set(...p).applyMatrix4(sailGroup.matrix);   // a sail point in rig space
   const TOP = [0, 0.7 * s, 0], BOT = [0, -1.0 * s, 0], L = [-0.5 * s, 0.12 * s, 0], R = [0.5 * s, 0.12 * s, 0], X = [0, 0.12 * s, 0];
   {
     const B = makeBatch();
@@ -49,33 +54,37 @@ export function makeKite(opts = {}) {
     // the sail's panels, a shade of the spirit's colour picked out along the seams
     const seam = col.clone().multiplyScalar(0.55).getHex();
     for (const [a, b] of [[TOP, R], [R, BOT], [BOT, L], [L, TOP]]) B.line([[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -0.004], [X[0], X[1], -0.004]], seam);
-    const sail = new THREE.BufferGeometry();
-    sail.setAttribute('position', new THREE.Float32BufferAttribute([...TOP, ...L, ...X, ...TOP, ...X, ...R, ...X, ...L, ...BOT, ...X, ...BOT, ...R].map((v, i) => i % 3 === 2 ? -0.01 : v), 3));
+    const sail = new THREE.BufferGeometry(), sailG = sailGroup;
+    sail.setAttribute('position', new THREE.Float32BufferAttribute([...TOP, ...L, ...X, ...TOP, ...X, ...R, ...X, ...L, ...BOT, ...X, ...BOT, ...R].map((v, i) => i % 3 === 2 ? 0.01 : v), 3));   // just under the frame
     B.fill(sail, o.sail);
-    rig.add(B.build());
+    sailG.add(B.build());
   }
-  const glow = halo(col, o.light, 0.5); glow.position.set(X[0], X[1], 0.12); rig.add(glow);   // its little light
-  // the spirit at the cross, its flame up the top spar
+  const cross = inRig(X);
+  const glow = halo(col, o.light, 0.5); glow.position.set(cross.x, cross.y + o.head * 0.6, cross.z); rig.add(glow);   // its little light
+  // the spirit upright on the cross
   const ink = makeInkSpirit({ ...INK_DEFAULTS, ...o.spirit, legs: false, mounted: true, eye: true });
   const inkTop = Math.max(0.2, ink.body.F.tip?.[1] || 0.5), headMount = new THREE.Group();
-  headMount.scale.setScalar(o.head / inkTop); headMount.position.set(X[0], X[1] - o.head * 0.35, 0.06); headMount.add(ink.root); rig.add(headMount);
-  // bridle (rig space), string and tail (root space: unrotated, so world offsets from the kite)
+  headMount.scale.setScalar(o.head / inkTop); headMount.position.set(cross.x, cross.y + 0.02, cross.z); headMount.add(ink.root); rig.add(headMount);
+  // bridle (rig space: under the sail), string and tail (root space: unrotated, so world offsets from the kite)
   const bridle = lineBuf(6, o.frame, 0.9); rig.add(bridle.obj);
-  const KNOT = [0, 0.05 * s, 0.55 * s];
-  bridle.begin(); bridle.v(...TOP); bridle.v(...KNOT); bridle.v(...BOT); bridle.v(...KNOT); bridle.v(...X); bridle.v(...KNOT); bridle.end();
+  const KNOT = [cross.x, cross.y - 0.55 * s, cross.z - 0.05 * s];
+  bridle.begin(); for (const p of [TOP, BOT, X]) { const q = inRig(p); bridle.v(q.x, q.y, q.z); bridle.v(...KNOT); } bridle.end();
   const SEG = 28, string = lineBuf(SEG * 2, o.string, 0.85); root.add(string.obj);
   const tail = lineBuf(o.tail * 6 + 2, o.frame, 0.9), bows = lineBuf(o.tail * 4, col.getHex()); root.add(tail.obj, bows.obj);
 
   const knot = new THREE.Vector3(), bot = new THREE.Vector3(), tmp = new THREE.Vector3();
-  let roll = 0;
+  let roll = 0, pitch = 0;
   const api = { root, head: ink, opts: o };
   api.update = (v, dt, t, cam, anchor) => {
     root.position.set(v.x, v.y, v.z);
-    // face the knot on the cafe along the ground, lean back, roll into the drift and a little on the breeze
-    const ax = anchor.x - v.x, az = anchor.z - v.z, d = Math.hypot(ax, az) || 1e-6, yaw = Math.atan2(ax, az);
-    const side = ((v.vx || 0) * az - (v.vz || 0) * ax) / d;   // drift across the string
-    roll += (Math.max(-0.5, Math.min(0.5, side * 0.07 + (v.yawRate || 0) * 0.05)) - roll) * damp(2.5, dt);
-    rig.rotation.set(0, 0, 0); rig.rotateY(yaw); rig.rotateX(-o.lean - Math.sin(t * 1.3) * 0.06); rig.rotateZ(roll + Math.sin(t * 0.9 + 1) * 0.08);
+    // face the way it faces; nose down into forward speed (up as it slows), bank into a sideways drift or a turn,
+    // and wobble a little on the breeze
+    const h = v.heading || 0, sh = Math.sin(h), ch = Math.cos(h), vx = v.vx || 0, vz = v.vz || 0;
+    const fwd = vx * sh + vz * ch, side = vx * ch - vz * sh;   // along the heading, and toward the rig's +x
+    const cl = (x, m) => Math.max(-m, Math.min(m, x));
+    pitch += (cl(fwd * o.pitch + (v.accel || 0) * o.pitch * 0.6, 0.4) - pitch) * damp(3, dt);
+    roll += (cl(-(side * o.bank + (v.yawRate || 0) * 0.2), 0.55) - roll) * damp(3, dt);
+    rig.rotation.set(0, 0, 0); rig.rotateY(h); rig.rotateX(pitch + Math.sin(t * 1.3) * 0.04); rig.rotateZ(roll + Math.sin(t * 0.9 + 1) * 0.06);
     glow.material.opacity = 0.42 + Math.sin(t * 4.7) * 0.05 + Math.sin(t * 10.3) * 0.03;
     ink.drive(0, 0); ink.tick(t, dt, cam);
     rig.updateMatrix();
@@ -92,13 +101,13 @@ export function makeKite(opts = {}) {
     }
     string.end();
     // the tail: streams away from the string and droops, waving; a bow tied on every link
-    bot.set(...BOT).applyMatrix4(rig.matrix);
-    const dx = -ax / d, dz = -az / d, wx = -dz, wz = dx;   // downwind, and across it
+    inRig(BOT, bot).applyMatrix4(rig.matrix);
+    const dx = -sh, dz = -ch, wx = -dz, wz = dx;   // out behind it, and across
     tail.begin(); bows.begin();
     let qx = bot.x, qy = bot.y, qz = bot.z;
     for (let i = 1; i <= o.tail; i++) {
       const u = i / o.tail, w = Math.sin(t * 3.1 - i * 0.9) * 0.22 * u;
-      const x = bot.x + dx * u * 1.6 * s + wx * w, y = bot.y - u * 1.4 * s - u * u * 0.5 * s, z = bot.z + dz * u * 1.6 * s + wz * w;
+      const x = bot.x + dx * u * 2.1 * s + wx * w, y = bot.y - u * 0.8 * s - u * u * 0.4 * s, z = bot.z + dz * u * 2.1 * s + wz * w;
       tail.v(qx, qy, qz); tail.v(x, y, z);
       const b = 0.09 * s; tmp.set(wx * b, 0, wz * b);   // a bow: a little X across the tail
       bows.v(x - tmp.x, y - b, z - tmp.z); bows.v(x + tmp.x, y + b, z + tmp.z);
