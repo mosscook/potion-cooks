@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **The Lantern Glade.** Every run now begins in a safe ring of lantern mushrooms round the start: no spirit comes in, the night waits until the cafe walks out through the root gate, and a glow spring tops the Glow back up to what a run starts with. See [The Lantern Glade](the-route#the-lantern-glade).
 - **Bosses.** **Thornback**, a bramble centipede, coils round the cafe and wants a drink for every segment; the **Lantern Matriarch** circles the lights with her Duskwing riders and wants Dew glimmering with Starmoth dust. A rumour says what each boss wants before it comes, and a content boss pays Glow, pebbles, Growth and an ingredient. Old Hollow pays a boss reward too. See [Bosses](bosses).
 - **Every bot is an upgrade.** A cafe starts with no bots and earns each one as a **Crew** evolution: Navigator, Servor, Brewor and Foragor at tier 1, the Launchor at tier 2. The **Foragor** is on the Automate menu now, switched on and off like the others. Testers can try every bot without upgrades with `?dev`. See [Bots](bots#every-bot-is-an-upgrade).
 - **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).

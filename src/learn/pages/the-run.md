@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## A night on the route
 
-A **run** is one night's walk from the start clearing to **Mushroom Hollow**, the town at the end of the route. The whole family plays the same run together.
+A **run** is one night's walk from the **Lantern Glade**, a safe ring round the start, to **Mushroom Hollow**, the town at the end of the route. The whole family plays the same run together.
 
 - **You win** when the cafe reaches the town.
 - **You lose** when the cafe's Glow drops to zero.
@@ -14,6 +14,8 @@ A **run** is one night's walk from the start clearing to **Mushroom Hollow**, th
 Everything else in the game is about getting there with Glow to spare.
 
 ## What happens along the way
+
+- The cafe wakes up in the **Lantern Glade**, where no spirit comes in and the night waits until the cafe walks out through its gate. See [The Lantern Glade](the-route#the-lantern-glade).
 
 - Spirits appear along the route and get hungry as the cafe comes near. See [How patrons behave](patrons).
 - Groups of three to five turn up now and then, mostly wanting one drink.

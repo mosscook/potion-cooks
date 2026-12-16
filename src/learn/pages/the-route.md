@@ -1,14 +1,30 @@
 ---
-summary: The first route, from the start clearing to Mushroom Hollow, and everything along it.
+summary: The first route, from the Lantern Glade to Mushroom Hollow, and everything along it.
 status: live
-code: src/content/route.js, src/sim/world.js, src/sim/terrain.js
+code: src/content/route.js, src/sim/world.js, src/sim/terrain.js, src/sim/glade.js
 updated: 2026-12-16
 ---
 ## One long corridor
 
-Today the game has one route, the **Hollow run**: a long, winding corridor of forest from the start clearing to **Mushroom Hollow**, a little town of mushroom houses at the far end. The cafe walks it from dusk into the small hours.
+Today the game has one route, the **Hollow run**: a long, winding corridor of forest from the **Lantern Glade** to **Mushroom Hollow**, a little town of mushroom houses at the far end. The cafe walks it from dusk into the small hours.
 
 The **Navigator's safe path** winds through it, avoiding the rocks. You don't have to follow it. Steer anywhere inside the corridor's walls.
+
+## The Lantern Glade
+
+Every run begins in the **Lantern Glade**, a little safe ring round the spot where the cafe wakes up. Lantern mushrooms stand round its edge with low stones between them, and a faint gold line on the grass shows where the safe ground ends. On the side towards town, a gate of two twisted roots hung with lanterns marks the way out, with a signpost beside it and stepping stones leading through.
+
+{{model glade The Lantern Glade, from above}}
+
+Inside the ring the family can get ready in peace: pick stations, try the brew games, or step out as an avatar and look round before the night starts.
+
+{{glade}}
+
+- **Nothing gets in.** Patrons, groups and wave spirits stay outside the lanterns. A feral that wanders in calms down, and clinging Inchlings drop off.
+- **The night waits.** No group, rush or swarm wave comes while the cafe stands in the glade. Their clocks start once it walks out through the ring.
+- **The glow spring** by the pool tops the Glow sac back up after the cafe has stood still a moment, but only to the Glow a run starts with, so waiting at the start isn't a way to begin richer.
+
+Walking out through the ring says **Off into the night**: the run has set off. You can always come back to the glade, and it is just as safe, but it is a long way back from the middle of the route.
 
 ## Along the way
 

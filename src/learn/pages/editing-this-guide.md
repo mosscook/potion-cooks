@@ -74,6 +74,7 @@ Never copy a number from the game's content into an article if a data block show
 | `{{waves}}` | Wave budgets and bounties |
 | `{{caches}}` | Shrubs, hives and stones |
 | `{{brambles}}` | Shadow spirit numbers |
+| `{{glade}}` | The Lantern Glade's rules and numbers |
 | `{{route}}` | Landmarks along the route |
 | `{{avatars}}` | The three avatars compared |
 | `{{keys}}` | Keyboard keys |

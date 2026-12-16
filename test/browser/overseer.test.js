@@ -2,7 +2,7 @@
 // button, pour brew in and salvage it; and a swarm wave shows its warning beacon, its dot and, once cleared, the ledger.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openBrowser, openPage } from './harness.mjs';
+import { openBrowser, openPage, leaveGlade } from './harness.mjs';
 
 let browser;
 before(async () => { browser = await openBrowser(); });
@@ -58,7 +58,8 @@ test('waves: the warning beacon and dot, the wave, and the ledger after it is cl
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await page.waitForSelector('#waveBox:not([hidden])', { timeout: 15000 });
     assert.equal(await page.evaluate(() => document.querySelectorAll('#waveDots span').length), await page.evaluate(() => __game.CONTENT.balance.waves.count));
-    // skip the calm: the warning comes, then the wave
+    // skip the calm: the warning comes, then the wave (out of the Lantern Glade round the start, where the night waits)
+    await leaveGlade(page);
     await page.evaluate(() => { __game.S.waves.t = __game.CONTENT.balance.waves.warn + 0.5; });
     await page.waitForFunction(() => !!__game.S.waves.warn, null, { timeout: 15000 });
     await page.waitForFunction(() => __game.outside.scene.children.some(o => o.isGroup && o.visible && o.children.length === 8 && o.userData.ring), null, { timeout: 15000 });
