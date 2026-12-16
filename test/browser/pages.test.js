@@ -141,3 +141,18 @@ test('diorama draws the line and the lurkers as the game patron types', async ()
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+// iPad zoom reports: the 3D view is sized from the canvas's own box (not innerWidth/innerHeight, which Safari can
+// report differently), so its picture is never stretched or cropped; ?perf shows the sizes and page zoom on the device
+test('the game sizes its 3D view from the canvas box, and ?perf shows the view sizes', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo&perf');
+  try {
+    await page.waitForFunction(() => !!window.__game && /zoom 1\.00/.test(document.getElementById('perfHud')?.textContent || ''), null, { timeout: 20000 });
+    await page.evaluate(() => { document.getElementById('c').style.height = '600px'; });   // the canvas no longer fills the window
+    await page.waitForFunction(() => { const c = document.getElementById('c'), pr = __game.renderer.getPixelRatio(); return c.height === Math.round(600 * pr); }, null, { timeout: 5000 });
+    const got = await page.evaluate(() => { const c = document.getElementById('c'), pr = __game.renderer.getPixelRatio(); return { w: c.width / pr, h: c.height / pr, rt: __game.renderHeight }; });
+    assert.deepEqual(got, { w: 1180, h: 600, rt: 560 });
+    await page.waitForFunction(() => /canvas 1180x600 buf \d+x\d+ 3D 1180x600/.test(document.getElementById('perfHud').textContent), null, { timeout: 5000 });   // it updates twice a second
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
