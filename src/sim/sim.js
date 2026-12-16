@@ -32,9 +32,12 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
+// is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
+// feature commands marked frozen: true, and nothing moves on, not even S.tick
+export const isFrozen = (S, world) => HOOKS.freeze.some(f => f.freeze(S, world));
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -176,6 +179,7 @@ export function launcherOrigin(S, world, tx, tz) {
 export function tick(S, world, commands = [], dt = TICK) {
   const ev = [];
   for (const c of commands) applyCommand(S, world, c, ev);
+  if (isFrozen(S, world)) return ev;
   S.tick++; S.time += dt;
   const live = isLive(S);
   for (const s of STEPS) if (live || !s.live) s.step(S, world, dt, ev, API);
@@ -206,6 +210,7 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
+  if (isFrozen(S, world) && !MOVE_COMMANDS.includes(c.type) && !FEATURE_COMMANDS[c.type]?.frozen) return;   // paused: taps and presses are dropped, held sticks still register
   if (Object.hasOwn(FEATURE_COMMANDS, c.type)) { FEATURE_COMMANDS[c.type].run(S, world, p, c, ev, API); return; }
   switch (c.type) {
     case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;

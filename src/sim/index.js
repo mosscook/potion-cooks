@@ -19,6 +19,7 @@ export * from './metamorph.js';
 export * from './orders.js';
 export * from './overseer.js';
 export * from './patrons.js';
+export * from './pause.js';
 export * from './perches.js';
 export * from './progress.js';
 export * from './regulars.js';

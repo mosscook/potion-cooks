@@ -9,11 +9,12 @@
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
 //                                      (waves 15, crew 17, rest 18, metamorph 19, towers 25, forage 52, caches 53, map 54, foragor 56, bosses 58, brambles 65,
-//                                      orders 75, regulars 76, linger 77, grow 90, dev 95)
+//                                      orders 75, regulars 76, linger 77, grow 90, dev 95; pause 1 has no step)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
 //     step(S, world, dt, ev, api) {},  one tick
 //     commands: { mark: { doc: 'x, z: ...', run(S, world, p, c, ev, api) {} } },   run only while a run is on
+//                                      (and, with frozen: true, also while the game is paused)
 //
 //     hooks into the core's steps (all optional):
 //     beetleMoved(S, world, B, api)              after rocks push the walking beetle
@@ -32,6 +33,9 @@
 //                                                tip); called once per serve, before the served event
 //     landed(S, world, pr, ev, api)              a launched drink pr landed at (pr.tx, pr.tz) (pr.i: drink index, pr.by):
 //                                                return true if it hit something of yours (no 'miss' event then)
+//     freeze(S, world)                           truthy holds the whole game still: the tick runs no steps and S.tick
+//                                                stays put; only movement input and commands marked frozen: true
+//                                                are taken (the shared pause, sim/pause.js)
 //   }
 //
 // api (from sim.js) is what a feature may call back into: addGlow(S, v, why), leave(S, pid), whiteHit(S, world, s, by, ev),
@@ -49,6 +53,7 @@ export { feature as linger } from './linger.js';
 export { feature as map } from './map.js';
 export { feature as metamorph } from './metamorph.js';
 export { feature as orders } from './orders.js';
+export { feature as pause } from './pause.js';
 export { feature as regulars } from './regulars.js';
 export { feature as rest } from './rest.js';
 export { feature as towers } from './towers.js';
