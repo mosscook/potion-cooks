@@ -510,11 +510,29 @@ const FOG = CONTENT.looks.outside?.fog || {};
 const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 let mainFog = 'inset';   // the fog the main view was last drawn with (tests read it)
 const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m;
+// out as an avatar, the mini view is a local map of the forest round you instead of the cabin (Moss, 2026-12-16):
+// the Map station's chart, centred on you and turned the way you look, with a pin on its edge pointing back to the
+// cafe while the beetle is off the map ("I want to be able to get only a bit lost")
+const MINI = CONTENT.looks.outside?.minimap || { halfH: 18, see: 15 }, miniDir = new THREE.Vector3();
+let miniKind = 'cabin';   // what the mini view showed last frame (tests read it)
+function aimMinimap(B) {
+  const v = outside.avatarView(PID) || me.av; outCam.getWorldDirection(miniDir);
+  mapView.aimLocal(v.x, v.z, miniDir.x, miniDir.z, MINI.halfH, inset.w / inset.h, MINI.see);
+  const pin = $('cafePin'), p = mapView.toLocal(B.x, B.z), on = Math.abs(p.x) < 0.88 && Math.abs(p.y) < 0.84;
+  pin.hidden = on; if (on) return;
+  // just inside the map's rim (so it never runs off the screen's edge), in the cafe's direction (pixels in the mini view)
+  const hw = inset.w / 2 - 17, hh = inset.h / 2 - 17, px = p.x * inset.w / 2, py = p.y * inset.h / 2, s = 1 / Math.max(Math.abs(px) / hw, Math.abs(py) / hh);
+  pin.style.transform = `translate(${(inset.w / 2 + px * s).toFixed(0)}px,${(inset.h / 2 - py * s).toFixed(0)}px) translate(-50%,-50%)`;
+  pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
+}
 function render(B) {
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
+  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
   const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
+    : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
+  miniKind = mini ? 'map' : iS === deck.scene ? 'cabin' : 'outside';
+  if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
   mainFog = mS === outside.scene ? fogKey(m) : 'inset'; fog(mainFog);
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
@@ -528,7 +546,10 @@ function render(B) {
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
   fog('inset');
+  if (mini) aimMinimap(B);
+  postInset.uniforms.tilt.value = mini ? 0 : 0.5;   // a map reads flat: no tilt-shift blur on it
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
+  if (mini) mapView.endLocal();
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
@@ -599,6 +620,7 @@ function frame(now) {
   outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' });
   deck.sync(S, dt, deckCam);
   if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
+  if (m === 'exit' && me.av) mapView.sync(S, I, dt, W / H, me);   // the minimap draws the same chart, marks and fog
   if (m === 'map') {
     const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick
     if (pan) mapView.panBy(-pan * 700 * dt, W);
@@ -664,7 +686,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },

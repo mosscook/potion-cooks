@@ -8,6 +8,10 @@
 //   const mv = makeMapView(world, opts);
 //   each frame: mv.sync(S, I, dt, aspect, me)  then render mv.scene with mv.cam
 //   mv.pick(ndcX, ndcY) -> { x, z } world point under a tap;  mv.panBy(px, widthPx);  mv.recenter();  mv.panned
+//
+// The same chart is the local minimap while you are out as an avatar (Moss, 2026-12-16: "replace the interior mini
+// map with a local outside minimap"): mv.aimLocal(x, z, fx, fz, halfH, aspect) centres mv.localCam on you, turned so
+// screen up is the way you are looking (fx, fz), and opens the fog round you, as far as you can see.
 import * as THREE from 'three';
 import { U, GL_NOISE, halo, label, polyline } from '../art/assets.js';
 import { makeBatch } from '../art/batch.js';
@@ -96,13 +100,15 @@ export function makeMapView(world, { looks }) {
   fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter; fogTex.wrapS = fogTex.wrapT = THREE.ClampToEdgeWrapping; fogTex.needsUpdate = true;
   const fogMat = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { seen: { value: fogTex }, under: { value: 0 }, time: U.time, o: { value: new THREE.Vector2(G.x0, G.z0) }, sz: { value: new THREE.Vector2(G.cols * G.cell, G.rows * G.cell) } },
+    uniforms: { seen: { value: fogTex }, under: { value: 0 }, hole: { value: new THREE.Vector3(0, 0, 0) }, time: U.time, o: { value: new THREE.Vector2(G.x0, G.z0) }, sz: { value: new THREE.Vector2(G.cols * G.cell, G.rows * G.cell) } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${GL_NOISE}
-      uniform sampler2D seen; uniform float time, under; uniform vec2 o, sz; varying vec3 vW;
+      uniform sampler2D seen; uniform float time, under; uniform vec2 o, sz; uniform vec3 hole; varying vec3 vW;
       void main(){
         vec2 uv = (vW.xz - o) / sz;
         float s = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 0.0 : texture2D(seen, uv).r;
+        // the minimap: the ground round you is never fogged (hole = x, z, radius; radius 0 on the chart)
+        if (hole.z > 0.0) s = max(s, 1.0 - smoothstep(hole.z * 0.55, hole.z, distance(vW.xz, hole.xy)));
         float n = vnoise(vW.xz * 0.22 + vec2(time * 0.08, -time * 0.05)) * 0.3 + vnoise(vW.xz * 0.06 - time * 0.02) * 0.2;
         float f = 1.0 - smoothstep(0.35, 0.75, s + (n - 0.25) * 0.6);
         // faint drifting hatch inside the fog, so it reads as cloud, not as nothing
@@ -115,6 +121,7 @@ export function makeMapView(world, { looks }) {
   const fog = new THREE.Mesh(new THREE.PlaneGeometry(R.halfWidth * 2 + 160, R.length + 200).rotateX(-Math.PI / 2), fogMat);
   fog.position.set(0, 0.5, R.length / 2); fog.renderOrder = 4; scene.add(fog);
   const known = new THREE.Mesh(fog.geometry, fogMat.clone()); known.material.uniforms.seen.value = fogTex; known.material.uniforms.time = U.time; known.material.uniforms.under.value = 1; known.material.transparent = false;
+  known.material.uniforms.hole = fogMat.uniforms.hole;   // one hole for both
   known.position.set(0, -0.5, R.length / 2); known.renderOrder = -1; scene.add(known);
   let fogKey = '';
   function syncFog(seen) {
@@ -201,6 +208,24 @@ export function makeMapView(world, { looks }) {
   function recenter() { follow = true; }
   // a world point on screen, as normalised coords (tests and the HUD)
   function toScreen(x, z) { return { x: (z - cz) / (spanZ() / 2), y: (x - UP) / (SPAN_X / 2) }; }
+  // ---------------------------------------------------------------- the local minimap (out as an avatar)
+  const localCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400), lf = new THREE.Vector2(0, 1);
+  const local = { x: 0, z: 0, halfH: 1, aspect: 1 };
+  function aimLocal(x, z, fx, fz, halfH, asp, see = 0) {
+    const n = Math.hypot(fx, fz); if (n > 1e-4) lf.set(fx / n, fz / n);
+    Object.assign(local, { x, z, halfH, aspect: asp });
+    localCam.left = -halfH * asp; localCam.right = halfH * asp; localCam.top = halfH; localCam.bottom = -halfH; localCam.updateProjectionMatrix();
+    localCam.up.set(lf.x, 0, lf.y); localCam.position.set(x, 100, z); localCam.lookAt(x, 0, z);
+    fogMat.uniforms.hole.value.set(x, z, see);
+  }
+  // after drawing the minimap: the chart has no hole
+  function endLocal() { fogMat.uniforms.hole.value.z = 0; }
+  // a world point on the minimap: normalised coords (-1..1, y up = the way you look)
+  function toLocal(x, z) {
+    const dx = x - local.x, dz = z - local.z, up = dx * lf.x + dz * lf.y, rt = -dx * lf.y + dz * lf.x;   // the camera's right is up x world-up = (-fz, fx)
+    return { x: rt / (local.halfH * local.aspect), y: up / local.halfH };
+  }
   aim();
-  return { scene, cam, sync, pick, panBy, recenter, toScreen, get panned() { return !follow; }, get centerZ() { return cz; }, fogTex };
+  return { scene, cam, sync, pick, panBy, recenter, toScreen, get panned() { return !follow; }, get centerZ() { return cz; }, fogTex,
+    localCam, aimLocal, endLocal, toLocal };
 }

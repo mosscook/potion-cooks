@@ -108,6 +108,13 @@ h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 #alerts span .ic{width:24px;height:24px}
 #alerts span.blink{animation:p2 .9s infinite}
 #inset{position:fixed;border:2px solid var(--line);border-radius:12px;pointer-events:none;box-shadow:0 0 0 4px rgba(0,0,0,.6)}
+/* out as an avatar: the way back to the cafe, pinned to the minimap's edge while the beetle is off the map */
+#cafePin{position:absolute;left:0;top:0;z-index:1;width:34px;height:34px;color:#7fe0d0;pointer-events:none;filter:drop-shadow(0 0 6px rgba(127,224,208,.55))}
+#cafePin span{position:absolute;inset:8px;display:block}
+#cafePin span svg{width:100%;height:100%}
+#cafePin i{position:absolute;inset:0;transform:rotate(var(--a,0rad))}
+#cafePin i::before{content:"";position:absolute;left:50%;top:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:8px solid currentColor;border-top:0}
+#cafePin::after{content:"";position:absolute;inset:2px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.85);z-index:-1}
 #toasts{position:fixed;top:calc(var(--T) + 112px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
 #toasts div{font:600 18px "Pixelify Sans",system-ui;padding:3px 14px;border-radius:10px;background:rgba(0,0,0,.72);border:1px solid currentColor;animation:t 2.2s forwards;white-space:nowrap}
 @keyframes t{0%{opacity:0;transform:translateY(6px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
@@ -256,7 +263,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 </head>
 <body data-m="title">
 <canvas id="c"></canvas>
-<div id="inset"></div>
+<div id="inset"><div id="cafePin" hidden aria-label="Cafe"><i></i><span data-icon="beetle"></span></div></div>
 <div id="hud">
   <div id="hudRow">
     <div class="pill" id="glowBox" aria-label="Glow"><span data-icon="glow"></span><div class="col"><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div><b id="glowNum">100</b></div>

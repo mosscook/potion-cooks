@@ -11,5 +11,11 @@ export const LOOKS = {
   // (Moss 2026-12-16: a more limited distance of visibility). The mini view keeps the long overview distance.
   // overseer: the Overseer's camera floats ~17 up and back, so its fog starts past the ground under it (the on-foot
   // exit fog left that ground nearly black; Moss 2026-12-16: "too dark, I can barely see things").
-  outside: { fog: { exit: [4, 22], overseer: [22, 52], steer: [12, 52], launch: [16, 60], counter: [10, 44], title: [12, 48], end: [12, 52], inset: [38, 125] } },                                  // Beast avatar in the game: half the viewer size (Moss, 2026-12-15); makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast })
+  // Moss 2026-12-16 later: "We made the shadow darkness too intense" -> on foot 4-22 became 10-40, the beetle's
+  // stations about a third farther (steer 12-52, launch 16-60, counter 10-44 before).
+  outside: { fog: { exit: [10, 40], overseer: [22, 52], steer: [16, 66], launch: [20, 76], counter: [14, 56], title: [12, 48], end: [12, 52], inset: [38, 125] },
+    // out as an avatar the mini view is a local map round you (Moss 2026-12-16): halfH = world units from its centre
+    // to its top edge, see = how far round you the map's fog of visitation opens; beyond it, a pin on the map's
+    // edge points the way back to the cafe
+    minimap: { halfH: 18, see: 15 } },
 };
