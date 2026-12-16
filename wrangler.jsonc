@@ -19,6 +19,8 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // pull request builds run `wrangler preview`, which needs this block; each preview gets its own rooms,
-  // and the binding has to be listed again here for the preview's code to see it
+  // and the binding has to be listed again here for the preview's code to see it.
+  // Every Preview costs one Durable Object namespace (Workers Free: 100 per account) and Cloudflare never
+  // deletes Previews, so .github/workflows/previews.yml deletes a branch's Preview when its PR closes.
   "previews": { "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } }
 }
