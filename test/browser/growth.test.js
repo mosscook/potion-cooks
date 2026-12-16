@@ -68,7 +68,7 @@ test('the evolution card shows the whole tree any time, to plan ahead: from the 
     await page.evaluate(() => { __game.S.grow.pts = 70; });   // the 2nd molt's cost
     await page.waitForSelector('[data-evo="bigsac"].pick', { timeout: 15000 });
     await page.click('#bEvoClose');
-    assert.ok(await page.$eval('#evoCard', el => el.hidden));
+    await page.waitForFunction(() => document.querySelector('#evoCard').hidden, null, { timeout: 15000 });   // the next frame hides it
     // after the run: the end card's grow button
     await page.evaluate(() => { const S = __game.S; S.cafe.glow = 40; S.beetle.z = __game.world.route.town.z + 1; });
     await page.waitForFunction(() => __game.S.phase === 'won', null, { timeout: 15000 });
