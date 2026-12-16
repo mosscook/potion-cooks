@@ -1,12 +1,18 @@
 ---
 summary: Follow the family cafe without playing, from the same house or far away: pick who to follow, a gentle camera, inside or out.
 status: live
-code: src/game/watch.js, worker/room-core.js, worker/room.js, worker/routes.js, src/game/net.js
+code: src/game/watch.js, src/game/kite-out.js, worker/room-core.js, worker/room.js, worker/routes.js, src/game/net.js
 updated: 2026-12-16
 ---
 ## Watching, not playing
 
-Grandparents (or anyone who would rather look on) can **watch** the family cafe. A watcher has no spirit: they see what the players do, but nothing they press changes the game, and they don't take a player's place. Up to **8** people can watch at once.
+Grandparents (or anyone who would rather look on) can **watch** the family cafe. A watcher doesn't play: they see what the players do, but nothing they press changes the game, and they don't take a player's place. Up to **8** people can watch at once.
+
+## A kite of your own
+
+A watcher starts out **flying a kite**: their spirit floats up on a string tied to the cafe's back, just like the [Kite station](kite). Drift it with the left stick and look around with the right. Nothing out there can reach it, and it can't touch anything either. The family sees it bobbing over the cafe (with the watcher's name, if this device has one), but it isn't counted as one of their spirits and doesn't take anyone's place.
+
+The **kite** button (top left) reels it in to follow the family with the cameras below; tap it again to send the kite back up. K on a keyboard.
 
 ## Opening it
 
@@ -15,9 +21,9 @@ Grandparents (or anyone who would rather look on) can **watch** the family cafe.
 
 The eye button shows how many people are watching, so the family knows when someone is following along.
 
-## The watcher's buttons
+## Following the family
 
-All along the bottom of the screen:
+With the kite reeled in, the buttons along the bottom of the screen pick what to watch:
 
 | Button | What it does |
 | --- | --- |
@@ -33,7 +39,7 @@ The corner view shows the other side: the cabin while you watch outside, the for
 Every camera glides: no first-person views, no shaking, no speed blur, and switching who you follow slides across rather than cutting. The fog is pushed back further than the players have it, so there is more to see.
 
 > [!build] How it works
-> A watcher connects with `?watch=1` (or `/watch/ID/ws?key=KEY` from a watch link, where ID is the room's Durable Object id and KEY a random key the room keeps). The room adds it to its watchers, not its players: it gets `hello` with no player id and every state message, and anything else it sends is dropped. See [Online play](online-play).
+> A watcher connects with `?watch=1` (or `/watch/ID/ws?key=KEY` from a watch link, where ID is the room's Durable Object id and KEY a random key the room keeps). The room adds it to its watchers, not its players: it gets `hello` with no player id and every state message. `{ t: 'kite', on }` raises its kite: a player of its own (`w1`...), marked `watcher`, held at the Kite station, which may only send drift, look and name. Anything else it sends is dropped. See [Online play](online-play).
 
 > [!plan] Not yet
 > A button to make a new watch link (so an old one stops working), and watching a game controller's d-pad.

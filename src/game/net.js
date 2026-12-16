@@ -75,6 +75,8 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     // the number the next message will carry (commands queued now go out in it)
     get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
+    // a watcher flies a kite (on) or lands it (worker/room-core.js)
+    kite: on => raw({ t: 'kite', on: !!on }),
     close: () => { done = true; clearInterval(pinger); ws?.close(); },
     get token() { return token; },
   };

@@ -69,3 +69,31 @@ test('watch links reach the room by its id; bad ids are 404', async () => {
   await worker.fetch(ws('/watch/abc/ws'), env); assert.equal(calls.length, 1, 'not a room id: never reaches a room');
   assert.equal((await worker.fetch(new Request(`https://potioncooks.com/watch/${id}/ws`), env)).status, 426);
 });
+
+// Watchers play as a kite (by default, the client asks at once): a player of its own, 'w1'..., up at the Kite station,
+// that only drifts, takes no player slot, and goes back up when a new run starts
+test("a watcher's kite flies, only drifts, and lands", () => {
+  const room = new RoomCore({ seed: 11 }), a = conn(), w = conn();
+  room.join(a, 'abcdef0123456789'); room.watch(w);
+  msg(room, w, { t: 'kite', on: true }); assert.equal(room.kites.size, 0, 'no kites before the run');
+  msg(room, a, { t: 'start' }); steps(room, 3);
+  msg(room, w, { t: 'kite', on: true });
+  assert.equal(w.last('hello').pid, 'w1');
+  const k = room.S.players.w1; assert.equal(k.mode, 'kite'); assert.equal(k.watcher, true); assert.equal(k.av.kind, 'kite');
+  assert.equal(room.size, 1, 'a kite is not a player slot');
+  // it drifts, and nothing else it sends counts
+  const x0 = k.av.x;
+  msg(room, w, { t: 'cmd', n: 1, c: [{ type: 'avatar', x: 1, z: 0 }, { type: 'leave' }, { type: 'enter', station: 'steer' }, { type: 'name', name: 'Nana' }] });
+  steps(room, 30);
+  assert.equal(room.S.players.w1.mode, 'kite'); assert.ok(room.S.players.w1.av.x > x0 + 0.5); assert.equal(room.S.players.w1.name, 'Nana');
+  assert.ok(!Object.values(room.S.players).some(p => p.mode === 'steer'));
+  assert.equal(w.last('s').ack.w1.n, 1, 'acks its drift, for the client to predict');
+  // a new run: the kite goes straight back up, name and all
+  room.start();
+  assert.equal(room.S.players.w1.mode, 'kite'); assert.equal(room.S.players.w1.name, 'Nana');
+  // landing: back to watching, no player left behind
+  msg(room, w, { t: 'kite', on: false });
+  assert.equal(w.last('hello').pid, null); assert.ok(!room.S.players.w1);
+  msg(room, w, { t: 'kite', on: true }); assert.ok(room.S.players.w1);
+  room.leave(w); assert.ok(!room.S.players.w1, 'a watcher who goes takes its kite with it');
+});

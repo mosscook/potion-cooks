@@ -42,7 +42,7 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => { if (WATCH) return; if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
+const send = cmd => { if (WATCH && !(PID && WATCH_SENDS.includes(cmd.type))) return; if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
 // playing alone, runs start from the save in this browser (online, the room has the family's save)
 function newRun(phase) {
   S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); pending = []; prev = null;
@@ -57,13 +57,16 @@ const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name'
 const ROOM = onlinePossible() ? roomFromUrl() : null;
 // watching (?watch, or a watch link): a spectator with no spirit of its own; `me` stands in for one so the HUD reads
 const WATCH = ROOM ? watchFromUrl() : null, WATCH_ME = { id: null, mode: 'watch', pack: [], look: null, ax: 0, az: 0 };
-let watch = null, watchView = null;
+let watch = null, watchView = null, kiteAsked = -1e9;
+// a watcher flying its kite has a player id of its own ('w1'...) and sends only these (worker/room-core.js WATCHER_COMMANDS)
+const WATCH_SENDS = ['avatar', 'look', 'name'];
+const following = () => WATCH && !PID;   // a watcher with its kite landed: the follow cameras (watch.js)
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
 function takeState(next, events, ack) {
   prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
-  if (WATCH) { me = WATCH_ME; if (events?.length) onEvents(events); return; }
+  if (following()) { me = WATCH_ME; if (events?.length) onEvents(events); return; }
   pred.reconcile(S, PID, ack?.[PID]); usePredicted();
   me = S.players[PID] || me;
   if (events?.length) onEvents(events);
@@ -101,7 +104,7 @@ const sound = makeSound();   // procedural sound effects for sim events (audio/s
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
 // watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
-if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam }); }
+if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
 const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 showSound();
@@ -208,7 +211,7 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
-  if (WATCH) { if (watch?.key(e.code)) e.preventDefault(); return; }   // a watcher's keys only move its view (watch.js)
+  if (WATCH) { if (watch?.key(e.code, !!PID)) e.preventDefault(); return; }   // a watcher's keys fly its kite or move its view (watch.js)
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
@@ -361,7 +364,7 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
-    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); if (PID) { pred.reset(S.players[PID]); usePredicted(); } sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
     if (e.type === 'watching' && share && e.n > share.count) ui.toast(`Someone is watching · ${e.n}`, '#7fe0d0');
@@ -390,7 +393,7 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
-  if (WATCH && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
+  if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
     watchView = watch.frame(dt, S, lastI, W / H);
     winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;
   }
@@ -559,14 +562,9 @@ function aimMinimap(B) {
   pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
 }
 function render(B) {
-<<<<<<< HEAD
-  const wv = WATCH && S.phase === 'play' ? watchView : null;
-  const m = view(), outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
+  const wv = following() && S.phase === 'play' ? watchView : null;
+  const m = view(), outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
   const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
-=======
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
-  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
->>>>>>> origin/main
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
@@ -640,7 +638,8 @@ function frame(now) {
   U.time.value = now / 1000;
   pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
   let n = 0; const t0 = performance.now();
-  if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
+  if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
+  if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
   else {
     acc += dt;
     while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
@@ -705,7 +704,7 @@ function setupRoom() {
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
     watch: WATCH,
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; if (!WATCH) pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
     onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); },
     onLink: l => share?.setLink(l),
     onStatus: st => {
@@ -720,7 +719,7 @@ function setupRoom() {
 // the spirits in the family cafe, as five flames (lit: here); they pulse while connecting
 function roomLine() {
   const el = $('roomLine'); if (!el) return;
-  const n = netStatus === 'open' ? Object.keys(S.players).length : 0, key = netStatus + n;
+  const n = netStatus === 'open' ? Object.values(S.players).filter(p => !p.watcher).length : 0, key = netStatus + n;
   if (key === lastRoomLine) return; lastRoomLine = key;
   el.innerHTML = Array.from({ length: 5 }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
   el.dataset.n = n; el.dataset.status = netStatus; el.classList.toggle('wait', netStatus !== 'open');

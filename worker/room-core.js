@@ -24,6 +24,12 @@
 //                                                     and watch: true, then every state message like a player; `w` in each
 //                                                     state message counts the watchers (players see someone is watching).
 //                                                     { t: 'full', watch: true } past MAX_WATCHERS.
+//   watcher -> room { t: 'kite', on }                 fly a kite (Moss 2026-12-16: watchers play as a kite, by default) or
+//                                                     land it. Flying, the watcher has a player of its own, id 'w1'...,
+//                                                     marked watcher: true and held at the Kite station (sim/kite.js:
+//                                                     nothing out there can touch it, and it touches nothing). The room
+//                                                     answers with hello again (pid: its kite's id, or null once landed).
+//                   { t: 'cmd', n, c }                from a kite: only WATCHER_COMMANDS count (drift, look, name)
 //   room closes     4001 'replaced'                   the same TOKEN connected again (another tab copied it: make a new one)
 //                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
 //                                                     player back if it is still here)
@@ -33,7 +39,7 @@
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 5;                      // family on separate iPads (Moss, 2026-12-15)
 export const SEND_EVERY = 3;                       // ticks per state message: 30 Hz sim, 10 updates a second
@@ -42,6 +48,7 @@ export const PING_MS = 5000;                       // a client with a TOKEN says
 export const SILENT_TICKS = 30 * TICK_HZ;          // ...or is dropped after 30 s: a socket that died without closing
                                                    // (iPad asleep, Wi-Fi change) no longer leaves its spirit behind
 export const MAX_WATCHERS = 8;                     // spectators (grandparents following along), on top of the players
+export const WATCHER_COMMANDS = ['avatar', 'look', 'name'];   // what a watcher's kite may send
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 let sharedWorld = null;
 
@@ -57,6 +64,7 @@ export class RoomCore {
     this.heard = new Map();     // connection with a TOKEN, or a watcher -> this.ticks when it last sent anything
     this.closed = new WeakSet();   // connections the room closed itself: they never join again
     this.watchers = new Set();  // spectators: they get the state, and nothing they send changes the game
+    this.kites = new Map();     // watcher connection -> the id of the kite it flies ('w1'...)
   }
   get size() { return this.conns.size; }   // players only: the room ticks while someone plays
   has(conn) { return this.conns.has(conn) || this.watchers.has(conn); }
@@ -104,9 +112,42 @@ export class RoomCore {
     send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
     return true;
   }
+  // a watcher may ping, fly or land a kite, and steer the kite it flies; anything else it sends is dropped
+  watcherSays(conn, raw) {
+    if (typeof raw !== 'string' || raw.length > 4096) return;
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m?.t === 'ping') send(conn, { t: 'pong', n: m.n });
+    else if (m?.t === 'kite') { if (m.on) this.fly(conn); else this.land(conn, true); }
+    else if (m?.t === 'cmd' && this.kites.has(conn)) {
+      const pid = this.kites.get(conn), list = Array.isArray(m.c) ? m.c.slice(0, MAX_CMDS) : [m.c];
+      let moved = false;
+      for (const c of list) if (c && typeof c === 'object' && WATCHER_COMMANDS.includes(c.type)) { this.cmds.push({ ...c, pid }); moved ||= MOVE_COMMANDS.includes(c.type); }
+      if (moved && Number.isSafeInteger(m.n)) this.moveSeq.set(pid, m.n);
+    }
+  }
+  // a watcher's kite goes up (only during a run): a player of its own, up on the string from the cafe's back
+  fly(conn) {
+    if (this.kites.has(conn) || this.S.phase !== 'play') return;
+    const used = new Set(this.kites.values());
+    let n = 1; while (used.has('w' + n)) n++;
+    const pid = 'w' + n; this.kites.set(conn, pid); this.raiseKite(pid);
+    send(conn, { t: 'hello', pid, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+  }
+  raiseKite(pid, keep = null) {
+    const p = addPlayer(this.S, this.world, pid), B = this.S.beetle, K = this.world.content.balance.kite;
+    p.watcher = true; if (keep?.look) p.look = keep.look; if (keep?.name) p.name = keep.name;
+    p.mode = 'kite'; p.av = newKite({ ...kiteAnchor(this.S, this.world), heading: B.h + Math.PI, vx: -Math.sin(B.h) * K.launch, vz: -Math.cos(B.h) * K.launch }); p.avIn = { x: 0, z: 0 };
+  }
+  // reeled in: back to just watching (tell = answer the watcher with hello pid null)
+  land(conn, tell) {
+    const pid = this.kites.get(conn); if (!pid) return;
+    this.kites.delete(conn); removePlayer(this.S, pid); delete this.acks[pid]; this.moveSeq.delete(pid);
+    if (tell) send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+  }
   forget(conn) { this.conns.delete(conn); this.tokens.delete(conn); this.heard.delete(conn); }
   close(conn, code, why) { this.closed.add(conn); try { conn.close?.(code, why); } catch { /* already closed */ } }
   leave(conn) {
+    if (this.watchers.has(conn)) this.land(conn, false);
     if (this.watchers.delete(conn)) { this.heard.delete(conn); this.events.push({ type: 'watching', n: this.watchers.size }); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     this.forget(conn);
@@ -116,7 +157,7 @@ export class RoomCore {
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
   }
   message(conn, raw) {
-    if (this.watchers.has(conn)) { this.heard.set(conn, this.ticks); watcherSays(conn, raw); return; }
+    if (this.watchers.has(conn)) { this.heard.set(conn, this.ticks); this.watcherSays(conn, raw); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     if (this.heard.has(conn)) this.heard.set(conn, this.ticks);
     if (typeof raw !== 'string' || raw.length > 16384) return;
@@ -135,6 +176,7 @@ export class RoomCore {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
     this.S = newGame(this.world, { seed: this.seed++, phase: 'play', progress: this.save });
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
+    for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
     this.broadcast();
   }
@@ -157,11 +199,5 @@ export class RoomCore {
     for (const conn of this.conns.keys()) send(conn, msg);
     for (const conn of this.watchers) send(conn, msg);
   }
-}
-// a watcher may only ping (to stay heard); anything else it sends is dropped
-function watcherSays(conn, raw) {
-  if (typeof raw !== 'string' || raw.length > 256) return;
-  let m; try { m = JSON.parse(raw); } catch { return; }
-  if (m?.t === 'ping') send(conn, { t: 'pong', n: m.n });
 }
 function send(conn, m) { try { conn.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch { /* closing */ } }

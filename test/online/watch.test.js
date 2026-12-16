@@ -25,7 +25,7 @@ after(async () => { await browser?.close(); dev?.kill(); });
 const g = (o, f, a) => o.page.evaluate(f, a);
 const ROOM = 'WATCH' + Math.floor(Math.random() * 900 + 100);
 
-test('a watcher follows a player, inside and out, and changes nothing', async () => {
+test('a watcher flies a kite, or follows a player inside and out, and changes nothing', async () => {
   const A = await openUrl(browser, `http://127.0.0.1:${PORT}/play/?room=${ROOM}`);
   await A.page.waitForFunction(() => __game.online?.status === 'open' && !!__game.S.players[__game.pid], null, { timeout: 30000 });
   // the player's page gets the watch link
@@ -36,13 +36,28 @@ test('a watcher follows a player, inside and out, and changes nothing', async ()
   const W = await openUrl(browser, `http://127.0.0.1:${PORT}/play/?room=${ROOM}&watch`);
   try {
     await W.page.waitForFunction(() => __game.watching && __game.online?.status === 'open' && __game.S.phase === 'play', null, { timeout: 30000 });
-    assert.equal(await g(W, () => __game.pid), null);
+    // by default the watcher flies a kite of its own: a 'w' player at the Kite station, with the kite's sticks
+    await W.page.waitForFunction(() => __game.pid === 'w1' && __game.me.mode === 'kite' && document.body.classList.contains('kiting'), null, { timeout: 8000 });
     assert.equal(await g(W, () => !!__game.maker), false, 'no spirit maker for a watcher');
-    assert.equal(await g(W, () => getComputedStyle(document.getElementById('watchBar')).display), 'flex');
+    assert.equal(await g(W, () => getComputedStyle(document.getElementById('stick')).display), 'block');
+    assert.equal(await g(W, () => getComputedStyle(document.getElementById('wNext')).display), 'none');
     assert.equal(await g(W, () => getComputedStyle(document.getElementById('bLeave')).display), 'none');
+    await A.page.waitForFunction(() => __game.S.players.w1?.mode === 'kite' && __game.S.players.w1.watcher, null, { timeout: 5000 });
+    // it drifts with the stick (the room agrees), and the family's count of spirits leaves it out
+    const x0 = await g(A, () => __game.S.players.w1.av.x);
+    await g(W, () => __game.send({ type: 'avatar', x: 1, z: 0 }));
+    await A.page.waitForFunction(x0 => Math.abs(__game.S.players.w1.av.x - x0) > 1, x0, { timeout: 5000 });
+    await g(W, () => __game.send({ type: 'avatar', x: 0, z: 0 }));
+    assert.equal(await g(A, () => Object.values(__game.S.players).filter(p => !p.watcher).length), 1);
     // the player sees someone watching
     await A.page.waitForFunction(() => __game.share.count === 1 && document.getElementById('bWatch').classList.contains('watched'), null, { timeout: 5000 });
-    assert.equal(await g(A, () => Object.keys(__game.S.players).length), 1, 'the watcher has no spirit');
+
+    // land the kite: back to the follow cameras, with no player left behind
+    await W.page.click('#wKite');
+    await W.page.waitForFunction(() => __game.pid === null && !document.body.classList.contains('kiting'), null, { timeout: 5000 });
+    await A.page.waitForFunction(() => !__game.S.players.w1, null, { timeout: 5000 });
+    assert.equal(await g(W, () => getComputedStyle(document.getElementById('watchBar')).display), 'flex');
+    assert.equal(await g(W, () => getComputedStyle(document.getElementById('stick')).display), 'none');
 
     // follow the player: they're on the deck, so the view goes inside; at Steer it goes out
     await g(W, () => __game.watch.cycle(1));
@@ -68,8 +83,8 @@ test('a watcher follows a player, inside and out, and changes nothing', async ()
   const link = await g(A, () => { const l = __game.share.link; return `/play/?watch=${l.id}.${l.key}`; });
   const L = await openUrl(browser, `http://127.0.0.1:${PORT}${link}`);
   try {
-    await L.page.waitForFunction(() => __game.watching && __game.online?.status === 'open' && Object.keys(__game.S.players).length === 1, null, { timeout: 30000 });
-    assert.equal(await g(L, () => Object.values(__game.S.players)[0].mode), 'steer');
+    await L.page.waitForFunction(() => __game.watching && __game.online?.status === 'open' && __game.pid === 'w1', null, { timeout: 30000 });
+    assert.equal(await g(L, () => Object.values(__game.S.players).find(p => !p.watcher).mode), 'steer');
   } finally { await L.close(); }
   // a link with the wrong key is refused
   const bad = link.replace(/\.[^.]+$/, '.wrongkey123456');

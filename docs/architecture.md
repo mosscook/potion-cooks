@@ -247,7 +247,10 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   `?watch=1`, or from another network a watch link `/play/?watch=ID.KEY` connects to `/watch/ID/ws?key=KEY` (ID: the
   Room's Durable Object id; KEY: random, kept in its storage as 'watchKey'; wrong key closes 4004). The room keeps
   watchers apart from players (`RoomCore.watch`, up to `MAX_WATCHERS`): hello with `pid: null`, every state message
-  (with `w`, the watcher count, for the players' eye button), and nothing they send but pings counts. The client
+  (with `w`, the watcher count, for the players' eye button), and nothing they send but pings counts. Watchers fly a
+  kite by default (`{ t: 'kite', on }`): the room adds a player `w1`... marked `watcher`, put straight into Kite mode
+  (not through `enter`, so a larva's locks don't matter), taking only `WATCHER_COMMANDS` (avatar drift, look, name),
+  raised again on a new run, removed when it lands or the watcher goes. Room counts (roomLine) skip `watcher` players. The client
   stands a stub `me` in for the spirit, hides the controls (`body.watching`), and lets watch.js move both cameras.
 - **Cost**: the room ticks only while a player is connected (watchers alone don't keep it ticking); empty rooms stop
   and Cloudflare unloads them.
