@@ -90,7 +90,8 @@ test('diorama landing hides the dev UI from the first paint, fades in, and links
   try {
     assert.deepEqual(await page.evaluate(() => window.__early), { title: 'Potion Cooks', shown: [], canvas: '0', dio: false });
     await page.waitForFunction(() => document.documentElement.classList.contains('drawn'), null, { timeout: 20000 });
-    await page.waitForTimeout(2300); // the fade and the button's entrance
+    // the fade and the button's entrance (slow CI runners draw few frames, so wait on the styles, not the clock)
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('c')).opacity === '1' && getComputedStyle(document.getElementById('learn')).opacity === '1', null, { timeout: 20000 });
     const got = await page.evaluate(() => {
       const a = document.getElementById('learn'), r = a.getBoundingClientRect();
       return { canvas: getComputedStyle(document.getElementById('c')).opacity, href: new URL(a.href).pathname, label: a.getAttribute('aria-label'),
