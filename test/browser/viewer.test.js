@@ -9,7 +9,7 @@ import { openBrowser, openPage } from './harness.mjs';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 // art modules that are helpers, not models
-const NOT_MODELS = ['batch.js', 'ink-lod.js'];
+const NOT_MODELS = ['batch.js', 'ink-lod.js', 'ink-edge.js'];
 
 let browser;
 before(async () => { browser = await openBrowser(); });

@@ -676,10 +676,10 @@ function accessory(kind, color) {
 }
 // player spirits from the spirit maker (content/spirit-style.js): hair cuts and moves, as players make them
 const PLAYERS = [
-  { x: 2.9, z: 4.2, look: [-4, 5], style: { hair: 'ponytail', color: 0x7fe0d0, move: 'legs' } },
-  { x: 4.6, z: -1.2, look: [2.9, 4.2], style: { hair: 'buns', color: 0xffcf6b, hairColor: 0xff8a3d, move: 'quad' } },
-  { x: -1.2, z: -4.6, look: [-26, -10], style: { hair: 'mohawk', color: 0xff7ab8, move: 'pogo', height: 0.6 } },
-  { x: 1.8, z: -4.9, look: [-1.2, -4.6], style: { hair: 'pigtails', color: 0x8be36b, move: 'spider' } },
+  { x: 2.9, z: 4.2, look: [-4, 5], style: { form: 'duo', hair: 'ponytail', color: 0x7fe0d0, move: 'legs' } },
+  { x: 4.6, z: -1.2, look: [2.9, 4.2], style: { form: 'ears', color: 0xffcf6b, move: 'quad' } },
+  { x: -1.2, z: -4.6, look: [-26, -10], style: { form: 'crown', color: 0xff7ab8, move: 'pogo' } },
+  { x: 1.8, z: -4.9, look: [-1.2, -4.6], style: { form: 'tulip', color: 0x8be36b, move: 'spider' } },
 ];
 PLAYERS.forEach((p, i) => {
   p.x /= K; p.z /= K; p.look = p.look.map(v => v / K);

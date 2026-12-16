@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Base looks for your spirit.** The spirit maker opens on eleven clear flame shapes, from Drop, Tulip and Crown to Bun, Ears and Cloud, with sharp tips and round buns that hold still while the edge crackles. A new **Fire** tab sets how it burns, from Still to Wild. Looks saved before keep their colours, hair and moves and take the Drop shape. See [Base looks](spirit-maker#base-looks).
 - **The Beast's tail swing and camouflage.** Hold the new **Tail** button and the Beast roots to the spot, grows a big white brew ball on its tail and swings it round with the right stick, a wrecking ball that calms spirits it hits. **Camo** makes it vanish from every spirit for a few seconds, bramble shadows too, then recharges. And a running Beast now picks plants from farther away, so it can harvest on the fly. See [The Beast](beast).
 - **The Overseer's new towers and sky treasures.** Two new towers: the **Lure**, a glowworm lantern that pulls ferals off the cafe and soaks their bites, and the **Glowcap**, a mushroom that ripens Glow while the cafe stands near. Treasures now drift high over the route that only the Overseer can catch: puffs of Glow, maple seeds carrying pebbles, and tower seeds that give a free tower. The cafe's launcher is smaller, too. See [The Overseer](overseer#sky-treasures).
 - **The Waiter runs smoother and aims its bombs.** Its run has longer, smoother strides. Hold Bomb and slide your thumb to aim the throw, like the bow: the arc and landing ring follow your thumb. See [Bombs](waiter#bombs).

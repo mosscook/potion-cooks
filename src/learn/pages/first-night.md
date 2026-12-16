@@ -9,7 +9,7 @@ On an iPad, open [potioncooks.com/play](/play/) and turn the iPad sideways. If s
 
 ## 2. Make your spirit
 
-The game opens on the **spirit maker**. Give your spirit a name and pick its hair, flame, colour and way of moving. **Surprise me** rolls a random look. When you like it, press the big :play: **Play** button. Your look is saved on the iPad for next time. More in [Make your spirit](spirit-maker).
+The game opens on the **spirit maker**. Give your spirit a name and pick its base look, hair, fire, colour and way of moving. **Surprise me** rolls a random look. When you like it, press the big :play: **Play** button. Your look is saved on the iPad for next time. More in [Make your spirit](spirit-maker).
 
 ## 3. Find your way around the cabin
 

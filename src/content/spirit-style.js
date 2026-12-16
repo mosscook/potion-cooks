@@ -3,9 +3,19 @@
 // It travels as a short style code ("PC1-...") that players copy and paste to save and share looks, and that the
 // game sends to the room so everyone sees everyone's own spirit. Every field is quantised to one base-36 digit
 // (colours take five), so a code is short, and anything pasted is clamped to these ranges before use.
+//
+// The flame itself is a base look (form: art/flame-forms.js, after Moss's sketches of 2026-12-16): a few clear parts,
+// balls and sharp-tipped petals, that the shape sliders reshape. Under a base look the older fields mean:
+//   height  how far the tips stretch (and how far side buns sit from the head)      width  overall size
+//   taper   how thin the tips run out      lean / hook  tips lean to a side / curl at the end
+//   licks, lickSize, around   small teeth that climb the flanks: how many, how big, sides only or all round
+//   side, spread   size of the side parts (side petals, buns) and how far out they sit
+//   crackle        how jagged the upper outline is (small teeth sliding up it; 0 = a clean line)
+// Codes from before base looks (no form digit) keep their colour, hair, legs and moves and take the starter shape.
 
 // how a spirit gets about (art/ink.js InkBody.legs); legs: false still means it floats
 export const MOVES = ['legs', 'quad', 'spider', 'pogo', 'slither', 'wheel', 'tentacles'];
+export const FORM_IDS = ['drop', 'duo', 'tulip', 'crown', 'bun', 'puff', 'ears', 'cloud', 'horns', 'sprout', 'blaze'];   // = art/flame-forms.js FORM_IDS
 export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS
 
 // field -> [min, max] (quantised to 35 levels, so a range's middle is exact), { int: [min, max] }, { enum: [...] }, 'color', 'color?' (-1 = none) or 'bool'.
@@ -19,17 +29,22 @@ export const STYLE_FIELDS = {
   flicker: [0, 2.5], sway: [0, 2], blobs: [0, 2], core: [0, 0.8], heat: [0, 1], glow: [0, 1],
   chunk: { int: [1, 5] }, passes: { int: [1, 3] }, jitter: [0, 0.05], roil: [0, 1.5], gradient: [0, 1], dark: 'bool', seed: { int: [1, 36] },
   move: { enum: MOVES },
+  form: { enum: FORM_IDS }, side: [0.5, 1.5], spread: [0.5, 1.5], crackle: [0, 2],
 };
 const KEYS = Object.keys(STYLE_FIELDS);
 const D36 = '0123456789abcdefghijklmnopqrstuvwxyz', Q = 34;
 
-// the look a new player starts with: Moss's ink defaults (art/ink.js INK_DEFAULTS, 2026-12-15), with fewer side
-// licks so a hair cut reads
+// the look a new player starts with: the Drop base look in Moss's ink colours (art/ink.js INK_DEFAULTS, 2026-12-15)
+// on his long legs, with a calm flicker so the silhouette reads
 export const STYLE_DEFAULT = {
-  hair: 'none', color: 0xff5a4a, hairColor: -1, height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 2, lickSize: 0.55, around: 1, goo: 0.1,
+  hair: 'none', color: 0xff5a4a, hairColor: -1, height: 1, width: 1, taper: 1, lean: 0, hook: 0, licks: 2, lickSize: 0.5, around: 0, goo: 0.1,
   hairSize: 1, hairLen: 1, hairDroop: 0.75, hairSide: 0, hairSwing: 1, legs: true, legLen: 0.6, stance: 0.04, knee: 0.2,
-  flicker: 2.5, sway: 2, blobs: 2, core: 0.5, heat: 0.7, glow: 0, chunk: 4, passes: 3, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1, move: 'legs',
+  flicker: 1, sway: 1, blobs: 0.6, core: 0.5, heat: 0.7, glow: 0, chunk: 3, passes: 1, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1, move: 'legs',
+  form: 'drop', side: 1, spread: 1, crackle: 1,
 };
+// the fields that shaped the flame before base looks: a style without a form takes the starter's values for these
+const LEGACY_SHAPE = ['height', 'width', 'taper', 'lean', 'hook', 'licks', 'lickSize', 'around', 'goo', 'flicker', 'sway', 'blobs', 'core', 'chunk', 'passes'];
+const upgrade = s => { const out = { ...s }; for (const k of LEGACY_SHAPE) out[k] = STYLE_DEFAULT[k]; return out; };
 
 // the value a field can hold nearest to v (numbers snap to the code's 36 steps)
 function snap(f, v, fallback) {
@@ -76,12 +91,14 @@ export function decodeStyle(text) {
     else if (f.int) out[k] = f.int[0] + d;
     else out[k] = f[0] + (f[1] - f[0]) * d / Q;
   }
-  return cleanStyle(out);
+  return cleanStyle('form' in out ? out : upgrade(out));
 }
 export const STYLE_CODE_MAX = 80;
 export const isStyleCode = c => typeof c === 'string' && c.length <= STYLE_CODE_MAX && /^PC1-[0-9a-z]+$/.test(c) && decodeStyle(c) !== null;
 // ink-spirit options for a style (spread over INK_DEFAULTS and the game's look tweaks)
-export function styleInk(s) { const c = cleanStyle(s); return { ...c, legs: c.legs, dark: c.dark ? 1 : 0 }; }
+// sparks under a base look are small sharp drops off the tips (the classic look spat big blobs)
+const FORM_INK = { blobSize: 0.7, blobRise: 2.2 };
+export function styleInk(s) { const c = cleanStyle(s); return { ...FORM_INK, ...c, legs: c.legs, dark: c.dark ? 1 : 0 }; }
 
 // a player's name, shown over their spirit to everyone else in the cafe: plain text, at most NAME_MAX characters
 export const NAME_MAX = 12;

@@ -8,6 +8,12 @@
 //   physics       - the flame streams behind when running, stretches in the air, squashes and wobbles on landing,
 //                   flares, startles and bows, on springs
 //   ink extras    - onion-skin trails, heat gradient, pixel snapping, pen breaks, extra sketch strokes
+// Two ways to build the flame and trace its outline:
+//   classic  genPrims (flames.js): a belly, a tongue and side licks in one gooey field, traced by marching squares on
+//            a coarse grid. Patrons and every other ink spirit.
+//   base looks (opts.form, flame-forms.js): a few clear parts (balls and sharp-tipped petals) outlined exactly and
+//            joined with hard corners by ink-edge.js, so tips and notches hold still and only what is meant to move
+//            does. Player spirits. opts.trace = 'edge' traces a classic shape the same crisp way.
 // InkBody holds one spirit's state and makes its line list; makeInkSpirit draws one, makeInkHorde draws hundreds
 // in one draw call. Coordinates: +y up, +z is the spirit's front.
 import * as THREE from 'three';
@@ -15,6 +21,8 @@ import { halo, DRINKS } from './assets.js';
 import { newFrame, genPrims, seeded, marchSquares, chainLoops } from './flames.js';
 import { HAIR_DEFAULTS, addHair } from './hair.js';
 import { INK_LOD, inkLodFor } from './ink-lod.js';
+import { genForm } from './flame-forms.js';
+import { traceEdges } from './ink-edge.js';
 
 // Moss's first pick from the Flame lab (boiling ink), kept as a preset
 const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.4, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.02, core: 0.55,
@@ -66,7 +74,7 @@ class FList { constructor(n = 512) { this.a = new Float32Array(n); this.n = 0; }
 export class InkBody {
   constructor(o) {
     this.o = o; this.o2 = { ...o }; this.F = newFrame(MAXF); this.mounted = !!o.mounted;
-    this.Q = new Float32Array(MAXQ * 6); this.QG = new Uint8Array(MAXQ); this.QK = new Float32Array(MAXQ); this.QZ = new Float32Array(MAXQ); this.nq = 0; this.groups = [];
+    this.Q = new Float32Array(MAXQ * 6); this.Q2 = new Float32Array(MAXQ * 6); this.QG = new Uint8Array(MAXQ); this.QK = new Float32Array(MAXQ); this.QZ = new Float32Array(MAXQ); this.nq = 0; this.groups = [];
     this.pos = new THREE.Vector3(); this.heading = 0; this.vel = new THREE.Vector2(); this.want = new THREE.Vector2();
     this.y = 0; this.vy = 0; this.ground = true; this.d = [0, 0]; this.dv = [0, 0]; this.s = 1; this.sv = 0;
     this.flare = 0; this.startle = 0; this.bow = 0; this.walk = 0; this.phase = 0; this.clock = 0; this.lx = 0; this.lz = 0;
@@ -126,6 +134,9 @@ export class InkBody {
   spawnBlob() {
     if (this.blobs.length >= 20 || !this.groups.length) return;
     const r = this.rnd, F = this.F, P = F.P, tips = this.groups.filter(g => g.id >= 1);
+    // base looks: sparks leave the tips and bun tops as small sharp drops
+    if (F.form && F.emit?.length) { const e = F.emit[Math.floor(r() * F.emit.length)], life = 0.45 + r() * 0.45;
+      this.blobs.push({ x: e[0] + (r() - 0.5) * 0.03, y: e[1] - 0.02, z: e[2] + (r() - 0.5) * 0.03, r0: this.o.blobSize * F.rB * 0.16 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() }); return; }
     const g = tips[Math.floor(r() * tips.length)] || this.groups[0], o8 = g.end * 8, rB = F.rB;
     const x = P[o8 + 4] + (r() - 0.5) * 0.04, y = P[o8 + 5] + (g.id === 1 ? 0 : 0.02), z = P[o8 + 6] + (r() - 0.5) * 0.04;
     const life = 0.35 + r() * 0.45; this.blobs.push({ x, y, z, r0: this.o.blobSize * rB * 0.22 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() });
@@ -137,7 +148,10 @@ export class InkBody {
     if (q === this.lastQ) return false; this.lastQ = q;
     const t0 = INK_LOD.on ? performance.now() : 0;
     const o2 = Object.assign(this.o2, o); o2.flicker = o.flicker * (1 + this.flare * 0.8 + this.startle * 1.5); o2.height = o.height * (1 + this.flare * 0.4);
-    const T = Math.floor(this.clock * fps) / fps, F = genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
+    const res = Math.max(4, Math.round(this.resE ?? o.res)), edge = !!o.form || o.trace === 'edge';
+    o2.spineSeg = res >= 15 ? 5 : res >= 10 ? 4 : 3;   // fewer spine segments when small on screen (ink-lod.js)
+    const T = Math.floor(this.clock * fps) / fps, F = o.form ? genForm(o2, T, this.F) : genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
+    if (!o.form) { F.form = false; F.emit = null; F.coreTo = F.n; }
     addHair(o2, T, F, { sx: this.d[0], sz: this.d[1], vy: this.ground ? 0 : this.vy });
     this.T = T;
     // view basis: true silhouette from the camera direction, or the old flat card
@@ -155,7 +169,7 @@ export class InkBody {
     for (let i = 0; i < F.n; i++) {
       if (F.G[i]) { gid++; if (gid >= 2) lick++; this.groups.push({ id: gid, first: i, end: i, qs: nq, qe: nq }); }
       const o8 = i * 8; let ax = P[o8], ay = P[o8 + 1], az = P[o8 + 2], ar = P[o8 + 3], bx = P[o8 + 4], by = P[o8 + 5], bz = P[o8 + 6], br = P[o8 + 7];
-      if (gid >= 2 && o.climb > 0 && i < F.hairFrom) {
+      if (gid >= 2 && o.climb > 0 && i < F.hairFrom && !F.form) {
         const g = this.groups[gid], base = P[g.first * 8 + 1], ph = ((this.clock * o.climbSpeed * 0.5 + lick / nl + 0.37 * (o.seed % 7)) % 1 + 1) % 1;
         const sc = Math.max(0.05, 1 + (Math.sin(Math.PI * ph) * 1.15 - 1) * o.climb), dy = (ph - 0.4) * o.climb * L * 0.7;
         const bx0 = P[g.first * 8], bz0 = P[g.first * 8 + 2];
@@ -165,7 +179,7 @@ export class InkBody {
       Q.set([A[0], A[1], ar * rs, B[0], B[1], br * rs], nq * 6); this.QG[nq] = F.G[i]; this.QK[nq] = F.k; this.QZ[nq] = (A[2] + B[2]) / 2; nq++;
     }
     for (const bl of this.blobs) { if (nq >= MAXQ) break; const r = bl.r0 * Math.pow(Math.max(0, bl.life / bl.max), 0.6); def(bl.x, bl.y, bl.z, A);
-      Q.set([A[0], A[1], r, A[0], A[1], r], nq * 6); this.QG[nq] = 1; this.QK[nq] = Math.max(F.k, 0.07); this.QZ[nq] = A[2]; nq++; }
+      Q.set(edge ? [A[0], A[1], r, A[0] + Math.sin(bl.k * 40 + bl.life * 9) * r * 0.5, A[1] + r * 2.6, 0.004] : [A[0], A[1], r, A[0], A[1], r], nq * 6); this.QG[nq] = 1; this.QK[nq] = Math.max(F.k, 0.07); this.QZ[nq] = A[2]; nq++; }
     this.nq = nq;
     // eye: the belly centre, nudged toward the camera
     def(0, rB * 0.95, 0, A); this.eye[0] = A[0]; this.eye[1] = A[1];
@@ -174,9 +188,9 @@ export class InkBody {
     for (let i = 0; i < nq; i++) { const j = i * 6; for (const e of [0, 3]) { const r = Q[j + e + 2]; x0 = Math.min(x0, Q[j + e] - r); x1 = Math.max(x1, Q[j + e] + r); y0 = Math.min(y0, Q[j + e + 1] - r); y1 = Math.max(y1, Q[j + e + 1] + r); } }
     const pad = 0.04 + o.roil * 0.08 * L; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad; this.bounds = [x0, y0, x1, y1]; this.yb = y0; this.ht = y1 - y0;
     // outlines
-    const res = Math.max(4, Math.round(this.resE ?? o.res));
-    this.loops = this.contour((x, y) => this.field(x, y), x0, x1, y0, y1, res).map(pts => ({ kind: 0, pts, closed: true }));
-    if (o.core > 0.05) { const c = o.core, pv = [0, 0, 0]; def(0, F.piv, 0, pv);
+    if (edge) this.edges(nq, res, def);
+    else this.loops = this.contour((x, y) => this.field(x, y), x0, x1, y0, y1, res).map(pts => ({ kind: 0, pts, closed: true }));
+    if (o.core > 0.05 && !edge) { const c = o.core, pv = [0, 0, 0]; def(0, F.piv, 0, pv);
       const cl = this.contour((x, y) => c * this.field(pv[0] + (x - pv[0]) / c, pv[1] + (y - pv[1]) / c, F.hairFrom), pv[0] + (x0 - pv[0]) * c, pv[0] + (x1 - pv[0]) * c, pv[1] + (y0 - pv[1]) * c, pv[1] + (y1 - pv[1]) * c, Math.max(4, Math.round(res * 0.8)));
       for (const pts of cl) this.loops.push({ kind: 1, pts, closed: true }); }
     // overlap lines: the outline of each lick in front of the body, only where it lies inside the silhouette
@@ -196,13 +210,31 @@ export class InkBody {
       for (let k = 0; k < N; k++) { const pa = pts[k], pb = pts[k + 1]; if (pa[2] > 0.01 && pb[2] > 0.01 && this.field((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2) < -0.015) this.loops.push({ kind: 3, pts: [pa, pb], closed: false }); }
     }
     // hair tint: tag each outline point that lies nearest a hair part
-    if (o.hairColor != null && o.hairColor >= 0 && F.hairTo > F.hairFrom) for (const lp of this.loops) { if (lp.kind !== 0) continue; lp.hair = new Uint8Array(lp.pts.length);
+    if (!edge && o.hairColor != null && o.hairColor >= 0 && F.hairTo > F.hairFrom) for (const lp of this.loops) { if (lp.kind !== 0) continue; lp.hair = new Uint8Array(lp.pts.length);
       lp.pts.forEach((q, n) => { let [x, y] = q; if (o.roil) [x, y] = this.warp(x, y); let best = 1e9, bi = 0; for (let i = 0; i < F.n; i++) { const di = this.cap(i, x, y); if (di < best) { best = di; bi = i; } } lp.hair[n] = bi >= F.hairFrom ? 1 : 0; }); }
-    this.tris.length = 0;
-    if (o.dark > 0.5) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
+    if (!edge) this.tris.length = 0;
+    if (o.dark > 0.5 && !edge) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
     this.lastBoil = -1;
     if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
     return true;
+  }
+  // the outline straight from the parts (ink-edge.js): each part's exact outline, cut where it meets another, plus
+  // the inner flame (the body parts again, shrunk about the pivot) and the dark fill
+  edges(nq, res, def) {
+    const o = this.o, F = this.F, Q = this.Q, seg = Math.max(8, Math.min(40, Math.round(res * 1.25) - (Math.round(o.chunk) - 1) * 3));
+    // crackle: small teeth along the upper outline that slide upward, redrawn at the frame rate. Outward only, and
+    // none low down, so the base silhouette is always there underneath
+    const ck = (o.crackle ?? 0) * 0.03 * (1 + this.flare + this.startle), yb = this.yb, ht = Math.max(0.05, this.ht), T = this.T;
+    const fringe = ck > 0 ? (x, y) => { const h = smooth(0.15, 0.8, (y - yb) / ht); if (h <= 0) return 0;
+      const v = 0.6 * Math.sin(y * 41 + x * 13 - T * 23) + 0.4 * Math.sin(y * 67 - x * 29 - T * 37 + 1.3); return v > 0 ? ck * h * v * v * 2.2 : 0; } : null;
+    const tr = traceEdges(Q, this.QG, 0, nq, { seg, fill: o.dark > 0.5, fringe, maxEdge: 0.075, fringeTo: F.hairTo > F.hairFrom ? F.hairFrom : nq }), tint = o.hairColor != null && o.hairColor >= 0;
+    // roil: the same travelling warp the classic trace has, laid over the finished outline
+    const un = o.roil ? q => { const w = this.warp(q[0], q[1]); return [2 * q[0] - w[0], 2 * q[1] - w[1]]; } : null;
+    this.loops = tr.runs.map(r => ({ kind: 0, pts: un ? r.pts.map(un) : r.pts, closed: false, hair: tint && r.cap >= F.hairFrom && r.cap < F.hairTo ? new Uint8Array(r.pts.length).fill(1) : undefined }));
+    this.tris = tr.tris || [];
+    if (o.core > 0.05) { const c = Math.min(0.9, F.c || o.core), pv = [0, 0, 0], Q2 = this.Q2, nc = Math.min(nq, F.coreTo ?? F.hairFrom); def(0, F.piv, 0, pv);
+      for (let i = 0; i < nc * 6; i += 3) { Q2[i] = pv[0] + (Q[i] - pv[0]) * c; Q2[i + 1] = pv[1] + (Q[i + 1] - pv[1]) * c; Q2[i + 2] = Q[i + 2] * c; }
+      for (const r of traceEdges(Q2, this.QG, 0, nc, { seg: Math.max(8, Math.round(seg * 0.8)) }).runs) this.loops.push({ kind: 1, pts: un ? r.pts.map(un) : r.pts, closed: false }); }
   }
   contour(fn, x0, x1, y0, y1, res) {
     const cs = (y1 - y0) / res, nx = Math.max(2, Math.ceil((x1 - x0) / cs)), W = nx + 1, f = new Float32Array(W * (res + 1));
