@@ -111,7 +111,8 @@ export const SPEED_LOOKS = {
   rush: { fov: 24, dist: 0.5, low: 0.12, blur: 0.5, trails: 0.35 },
   warp: { fov: 44, dist: -0.9, low: 0.2, blur: 1, trails: 0.6 },
 };
-export function makeChaseCam(camera, { dist = 4.4, pitch = 0.32, height = 1, speed = SPEED_LOOKS.rush, groundAt = null } = {}) {
+export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled back and raised (Moss 2026-12-16; was 4.4, 0.32)
+   height = 1, speed = SPEED_LOOKS.rush, groundAt = null } = {}) {
   const c = { yaw: 0, pitch, dist, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
     const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1), S = c.speed;

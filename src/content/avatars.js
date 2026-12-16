@@ -36,8 +36,8 @@ export const AVATARS = {
     fallGravity: 1.45,  // gravity multiplier while falling: snappy arcs
     cutGravity: 2.4,    // gravity multiplier while rising with the jump button let go: short hops
     jumpHeight: 1.0,    // apex height from a stand...
-    jumpHeightRun: 3, // ...and from a full gallop
-    leapBoost: 4,     // extra forward speed on a running jump
+    jumpHeightRun: 1.8, // ...and from a full gallop (Moss had 3; dampened on Moss's ask 2026-12-16)
+    leapBoost: 1.8,     // extra forward speed on a running jump (was 4, same ask)
     airControl: 0,   // share of ground acceleration available in the air
     airTurn: 0.3,       // share of turn rate available in the air
     coyote: 0.1,        // seconds after running off an edge when jump still works

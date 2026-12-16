@@ -133,7 +133,8 @@ let launchPitch = LAUNCH_PITCH, counterYaw = 0, counterPitch = 0;
 const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
 // Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
 // Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
-const STEER_PITCH = 0.065, STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
+const STEER_PITCH = 0.2,   // raised (Moss 2026-12-16; was 0.065)
+      STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
 let steerPitch = STEER_PITCH, unlockedAt = -1e9;
 const lockedHere = () => document.pointerLockElement === canvas;
 document.addEventListener('pointerlockchange', () => { if (!lockedHere()) unlockedAt = performance.now(); });
