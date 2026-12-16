@@ -313,6 +313,13 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   The biggest iPad cost today is about 1,000 draw calls a frame (every rock, mushroom and spirit is its own
   mesh); merging static decor is the first optimisation to make.
 - On a real iPad, open the prototype with `?perf` to see fps, frame time and draw calls.
+- Ink spirits adapt their detail in the game (`src/art/ink-lod.js`, numbers in `content/looks.js` `inkLod`). A
+  spirit's own Detail and Frame rate are its full look; the game only lowers them: small on screen traces a coarser
+  outline grid (about one cell per 2 px of height, stepped with a margin so it doesn't flicker); when outline tracing
+  for all spirits takes longer than `budgetMs` a frame, everyone steps down a level (the family's own spirits, `lod:
+  'hero'`, at most `heroFloor` levels) and steps back up after a few quiet seconds; and each spirit re-traces at its
+  own moment so a crowd doesn't all trace on one frame. Chunky and colours are never touched. Off in the asset viewer
+  and spirit maker; `?nolod` turns it off in the game, and `?perf` shows `ink ms, level, spirits, traced, reduced`.
 - Testers can open the game with `?dev` (e.g. potioncooks.com/play/?dev): a dashed button beside the sound button
   forces the Automate station open for the run even where the cafe's stage locks it (the larva). The choice is kept on
   the device until turned off; the client sends the `dev` command (src/sim/dev.js) whenever a run differs from it,
