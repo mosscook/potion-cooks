@@ -27,7 +27,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
       const { holder: ap, ink } = avatarFor(p), k = ease(14, dt);
       let post = p.mode !== 'deck' ? cabin.posts[p.mode]?.spirit : null;
       if (p.mode === 'map' && planners.length > 1) post = roundTable(planners.indexOf(p), planners.length);
-      ap.visible = p.mode !== 'exit';   // out in the world as an avatar
+      ap.visible = p.mode !== 'exit' && p.mode !== 'kite';   // out in the world as an avatar, or up on a kite
       const [tx, ty, tz] = post ? post.p : [p.ax, 0, p.az], kk = post ? ease(6, dt) : k;
       ap.position.x = lerp(ap.position.x, tx, kk); ap.position.z = lerp(ap.position.z, tz, kk); ap.position.y = lerp(ap.position.y, ty, ease(5, dt));
       const mv = Math.hypot(tx - ap.position.x, tz - ap.position.z); ink.px ??= ap.position.x; ink.pz ??= ap.position.z;
@@ -54,7 +54,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
     const brewing = C.brew || C.botBrew;
-    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit'),
+    cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit'), kites: Object.values(S.players).filter(p => p.mode === 'kite').length,
       phase: S.beetle.phase, moving: Math.min(1, Math.abs(S.beetle.speed) / 2), marks: S.map?.marks.length || 0 });   // the tank sloshes with the walk
     // pads glow where someone stands or works
     const lit = new Set();

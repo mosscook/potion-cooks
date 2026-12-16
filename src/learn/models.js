@@ -23,12 +23,14 @@ import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeOverseer } from '../art/overseer.js';
+import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
 import { newOverseer } from '../sim/overseer.js';
+import { newKite } from '../sim/kite.js';
 import { CONTENT } from '../content/index.js';
 import { MODEL_NAMES, BIG_BOSSES } from './model-list.js';
 
@@ -122,6 +124,11 @@ function overseer(ctx) {
   art.setRing?.(0x9ff5e6);
   return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) { s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
 }
+function kite(ctx) {
+  const art = makeKite({}), s = newKite({ x: 0, y: 1.6, z: 0 }), anchor = { x: 0.6, y: -1.2, z: 3.2 };
+  s.taut = 0.7;
+  return { obj: group(art.root), fit: art.root.children[0], view: { zoom: 1 }, tick(t, dt) { s.y = 1.6 + Math.sin(t * 1.1) * 0.1; s.vx = Math.sin(t * 0.5) * 2; art.update(s, dt, t, ctx.cam, anchor); } };
+}
 function tower(kind) {
   const K = B.towers.kinds[kind], at = a => Array.isArray(a) ? a[0] : a, tw = makeTower(kind);
   const st = { id: 1, kind, lvl: 1, hp: at(K.hp), tank: at(K.tank), broken: false };
@@ -151,7 +158,7 @@ export const MODELS = {
   ...Object.fromEntries(BOTTLE_KINDS.map(k => ['bottle:' + k, () => bottle(k)])),
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, () => golem(b.id)])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, () => plant(g.id)])),
-  caches, beast, waiter, overseer,
+  caches, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
   shadow, 'bramble-heart': brambleHeart, logo,
