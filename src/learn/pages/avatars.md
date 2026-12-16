@@ -1,0 +1,38 @@
+---
+summary: Stepping outside the cafe as an avatar, choosing which one, and getting back in.
+status: live
+code: src/sim/avatar.js, src/sim/waiter.js, src/sim/overseer.js, src/content/avatars.js
+updated: 2026-12-16
+---
+## Suits for spirits
+
+Outside the cafe, a little flame spirit would be lost in the forest. So it wears a suit: an **avatar**. Your spirit rides in it as its head, and it shows your own look and colours.
+
+There are three:
+
+- :beast: **The Beast**: a big wolf-cat line frame. Fast, heavy, a great jumper and climber. Scouts and forages. See [The Beast](beast).
+- :waiter: **The Waiter**: a spirit-sized stick frame with a white brew mace, a bow and bombs. Feeds spirits directly. See [The Waiter](waiter).
+- :overseer: **The Overseer**: a little hot air balloon that floats over everything and builds towers. See [The Overseer and towers](overseer).
+
+{{avatars}}
+
+## The Exit hatch
+
+1. Walk onto the :exit: **Exit** pad at the back of the cabin.
+2. The pad shows the three avatars' icons. Tap the one you want.
+3. You step out of the hatch as that avatar. The hatch ramp stays down while anyone is out.
+
+Any number of players can be outside at once. You keep the avatar you picked until you are back inside: there is no swapping outside.
+
+## Getting back in
+
+:leave: **Leave** only works near the hatch (within 4). Out in the forest it is dimmed, so walk back to the cafe first. The cafe walks on without you, so keep an eye on where it is.
+
+You can't wander forever: each avatar has a **leash** and stays within reach of the cafe (60 for the walkers, 34 for the Overseer).
+
+## Outside is dark
+
+Outside, the view fades into black much sooner than from inside the cafe. The forest feels big and close. Things loom out of the dark, which is part of the fun and part of the danger.
+
+> [!tip] Bring it home
+> Anything you foraged empties into the pantry when you come close to the hatch, or when you Leave. A shadow spirit that catches you spills your pack, so head home with full pockets.

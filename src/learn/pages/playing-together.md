@@ -1,0 +1,37 @@
+---
+summary: How a family shares one cafe across several iPads, and what happens when someone joins or leaves.
+status: live
+code: worker/routes.js, worker/room.js, src/game/net.js
+updated: 2026-12-16
+---
+## One cafe per home
+
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **five** players can share a cafe.
+
+Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
+
+## Sharing the stations
+
+- Only **one player** can work a station at a time. If Steer is taken, pick something else.
+- **Exit** and **Map** are the exceptions: any number of players can be outside, or planning at the chart, at once.
+- Players who are not at a station walk around the cabin deck.
+
+When a player leaves the game, their station simply becomes free. Nothing takes over for them, so switch on a bot if you need one. See [Bots](bots).
+
+## Starting and ending runs
+
+Anyone can press Play on the title card or the end card, and the run starts for everybody. If a run is already going when you open the game, you join it.
+
+## Playing alone
+
+Add `?solo` to the address ([potioncooks.com/play/?solo](/play/?solo)) to play a cafe of your own, even when others in the house are playing. Solo games keep their save on the iPad.
+
+## Family on different networks
+
+Grandparents in another house? Everyone can open the same named room by adding `?room=` and a code of four to eight letters or numbers, for example `potioncooks.com/play/?room=OWLS`.
+
+> [!tip] Talk to each other
+> The game is designed so that one person can't see everything. The steerer sees the road ahead, the planner sees the map, the person outside sees what is ripe, and the person at the counter sees the line. Say what you see.
+
+> [!build] How it works
+> Each cafe is a small server room on Cloudflare that runs the same game rules the iPads do. See [Online play](online-play).

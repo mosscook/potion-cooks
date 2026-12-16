@@ -1,0 +1,42 @@
+---
+summary: What changed in the game, newest first, with links to each change.
+status: reference
+updated: 2026-12-16
+---
+## 16 December 2026
+
+- **This guide.** Potion Cooks Learn opens at potioncooks.com/learn, with live 3D models of the cafe, patrons, potions, plants, bots, avatars and towers that you can turn with a finger.
+- **The larva cafe.** A new family's cafe starts as a slow little larva, without the launcher or bots. **Rest** at Steer to refill Glow, and **hollows** on the path to refill fully, unseen. ([#41](https://github.com/mosscook/potion-cooks/pull/41))
+- **The cafe grows.** Growth, molts, the evolution tree, pebbles, and the family save kept on the server. ([#40](https://github.com/mosscook/potion-cooks/pull/40))
+- **Behind the scenes:** features now plug into the game from their own files, so parallel work doesn't collide, and the tests run faster. ([#37](https://github.com/mosscook/potion-cooks/pull/37), [#38](https://github.com/mosscook/potion-cooks/pull/38), [#39](https://github.com/mosscook/potion-cooks/pull/39))
+- **The Waiter's energy:** bigger orbs, white brew **bombs**, glowing **shrubs**, nectar **hives** and **cracked stones**. ([#36](https://github.com/mosscook/potion-cooks/pull/36))
+- **Tower swarms:** the **Overseer** balloon, sprinklers and snares, numbered **swarm waves** with bounties, and the Glow **ledger**. ([#35](https://github.com/mosscook/potion-cooks/pull/35))
+- **Bramble mazes** with **shadow spirits** that see, hear and chase. ([#34](https://github.com/mosscook/potion-cooks/pull/34))
+- **Outside** fades into black sooner; pick your avatar on the Exit pad; back in only at the hatch. ([#33](https://github.com/mosscook/potion-cooks/pull/33))
+- **The Map station:** scouting fog and navigation markers for the steerer. ([#32](https://github.com/mosscook/potion-cooks/pull/32))
+- **The Waiter forages** too, with a sling under its tank. ([#30](https://github.com/mosscook/potion-cooks/pull/30))
+- **High places** only the Beast can reach: stumps, crags and the scramble. ([#29](https://github.com/mosscook/potion-cooks/pull/29))
+- **The logo** and a Play button on the landing page; the landing diorama shows the latest models. ([#26](https://github.com/mosscook/potion-cooks/pull/26))
+- **Foraging:** ingredient plants, the Beast's cargo pack and the cabin pantry. ([#25](https://github.com/mosscook/potion-cooks/pull/25))
+- **Online:** your own spirit moves at once. ([#24](https://github.com/mosscook/potion-cooks/pull/24))
+- **The spirit maker:** hair cuts, style codes, names, and your own spirit in the game. ([#22](https://github.com/mosscook/potion-cooks/pull/22))
+- **Controls:** icon buttons everywhere, no instructions on screen, Leave out of the way, and the launcher aims with the view. ([#21](https://github.com/mosscook/potion-cooks/pull/21))
+- **Sound:** every effect synthesized live, plus the sound generator page. ([#19](https://github.com/mosscook/potion-cooks/pull/19))
+- **The Waiter** in the game: pick Beast or Waiter at the Exit hatch. ([#17](https://github.com/mosscook/potion-cooks/pull/17))
+- **Patrons:** seven kinds with their own tastes and tactics, including the Old Hollow boss. ([#16](https://github.com/mosscook/potion-cooks/pull/16))
+- **No page zoom** on iPad, even with two thumbs down. ([#15](https://github.com/mosscook/potion-cooks/pull/15), [#18](https://github.com/mosscook/potion-cooks/pull/18))
+
+## 15 December 2026
+
+- **Online co-op:** one family cafe per home Wi-Fi at potioncooks.com/play. ([#12](https://github.com/mosscook/potion-cooks/pull/12))
+- **The Waiter avatar:** mace, first-person bow, double jump, roll, lock-on. ([#13](https://github.com/mosscook/potion-cooks/pull/13))
+- **Look stick:** a full joystick on the right in every outside view. ([#10](https://github.com/mosscook/potion-cooks/pull/10))
+- **The Beast** avatar, the **Cozy** cafe beetle, the roomy cabin and the **Exit** station. ([#3](https://github.com/mosscook/potion-cooks/pull/3), [#6](https://github.com/mosscook/potion-cooks/pull/6), [#9](https://github.com/mosscook/potion-cooks/pull/9), [#11](https://github.com/mosscook/potion-cooks/pull/11))
+- **Groups and rush hour** crowds; the Navigator opens the cafe for them. ([#8](https://github.com/mosscook/potion-cooks/pull/8))
+- **White brew** for the launcher; the Counter serves only while the cafe is open. ([#2](https://github.com/mosscook/potion-cooks/pull/2))
+- **Potion bottles**, one shape per drink. ([#4](https://github.com/mosscook/potion-cooks/pull/4))
+- **The code moved to GitHub**, with game rules split from drawing, content as data, tests and an iPad performance budget. ([#1](https://github.com/mosscook/potion-cooks/pull/1))
+
+## 14 December 2026
+
+- **The idea:** a family of forest night spirits runs a walking beetle cafe. The first prototype: steering, the counter, brewing mini games, the launcher, and the Navigator, Servor, Brewor and Launchor bots.

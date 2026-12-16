@@ -8,7 +8,10 @@
 //   /room/here/ws a WebSocket into the cafe for the player's own network: every device behind the same
 //                 public IP (one home Wi-Fi) lands in the same Room Durable Object (worker/room.js)
 //   /room/CODE/ws a WebSocket into the room named CODE (for testing, or a family split across networks)
-//   anything else is a plain file from src/ (e.g. /diorama, /viewer, /art/assets.js)
+//   /learn/SLUG    the Learn guide's article SLUG: the guide's one page (src/learn/index.html) with that article's
+//                 title, which then fetches src/learn/pages/SLUG.md itself; 404 for a slug the guide doesn't have
+//   anything else is a plain file from src/ (e.g. /diorama, /viewer, /art/assets.js, /learn/)
+import { PAGES, SITE } from '../src/learn/toc.js';
 
 export default {
   async fetch(request, env) {
@@ -43,9 +46,23 @@ export default {
       return res;
     }
 
+    // only paths with no file of their own reach the Worker, so this is an article address like /learn/glow
+    const learn = path.match(/^\/learn\/([a-z0-9-]+)\/?$/);
+    if (learn) return learnPage(request, env, url, learn[1]);
+
     return env.ASSETS.fetch(request);
   },
 };
+
+// The Learn guide's page for one article, titled for link previews; the script in it renders the article.
+export async function learnPage(request, env, url, slug) {
+  const page = PAGES.find(p => p.slug === slug);
+  const shell = await env.ASSETS.fetch(new Request(new URL('/learn/', url), request));
+  if (!shell.ok) return shell;
+  const title = page ? `${page.title} · ${SITE.title}` : `Not found · ${SITE.title}`;
+  const res = new HTMLRewriter().on('title', { element(el) { el.setInnerContent(title); } }).transform(shell);
+  return page ? res : new Response(res.body, { status: 404, headers: res.headers });
+}
 
 // The room for everyone on one network: a hash of the public IP (IPv6: its /64, which a home network shares),
 // so the address itself is never stored or used as a name.

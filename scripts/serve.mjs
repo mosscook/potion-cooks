@@ -17,6 +17,8 @@ export function serve(root, port = 0) {
       let file = join(base, path);
       if (!file.startsWith(base)) { res.writeHead(403).end(); return; }
       if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
+      // the Learn guide's article addresses (/learn/glow) are its one page, as worker/routes.js serves them
+      else if (/^learn[/\\][a-z0-9-]+[/\\]?$/.test(path) && !(await stat(file).catch(() => null))) file = join(base, 'learn', 'index.html');
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
     } catch { res.writeHead(404).end('not found'); }

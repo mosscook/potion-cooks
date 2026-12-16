@@ -1,0 +1,50 @@
+---
+summary: Serving at the window, what cafe mode changes, and what earns the best tips.
+status: live
+code: src/sim/sim.js, src/content/balance.js
+updated: 2026-12-16
+---
+## Cafe mode
+
+The cafe **opens** when the beetle stands still for 2.5 seconds, or almost at once (0.3 s) when someone enters the Counter. It closes as soon as it walks again.
+
+While it is open:
+
+| | Walking | Open |
+| --- | --- | --- |
+| Spirits notice the cafe from | 50 away | 75 away |
+| Hunger grows | normal | half as fast |
+| Patience runs out | normal | at 0.4 times the speed |
+| Spirits sipping Glow on the shell | full rate | half rate |
+| A feral bite | 5 Glow | 2 Glow |
+
+So the cafe draws in more spirits and handles them more calmly while it is open. The catch: it isn't getting any closer to town.
+
+## Serving
+
+At the :counter: Counter you look out through the window from inside. The line fans out sideways in front of you. The drink buttons under your left thumb show how many of each are on the rack.
+
+Tap a drink and it goes to the first spirit in line who wants it. Each spirit's outline is the colour of the drink it wants.
+
+- You can only serve while the cafe is **open**.
+- Serving someone who doesn't want that drink does nothing; the drink stays on the rack.
+- Some spirits want more than one drink. Each serving counts.
+
+## Tips
+
+| Who you serve | Tip |
+| --- | --- |
+| A spirit still patient (served quickly) | 16 Glow |
+| A spirit that has waited a while | 12 Glow |
+| A spirit sipping on the shell | 5 Glow |
+
+Quick service pays best, and it stops spirits from turning impatient in the first place.
+
+## When the line waits too long
+
+A spirit whose patience runs out climbs onto the cafe's **shell** and **sips Glow** until it is full. It still takes a drink if you serve it, for a smaller tip. Serve it to get it off your back.
+
+> [!tip] Keep the rack stocked
+> The Counter is only as good as the rack. Pair a Counter player with someone at Brew, or switch on Brewor. See [Brewing](brewing).
+
+Spirits too tall for the window (Striders) or flying round the lights (Duskwing riders) can't be served here. They need the [Launch](launch).
