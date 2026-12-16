@@ -1,12 +1,12 @@
 ---
 summary: How a family shares one cafe across several iPads, and what happens when someone joins or leaves.
 status: live
-code: worker/routes.js, worker/room.js, src/game/net.js, src/sim/pause.js, src/game/pause.js
+code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/back-card.js, src/sim/pause.js, src/game/pause.js
 updated: 2026-12-16
 ---
 ## One cafe per home
 
-Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **five** players can share a cafe.
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
 
 Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
 
@@ -17,6 +17,15 @@ Each player is their own spirit, with their own look and name. Other players' na
 - Players who are not at a station walk around the cabin deck.
 
 When a player leaves the game, their station simply becomes free. Nothing takes over for them, so switch on a bot if you need one. See [Bots](bots).
+
+## Coming back after a drop
+
+If an iPad drops out mid-run (it went to sleep, lost the Wi-Fi, or the game was closed), open the game again on the same iPad. You come back as the **same spirit** in the same run. You wait on the ship, and a card asks where to go:
+
+- **Your spot**, shown by its icon: the station you were working, or your avatar out in the forest where you left it, with whatever it was carrying. If someone took your station while you were away, you stand beside it instead.
+- **The ship** (the beetle): stay on the deck. From outside, your pack is unloaded into the pantry, as if you had come in through the hatch.
+
+The cafe keeps your spot for **ten minutes** of play, and only for the run you were in. A spirit whose iPad goes quiet for half a minute is taken out of the cafe, so nobody is left stuck at a station.
 
 ## Starting and ending runs
 

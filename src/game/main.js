@@ -25,6 +25,7 @@ import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
+import { makeBackCard } from './back-card.js';
 import { makeWatch, makeWatchShare } from './watch.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
 import { loadSave, storeSave } from './save-store.js';
@@ -58,6 +59,8 @@ const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name'
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
+let backCard = null;   // back after a drop: your spot or the ship (back-card.js)
+let netMax = 8;   // places in the room (hello's max)
 // watching (?watch, or a watch link): a spectator with no spirit of its own; `me` stands in for one so the HUD reads
 const WATCH = ROOM ? watchFromUrl() : null, WATCH_ME = { id: null, mode: 'watch', pack: [], look: null, ax: 0, az: 0 };
 let watch = null, watchView = null, kiteAsked = -1e9;
@@ -339,7 +342,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -383,6 +386,9 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
+    // back after a drop: the room moved our spirit (to its old spot, or home to the ship), so prediction starts from there
+    if ((e.type === 'entered' && e.again || e.type === 'sentHome') && PID && e.pid === PID) pred.reset(S.players[PID]);
+    if (e.type === 'entered' && !e.again && e.pid === PID || ['roomStart', 'won', 'lost'].includes(e.type)) backCard?.hide();
     if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); if (PID) { pred.reset(S.players[PID]); usePredicted(); } sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
@@ -670,7 +676,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S);
+  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
   if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
@@ -737,9 +743,10 @@ requestAnimationFrame(frame);
 function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
+  backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
     watch: WATCH,
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
     onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); },
     onLink: l => share?.setLink(l),
     onStatus: st => {
@@ -751,14 +758,14 @@ function setupRoom() {
   });
   roomLine();
 }
-// the spirits in the family cafe, as five flames (lit: here); they pulse while connecting
+// the spirits in the family cafe, a flame for each place (lit: here; the room says how many in hello); they pulse while connecting
 function roomLine() {
   const el = $('roomLine'); if (!el) return;
   const n = netStatus === 'open' ? Object.values(S.players).filter(p => !p.watcher).length : 0, key = netStatus + n;
   if (key === lastRoomLine) return; lastRoomLine = key;
-  el.innerHTML = Array.from({ length: 5 }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
+  el.innerHTML = Array.from({ length: netMax }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
   el.dataset.n = n; el.dataset.status = netStatus; el.classList.toggle('wait', netStatus !== 'open');
-  el.setAttribute('aria-label', netStatus === 'open' ? `${n} of 5 spirits here` : netStatus);
+  el.setAttribute('aria-label', netStatus === 'open' ? `${n} of ${netMax} spirits here` : netStatus);
 }
 
 // test and tooling hooks (headless tests drive the game through these)

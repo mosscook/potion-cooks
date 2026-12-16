@@ -24,6 +24,7 @@ import { wavesOn } from './waves.js';
 import { stepWalker, inTown } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
+import { navigate as crewNavigate, dozing, servorPick, servorOrder, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
@@ -96,6 +97,15 @@ export function addPlayer(S, world, id) {
   return S.players[id];
 }
 export function removePlayer(S, id) { leave(S, id); delete S.players[id]; }
+// back on the ship's deck at once, from a station or from outside (as if in through the hatch: the forage pack is emptied).
+// Only the online room uses it, for a player who comes back after a drop and picks the ship (worker/room-core.js);
+// it is not a command, so nobody skips the walk back to the hatch.
+export function sendHome(S, world, id, ev = []) {
+  const p = S.players[id]; if (!p) return ev;
+  leave(S, id, world, ev);
+  [p.ax, p.az] = world.content.balance.deck.start; p.stick = { x: 0, y: 0 };
+  return ev;
+}
 
 // kind: a patron id from content/patrons.js, or PLAIN; picked by weight for the spot's route progress unless given
 function spawnSpirit(S, world, x, z, decor = false, o = {}) {
@@ -313,10 +323,11 @@ function makeContent(S, world, s, tip, how, by, ev, o = null) {
 // serve drink i at the window: to the first patron in line who wants it and will take it now, or (sid) handed to
 // that patron (sim/orders.js: tickets, special requests, the streak and the kinds' ways of taking a drink, through
 // the canServe and serveBonus hooks)
+const willTake = (S, world, q) => HOOKS.canServe.every(f => f.canServe(S, world, q) !== false);
 function serveAtCounter(S, world, i, by, ev, sid = null) {
   const T = world.content.balance.tips, bot = by === 'serv';
   if (world.content.balance.counter.onlyWhenOpen && !S.cafe.open) { if (!bot) ev.push({ type: 'cafeNotOpen', pid: by }); return false; }
-  const takes = q => HOOKS.canServe.every(f => f.canServe(S, world, q) !== false);
+  const takes = q => willTake(S, world, q);
   let s;
   if (sid != null) {
     s = queue(S).find(q => q.id === sid);
@@ -326,7 +337,7 @@ function serveAtCounter(S, world, i, by, ev, sid = null) {
   } else s = queue(S).find(q => q.want === i && takes(q));
   if (!s) { if (!bot) ev.push({ type: 'nobodyWants', i, pid: by }); return false; }
   if (!takeDrink(S, i)) { if (!bot) ev.push({ type: 'outOf', i, pid: by }); return false; }
-  const quick = s.patience > T.quickAbove, how = bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', aimed = sid != null;
+  const quick = s.patience > T.quickAbove, how = bot ? 'servor' : quick && s.state === 'wait' ? 'quick' : 'counter', aimed = sid != null && !bot;   // (the Servor picks its patron, but doesn't hand over)
   let tip = s.state === 'impatient' ? T.impatient : quick ? T.quick : T.served, bonus = 0;
   for (const f of HOOKS.serveBonus) bonus += f.serveBonus(S, world, s, { i, by, how, aimed, tip }, ev, API) || 0;
   makeContent(S, world, s, tip + bonus, how, by, ev, { aimed, ...(bonus && { bonus }) });
@@ -390,13 +401,18 @@ function stepBeetle(S, world, dt, ev) {
   else if (hold) { /* held still (resting: sim/rest.js) */ }
   else if (steerer) { target = -steerer.stick.y * st.steer; turn = -steerer.stick.x; }
   else if (counter) { /* serving: the beetle holds still and opens the cafe */ }
-  else if (live && C.bots.nav && navOpenStep(S, world, dt, ev)) { /* Navigator is holding the cafe open */ }
   else if (live && C.bots.nav) {
-    const PATH = world.route.path;
-    while (C.navIdx < PATH.length - 1 && (Math.hypot(PATH[C.navIdx][0] - B.x, PATH[C.navIdx][1] - B.z) < nav.waypointReach || PATH[C.navIdx][1] < B.z - 1)) C.navIdx++;
-    while (C.navIdx > 1 && PATH[C.navIdx - 1][1] > B.z + 3) C.navIdx--;
-    const [wx, wz] = PATH[C.navIdx], d = angDiff(B.h, Math.atan2(wx - B.x, wz - B.z));
-    turn = clamp(d * 2, -1, 1); target = nav.speed * st.steer / BAL.beetle.steerSpeed * (Math.abs(d) < 0.6 ? 1 : 0.35);
+    const go = crewNavigate(S, world);   // the crew's plan (sim/crew.js): a marker, a hollow, a forage stop, waiting for the family
+    if (!go?.urgent && navOpenStep(S, world, dt, ev)) { /* Navigator is holding the cafe open */ }
+    else if (go?.hold) { /* waiting: for the family, the Foragor or a molt */ }
+    else if (go && !go.path) { turn = go.turn; target = nav.speed * st.steer / BAL.beetle.steerSpeed * go.speed; }
+    else {
+      const PATH = world.route.path;
+      while (C.navIdx < PATH.length - 1 && (Math.hypot(PATH[C.navIdx][0] - B.x, PATH[C.navIdx][1] - B.z) < nav.waypointReach || PATH[C.navIdx][1] < B.z - 1)) C.navIdx++;
+      while (C.navIdx > 1 && PATH[C.navIdx - 1][1] > B.z + 3) C.navIdx--;
+      const [wx, wz] = PATH[C.navIdx], d = angDiff(B.h, Math.atan2(wx - B.x, wz - B.z));
+      turn = clamp(d * 2, -1, 1); target = nav.speed * st.steer / BAL.beetle.steerSpeed * (Math.abs(d) < 0.6 ? 1 : 0.35);
+    }
   }
   // cafe mode: opens after a few still seconds, closes as soon as the beetle is driven again (Moss, 2026-12-15)
   const still = live && target === 0 && Math.abs(turn) < 0.05 && Math.abs(B.speed) < 0.2;
@@ -419,7 +435,7 @@ function stepBeetle(S, world, dt, ev) {
   B.pitch = lerp(B.pitch, onLog ? 0 : -Math.atan2(hf - hb, 4) * 0.8, ease(5, dt));
   B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
-    const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0) * st.bots;
+    const botCost = dozing(S, world) ? 0 : world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0) * st.bots;   // bedded down, the bots doze
     addGlow(S, -BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + (sand + water * 1.2) * st.terrain) * st.walk * dt, 'walk');
     if (botCost) addGlow(S, -botCost * dt, 'bots');
   }
@@ -543,16 +559,22 @@ function stomp(S, world, s, ev, frenzy) {
 function stepBots(S, world, dt, ev) {
   const C = S.cafe, live = isLive(S), { serv, brew } = world.bot, BAL = world.content.balance;
   if (C.stumble > 0) { C.stumble = Math.max(0, C.stumble - dt); return; }   // Old Hollow's stomp knocked the bots over
-  // Servor
-  if (live && C.bots.serv) { C.servT -= dt; if (C.servT <= 0) { C.servT = serv.every; for (const s of queue(S)) if (C.rack.includes(s.want)) { serveAtCounter(S, world, s.want, 'serv', ev); break; } } }
-  // Brewor: brews 2 of whatever is wanted most when the rack runs low
-  if (live && C.bots.brew && !C.botBrew && !C.brew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve) {
-    const score = [0, 0, 0], B = S.beetle;
-    for (const o of S.spirits) if (brew.weights[o.state] && Math.abs(o.z - B.z) < brew.lookAhead) score[o.want] += brew.weights[o.state];
-    let best = 0, bv = -1e9;
-    for (let i = 0; i < 3; i++) { const v = score[i] * 2 - rackCount(S, i) * 3 + (matchingIngredient(S, world, i) >= 0 ? 1 : 0) - rand(S) * 0.5; if (v > bv) { bv = v; best = i; } }
+  const awake = live && !dozing(S, world);   // bedded down, the bots doze (sim/crew.js)
+  // Servor: the patron closest to giving up first; steps back for a person at the Counter; writes tickets (sim/crew.js)
+  if (awake && C.bots.serv) {
+    C.servT -= dt;
+    if (C.servT <= 0) {
+      C.servT = serv.every;
+      const line = queue(S), s = (!world.content.balance.counter.onlyWhenOpen || C.open) && servorPick(S, world, line.filter(q => C.rack.includes(q.want) && willTake(S, world, q)), !!workerAt(S, 'counter'));
+      if (s) serveAtCounter(S, world, s.want, 'serv', ev, s.id);
+      else if (!workerAt(S, 'counter')) servorOrder(S, world, line, ev);
+    }
+  }
+  // Brewor: brews 2 of what the rail, the line and the spirits nearby want most when the rack runs low (sim/crew.js)
+  const best = awake && C.bots.brew && !C.botBrew && !C.brew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve ? breworPick(S, world) : -1;
+  if (best >= 0) {
     addGlow(S, -BAL.brew.cost, 'brew'); C.botBrew = { type: best, t: 0, T: brew.time };
-    const ing = useIngredient(S, world, best); if (ing >= 0) C.botBrew.ing = ing;
+    const ing = breworIngredient(S, world, best); if (ing >= 0) { S.cafe.pantry[ing]--; C.botBrew.ing = ing; }
     ev.push({ type: 'brewStart', i: best, by: 'brew', ...(ing >= 0 && { ing }) });
   }
   if (C.botBrew) {
@@ -565,27 +587,17 @@ function stepBots(S, world, dt, ev) {
   }
   // Launchor: lobs at craving and feral spirits beyond the window, ferals first
   C.lobAim = Math.max(0, C.lobAim - dt);
-  if (live && C.bots.lob) launchorStep(S, world, dt, ev);
+  if (awake && C.bots.lob) launchorStep(S, world, dt, ev);
 }
 function launchorStep(S, world, dt, ev) {
-  const C = S.cafe, B = S.beetle, L = world.bot.lob, splash = world.content.balance.launch.splash;
+  const C = S.cafe, B = S.beetle, L = world.bot.lob;
   C.lobT -= dt; if (C.lobT > 0 || workerAt(S, 'launch')) return;
   C.lobT = L.retry;
-  const atWindow = queue(S).map(s => s.want);
-  let best = null, bs = 1e9;
-  for (const s of S.spirits) {
-    if (s.decor || (s.state !== 'crave' && s.state !== 'feral') || (s.curl > 0 && s.state !== 'feral')) continue;   // not at a curled-up pillbug
-    const d = Math.hypot(s.x - B.x, s.z - B.z); if (d < L.minRange || d > L.maxRange) continue;
-    const have = rackCount(S, s.want);
-    if (!have || (atWindow.includes(s.want) && have < 2)) continue;                              // keep one back for the window
-    if (S.projectiles.some(p => Math.hypot(p.tx - s.x, p.tz - s.z) < splash)) continue;          // one already on the way
-    const sc = d - (s.state === 'feral' ? 100 : 0); if (sc < bs) { bs = sc; best = s; }
-  }
-  if (!best) return;
-  const LB = world.content.balance.launch, T = clamp(Math.hypot(best.x - B.x, best.z - B.z) * LB.flightPerUnit, ...LB.flight);
-  if (!launchDrink(S, world, best.want, best.x + best.wvx * T, best.z + best.wvz * T, 'lob')) return;
+  const pickd = launchorPick(S, world, API); if (!pickd) return;   // ferals by the family first; leaves the near ones to the window (sim/crew.js)
+  const best = pickd.s, LB = world.content.balance.launch, T = clamp(Math.hypot(best.x - B.x, best.z - B.z) * LB.flightPerUnit, ...LB.flight);
+  if (!launchDrink(S, world, pickd.i, best.x + best.wvx * T, best.z + best.wvz * T, 'lob')) return;
   C.lobT = L.every; C.lobAim = L.aimTime;
-  ev.push({ type: 'launched', i: best.want, by: 'lob' });
+  ev.push({ type: 'launched', i: pickd.i, by: 'lob' });
 }
 
 // ---------------------------------------------------------------- projectiles

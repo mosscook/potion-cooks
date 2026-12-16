@@ -8,7 +8,7 @@
 //     version: 1,                      bump when its state's shape changes (newGame records it in S.fv[id])
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
-//                                      (waves 15, rest 18, metamorph 19, towers 25, forage 52, caches 53, map 54, foragor 56, bosses 58, brambles 65,
+//                                      (waves 15, crew 17, rest 18, metamorph 19, towers 25, forage 52, caches 53, map 54, foragor 56, bosses 58, brambles 65,
 //                                      orders 75, regulars 76, linger 77, grow 90, dev 95, town 97; pause 1 has no step)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
@@ -45,6 +45,7 @@
 export { feature as bosses } from './bosses.js';
 export { feature as brambles } from './brambles.js';
 export { feature as caches } from './caches.js';
+export { feature as crew } from './crew.js';
 export { feature as dev } from './dev.js';
 export { feature as forage } from './forage.js';
 export { feature as foragor } from './foragor.js';
