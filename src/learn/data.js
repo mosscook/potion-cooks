@@ -49,7 +49,7 @@ export const BLOCKS = {
 
   stations() {
     const what = { steer: 'Walk the cafe along the route. Rest here too.', launch: 'Throw drinks at spirits beyond the window.', counter: 'Serve the line at the window while the cafe is open.',
-      brew: 'Brew drinks onto the rack with a mini game per drink.', automate: 'Switch the stone golem bots on and off.', exit: 'Step outside as an avatar.', map: 'Plan the route on the chart.' };
+      brew: 'Brew drinks onto the rack with a mini game per drink.', automate: 'Switch the stone golem bots on and off.', exit: 'Step outside as an avatar.', map: 'Plan the route on the chart.', kite: 'Float up on a string and look around, safe from everything.' };
     return grid(C.stations.map(s => card(s.name, s.id, hex(s.color), `<p>${esc(what[s.id] || '')}</p><p class="muted">${s.multi ? 'Any number of players' : 'One player at a time'}</p>`)));
   },
 
