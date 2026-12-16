@@ -27,9 +27,9 @@ export const STATE_VERSION = 6;   // 2: crowds (groups and rush hour); 3: patron
 // command types a player can send, with their fields
 export const COMMANDS = {
   stick: 'x, y in -1..1: held movement (deck walk, steering, launcher swivel with x)',
-  use: 'enter the station whose pad you stand on, or leave the one you work',
-  enter: 'station: work a station (only one player per station)',
-  leave: 'go back to the deck',
+  use: 'enter the station whose pad you stand on (kind: the avatar, at the Exit), or leave the one you work',
+  enter: "station: work a station (only one player per station); at 'exit', kind: 'beast' | 'waiter' picks the avatar you step out as",
+  leave: 'go back to the deck (from outside only when your avatar is back at the hatch: nearHatch)',
   drink: 'i: serve (Counter), load (Launch; 3 = the basic white brew), brew (Brew), or toggle bot i (Automate)',
   fire: 'x, z: lob the loaded drink at a ground point (Launch)',
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
@@ -37,7 +37,7 @@ export const COMMANDS = {
   pickSpore: 'k: pick moss bulb k',
   avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1); lock with id locks that spirit: a quick press, never lost between sends",
-  avatarKind: "kind: 'beast' | 'waiter': the avatar you step out as (swaps it on the spot when already outside)",
+  avatarKind: "kind: 'beast' | 'waiter': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
   harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
@@ -188,9 +188,9 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
   switch (c.type) {
-    case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev); } else leave(S, p.id, world, ev); break;
-    case 'enter': enter(S, world, p, c.station, ev); break;
-    case 'leave': leave(S, p.id, world, ev); break;
+    case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
+    case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
+    case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'harvest': harvest(S, world, p, ev); break;
     case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
     case 'unmark': removeMark(S, world, p, c.i, ev); break;
@@ -205,17 +205,25 @@ function applyCommand(S, world, c, ev) {
     case 'avatar': applyMove(p, c); break;
     case 'avatarTap': { if (p.mode !== 'exit' || !p.av || !TAP_ACTS.includes(c.act)) break;
       p.avTaps ??= []; if (p.avTaps.length < 8) p.avTaps.push({ act: c.act, dir: Math.sign(+c.dir || 0), id: c.id ?? null }); break; }
-    case 'avatarKind': { if (!Object.hasOwn(AVATAR_MAKERS, c.kind) || !world.content.avatars[c.kind]) break;
-      p.avKind = c.kind;
-      if (p.mode === 'exit' && p.av && p.av.kind !== c.kind) {   // swap on the spot, keeping where you stand and face
-        const o = p.av; p.av = AVATAR_MAKERS[c.kind](S, { x: o.x, y: o.y, z: o.z, heading: o.heading }); p.avTaps = [];
-        ev.push({ type: 'avatarKind', pid: p.id, kind: c.kind });
-      }
-      break; }
+    case 'avatarKind': if (p.mode !== 'exit') pickAvatar(world, p, c.kind); break;   // no swapping outside (Moss, 2026-12-16)
   }
 }
-function enter(S, world, p, id, ev) {
+const pickAvatar = (world, p, kind) => { if (Object.hasOwn(AVATAR_MAKERS, kind) && world.content.avatars[kind]) p.avKind = kind; };
+// is my avatar back by the hatch, close enough to climb in? (balance.avatar.returnReach)
+export function nearHatch(S, world, p) {
+  if (p.mode !== 'exit' || !p.av) return true;
+  const A = world.content.balance.avatar, h = beetleToWorld(S.beetle, ...A.out);
+  return Math.hypot(p.av.x - h.x, p.av.z - h.z) <= A.returnReach;
+}
+// outside, Leave (or going to any station) only works back at the hatch; far off it says so with a tooFar event
+function canLeave(S, world, p, ev) {
+  if (nearHatch(S, world, p)) return true;
+  ev.push({ type: 'tooFar', pid: p.id }); return false;
+}
+// leave() itself has no distance check (only the player's own commands do), so game rules can still bring you in
+function enter(S, world, p, id, ev, kind) {
   const st = stationOf(world, id); if (!st || p.mode === id) return;
+  if (id === 'exit' && kind !== undefined) pickAvatar(world, p, kind);   // pick the avatar on the way out
   const other = !st.multi && workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id, world, ev);
   p.mode = id; p.ax = st.x; p.az = st.z;

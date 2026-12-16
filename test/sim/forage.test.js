@@ -6,9 +6,9 @@ import { makeWorld, ripe, nightAt, beamOn, topSpeed, packCfg, beetleToWorld } fr
 import { CONTENT } from '../../src/content/index.js';
 
 const ING = CONTENT.ingredients, idx = id => ING.findIndex(g => g.id === id);
-// step outside as the Beast and stand it next to plant k
-function outAt(g, k, pid = 'p1') {
-  g.cmd('avatarKind', { kind: 'beast' }, pid); g.cmd('enter', { station: 'exit' }, pid);
+// step outside as the Beast (or kind) and stand it next to plant k
+function outAt(g, k, pid = 'p1', kind = 'beast') {
+  g.cmd('enter', { station: 'exit', kind }, pid);
   const p = g.S.players[pid], pl = g.world.plants[k];
   Object.assign(p.av, { x: pl.x + 0.4, z: pl.z, y: pl.y, vx: 0, vz: 0, speed: 0 });
   g.S.beetle.x = pl.x + (pl.x > 0 ? -14 : 14); g.S.beetle.z = pl.z;   // the hatch is well away (towards the path, clear of the edge rocks), so nothing unloads by itself
@@ -62,17 +62,16 @@ test('the Beast and the Waiter both forage, only within reach, into the same pac
   p.av.x += 5; assert.deepEqual(types(g.cmd('harvest')), []);
   Object.assign(p.av, { x: g.world.plants[k].x + 0.4, z: g.world.plants[k].z, y: g.world.plants[k].y });   // back by the plant (the rocks may have nudged it) assert.ok(types(g.cmd('harvest')).includes('harvested'), 'the Beast picks');
   // the Waiter picks too (Moss, 2026-12-16), into the pack it carries in a sling under its tank
-  const h = setup(), k2 = ripePlant(h, 'mossbulb'), q = outAt(h, k2);
-  h.cmd('avatarKind', { kind: 'waiter' }); assert.equal(q.av.kind, 'waiter');
-  const pl = h.world.plants[k2]; Object.assign(q.av, { x: pl.x + 0.4, z: pl.z, y: pl.y });
+  const h = setup(), k2 = ripePlant(h, 'mossbulb'), q = outAt(h, k2, 'p1', 'waiter');
+  assert.equal(q.av.kind, 'waiter');
   const ev = h.cmd('harvest').find(e => e.type === 'harvested');
   assert.ok(ev, 'the Waiter picks'); assert.deepEqual(q.pack, [idx('mossbulb')]);
-  // swapping avatars outside keeps what you carry
-  h.cmd('avatarKind', { kind: 'beast' }); assert.deepEqual(q.pack, [idx('mossbulb')]);
+  // no swapping avatars outside (Moss, 2026-12-16): you keep the Waiter and what it carries
+  h.cmd('avatarKind', { kind: 'beast' }); assert.equal(q.av.kind, 'waiter'); assert.deepEqual(q.pack, [idx('mossbulb')]);
 });
 
 test('a loaded pack slows the Waiter too', () => {
-  const run = n => { const h = setup(), q = outAt(h, 0); h.cmd('avatarKind', { kind: 'waiter' }); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(2)); return q.av.speed; };
+  const run = n => { const h = setup(), q = outAt(h, 0, 'p1', 'waiter'); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(2)); return q.av.speed; };
   assert.ok(run(4) < run(0) * 0.85);
 });
 
@@ -104,6 +103,7 @@ test('the pack empties onto the pantry at the hatch, and when the player leaves'
 test('a full pantry keeps the rest in the pack', () => {
   const g = setup({ over: { balance: { forage: { pantry: 2 } } } }), p = outAt(g, 0);
   p.pack.push(0, 0, 1);
+  const h = beetleToWorld(g.S.beetle, ...g.content.balance.avatar.out); Object.assign(p.av, { x: h.x, z: h.z });   // Leave works only at the hatch
   const ev = g.cmd('leave');
   assert.ok(types(ev).includes('pantryFull'));
   assert.equal(g.S.cafe.pantry.reduce((a, b) => a + b, 0), 2); assert.deepEqual(p.pack, [1]);

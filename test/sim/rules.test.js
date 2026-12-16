@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types, plainSpirit } from './helpers.js';
-import { queue, right, tick, topSpeed } from '../../src/sim/index.js';
+import { queue, right, tick, topSpeed, nearHatch, beetleToWorld } from '../../src/sim/index.js';
 
 // put spirit s in front of the window, waiting for drink `want`
 function atWindow(g, s, want, patience = 22) {
@@ -244,8 +244,19 @@ test('Exit: step out as the Beast, run outside, come back in through Leave', () 
   // the hatch holds more than one player
   cmd('enter', { station: 'exit' }, 'p2');
   assert.equal(S.players.p2.mode, 'exit');
+  // out here, Leave (or any station) is refused: you climb back in only near the hatch (Moss, 2026-12-16)
+  assert.equal(nearHatch(S, world, p), false);
+  assert.ok(cmd('leave').some(e => e.type === 'tooFar' && e.pid === 'p1'), 'too far from the hatch');
+  cmd('use'); cmd('enter', { station: 'steer' });
+  assert.equal(p.mode, 'exit', 'still outside');
+  cmd('avatar', { x: 0, z: 0 });
+  const A = world.content.balance.avatar, h = beetleToWorld(B, ...A.out);
+  Object.assign(p.av, { x: h.x + A.returnReach * 0.7, z: h.z, vx: 0, vz: 0 });
+  assert.equal(nearHatch(S, world, p), true);
   cmd('leave');
   assert.equal(p.mode, 'deck'); assert.equal(p.av, undefined);
+  // and the player who just stepped out is right by the hatch, so they can go straight back in
+  cmd('leave', {}, 'p2'); assert.equal(S.players.p2.mode, 'deck');
 });
 
 test('Exit: the leash keeps an avatar near the cafe', () => {
@@ -257,24 +268,26 @@ test('Exit: the leash keeps an avatar near the cafe', () => {
   assert.ok(d <= world.content.balance.avatar.leash + 0.01, `stays within the leash (${d.toFixed(1)})`);
 });
 
-test('Exit: pick the Waiter, swap avatars outside, and energize a spirit with the mace and the bow', () => {
+test('Exit: pick the Waiter, no swapping outside, and energize a spirit with the mace and the bow', () => {
   const { S, run, cmd, secs, world } = setup({ players: ['p1', 'p2'] });
   cmd('avatarKind', { kind: 'nope' });
   assert.equal(S.players.p1.avKind, undefined, 'unknown kinds are ignored');
-  cmd('avatarKind', { kind: 'waiter' });
-  cmd('enter', { station: 'exit' });
+  cmd('enter', { station: 'exit', kind: 'nope' });
+  assert.equal(S.players.p1.avKind, undefined, 'unknown kinds are ignored at the hatch too'); cmd('leave');
+  cmd('enter', { station: 'exit', kind: 'waiter' });
   const p = S.players.p1;
-  assert.equal(p.av.kind, 'waiter', 'steps out as the picked avatar');
+  assert.equal(p.av.kind, 'waiter', 'steps out as the avatar picked at the hatch');
   cmd('enter', { station: 'exit' }, 'p2');
   assert.equal(S.players.p2.av.kind, 'beast', 'the choice is per player');
-  // swapping outside keeps the spot
-  const at = { x: p.av.x, z: p.av.z };
-  const ev = cmd('avatarKind', { kind: 'beast' });
-  assert.ok(ev.some(e => e.type === 'avatarKind' && e.pid === 'p1'));
-  assert.equal(p.av.kind, 'beast'); assert.ok(Math.hypot(p.av.x - at.x, p.av.z - at.z) < 0.5);
-  cmd('avatarKind', { kind: 'waiter' });
-  cmd('leave'); cmd('enter', { station: 'exit' });
+  // no swapping outside: you keep it until you are back in
+  cmd('avatarKind', { kind: 'beast' });
+  assert.equal(p.av.kind, 'waiter'); assert.equal(p.avKind, 'waiter');
+  cmd('leave'); cmd('use');   // back in by the hatch, then out again from the Exit pad
+  cmd('enter', { station: 'exit' });
   assert.equal(p.av.kind, 'waiter', 'the pick is remembered');
+  cmd('leave'); cmd('avatarKind', { kind: 'beast' }); cmd('enter', { station: 'exit' });
+  assert.equal(p.av.kind, 'beast', 'inside, avatarKind still sets the next pick');
+  cmd('leave'); cmd('enter', { station: 'exit', kind: 'waiter' });
   // a plain spirit right in front: lock on with a tap, then three quick mace taps
   const s = plainSpirit(S); s.state = 'crave'; s.need = 10; s.whiteHits = 0;
   const put = () => { s.x = p.av.x + Math.sin(p.av.heading) * 0.6; s.z = p.av.z + Math.cos(p.av.heading) * 0.6; s.vx = s.vz = 0; };

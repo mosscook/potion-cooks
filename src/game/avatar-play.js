@@ -111,10 +111,12 @@ export const SPEED_LOOKS = {
   rush: { fov: 24, dist: 0.5, low: 0.12, blur: 0.5, trails: 0.35 },
   warp: { fov: 44, dist: -0.9, low: 0.2, blur: 1, trails: 0.6 },
 };
+// tilt: after aiming at the avatar the view tips up by this much (radians), so the avatar sits low in the frame
+// and you see farther ahead (Moss 2026-12-16 "angle view upwards more")
 export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled back and raised (Moss 2026-12-16; was 4.4, 0.32)
-   height = 1, speed = SPEED_LOOKS.rush, groundAt = null, overAt = null } = {}) {
+   height = 1, speed = SPEED_LOOKS.rush, groundAt = null, tilt = 0.2, overAt = null } = {}) {
   // overAt(x, z): true where the camera should rise for a view from above (inside a bramble maze), easing in and out
-  const c = { yaw: 0, pitch, dist, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0, over: 0 };
+  const c = { yaw: 0, pitch, dist, tilt, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0, over: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
     const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1), S = c.speed;
     // the speed look builds mostly at the fast end, and eases so a stumble does not jolt the view
@@ -133,7 +135,7 @@ export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled bac
     const o = c.over * c.over * (3 - 2 * c.over), d = Math.max(1.2, c.dist + k * S.dist) * h * (1 + 1.5 * o), pitchNow = (c.pitch - k * S.low) * (1 - o) + Math.max(c.pitch, 1.1) * o, cp = Math.cos(pitchNow);
     camera.position.set(c.focus.x - Math.sin(c.yaw) * cp * d, c.focus.y + Math.sin(pitchNow) * d, c.focus.z - Math.cos(c.yaw) * cp * d);
     camera.position.y = Math.max((groundAt ? groundAt(camera.position.x, camera.position.z) : 0) + 0.25 * h, camera.position.y);   // never under the ground
-    camera.lookAt(c.focus);
+    camera.lookAt(c.focus); if (c.tilt) camera.rotateX(c.tilt * (1 - o));   // no tip-up while looking down on a maze
     const fov = c.fov + k * S.fov; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * damp(6, dt); camera.updateProjectionMatrix(); }
   };
   // move stick (x right, y up) -> world wish direction relative to the camera

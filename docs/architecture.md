@@ -55,8 +55,9 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
 The second is the **Waiter**, a spirit-sized stick frame (`AVATARS.waiter.scale`) that energizes spirits with white brew (viewer Avatars › Waiter, and
-in the game through the Exit hatch). Each player picks Beast or Waiter (`avatarKind`, kept as `player.avKind`); the
-picker shows while outside and swaps the avatar on the spot.
+in the game through the Exit hatch). Each player picks Beast or Waiter on the Exit pad
+(`{ type: 'enter', station: 'exit', kind }`, kept as `player.avKind`) and keeps it until back inside: there is no
+swapping outside, and Leave only works back at the hatch (`balance.avatar.returnReach`, `nearHatch`).
 
 - `src/content/avatars.js` › `waiter`: movement plus `roll`, `lock`, `mace`, `bow` and `brew` numbers.
 - `src/sim/waiter.js`: `newWaiter()` and `stepWaiter(state, cfg, input, dt, { targets, groundAt })`. A nimble body

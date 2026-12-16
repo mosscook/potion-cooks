@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, routeProgress, rackCount, nearestPlant, matchingIngredient, forages } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -27,8 +27,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('act').addEventListener('click', () => send({ type: 'use' }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
   $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
-  // the avatar you go out as (Exit): picked here, kept in the sim so everyone in the cafe sees it
-  $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'avatarKind', kind: b.dataset.k }); });
+  // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
+  $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
   $('bStart').addEventListener('click', onStart);
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
@@ -76,6 +76,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'lowGlow': toast('Low Glow', '#ff7a7a'); break;
       case 'whiteHit': if (e.by === me?.id) toast(`${e.hits}/${e.of}`, WHITE.css); break;
       case 'cafeNotOpen': toast('Opening…', '#ffc070'); break;
+      case 'tooFar': if (e.pid === me?.id) { toast('Too far from the hatch', GREY); const b = $('bLeave'); b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } break;
       case 'stationBusy': toast(`${STATIONS.find(s => s.id === e.station)?.name} is taken`, GREY); break;
       case 'brewStep': if (e.pid === me?.id) toast({ perfectStir: 'Perfect', sloppyStir: 'Sloppy', onTheLine: 'Perfect', notEnough: 'Not enough',
         overfilled: 'Overfilled', pickedRipe: 'Ripe', tooEarly: 'Too early', wilted: 'Wilted' }[e.kind], e.good ? DRINKS[e.game].css : GREY); break;
@@ -140,11 +141,13 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     if (hKey !== lastHarvest) { hb.innerHTML = hg ? icon(hg.id) : ''; if (hg) { hb.style.setProperty('--c', hg.css); hb.setAttribute('aria-label', `Harvest ${hg.name}`); } hb.classList.toggle('full', pack.length >= FOR.pack); lastHarvest = hKey; }
     // ---- controls
     $('bLeave').hidden = !play || m === 'deck';
+    $('bLeave').disabled = m === 'exit' && !nearHatch(S, world, me);   // outside, you climb back in only at the hatch
     $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
     $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
-    act.hidden = m !== 'deck' || !np;
+    const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
+    act.hidden = m !== 'deck' || !np || atExit;
     const actKey = np ? np.id : '';
     if (actKey !== lastAct) {
       act.innerHTML = np ? icon(np.id) : ''; act.style.color = act.style.borderColor = np ? hex(np.color) : '';
@@ -184,10 +187,10 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     // Automate: the bot toggles
     $('bots').hidden = m !== 'automate';
     if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('on', !!C.bots[BOTS[+b.dataset.bot].id]));
-    // Exit: Jump, and the avatar picker
+    // Exit: the avatar picker on the pad (the last pick lit), Jump outside
     $('bJump').hidden = m !== 'exit';
-    $('avPick').hidden = m !== 'exit';
-    if (m === 'exit') $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === av));
+    $('avPick').hidden = !atExit;
+    if (atExit) { const k = me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
     $('bKeys').hidden = m !== 'title';
     if (m !== 'title') $('keysCard').hidden = true;
   }
