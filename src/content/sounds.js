@@ -38,7 +38,7 @@ export const SOUND_EVENTS = [
   { id: "hit", label: "Mace or arrow hits" },
   { id: "lock", label: "Lock on" },
   { id: "unlock", label: "Lock off" },
-  { id: "mode", label: "Mace or bow" },
+  { id: "mode", label: "Mace or bow; camouflage ready", also: ["mode","camoReady"] },
   { id: "nock", label: "Nock an arrow" },
   { id: "loose", label: "Loose an arrow" },
   { id: "thunk", label: "Arrow sticks" },
@@ -93,6 +93,8 @@ export const SOUND_EVENTS = [
   { id: "boarded", label: "Board the cafe in town" },
   { id: "setOff", label: "Set off from town" },
   { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","towerNo","markFog","marksFull","railFull","locked","tooFar","notRipe","packFull","pantryFull","cantAfford","soldOut","bossNeeds"] },
+  { id: "tail", label: "The Beast roots and grows its tail ball" },
+  { id: "camo", label: "The Beast vanishes (camouflage)" },
 ];
 
 export const SOUNDS = {
@@ -186,4 +188,6 @@ export const SOUNDS = {
   bought: {"kind":"chime","seed":1,"mood":0,"dur":0.814,"gain":0.7,"vary":0.4,"layers":[{"type":"tone","wave":"sine","pitch":84,"notes":[0,2,6],"step":0.066,"env":{"a":0.004,"hold":0},"level":0.6,"fm":{"ratio":3,"index":1.46,"decay":0.12}}],"verb":{"size":0.98,"mix":0.14},"echo":{"time":0.259,"fb":0.3,"mix":0.24},"crush":0.65},
   boarded: {"kind":"blip","seed":8,"mood":0.1,"dur":0.065,"gain":0.5,"vary":0,"cooldown":0.03,"layers":[{"type":"tone","wave":"sine","pitch":81,"notes":[2,6],"step":0.039,"glide":-3.5,"env":{"a":0.002,"hold":0.4},"level":0.45}],"verb":{"size":0.84,"mix":0.08},"crush":0},
   setOff: {"kind":"jingle","seed":3,"mood":0.15,"dur":1.247,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":74,"notes":[2,4,7,9,12,14],"step":0.092,"env":{"a":0.004,"hold":0.2},"level":0.45,"fm":{"ratio":2,"index":0.41,"decay":0.15}},{"type":"tone","wave":"sine","pitch":55,"notes":[0],"step":0.184,"env":{"a":0.01,"hold":0.3},"level":0.3}],"crush":0},
+  tail: {"kind":"bubble","seed":4,"mood":0.5,"dur":0.45,"gain":0.7,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":58,"notes":[0,2,5,9],"step":0.07,"glide":7,"glideEach":true,"env":{"a":0.003,"hold":0.1},"level":0.7}],"crush":0},
+  camo: {"kind":"sparkle","seed":5,"mood":0.5,"dur":0.8,"gain":0.45,"vary":0.5,"layers":[{"type":"tone","wave":"sine","pitch":86,"notes":[14,10,7,3,0,-3],"step":0.06,"env":{"a":0.002,"hold":0},"level":0.45,"fm":{"ratio":2.01,"index":0.5,"decay":0.06}},{"type":"noise","color":"white","filter":"highpass","freq":7000,"freqEnd":4000,"q":1,"env":{"a":0.05,"hold":0.2},"level":0.06,"dur":0.5}],"echo":{"time":0.14,"fb":0.35,"mix":0.25},"crush":0},
 };

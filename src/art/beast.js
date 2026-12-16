@@ -7,6 +7,10 @@
 //
 //   const b = makeBeast(opts, CONTENT.avatars.beast, { groundAt });  scene.add(b.root);   // groundAt(x, z): terrain height (flat 0 if left out)
 //   each frame: b.update(viewState, dt, t, camera, events)   // viewState: x y z heading speed vx vy vz yawRate accel ground
+//                                                             // (+ tail { on, g, a } and camo, sim/beast.js)
+// The tail swing (Moss 2026-12-16): while viewState.tail is out the tail stretches out to the sim's ball (angle a round
+// the hips, grown g) and a white brew applicator ball grows on its tip; rooted, the Beast crouches a little. Camouflage
+// (viewState.camo > 0) fades the whole frame to a faint shimmer.
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 
@@ -110,6 +114,13 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   const spine = lineBuf(true, 32), legs = lineBuf(false, 192), shadow = lineBuf(true, 40);
   shadow.obj.material.transparent = true; shadow.obj.material.opacity = 0.6;
   root.add(spine.obj, legs.obj, shadow.obj);
+  // the tail swing's applicator ball: a low-poly white brew orb on the tail tip (unit size; scaled to the sim's ball)
+  const ball = new THREE.Group();   // on the root only while it is out (so a plain run costs no extra draws)
+  { const ico = new THREE.IcosahedronGeometry(1, 1);
+    const fill = new THREE.Mesh(ico, new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+    const core = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.45, 0)), new THREE.LineBasicMaterial({ color: 0xbff7ff, transparent: true, opacity: 0.7 }));
+    ball.add(fill, edges, core); ball.userData.core = core; }
   // the spirit rides as the head
   const headMount = new THREE.Group(), headOff = new THREE.Group(); root.add(headMount); headMount.add(headOff);
   let ink = null;
@@ -124,7 +135,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   setColors();
 
   // animation state (visual only)
-  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false,
+  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0,
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
   const V = () => new THREE.Vector3();
@@ -185,7 +196,9 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     // gallop flex: back rounds up when gathered (hinds under the body) and stretches flat when extended
     const flexWave = Math.cos(TAU * (ph - 0.95)) * flexW * moving;
     const L = o.length * h * (1 - 0.14 * flexWave) * (1 + A.air * key(lf, LEAP_F, LEAP.stretch) * lpw * o.reach * 0.5);
-    const crouch = h * (G.crouch + A.air * 0.05);
+    // rooted for the tail swing: it crouches a little, braced
+    const TS = s.tail && move?.tail ? s.tail : null; A.root += ((TS?.on ? 1 : 0) - A.root) * damp(10, dt);
+    const crouch = h * (G.crouch + A.air * 0.05 + 0.14 * A.root);
     // footfall load per girdle: a girdle sinks while its paws carry weight, and rises between
     const legP = i => frac(ph + G.off[i]);
     const load = (i, j) => { let l = 0; for (const k of [i, j]) { const p = legP(k); if (p < duty) l += Math.sin(Math.PI * p / duty); } return l; };
@@ -246,7 +259,15 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
     }
-    const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01), floorY = root.matrixWorld.elements[13] - alt + 0.02;
+    // the tail swing: the tail stretches out straight (a slight upward bow) to the sim's ball, grown g, angle a round the hips
+    let segNow = seg, ballG = 0;
+    if (TS && TS.g > 0.001) {
+      const TC = move.tail, R = TC.reach * (0.35 + 0.65 * TS.g); ballG = TS.g;
+      tmp2.set(s.x + Math.sin(TS.a) * R, s.y + TC.height * (0.5 + 0.5 * TS.g), s.z + Math.cos(TS.a) * R).applyMatrix4(inv);   // the ball, in root space
+      const len = tmp2.distanceTo(H); segNow = lerp(seg, len / TAIL_N, ballG);
+      for (let i = 1; i <= TAIL_N; i++) { const u = i / TAIL_N; tmp.lerpVectors(H, tmp2, u); tmp.y += Math.sin(Math.PI * u) * len * 0.12; restPts[i].lerp(tmp, ballG); }
+    }
+    const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01) * (1 + 5 * ballG), floorY = root.matrixWorld.elements[13] - alt + 0.02;
     for (let k = 0; k < sub; k++) {
       for (let i = 1; i <= TAIL_N; i++) {
         const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.62 * u * (1 - 0.7 * sp01));   // the tip stays loose enough to whip, not so loose it sags into a kink
@@ -257,9 +278,12 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
         P.q.copy(P.p);
         P.p.x += bx + vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += by + vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 0.4 * h2 * h2; P.p.z += bz + vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
       }
-      for (let it = 0; it < 2; it++) for (let i = 1; i <= TAIL_N; i++) { const a = A.tail[i - 1].p, b = A.tail[i].p; tmp.subVectors(b, a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l); if (b.y < floorY) b.y = floorY; }
+      for (let it = 0; it < 2; it++) for (let i = 1; i <= TAIL_N; i++) { const a = A.tail[i - 1].p, b = A.tail[i].p; tmp.subVectors(b, a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, segNow / l); if (b.y < floorY) b.y = floorY; }
     }
     for (let i = 0; i <= TAIL_N; i++) tailLocal[i].copy(A.tail[i].p).applyMatrix4(inv);
+    // the applicator ball on the tip
+    const out = ballG > 0.01; if (out !== !!ball.parent) { if (out) root.add(ball); else root.remove(ball); }
+    if (out) { ball.position.copy(tailLocal[TAIL_N]); ball.scale.setScalar(move.tail.ball * ballG); ball.rotation.set(t * 0.7, TS.a * 1.5, 0); ball.userData.core.rotation.y = -t * 2.2; }
 
     // ---- draw the spine + tail as one angular line: neck tip -> withers -> back -> croup -> tail tip
     ctrl.length = 0; ctrl.push(N, Nm, S, T, K, H); for (let i = 1; i <= TAIL_N; i++) ctrl.push(tailLocal[i]);
@@ -358,6 +382,18 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       headMount.updateMatrixWorld(true);
       ink.tick(t, dt, camera);
     }
+    // ---- camouflage: the whole frame fades to a faint shimmer (its black fills step aside so nothing shows its outline)
+    A.camo += ((s.camo > 0 ? 1 : 0) - A.camo) * damp(s.camo > 0 ? 10 : 5, dt);
+    if (A.camo > 0.002 || A.camoWas) {
+      const op = 1 - A.camo * (0.84 + 0.08 * Math.sin(t * 19) * Math.sin(t * 7.3)), hide = A.camo > 0.35;
+      root.traverse(x => {
+        const m = x.material; if (!m) return;
+        if (x.isMesh && m.color && m.color.getHex() < 0x101010) { if (x.visible === hide) x.visible = !hide; return; }   // a black fill
+        if (m.userData.op0 === undefined) { m.userData.op0 = m.opacity; if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } }
+        m.opacity = m.userData.op0 * op;
+      });
+      A.camoWas = A.camo > 0.002;
+    }
   }
 
   const api = {
@@ -372,7 +408,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       if ('tail' in patch) A.tailInit = false;
       return true;
     },
-    dispose() { root.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); },
+    dispose() { root.remove(ball); for (const r of [root, ball]) r.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); },
   };
   return api;
 }

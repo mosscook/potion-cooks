@@ -14,6 +14,7 @@ import { isStyleCode, cleanName } from '../content/spirit-style.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
+import { stepBeast } from './beast.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { packCfg, matchingIngredient } from './forage.js';
@@ -51,7 +52,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -677,6 +678,7 @@ export function applyMove(p, c) {
     p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
     // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
     if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
+    if (c.tail) { let tx = finite(c.tx), tz = finite(c.tz); const tl = Math.hypot(tx, tz); if (tl > 1) { tx /= tl; tz /= tl; } Object.assign(p.avIn, { tail: true, tx, tz }); }   // the Beast's tail swing (sim/beast.js)
   }
 }
 
@@ -693,14 +695,14 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
   const cfg = packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the avatar
-  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
+  const targets = waiter || av.tail || p.avIn?.tail ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
       const e = stepScramble(av, SC || { exitSpeed: 1 }, dt / n); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
       continue;
     }
     if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
-    else stepAvatar(av, cfg, p.avIn || {}, dt / n, groundAt);
+    else avatarHits(S, world, p, stepBeast(av, cfg, p.avIn || {}, dt / n, groundAt, targets), ev, predict);   // runs, or roots and swings its tail (sim/beast.js)
     for (const o of world.rockColliders || world.colliders) {
       const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
       if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
@@ -757,7 +759,12 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
     if (t.act === 'lock' && t.id != null) { inp.lockId = t.id; continue; }
     w.held[t.act] = false; inp[t.act] = true;
   }
-  for (const e of stepWaiter(w, cfg, inp, dt, { targets, groundAt })) {
+  avatarHits(S, world, p, stepWaiter(w, cfg, inp, dt, { targets, groundAt }), ev, predict);
+}
+// an avatar step's events: hits land (a feature's own target, else a white-brew hit on the spirit) and go out as 'av'
+// events (the Waiter's mace, arrows and bombs; the Beast's tail ball)
+function avatarHits(S, world, p, evs, ev, predict) {
+  for (const e of evs) {
     if (predict) continue;
     const mine = e.type === 'hit' && featureHit(S, world, e, p, ev);
     if (mine === 'silent') continue;
@@ -769,7 +776,7 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
     if (AV_EVENTS.has(e.type)) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
   }
 }
-const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom']);
+const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail']);
 // the first feature whose hit hook takes this hit: its answer (true or 'silent'), else false
 function featureHit(S, world, e, p, ev) {
   for (const f of HOOKS.hit) { const r = f.hit(S, world, e, p, ev, API); if (r) return r; }

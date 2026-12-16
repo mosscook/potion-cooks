@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -70,7 +70,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   }
   const SIDE = { ahead: 'ahead', behind: 'behind', left: 'on the left', right: 'on the right' };
   // the ripe plant my Beast could pick right now (ingredient index), or -1
-  const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true, me.av.y) : -1;
+  const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? pickablePlant(S, world, me.av) : -1;
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);

@@ -185,6 +185,21 @@ export const BLOCKS = {
       ['Speeds', `patrol ${R.patrolSpeed}, search ${R.searchSpeed}, chase ${R.chaseSpeed}`], ['A catch', `saps ${R.sapGlow} Glow, spills your pack, sends you back inside`], ['White brew', `dazzles a shadow for ${sec(R.stun)}`], ['Bramble heart', `+${R.heart.glow} Glow, back after ${R.heart.regrow} s`]]);
   },
 
+  // the Beast's tail swing, camouflage and fly-by reach (sim/beast.js, content/avatars.js, content/forage.js)
+  'beast-tail'() {
+    const T = C.avatars.beast.tail;
+    return facts([['Rooted', `it stops in about ${sec(3 / T.root)} and can't run or jump while you hold Tail`], ['The ball', `grows in ${sec(T.grow)}, swings ${n(T.reach)} out from the hips`],
+      ['A hit', `the ball moving faster than ${n(T.hitSpeed)} a second; faster than ${n(T.hardSpeed)} counts twice`], ['Same spirit again', `after ${sec(T.again)}`]]);
+  },
+  'beast-camo'() {
+    const K = C.avatars.beast.camo;
+    return facts([['Lasts', sec(K.time)], ['Recharge', `${sec(K.recharge)} after it wears off`], ['Hidden from', 'every spirit: unseen, unheard, uncaught']]);
+  },
+  'beast-reach'() {
+    const F = B.forage, r = F.runReach?.beast || 0;
+    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)]]);
+  },
+
   glade() {
     const G = C.route.glade, K = B.glade;
     return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
@@ -220,8 +235,8 @@ export const BLOCKS = {
       ['Jump', `${A.beast.jumpHeight} standing, ${A.beast.jumpHeightRun} running, scrambles up walls`, `${A.waiter.jumpHeight}, plus a double jump`, 'no need'],
       ['Scouts the map', `yes, ${B.map.beastSight} around it`, 'no', 'no'],
       ['Forages', B.forage.avatars.includes('beast') ? 'yes, cargo pack' : 'no', B.forage.avatars.includes('waiter') ? 'yes, a sling' : 'no', 'no'],
-      ['Helps spirits', 'no', 'white brew mace, bow and bombs', 'builds towers'],
-      ['Can be caught', 'by shadow spirits', 'by shadow spirits', 'never'],
+      ['Helps spirits', 'white brew tail ball', 'white brew mace, bow and bombs', 'builds towers'],
+      ['Can be caught', 'by shadow spirits (not while camouflaged)', 'by shadow spirits', 'never'],
     ]);
   },
 
@@ -262,13 +277,13 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
   // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)
   pad() {
-    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
+    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Beast|Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
   },
 };
 
