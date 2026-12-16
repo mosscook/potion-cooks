@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +29,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
   // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
+  // the Overseer's tower buttons: drop, pour, salvage at the ground straight under it
+  $('ovBtns').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (b && !b.disabled) send({ type: 'tower', act: b.dataset.ov, ...(b.dataset.kind && { kind: b.dataset.kind }) }); });
   $('bStart').addEventListener('click', onStart);
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
@@ -36,7 +38,20 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('bots').innerHTML = BOTS.map((b, i) => `<button class="btn" data-bot="${i}" aria-label="${b.name}" style="--c:${b.css}">${icon(b.station)}</button>`).join('');
   $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
-  let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '';
+  let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
+  const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
+  // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', losses: 'feral', other: 'glow' };
+  let ledgerT = null;
+  function showLedger(e) {
+    const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
+    ins.push(['bounty', e.bounty]); if (e.savings) ins.push(['savings', e.savings]);
+    const row = (list, cls) => list.length ? `<div class="row ${cls}">${list.map(([k, v]) => `<span aria-label="${k} ${v}">${icon(LEDGER_ICON[k] || 'glow')}${v > 0 ? '+' : ''}${v}</span>`).join('')}</div>` : '';
+    const el = $('ledger'); el.innerHTML = row(ins, 'in') + row(outs, 'out') + `<div class="net">${icon('glow')}${net >= 0 ? '+' : ''}${Math.round(net)}</div>`;
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(ledgerT); ledgerT = setTimeout(() => { el.hidden = true; }, 6000);
+  }
+  const SIDE = { ahead: 'ahead', behind: 'behind', left: 'on the left', right: 'on the right' };
   // the ripe plant my Beast could pick right now (ingredient index), or -1
   const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true, me.av.y) : -1;
 
@@ -93,6 +108,15 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'packFull': toast('Pack full', GREY); break;
       case 'unloaded': toast(`Pantry +${e.n}`, '#e9f3f1'); break;
       case 'pantryFull': toast('Pantry full', GREY); break;
+      case 'waveWarn': toast(`Wave ${e.n} ${SIDE[e.side] || ''}`, '#ffd36b'); break;
+      case 'wave': toast(`Wave ${e.n}! ${e.count} spirits`, '#ffd36b'); break;
+      case 'waveCleared': waveResult[e.n] = 'done'; toast(`Wave ${e.n} cleared +${e.bounty + e.savings}`, '#ffd36b'); showLedger(e); break;
+      case 'wavePassed': waveResult[e.n] = 'passed'; toast(`Wave ${e.n} passed`, GREY); break;
+      case 'towerBuilt': if (e.pid === me?.id) toast(e.kit ? `${e.kind === 'snare' ? 'Snare' : 'Sprinkler'} ${'◆'.repeat(e.lvl)}` : `−${TW.kinds[e.kind].cost}`, '#ffe9a8'); break;
+      case 'towerPour': if (e.pid === me?.id) toast(e.what === 'up' ? `Level ${e.lvl}!` : e.what === 'repair' ? 'Repaired' : e.what === 'refill' ? 'Refilled' : `${'◆'.repeat(e.xp)}${'◇'.repeat(TW.ups[e.lvl - 1] - e.xp)}`, '#ffffff'); break;
+      case 'towerSalvaged': if (e.pid === me?.id) toast(`+${e.back}`, '#ffcf6b'); break;
+      case 'towerBroken': toast(`${e.kind === 'snare' ? 'Snare' : 'Sprinkler'} broken`, '#c08aff'); break;
+      case 'towerNo': toast({ glow: 'Low Glow', spot: 'Not here', max: 'No more towers', full: 'Full', none: '' }[e.why] || '', e.why === 'glow' ? '#ff7a7a' : GREY); break;
       case 'markReached': toast(e.left ? `Marker reached · ${e.left} more` : 'Marker reached', '#ffd27a'); break;
       case 'markFog': toast('Still in the fog', GREY); break;
       case 'marksFull': toast('Every pin is out', GREY); break;
@@ -187,10 +211,41 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     // Automate: the bot toggles
     $('bots').hidden = m !== 'automate';
     if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('on', !!C.bots[BOTS[+b.dataset.bot].id]));
-    // Exit: the avatar picker on the pad (the last pick lit), Jump outside
-    $('bJump').hidden = m !== 'exit';
+    // Exit: the avatar picker on the pad (the last pick lit), Jump outside (not for the Overseer)
+    $('bJump').hidden = m !== 'exit' || av === 'overseer';
     $('avPick').hidden = !atExit;
     if (atExit) { const k = me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
+    // Exit as the Overseer: drop over open ground, pour and salvage over a tower
+    const ov = m === 'exit' && av === 'overseer' && me.av?.kind === 'overseer';
+    $('ovBtns').hidden = !ov;
+    if (ov) {
+      const t = towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
+      for (const k of ['sprinkler', 'snare']) {
+        const b = $(k === 'sprinkler' ? 'bSprinkler' : 'bSnare'), cost = buildCost(S, world, k);
+        b.hidden = !!t; b.disabled = !!why || C.glow < cost + TW.minGlowAfter; b.classList.toggle('kit', cost === 0);
+        const n = b.querySelector('.n'), txt = cost === 0 ? '◆'.repeat(S.kit.filter(i => i.kind === k).reduce((a, i) => Math.max(a, i.lvl), 0)) : String(cost); if (n.textContent !== txt) n.textContent = txt;
+      }
+      const pour = $('bPour'), sal = $('bSalvage');
+      pour.hidden = sal.hidden = !t;
+      if (t) {
+        const full = !t.broken && t.hp >= towerStat(world, t, 'hp') && (t.kind !== 'sprinkler' || t.tank >= towerStat(world, t, 'tank')) && t.lvl >= 3;
+        pour.disabled = full || C.glow < TW.pour.glow + TW.minGlowAfter;
+        const pn = pour.querySelector('.n'), pt = String(TW.pour.glow); if (pn.textContent !== pt) pn.textContent = pt;
+        const sn = sal.querySelector('.n'), st = '+' + Math.floor(t.spent * TW.salvage); if (sn.textContent !== st) sn.textContent = st;
+      }
+    }
+    // swarm waves: a dot per wave of the map
+    const X = S.waves, wOn = WAVES?.on && X && play;
+    if (X && X.n === 0) for (const k in waveResult) delete waveResult[k];   // a new run
+    $('waveBox').hidden = !wOn;
+    if (wOn) {
+      const wKey = X.n + '/' + (X.warn ? 'w' : '') + (X.active ? 'a' : '') + Object.keys(waveResult).join(',');
+      if (wKey !== lastWaves) {
+        $('waveDots').innerHTML = Array.from({ length: WAVES.count }, (_, i) => { const n = i + 1, r = waveResult[n];
+          return `<span class="${r === 'done' ? 'done' : r === 'passed' ? 'passed' : (X.active?.n === n || X.warn?.n === n) ? 'now' : n <= X.n ? 'done' : ''}"></span>`; }).join('');
+        $('waveBox').classList.toggle('warn', !!X.warn); lastWaves = wKey;
+      }
+    }
     $('bKeys').hidden = m !== 'title';
     if (m !== 'title') $('keysCard').hidden = true;
   }

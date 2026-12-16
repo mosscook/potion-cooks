@@ -78,6 +78,12 @@ swapping outside, and Leave only works back at the hatch (`balance.avatar.return
   (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the
   game's sticks, aim, tap-a-spirit-to-lock, and the chase / lock / first-person camera.
 
+The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it at an altitude over the ground (no
+collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at
+the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/towers.js` draw them, and
+`src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
+replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
+
 ## The map
 
 The Map station (`map`) keeps the cafe's chart of the route. `src/sim/map.js` holds the rules: a fog grid over the

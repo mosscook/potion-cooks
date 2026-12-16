@@ -108,4 +108,15 @@ export const AVATARS = {
     // hives and cracked stones, sim/caches.js)
     brew: { max: 1, regen: 0.07 },
   },
+  // The Overseer (tower defense, Moss 2026-12-16): a little hot air balloon. The spirit's flame fills the orb balloon,
+  // it rides in a thimble carriage, and a single-line pincher claw lowers from it to place, repair, upgrade and salvage
+  // towers. It floats out of every spirit's reach, with no jump and no attacks: the stick glides it, slow to start and
+  // slow to stop.
+  // altitude = height above the ground it floats at; rise = how fast it settles to that height; leash = how far from
+  // the cafe it may fly (closer than the walkers: it works the ground around the stopped cafe).
+  overseer: {
+    name: 'Overseer',
+    desc: 'A hot air balloon: the spirit rides in a thimble, its flame lifts the orb, and a pincher claw lowers to place and tend towers.',
+    maxSpeed: 7.5, accel: 2.6, drag: 1.6, turn: 3.2, altitude: 6.5, rise: 1.6, bob: 0.18, leash: 34, scale: 1,
+  },
 };

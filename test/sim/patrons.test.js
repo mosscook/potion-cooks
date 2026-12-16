@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
 import { right, queue } from '../../src/sim/index.js';
 
-const rich = { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } } } };
+const rich = { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } } };
 // make the first non-decor spirit a fresh patron of this kind, fields as a new one would have
 function as(g, kind, fields = {}) {
   const s = g.S.spirits.find(o => !o.decor), P = g.world.patrons[kind];
