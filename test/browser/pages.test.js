@@ -74,3 +74,52 @@ test('diorama landing mode shows no options', async () => {
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+// the landing's logo sits at the bottom centre (its own see-through layer) with a Play link to the game under it
+test('diorama landing shows the logo and a Play link to /play', async () => {
+  for (const [w, h, layout] of [[1180, 820, 'row'], [820, 1180, 'stack']]) {
+    const { page, errors, close } = await openPage(browser, 'src', 'diorama.html?landing', { width: w, height: h });
+    try {
+      await page.waitForFunction(() => !!window.__dio, null, { timeout: 20000 });
+      await page.waitForTimeout(2500);   // let the letters pop in
+      const got = await page.evaluate(() => {
+        const { LOGO, renderer } = window.__dio, rt = LOGO.rt, px = new Uint8Array(rt.width * rt.height * 4);
+        renderer.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, px);
+        // where the logo drew: covered pixels, and their bounding box as a fraction of the screen (y from the bottom)
+        let n = 0, x0 = 1, x1 = 0, y1 = 0;
+        for (let y = 0; y < rt.height; y++) for (let x = 0; x < rt.width; x++) if (px[(y * rt.width + x) * 4 + 3] > 128) { n++; x0 = Math.min(x0, x / rt.width); x1 = Math.max(x1, x / rt.width); y1 = Math.max(y1, y / rt.height); }
+        const play = document.getElementById('play'), r = play.getBoundingClientRect();
+        return { layout: LOGO.layout, covered: n / (rt.width * rt.height), centre: (x0 + x1) / 2, top: y1,
+          play: { href: new URL(play.href).pathname, shown: getComputedStyle(play).display !== 'none', centre: (r.left + r.right) / 2 / innerWidth, bottom: r.bottom / innerHeight } };
+      });
+      assert.equal(got.layout, layout);
+      assert.ok(got.covered > 0.01 && got.covered < 0.2, `logo covers ${got.covered}`);
+      assert.ok(Math.abs(got.centre - 0.5) < 0.05 && got.top < 0.5, `logo at centre ${got.centre}, top ${got.top}`);
+      assert.deepEqual({ ...got.play, centre: Math.round(got.play.centre * 100) / 100 }, { href: '/play/', shown: true, centre: 0.5, bottom: got.play.bottom });
+      assert.ok(got.play.bottom > 0.95);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  }
+});
+
+// the plain diorama (not the landing) has no logo layer or Play link
+test('diorama without landing has no logo or Play link', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'diorama.html');
+  try {
+    await page.waitForFunction(() => !!window.__dio, null, { timeout: 20000 });
+    assert.deepEqual(await page.evaluate(() => ({ logo: window.__dio.LOGO, play: getComputedStyle(document.getElementById('play')).display !== 'none' })), { logo: null, play: false });
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+// the asset viewer shows the logo in each layout
+test('viewer shows the Potion Cooks logo in every layout', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'viewer.html#logo/row');
+  try {
+    await page.waitForFunction(() => !!window.__viewer, null, { timeout: 20000 });
+    const names = [];
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(300); names.push(await page.evaluate(() => document.getElementById('iName').textContent)); await page.evaluate(() => window.__viewer.cycle(1)); }
+    assert.deepEqual(names, ['Logo · Row', 'Logo · Stacked', 'Logo · Emblem', 'Logo · Title']);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

@@ -89,3 +89,8 @@ No instructions on screen, and icon buttons everywhere (`game/icons.js`, line ic
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
 - **Title / end:** the name and a big play button; online, five flames light up for the spirits in the cafe. A keyboard button (only on devices with a mouse) shows the keys. The end card is icons and numbers.
+
+## Potion Cooks logo and the landing's Play button (Moss, 2026-12-16)
+- `art/logo.js` `makeLogo({ layout })`: a 3D wireframe emblem (a spirit popping out of a potion flask, its white mind eye showing, a wooden spoon crossed behind; the drink drifts through Ember, Dew and Moss) and the title in chunky low-poly capitals (octagon curves, black fills, amber POTION, mint COOKS). Layouts: `row` (landing), `stack` (portrait), `emblem`, `title`. Letters pop in one by one, then bob; the logo sways so its depth shows.
+- Landing (`diorama.html?landing`, potioncooks.com/): the logo is drawn in its own scene into a see-through target the size of the main one and laid over the frame by the post shader, so it keeps the pixel look but skips the tilt-shift blur and vignette. Row layout in landscape, stacked when the screen is taller than wide. A Play icon button under it links to `/play/`. The plain diorama shows neither.
+- Viewer: Brand › Logo, one variant per layout, Sway toggle and Replay intro.
