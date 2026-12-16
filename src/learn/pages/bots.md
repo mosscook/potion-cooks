@@ -32,7 +32,7 @@ Squat, with a tabletop slab and a tray of cups. It serves the window from the ra
 A boulder with a glowing belly and a ladle arm. When the rack drops below 8 it brews 2 of whatever the spirits want most, and it keeps a reserve of Glow back.
 
 ### Launchor
-Low and braced, with a stone throwing arm and a sling cup. It lobs drinks at craving and feral spirits **6 to 28** away, **ferals first**, and leads moving targets. It keeps one of a drink back if someone at the window wants it.
+Low and braced, with one long throwing arm and a sling cup. It lobs drinks at craving and feral spirits **6 to 28** away, **ferals first**, and leads moving targets. It keeps one of a drink back if someone at the window wants it.
 
 ### Foragor
 A little round golem with a woven basket on its back and a sprout on its head. Switched on, it waits until the cafe has stood still a moment, climbs out of the hatch, walks to the nearest ripe plant the family has **scouted** (the Map's fog is lifted there) within **20**, picks it and carries it back to the pantry. It never climbs to high places or goes into bramble mazes, and it hurries home when the cafe walks on. Each trip costs **1 Glow**.
