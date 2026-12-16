@@ -13,7 +13,7 @@ import { halo } from './assets.js';
 
 const UNRIPE = new THREE.Color(0.3, 0.42, 0.34);
 const STEM = 0x5f7c6a, LEAF = 0x7ea58c, BARK = 0x8a7258, CAPSTEM = 0xb7c4d6;
-export const PLANT_IDS = ['emberberry', 'dewdrop', 'mossbulb', 'moonpetal', 'puffcap', 'ambersap'];
+export const PLANT_IDS = ['emberberry', 'dewdrop', 'mossbulb', 'moonpetal', 'puffcap', 'ambersap', 'thornrose'];
 
 // a gently bent stem from the ground to tip, as a few straight bones
 const stem = (tip, bend = 0.25, n = 3) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n; out.push([tip[0] * t + Math.sin(t * Math.PI) * bend * tip[0], tip[1] * t, tip[2] * t + Math.sin(t * Math.PI) * bend * tip[2]]); } return out; };
@@ -22,6 +22,7 @@ const leaf = (B, at, ang, len, color, t) => { const c = Math.cos(ang), s = Math.
 const EMBER_TIPS = [[-0.16, 0.5, 0.06], [0.14, 0.58, -0.05], [0.02, 0.44, 0.17]];
 const DEW_BLADES = [[0.12, 0.9, 0.02], [-0.1, 0.7, 0.08], [0.04, 0.6, -0.12], [-0.16, 0.5, -0.06], [0.18, 0.45, 0.12]];
 const MOSS_BULBS = [[-0.1, 0.32, 0.04], [0.09, 0.38, -0.05], [0.02, 0.28, 0.12]];
+const THORN_CANES = [[0.05, 0.62, 0.02], [-0.3, 0.34, 0.12], [0.26, 0.3, -0.18], [-0.05, 0.28, -0.3]];   // the first holds the rose
 
 export function addPlantBody(B, id, t) {
   switch (id) {
@@ -42,6 +43,13 @@ export function addPlantBody(B, id, t) {
       break;
     case 'puffcap':      // a pale stalk
       B.edges(new THREE.CylinderGeometry(0.06, 0.09, 0.36, 5), CAPSTEM, { p: [t.p[0], t.p[1] + 0.18, t.p[2]], r: t.r });
+      break;
+    case 'thornrose':    // a little bramble: arching canes with thorn ticks along them
+      for (const [k, tip] of THORN_CANES.entries()) {
+        const p = stem(tip, k ? 0.6 : 0.2, 4); B.line(p, 0x6a5a48, { t });
+        for (let i = 1; i < p.length - 1; i++) { const q = p[i], sd = i % 2 ? 1 : -1; B.line([q, [q[0] + 0.05 * sd, q[1] + 0.04, q[2] - 0.03 * sd]], 0x9a6a6a, { t }); }
+      }
+      leaf(B, [0.03, 0.4, 0.01], 0.9, 0.14, LEAF, t); leaf(B, [0.04, 0.48, 0.01], 3.8, 0.12, LEAF, t);
       break;
     case 'ambersap': {   // a broken root stub sticking out of the ground, with a couple of roots
       const g = new THREE.CylinderGeometry(0.07, 0.12, 0.55, 5); g.rotateZ(1.0); g.translate(0.16, 0.32, 0);
@@ -81,6 +89,13 @@ export function makeFruit(id, color) {
       B.edges(g, color, { p: [0, 0.34, 0] });
       for (const [x, z] of [[0.1, 0.05], [-0.08, 0.1], [0.02, -0.12], [-0.12, -0.05]]) B.line([[x, 0.5 - Math.hypot(x, z) * 0.6, z], [x, 0.53 - Math.hypot(x, z) * 0.6, z]], 0xffffff);
       haloY = 0.45; break;
+    }
+    case 'thornrose': {   // a cupped bloom: two rings of petals round a bud
+      const c = [THORN_CANES[0][0], THORN_CANES[0][1] + 0.02, THORN_CANES[0][2]];
+      for (const [n, r, up, rot] of [[5, 0.13, 0.03, 0], [4, 0.075, 0.07, 0.6]]) for (let k = 0; k < n; k++) { const a = rot + k / n * Math.PI * 2, a2 = a + Math.PI * 2 / n;
+        B.line([[c[0] + Math.cos(a) * r * 0.3, c[1], c[2] + Math.sin(a) * r * 0.3], [c[0] + Math.cos(a) * r, c[1] + up, c[2] + Math.sin(a) * r], [c[0] + Math.cos((a + a2) / 2) * r * 1.1, c[1] + up + 0.03, c[2] + Math.sin((a + a2) / 2) * r * 1.1], [c[0] + Math.cos(a2) * r, c[1] + up, c[2] + Math.sin(a2) * r]], color); }
+      B.edges(new THREE.ConeGeometry(0.04, 0.09, 5), color, { p: [c[0], c[1] + 0.08, c[2]] });
+      haloY = 0.68; break;
     }
     case 'ambersap': {
       const pts = [new THREE.Vector2(0, -0.12), new THREE.Vector2(0.07, -0.06), new THREE.Vector2(0.05, 0.03), new THREE.Vector2(0, 0.1)];

@@ -12,6 +12,7 @@ import { makeShots } from './waiter-play.js';
 import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
 import { addPlantBody, makeFruit } from '../art/plants.js';
+import { addPerchBody } from '../art/perches.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeBatch } from '../art/batch.js';
 import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn } from '../sim/index.js';
@@ -120,6 +121,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     scene.add(polyline(string, 0x6a5a48));
     const sign = label(route.town.name, 0xffcf6b); sign.material.depthTest = true; sign.scale.multiplyScalar(2.6); sign.position.set(0, hgt(0, TOWN_Z) + 6, TOWN_Z + 2); scene.add(sign);
   }
+  // ---------------------------------------------------------------- high places (sim/perches.js): one batch
+  if (world.perches?.length) { const PB = makeBatch(); for (const o of world.perches) addPerchBody(PB, o); const g = PB.build(); g.name = 'perches'; scene.add(g); }
   // ---------------------------------------------------------------- ingredient plants (sim/forage.js)
   // stems and blades never change: one batch for the whole route. The fruit ripens, is picked and grows back: one
   // small object per plant, drawn only near the beetle.
@@ -280,9 +283,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       scene.add(art.root, art.fairy, shots.root);
       return { kind, art, shots, remove() { scene.remove(art.root, art.fairy, shots.root); art.dispose?.(); shots.dispose(); } };
     }
-    const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: headInk(code, BEAST_DEFAULTS.spirit) }, cfg, { groundAt: world.hgt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+    // its legs reach for the surface it is on: the ground, or the top of a perch it has scrambled up (sim/perches.js)
+    const at = { y: 0 }, groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, at.y + 0.05) : world.hgt;
+    const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: headInk(code, BEAST_DEFAULTS.spirit) }, cfg, { groundAt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
     const pack = makeCargoPack(BEAST_DEFAULTS.height * (looks.beast?.scale ?? 1), world.content.balance.forage?.pack ?? 4); art.root.add(pack.root);   // its cargo pack (sim/forage.js)
-    return { kind, art, pack, remove() { scene.remove(art.root); art.dispose?.(); pack.dispose(); } };
+    return { kind, art, pack, at, remove() { scene.remove(art.root); art.dispose?.(); pack.dispose(); } };
   }
   // where a spirit the Waiter watches or holds is drawn: its middle, up in the air for a flying duskwing
   const spiritAt = (S, I, id, out) => {
@@ -312,7 +317,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt);
-      } else { v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
+      } else { v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
     }
   }

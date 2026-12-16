@@ -15,6 +15,7 @@ import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { newWaiter, stepWaiter } from './waiter.js';
+import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIngredient } from './forage.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
@@ -572,19 +573,30 @@ export function applyMove(p, c) {
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
 function stepOutside(S, world, p, dt, ev, predict = false) {
-  const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle, groundAt = (x, z) => world.hgt(x, z);
-  const cfg = waiter ? world.content.avatars.waiter : packCfg(world, world.content.avatars[p.av.kind], p.pack?.length || 0);   // a loaded pack slows the Beast
-  const targets = waiter ? avatarTargets(S, world, p.av) : null;
+  const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle;
+  const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
+  // the ground, or the top of a perch the avatar is up on (sim/perches.js)
+  const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
+  const cfg = waiter ? world.content.avatars.waiter : packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the Beast
+  const targets = waiter ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
-    if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
-    else stepAvatar(p.av, cfg, p.avIn || {}, dt / n, groundAt);
-    for (const o of world.colliders) {
-      const dx = p.av.x - o.x, dz = p.av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
-      if (d < r && d > 1e-6) { p.av.x = o.x + dx / d * r; p.av.z = o.z + dz / d * r; const vn = (p.av.vx * dx + p.av.vz * dz) / d; if (vn < 0) { p.av.vx -= vn * dx / d; p.av.vz -= vn * dz / d; } }
+    if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
+      const e = stepScramble(av, SC || { exitSpeed: 1 }, dt / n); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
+      continue;
     }
-    const dx = p.av.x - B.x, dz = p.av.z - B.z, d = Math.hypot(dx, dz);
-    if (d > A.leash) { p.av.x = B.x + dx / d * A.leash; p.av.z = B.z + dz / d * A.leash; }
-    if (p.av.y < groundAt(p.av.x, p.av.z)) p.av.y = groundAt(p.av.x, p.av.z);
+    if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
+    else stepAvatar(av, cfg, p.avIn || {}, dt / n, groundAt);
+    for (const o of world.rockColliders || world.colliders) {
+      const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
+      if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
+    }
+    if (perches.length) {
+      perchWalls(perches, PC, av);
+      const e = SC && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
+    }
+    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
+    if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
+    if (!av.climb && av.y < groundAt(av.x, av.z)) av.y = groundAt(av.x, av.z);
   }
   if (p.pack?.length && !predict) {   // back at the hatch: the pack empties onto the pantry shelves
     const h = beetleToWorld(B, ...A.out);

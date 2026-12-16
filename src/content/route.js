@@ -13,5 +13,19 @@ export const ROUTE = {
   worldSeed: 11,
   rocks: { fixed: [[6, 72, 4], [-16, 84, 5], [14, 96, 4.5], [8, 116, 5], [-20, 120, 5], [-6, 200, 5], [-8, 212, 4.5], [24, 250, 5], [6, 296, 4], [-10, 340, 5], [16, 336, 5], [-22, 232, 4]],
     random: 48 },
+  // high places (sim/perches.js): stumps and crags with flat tops. x, z, r = round footprint; h = top above the ground
+  // at the centre. Each Beast-only top rises at least 2.6 over everything around it (the Waiter's double jump tops out
+  // at 2.25; the Beast's scramble reaches 3.0 from a stand, 3.8 from a running leap). Moss, 2026-12-16.
+  perches: [
+    { x: 20.5, z: 42, r: 2.2, h: 2.85, kind: 'stump' },            // the old stump: one scramble from a stand
+    { x: 14.5, z: 177, r: 1.5, h: 1.27, kind: 'crag' },            // crag steps past the creek: anyone onto the first...
+    { x: 16.61, z: 179.27, r: 1.9, h: 3.7, kind: 'crag' },         // ...the Beast up the next two
+    { x: 18.79, z: 181.61, r: 1.6, h: 6.38, kind: 'crag' },
+    { x: -13.5, z: 245, r: 1, h: 1.12, kind: 'stump' },            // a stair of stumps anyone can climb...
+    { x: -15.01, z: 245.97, r: 1.1, h: 2.09, kind: 'stump' },
+    { x: -16.7, z: 247.05, r: 1.2, h: 3.09, kind: 'stump' },
+    { x: -18.8, z: 248.4, r: 1.6, h: 5.83, kind: 'crag' },         // ...to a crag only the Beast can scramble up
+    { x: 14.5, z: 280.5, r: 2.6, h: 3.32, kind: 'crag' },          // the bluff by the sand: needs a running leap
+  ],
   patrons: { count: 30, firstZ: 34, every: 11.8, jitterZ: 6, spreadX: 44 },
 };
