@@ -17,11 +17,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-// around the game's own controls: the move stick on the left, the look stick, Jump and Leave on the right
+// the right thumb's arc: Mace in the corner, Jump (the game's button), Roll and Bow around it, Lock above;
+// the left Bow sits over the move stick for a left-handed archer. Leave is far away, top left.
 function placeButtons(els, W, H, at) {
-  const top = H * 0.38;   // the move stick fills the bottom 62% of the left side
-  at(els.lock, 70, top - 58); at(els.bowL, 176, top - 40);
-  at(els.mace, W - 292, H - 112); at(els.roll, W - 300, H - 232); at(els.bowR, W - 262, H - 334);
+  const sr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sr')) || 0, sb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb')) || 0;
+  const cx = W - 16 - sr - 52, cy = H - 16 - sb - 52, ring = (deg, r) => [cx - Math.sin(deg * Math.PI / 180) * r, cy - Math.cos(deg * Math.PI / 180) * r];
+  at(els.mace, cx, cy); at(els.roll, ...ring(45, 150)); at(els.bowR, ...ring(0, 150)); at(els.lock, ...ring(22, 262));
+  at(els.bowL, 16 + 60, H * 0.42);
 }
 
 export function makeWaiterOut({ world, send, camera, host = document.body }) {

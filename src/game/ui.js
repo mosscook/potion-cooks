@@ -1,154 +1,175 @@
-// HUD, station panels, toasts and the title/end card. Reads the sim state; buttons send commands.
+// HUD, station controls, toasts and the title/end card. Reads the sim state; buttons send commands.
+// Controls are icon buttons (Moss, 2026-12-16): no instructions on screen, words only where an icon can't say it.
+//
+//   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
+//   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
+//   top left: Leave, well away from the action buttons; top right: the mini view
 import { clamp, queue, nearPad, routeProgress, rackCount } from '../sim/index.js';
-import { BREW_GAMES } from './nook-view.js';
+import { icon, bottle } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const GREY = '#8ea3a6';
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+// the loads on an arc around Fire (Launch), centred on Fire's middle: [angle from up, radius]
+const LAUNCH_ARC = [[0, 152], [30, 152], [60, 152], [90, 152]];
 
 export function makeUI(world, { send, onStart }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
   const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
-  const drinksEl = $('drinks'), panel = $('panel');
-  // the white brew button (launcher only) comes first; coloured drinks keep their indices
-  drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) => `<button class="drink" data-i="${i}" style="color:${d.css};border-color:${d.css}">${d.name}<small></small></button>`).join('');
+  const drinksEl = $('drinks');
+  for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+  // the white brew (launcher only) comes first; coloured drinks keep their indices
+  drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) =>
+    `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span></button>`).join('');
   drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
-  $('bUse').addEventListener('click', () => send({ type: 'use' }));
+  $('act').addEventListener('click', () => send({ type: 'use' }));
+  $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
   // the avatar you go out as (Exit): picked here, kept in the sim so everyone in the cafe sees it
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'avatarKind', kind: b.dataset.k }); });
   $('bStart').addEventListener('click', onStart);
-  panel.addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
-  $('route').querySelector('.lbl span').textContent = `To ${RT.town.name}`;
-  let lastPanel = '';
+  $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
+  // Automate: a toggle per bot, showing the station it works
+  const stationOf = id => STATIONS.find(s => s.id === id);
+  $('bots').innerHTML = BOTS.map((b, i) => `<button class="btn" data-bot="${i}" aria-label="${b.name}" style="--c:${b.css}">${icon(b.station)}</button>`).join('');
+  $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
+  $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
+  let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '';
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);
-    while (box.children.length > 4) box.lastChild.remove(); setTimeout(() => d.remove(), 2400);
+    while (box.children.length > 3) box.lastChild.remove(); setTimeout(() => d.remove(), 2200);
   }
-  // sim events -> toasts. Events that carry a pid are only shown to that player.
+  // sim events -> short toasts (what happened, never what to do). Events that carry a pid only show to that player.
   function onEvent(e, me) {
     if (e.pid && me && e.pid !== me.id && !['brewStep', 'brewed'].includes(e.type)) return;
     const d = e.i !== undefined ? (DRINKS[e.i] || WHITE) : null;
     switch (e.type) {
-      case 'cafeOpen': toast('Cafe open: patrons queue calmly, shell braced', '#ffc070'); break;
+      case 'cafeOpen': toast('Cafe open', '#ffc070'); break;
       case 'cafeClosed': toast('Cafe closed', GREY); break;
-      case 'navStop': toast(e.crowd === 'rush' ? 'Navigator stopped to open the cafe for the rush' : e.crowd === 'group' ? 'Navigator stopped to open the cafe for the group'
-        : e.big ? 'Big line! Navigator stopped to open the cafe' : 'Navigator stopped to open the cafe', '#7fe0d0'); break;
-      case 'group': toast(`A group of ${e.n} ${e.kind && e.kind !== 'spirit' ? (PATRON(e.kind)?.plural || PATRON(e.kind)?.name + 's') : 'spirits'} is coming, mostly for ${DRINKS[e.want].name}`, DRINKS[e.want].css); break;
-      case 'rush': toast(`Rush hour! A swarm of ${e.n} spirits is coming`, '#ffd36b'); break;
-      case 'rushOver': toast('The rush is thinning out', GREY); break;
-      case 'navMoveOn': toast('Navigator closed the cafe and moved on', '#7fe0d0'); break;
+      case 'navStop': toast(e.crowd === 'rush' ? 'Navigator opened up for the rush' : 'Navigator opened the cafe', '#7fe0d0'); break;
+      case 'group': toast(`A group of ${e.n} ${e.kind && e.kind !== 'spirit' ? (PATRON(e.kind)?.plural || PATRON(e.kind)?.name + 's') : 'spirits'}`, DRINKS[e.want].css); break;
+      case 'rush': toast(`Rush hour! ${e.n} spirits`, '#ffd36b'); break;
+      case 'rushOver': toast('The rush thins out', GREY); break;
+      case 'navMoveOn': toast('Navigator moved on', '#7fe0d0'); break;
       case 'served': {
-        const how = { quick: 'Quick service!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye', calmedFeral: 'Calmed a feral', white: 'Filled up on white', snatched: 'Snatched mid-air' }[e.how] || 'Served';
-        const more = e.left > 0 ? ` · ${e.left} more to go` : '';
-        toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip} Glow${more}`, DRINKS[e.want].css); break; }
-      case 'boss': toast(`${PATRON(e.kind)?.name || 'Something big'} lumbers out of the dark. Open up and serve it!`, '#ffd36b'); break;
-      case 'stomp': toast(e.frenzy ? 'Stomp! The beetle stumbles and the line riles up' : 'Stomp! The beetle stumbles', '#ffd36b'); break;
-      case 'snatched': toast('A Duskwing snatched the drink!', '#e8d8b0'); break;
-      case 'refused': if (e.by === me?.id) toast('A Strider turns its nose up at white', GREY); break;
-      case 'deflected': if (e.by === me?.id) toast('It bounced off the curled shell', GREY); break;
-      case 'driftedOff': if (e.startled) toast('Startled by Ember, a Drifter drifted off', GREY); break;
-      case 'nobodyWants': toast(`Nobody at the window wants ${d.name}`, d.css); break;
-      case 'outOf': toast(`No ${d.name} in the rack. Brew some!`, d.css); break;
-      case 'noAmmo': toast(`No ${d.name} loaded. Brew some!`, d.css); break;
-      case 'cauldronBusy': toast('Brewor is using the cauldron', '#c49bff'); break;
-      case 'rackFull': toast('The rack is full'); break;
-      case 'lowGlow': toast(me?.mode === 'launch' ? 'Not enough Glow for a white shot' : 'Not enough Glow to brew', '#ff7a7a'); break;
-      case 'whiteHit': if (e.by === me?.id) toast(`White hit ${e.hits}/${e.of}`, WHITE.css); break;
-      case 'cafeNotOpen': toast('Wait for the cafe to open', '#ffc070'); break;
-      case 'stationBusy': toast(`Someone is already at ${STATIONS.find(s => s.id === e.station)?.name}`, GREY); break;
-      case 'brewStep': if (e.pid === me?.id) toast({ perfectStir: 'Perfect stir', sloppyStir: 'Sloppy stir', onTheLine: 'Right on the line', notEnough: 'Not enough dew',
-        overfilled: 'Overfilled', pickedRipe: 'Picked it ripe', tooEarly: 'Too early, bruised it', wilted: 'Too late, it wilted' }[e.kind], e.good ? DRINKS[e.game].css : GREY); break;
-      case 'brewed': toast(`${e.by === 'brew' ? 'Brewor brewed' : 'Brewed'} ${e.kept} ${d.name}`, d.css); break;
-      case 'impatient': toast('Impatient! Sipping your Glow', DRINKS[e.want].css); break;
-      case 'leftFull': toast('Left full, but cost you Glow', GREY); break;
-      case 'feral': toast('A spirit turned feral!', '#c08aff'); break;
-      case 'feralHit': toast(e.braced ? `Shell held! -${e.dmg} Glow` : `Feral hit! -${e.dmg} Glow`, '#c08aff'); break;
-      case 'wrongDrink': toast('Wrong drink!', GREY); break;
-      case 'notTheirs': toast('Not their drink', GREY); break;
-      case 'miss': toast(e.by === 'lob' ? 'Launchor missed' : 'Splash! Missed', GREY); break;
+        const how = { quick: 'Quick!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye!', calmedFeral: 'Calmed a feral', white: 'Filled up', snatched: 'Snatched mid-air' }[e.how] || 'Served';
+        toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip}`, DRINKS[e.want].css); break; }
+      case 'boss': toast(`${PATRON(e.kind)?.name || 'Something big'}!`, '#ffd36b'); break;
+      case 'stomp': toast('Stomp!', '#ffd36b'); break;
+      case 'snatched': toast('Snatched by a Duskwing!', '#e8d8b0'); break;
+      case 'refused': if (e.by === me?.id) toast('Not white, thanks', GREY); break;
+      case 'deflected': if (e.by === me?.id) toast('Bounced off', GREY); break;
+      case 'driftedOff': if (e.startled) toast('Drifted off', GREY); break;
+      case 'nobodyWants': toast(`Nobody wants ${d.name}`, d.css); break;
+      case 'outOf': case 'noAmmo': toast(`No ${d.name}`, d.css); break;
+      case 'cauldronBusy': toast('Brewor is brewing', '#c49bff'); break;
+      case 'rackFull': toast('Rack full'); break;
+      case 'lowGlow': toast('Low Glow', '#ff7a7a'); break;
+      case 'whiteHit': if (e.by === me?.id) toast(`${e.hits}/${e.of}`, WHITE.css); break;
+      case 'cafeNotOpen': toast('Opening…', '#ffc070'); break;
+      case 'stationBusy': toast(`${STATIONS.find(s => s.id === e.station)?.name} is taken`, GREY); break;
+      case 'brewStep': if (e.pid === me?.id) toast({ perfectStir: 'Perfect', sloppyStir: 'Sloppy', onTheLine: 'Perfect', notEnough: 'Not enough',
+        overfilled: 'Overfilled', pickedRipe: 'Ripe', tooEarly: 'Too early', wilted: 'Wilted' }[e.kind], e.good ? DRINKS[e.game].css : GREY); break;
+      case 'brewed': toast(`${e.by === 'brew' ? 'Brewor: ' : ''}+${e.kept} ${d.name}`, d.css); break;
+      case 'impatient': toast('Sipping your Glow', DRINKS[e.want].css); break;
+      case 'leftFull': toast('Left full, cost Glow', GREY); break;
+      case 'feral': toast('Feral!', '#c08aff'); break;
+      case 'feralHit': toast(`${e.braced ? 'Shell held' : 'Feral hit'} −${e.dmg}`, '#c08aff'); break;
+      case 'wrongDrink': toast('Wrong drink', GREY); break;
+      case 'notTheirs': toast('Not theirs', GREY); break;
+      case 'miss': toast(e.by === 'lob' ? 'Launchor missed' : 'Missed', GREY); break;
     }
   }
 
   function sync(S, me) {
     const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : 'end';
-    const st = STATIONS.find(s => s.id === m);
+    const av = m === 'exit' ? (me.av?.kind ?? me.avKind ?? BAL.avatar.kind) : '';
+    if (document.body.dataset.m !== m) document.body.dataset.m = m;
+    if ((document.body.dataset.av || '') !== av) document.body.dataset.av = av;
+    // ---- HUD
+    $('hud').hidden = m === 'title';
     $('glowNum').textContent = Math.ceil(C.glow); $('glowBar').style.width = (C.glow / C.max * 100) + '%';
     $('glowBox').classList.toggle('low', C.glow < BAL.glow.low);
-    $('rack').innerHTML = Array.from({ length: RACK_MAX }, (_, i) => { const d = DRINKS[C.rack[i]]; return `<span style="${d ? `background:${d.css};border-color:${d.css};box-shadow:0 0 8px ${d.css}` : ''}"></span>`; }).join('');
-    const pct = routeProgress(S, world); $('routeBar').style.width = pct * 100 + '%'; $('routePct').textContent = Math.round(pct * 100) + '%';
+    const rack = Array.from({ length: RACK_MAX }, (_, i) => { const d = DRINKS[C.rack[i]]; return `<span style="${d ? `background:${d.css};border-color:${d.css}` : ''}"></span>`; }).join('');
+    if (rack !== lastRack) { $('rack').innerHTML = rack; lastRack = rack; }
+    const pct = clamp(routeProgress(S, world), 0, 1); $('routeBar').style.width = pct * 100 + '%'; $('routeMark').style.left = pct * 100 + '%';
+    $('route').setAttribute('aria-label', `${Math.round(pct * 100)}% of the way to ${RT.town.name}`);
     const q = queue(S), waiting = q.filter(s => s.state === 'wait').length, imp = q.length - waiting;
     const craving = S.spirits.filter(s => s.state === 'crave').length;
     const steering = Object.values(S.players).some(p => p.mode === 'steer');
-    $('alerts').innerHTML = [
-      S.crowd?.rush && `<span style="color:#ffd36b">Rush hour</span>`,
-      waiting && `<span style="color:#ffc070">${waiting} at the window</span>`,
-      imp && `<span style="color:#ff7a7a">${imp} sipping Glow</span>`,
-      craving && `<span style="color:#9ff5e6">${craving} craving</span>`,
-      C.ferals && `<span style="color:#c08aff">${C.ferals} feral</span>`,
-      C.open && `<span style="color:#ffc070">${C.navOpen ? 'Navigator opened the cafe' : 'Cafe open'}: patient patrons, braced shell</span>`,
-      !C.open && !C.bots.nav && !steering && m !== 'title' && Math.abs(B.speed) < 0.2 && `<span style="color:#8ea3a6">Beetle stopped: nobody steering</span>`,
+    const chip = (ic, color, n = '', blink = false, label = '') => `<span style="color:${color}"${blink ? ' class="blink"' : ''} aria-label="${label}">${icon(ic)}${n}</span>`;
+    const alerts = m === 'title' ? '' : [
+      C.open && chip('counter', '#ffc070', '', false, 'Cafe open'),
+      S.crowd?.rush && chip('rush', '#ffd36b', '', true, 'Rush hour'),
+      waiting && chip('wait', '#ffc070', waiting, false, 'At the window'),
+      imp && chip('sip', '#ff7a7a', imp, true, 'Sipping Glow'),
+      craving && chip('crave', '#9ff5e6', craving, false, 'Craving'),
+      C.ferals && chip('feral', '#c08aff', C.ferals, true, 'Feral'),
+      !C.open && !C.bots.nav && !steering && Math.abs(B.speed) < 0.2 && chip('stopped', GREY, '', false, 'Nobody steering'),
     ].filter(Boolean).join('');
-    // station text
-    const np = m === 'deck' ? nearPad(world, me) : null;
-    $('stName').textContent = st ? st.name : m === 'deck' ? 'Deck' : '';
-    $('stName').style.color = st ? '#' + st.color.toString(16) : '';
-    $('stHint').textContent = st ? st.hint : m === 'deck' ? (np ? `Tap Enter to work the ${np.name} station` : 'Walk to a glowing pad') : '';
-    // controls
+    if (alerts !== lastAlerts) { $('alerts').innerHTML = alerts; lastAlerts = alerts; }
+    // ---- controls
+    const play = m !== 'title' && m !== 'end';
+    $('bLeave').hidden = !play || m === 'deck';
     $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
-    const use = $('bUse');
-    use.hidden = m === 'title' || m === 'end';
-    if (m === 'deck') { use.textContent = np ? `Enter ${np.name}` : 'Enter'; use.disabled = !np; use.classList.toggle('ready', !!np); }
-    else { use.textContent = 'Leave'; use.disabled = false; use.classList.remove('ready'); }
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
+    // Enter, on the deck: the icon of the station you stand at, in its colour
+    const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
+    act.hidden = m !== 'deck' || !np;
+    const actKey = np ? np.id : '';
+    if (actKey !== lastAct) {
+      act.innerHTML = np ? icon(np.id) : ''; act.style.color = act.style.borderColor = np ? hex(np.color) : '';
+      act.setAttribute('aria-label', np ? `Enter ${np.name}` : 'Enter'); act.disabled = !np; act.classList.toggle('ready', !!np); lastAct = actKey;
+    }
+    // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const showDrinks = ['counter', 'launch'].includes(m) || (m === 'brew' && !C.brew && !C.botBrew);
-    $('drinksWrap').hidden = !showDrinks;
-    $('drinksLbl').textContent = m === 'counter' ? 'Serve' : m === 'launch' ? 'Load the launcher' : `Brew a batch (${BREW_COST} Glow)`;
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew && !C.botBrew);
+    drinksEl.hidden = !showDrinks;
+    const shut = BAL.counter.onlyWhenOpen && !C.open;
+    let k = 0;
     drinksEl.querySelectorAll('.drink').forEach(b => {
       const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i);
       b.hidden = white && m !== 'launch';
-      b.querySelector('small').textContent = m === 'brew' ? '' : white ? `${BAL.launch.white.glow} Glow` : `×${n}`;
+      b.querySelector('.n').textContent = m === 'brew' ? BREW_COST : white ? '' : n;
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
-      b.disabled = m === 'counter' ? n === 0 || (BAL.counter.onlyWhenOpen && !C.open) : m === 'launch' ? n === 0 : false;
+      b.disabled = m === 'counter' ? n === 0 || shut : m === 'launch' ? n === 0 : C.glow < BREW_COST;
+      if (m === 'launch' && !b.hidden) { const [a, r] = LAUNCH_ARC[k++], rad = a * Math.PI / 180; b.style.left = 58 + Math.sin(rad) * r + 'px'; b.style.top = 280 - 58 - Math.cos(rad) * r + 'px'; }
+      else b.style.left = b.style.top = '';
     });
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
-    $('swivel').querySelector('.tip').textContent = m === 'launch' ? 'Aim and look' : 'Look around';
+    // Launch: Fire, wearing the loaded bottle
+    const fire = $('bFire'); fire.hidden = m !== 'launch';
+    if (m === 'launch') { const d = DRINKS[me.ammo] || WHITE, key = 'load' + me.ammo;
+      if (fire.dataset.load !== key) { fire.querySelector('.load')?.remove(); fire.insertAdjacentHTML('beforeend', `<span class="load" style="--c:${d.css}">${bottle(d)}</span>`); fire.dataset.load = key; } }
+    // Brew: the game's button (stir, or hold to pour; the moss bulbs are tapped in the view), its tries, or Brewor at work
+    const stir = $('bStir'), showStir = m === 'brew' && myBrew && myBrew.type !== 2;
+    stir.hidden = !showStir;
+    if (showStir) { const key = myBrew.type === 1 ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
+    const dots = $('dots'); dots.hidden = !(m === 'brew' && myBrew);
+    if (myBrew) { const col = DRINKS[myBrew.type].css;
+      dots.innerHTML = [0, 1, 2].map(j => `<span style="border-color:${col};${j < myBrew.presses ? `background:${j < myBrew.hits ? col : '#3a3f44'}` : ''}"></span>`).join(''); }
+    const bb = m === 'brew' && C.botBrew;
+    $('botBrew').hidden = !bb;
+    if (bb) { $('botBrew').style.color = DRINKS[bb.type].css; $('botBrewArc').setAttribute('stroke-dasharray', `${(bb.t / bb.T * 239).toFixed(1)} 999`); }
+    // Automate: the bot toggles
+    $('bots').hidden = m !== 'automate';
+    if (m === 'automate') $('bots').querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('on', !!C.bots[BOTS[+b.dataset.bot].id]));
+    // Exit: Jump, and the avatar picker
     $('bJump').hidden = m !== 'exit';
     $('avPick').hidden = m !== 'exit';
-    if (m === 'exit') { const k = me.av?.kind ?? me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
-    $('bStir').hidden = !(m === 'brew' && myBrew && myBrew.type !== 2);
-    if (myBrew) $('bStir').textContent = myBrew.type === 1 ? 'Hold to pour' : BREW_GAMES[myBrew.type].verb;
-    // panel
-    let html = '';
-    if (m === 'brew') {
-      if (myBrew) { const b = myBrew, d = DRINKS[b.type];
-        html = `<h2 style="color:${d.css}">Brewing ${d.name}: ${BREW_GAMES[b.type].verb}</h2><p>${BREW_GAMES[b.type].how} Good ones make more drinks.</p>
-          <div class="dots">${[0, 1, 2].map(k => `<span style="${k < b.presses ? `background:${k < b.hits ? '#c49bff' : '#3a3f44'}` : ''}"></span>`).join('')}</div>`;
-      } else if (C.botBrew) { const bb = C.botBrew, d = DRINKS[bb.type];
-        html = `<h2 style="color:${d.css}">Brewor is brewing ${d.name}</h2><p>The cauldron is busy. Switch Brewor off at Automate to brew yourself.</p>
-          <div class="needle"><div class="zone" style="left:0;width:${Math.round(bb.t / bb.T * 20) * 5}%;border:0"></div></div>`;
-      } else html = `<h2>Brewing station</h2><p>${C.rack.length}/${RACK_MAX} drinks in the rack. Tap a bottle on the shelf or a drink below to brew a batch for ${BREW_COST} Glow. Ember stirs, Dew pours, Moss is picked.</p>`;
-    } else if (m === 'automate') {
-      const cost = Math.max(...BOTS.map(b => b.glowPerSec));
-      html = `<h2>Bots</h2><p>Bots cost ${cost} Glow a second each while switched on.</p>` + BOTS.map((b, i) =>
-        `<div class="row"><div><b style="color:${b.css}">${b.name}</b><small>${b.desc}</small></div><button data-bot="${i}" class="${C.bots[b.id] ? 'on' : ''}">${C.bots[b.id] ? 'On' : 'Off'}</button></div>`).join('');
-    } else if (m === 'counter') {
-      const shut = BAL.counter.onlyWhenOpen && !C.open;
-      html = `<h2 style="color:#ffc070">At the window</h2>${shut ? '<p>Opening the cafe… you can serve once it is open.</p>' : ''}<div class="queue">${q.map(s => `<span class="${s.state === 'impatient' || s.patience < 7 ? 'hot' : ''}" style="color:${DRINKS[s.want].css}"></span>`).join('') || '<p>Nobody waiting yet.</p>'}</div>`;
-    }
-    if (html !== lastPanel) { panel.innerHTML = html; lastPanel = html; }
-    panel.hidden = !html; panel.classList.toggle('side', m === 'brew');
+    if (m === 'exit') $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === av));
+    $('bKeys').hidden = m !== 'title';
+    if (m !== 'title') $('keysCard').hidden = true;
   }
 
   function showEnd(S, won) {
-    const C = S.cafe, mins = Math.floor(S.time / 60), secs = String(Math.floor(S.time % 60)).padStart(2, '0'), town = RT.town.name;
+    const C = S.cafe, mins = Math.floor(S.time / 60), secs = String(Math.floor(S.time % 60)).padStart(2, '0');
+    const stat = (ic, v, label, color = '') => `<div aria-label="${label}" style="color:${color}">${icon(ic)}<span style="color:var(--ink)">${v}</span></div>`;
     $('card').innerHTML = won
-      ? `<h1>You reached ${town}</h1><p class="sub">The beetle settles in under the lanterns.</p>
-         <div class="stats"><div>${C.served}<small>spirits served</small></div><div>${Math.ceil(C.glow)}<small>Glow left</small></div><div>${mins}:${secs}<small>trip time</small></div></div>
-         <button class="go" id="bAgain">Walk it again</button><p class="note">Prototype 0.1. Towns, the beast and co-op come next.</p>`
-      : `<h1 style="color:#c08aff">The beetle went dark</h1><p class="sub">Out of Glow ${Math.round(clamp(routeProgress(S, world), 0, 1) * 100)}% of the way to ${town}.</p>
-         <div class="stats"><div>${C.served}<small>spirits served</small></div><div>${mins}:${secs}<small>trip time</small></div></div>
-         <button class="go" id="bAgain">Try again</button><p class="note">Tip: keep a few of each drink in the rack, and switch Servor on before you steer.</p>`;
+      ? `<h1>${icon('mushroom', 'big')}</h1><div class="stats">${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('glow', Math.ceil(C.glow), 'Glow left', '#ffcf6b')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`
+      : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
+    $('card').insertAdjacentHTML('beforeend', `<button class="btn go" id="bAgain" aria-label="Play again">${icon('replay')}</button>`);
+    $('card').querySelector('h1 .ic').style.cssText = 'width:96px;height:96px;margin:auto;filter:drop-shadow(0 0 14px currentColor)';
     $('bAgain').addEventListener('click', onStart);
     $('overlay').classList.remove('off');
   }
