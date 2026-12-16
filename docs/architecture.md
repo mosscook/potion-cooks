@@ -88,6 +88,9 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
   ink spirit riding as the head. Purely visual.
 - `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
+- `src/game/gamepad.js`: game controllers in the game itself. Sticks feed the touch-stick values in `main.js`;
+  buttons dispatch synthetic key events from the plain-data `padBindings(place)` table, so a new keyboard control
+  gets a controller button by adding one line there (`test/sim/gamepad.test.js` checks every bound key is handled).
 
 The second is the **Waiter**, a spirit-sized stick frame (`AVATARS.waiter.scale`) that energizes spirits with white brew (viewer Avatars › Waiter, and
 in the game through the Exit hatch). Each player picks Beast or Waiter on the Exit pad

@@ -1,7 +1,7 @@
 ---
-summary: The touch layout on iPad, and the keyboard keys.
+summary: The touch layout on iPad, the keyboard keys, and game controllers.
 status: live
-code: src/game/ui.js, src/game/icons.js, src/index.html
+code: src/game/ui.js, src/game/icons.js, src/game/gamepad.js, src/index.html
 updated: 2026-12-16
 ---
 ## The rule of thumbs
@@ -44,3 +44,11 @@ On a computer, a :keys: keyboard button on the title card shows the keys.
 {{keys}}
 
 On Steer, the mouse looks around freely. Click the view to lock the pointer for unlimited turning; Esc frees it.
+
+## Game controller
+
+Pair a controller (Xbox, PlayStation, Switch Pro or any MFi pad) with the iPad or computer and press a button: the game says *Controller connected*. The sticks work like the two touch sticks, and the touch rings fade until you touch the screen again.
+
+{{pad}}
+
+On the spirit maker and the title, end and evolution cards, the first press shows a gold ring on the main button. Move it with the d-pad or the left stick and press A; Start plays.
