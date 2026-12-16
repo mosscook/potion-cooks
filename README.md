@@ -5,6 +5,7 @@ wireframe on black with a tilt-shift miniature look.
 
 - **Play locally**: `npm install`, then `npm run serve` and open http://127.0.0.1:8080/ (prototype),
   `/viewer.html` (asset viewer) or `/diorama.html` (style diorama). Add `?perf` to see fps and draw calls.
+  Add `?dev` for tester toggles in the HUD (today: force the Automate station open, even on a larva).
 - **Play online locally**: `npm run dev` (wrangler dev, the real Worker and room server) and open
   http://127.0.0.1:8787/play/ in two windows: they join the same cafe.
 - **Test**: `npm test` (game rules and the room server, fast), `npm run test:browser` (pages in headless Chromium;

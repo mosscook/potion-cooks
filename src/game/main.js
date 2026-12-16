@@ -26,6 +26,7 @@ import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
 import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
+import { makeDevToggles } from './dev.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -85,6 +86,7 @@ const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, ma
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -566,7 +568,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  pollGamepad(dt); sendStick(); sendAvatar();
+  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
   let n = 0; const t0 = performance.now();
   if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {

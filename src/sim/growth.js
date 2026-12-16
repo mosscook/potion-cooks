@@ -62,6 +62,7 @@ export function cafeStats(world, prog) {
 }
 export function applyStats(S, world) {
   const st = S.cafe.stats = cafeStats(world, S.prog);
+  if (S.dev?.unlock?.length) st.locked = st.locked.filter(id => !S.dev.unlock.includes(id));   // a tester forced it open (sim/dev.js)
   S.cafe.max = st.glowMax; S.cafe.glow = Math.min(S.cafe.glow, st.glowMax);
   if (st.locked.includes('automate')) for (const k in S.cafe.bots) S.cafe.bots[k] = false;   // no Automate, no bots
 }
