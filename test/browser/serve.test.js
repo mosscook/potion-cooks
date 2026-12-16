@@ -29,6 +29,15 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     await page.waitForFunction(() => __game.me.mode === 'counter' && __game.S.cafe.open, null, { timeout: 15000 });
     const ids = await lineUp(page);
     await page.waitForFunction(n => __game.counterUI.bubbles.length >= n, ids.length, { timeout: 15000 });
+    // they start in one heap and walk to their places in line: wait until their bubbles stand apart and still
+    await page.waitForFunction(ids => {
+      const b = ids.map(id => __game.counterUI.bubbles.find(o => o.sid === id));
+      if (b.some(o => !o)) return false;
+      const prev = window.__lastBubbles; window.__lastBubbles = b;
+      const apart = b.every((o, k) => b.every((p, j) => j <= k || Math.hypot(o.x - p.x, o.y - p.y) > 70));
+      const still = prev && b.every((o, k) => Math.hypot(o.x - prev[k].x, o.y - prev[k].y) < 1);
+      return apart && still;
+    }, ids, { timeout: 15000, polling: 250 });
     assert.equal(await page.isVisible('#bBell'), true, 'the bell at the Counter');
     // a tap on the first patron's bubble takes its order
     const b0 = (await page.evaluate(() => __game.counterUI.bubbles)).find(b => b.sid === ids[0]);
@@ -36,11 +45,19 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     await page.waitForFunction(id => __game.S.orders.rail.some(t => t.sid === id), ids[0], { timeout: 15000 });
     await page.waitForFunction(() => !document.getElementById('rail').hidden && document.querySelectorAll('#rail .tk').length === 1, null, { timeout: 15000 });
     // drag drink 1 onto the second patron: handed over
-    const sp = (await page.evaluate(() => __game.counterUI.spots)).find(p => p.sid === ids[1]);
+    // (the patrons are still walking into line on a slow runner, so follow the bubble until it lights as the target)
+    const spotOf = id => page.evaluate(id => __game.counterUI.spots.find(p => p.sid === id), id);
+    let sp = await spotOf(ids[1]);
     const btn = await page.locator('#drinks .drink[data-i="1"]').boundingBox();
-    await page.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2); await page.mouse.down();
-    for (let k = 1; k <= 8; k++) await page.mouse.move(btn.x + btn.width / 2 + (sp.x - btn.x - btn.width / 2) * k / 8, btn.y + btn.height / 2 + (sp.y + 30 - btn.y - btn.height / 2) * k / 8);
-    await page.waitForTimeout(150); await page.mouse.up();
+    const x0 = btn.x + btn.width / 2, y0 = btn.y + btn.height / 2;
+    await page.mouse.move(x0, y0); await page.mouse.down();
+    for (let k = 1; k <= 8; k++) await page.mouse.move(x0 + (sp.x - x0) * k / 8, y0 + (sp.y + 30 - y0) * k / 8);
+    const lit = id => page.evaluate(id => document.querySelector('#serveLayer .sb.tgt')?.dataset.sid === String(id), id);
+    for (let t = Date.now(); !(await lit(ids[1])) && Date.now() - t < 15000;) {
+      await page.waitForTimeout(100); sp = await spotOf(ids[1]); if (sp) await page.mouse.move(sp.x, sp.y + 30);
+    }
+    assert.equal(await lit(ids[1]), true, 'the second patron lights as the drop target');
+    await page.mouse.up();
     await page.waitForFunction(id => __game.S.spirits.find(s => s.id === id)?.state !== 'wait', ids[1], { timeout: 15000 });
     assert.equal(await page.evaluate(() => __game.S.cafe.rack.filter(i => i === 1).length), 1, 'one Dew handed over, no extra tap');
     assert.equal(await page.evaluate(id => __game.S.spirits.find(s => s.id === id).state, ids[0]), 'wait', 'the first in line still waits');
