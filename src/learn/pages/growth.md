@@ -1,7 +1,7 @@
 ---
 summary: How the cafe earns Growth in a run, picks an evolution, and molts into a stronger cafe for good.
 status: live
-code: src/sim/growth.js, src/content/evolutions.js, src/content/growth.js, src/game/features/grow.js
+code: src/sim/growth.js, src/content/evolutions.js, src/content/growth.js, src/game/features/grow.js, src/game/ui.js
 updated: 2026-12-16
 ---
 ## Growing up
@@ -18,7 +18,7 @@ Growth resets at the start of each run; evolutions don't.
 
 ## Picking and molting
 
-1. When the bar fills, the **evolution card** opens for everyone. Any player can pick; the choice can be changed until the molt starts. It's a family decision, so talk it over.
+1. When the bar fills, it pulses and the evolutions the cafe can take next light up on the **evolution card** for everyone. Any player can pick; the choice can be changed until the molt starts. It's a family decision, so talk it over.
 2. The cafe molts at the next **stop**: once it has stood still for a moment, it molts for about **12 seconds**.
 3. While molting, the cafe's new skin is soft: **feral bites land 50% harder**. Molt somewhere quiet, ideally in a hollow, not in the middle of a swarm.
 4. The new evolution is saved to the family's save straight away.
@@ -30,6 +30,20 @@ Five branches, each with tiers. You need a branch's tier 1 before its tier 2. Th
 {{evolutions}}
 
 Greyed entries are designed but not in the game yet.
+
+## Looking ahead
+
+The evolution card opens **any time**, not only when the bar is full, so the family can look over the whole tree and plan the next molts together. Open it from the :grow: Growth bar in a run, or from the :grow: button on the end card and in [town](town).
+
+Each node shows where it stands:
+
+- **Filled in**: the cafe has it.
+- **Bright outline**: it could be the next molt. When the bar is full these pulse, and tapping one picks it.
+- **Dashed** with a :lock: lock: it needs a later life stage (a larva can't take tier 2).
+- **Dashed**: it needs the node before it in its branch first.
+- **Faint** with a :clock: clock: coming later.
+
+Tap any node (or hover it with a mouse) to see what it does and what it still needs, without picking it. The top of the card shows the life stage, how many evolutions the cafe has, and in a run the Growth toward the next molt.
 
 > [!tip] Good first picks
 > - Lots of feral trouble? **Thick skin**.

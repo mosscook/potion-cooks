@@ -236,13 +236,31 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #growBox #evoN{font:600 16px "Pixelify Sans",system-ui;color:var(--ink);min-width:10px}
 #growBox.ready{border-color:currentColor;animation:p 1.1s infinite}
 #growBox.molting .bar i{background:#fff1cc;box-shadow:0 0 12px #fff1cc}
-#evoCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;
-  background:rgba(5,8,10,.92);border:2px solid #b6f08c}
-#evoList{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:640px}
-#evoList .btn{width:112px;height:112px;border-radius:22px;flex-direction:column;gap:6px;color:var(--c,#b6f08c);border-color:var(--c,#b6f08c);font:600 15px "Pixelify Sans",system-ui}
-#evoList .btn .ic{width:44px;height:44px}
-#evoList .btn.sel{background:var(--c,#b6f08c);color:#0a0c10}
-#evoList .tier{display:flex;gap:3px}#evoList .tier i{width:7px;height:7px;border-radius:50%;background:currentColor}
+/* the evolution card: the whole tree, open any time (planning ahead); a node shows what it does and what it needs below */
+#evoCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 18px 16px;border-radius:18px;
+  background:rgba(5,8,10,.94);border:2px solid #b6f08c;width:max-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box}
+#evoHead{display:flex;align-items:center;gap:10px;margin-right:56px;min-height:44px;color:#b6f08c;font:600 18px "Pixelify Sans",system-ui}
+#evoHead .ic{width:28px;height:28px;flex:none}#evoHead .st{color:var(--ink)}
+#evoHead .bar{width:110px}#evoHead small{color:var(--dim);font:600 15px "Pixelify Sans",system-ui}
+#bEvoClose{position:absolute;right:12px;top:12px;width:48px;height:48px}
+#evoList{display:grid;grid-template-columns:34px repeat(var(--tiers,3),auto);gap:8px 16px;align-items:center;justify-content:center}
+#evoList .br{width:30px;height:30px;color:var(--c)}
+#evoList .cell{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:172px}
+#evoList .node{flex:none;width:82px;height:82px;border-radius:18px;flex-direction:column;gap:3px;color:var(--c,#b6f08c);border-color:var(--c,#b6f08c);font:600 12px/1.1 "Pixelify Sans",system-ui;text-align:center}
+#evoList .node .ic{width:30px;height:30px}
+#evoList .node .tier{display:flex;gap:3px}#evoList .node .tier i{width:6px;height:6px;border-radius:50%;background:currentColor}
+#evoList .node .badge{position:absolute;right:4px;top:4px;width:16px;height:16px}#evoList .node .badge .ic{width:16px;height:16px}
+#evoList .node.own{background:var(--c);color:#0a0c10}
+#evoList .node.sel{background:color-mix(in srgb,var(--c) 30%,rgba(6,10,12,.6));box-shadow:0 0 16px var(--c)}
+#evoList .node.pick{animation:p 1.1s infinite}
+#evoList .node.needs,#evoList .node.stage{opacity:.5;border-style:dashed}
+#evoList .node.soon{opacity:.28;border-style:dashed}
+#evoList .node.info{outline:2px solid var(--ink);outline-offset:3px}
+#evoInfo{display:flex;align-items:center;gap:12px;min-height:52px;padding-top:10px;border-top:1px solid var(--line);color:var(--c,var(--ink))}
+#evoInfo>.ic{width:36px;height:36px;flex:none}
+#evoInfo b{display:block;font:600 17px "Pixelify Sans",system-ui}
+#evoInfo small{display:block;color:var(--ink);font-size:14px}
+#evoInfo em{display:block;font:600 13px "Pixelify Sans",system-ui;font-style:normal;color:var(--dim)}
 #backCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;display:flex;gap:22px;padding:18px 22px;border-radius:18px;
   background:rgba(5,8,10,.92);border:2px solid #7fe0d0}
 #backCard .btn{width:112px;height:112px;border-radius:22px;color:#7fe0d0;border-color:#7fe0d0}
@@ -263,6 +281,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #tags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 #tags span{position:absolute;left:0;top:0;font:18px/1 "Pixelify Sans",system-ui,sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 0 8px #000,0 0 14px currentColor;will-change:transform}
 #bSpirit,#bSpiritEnd{width:88px;height:88px;color:var(--teal);border-color:var(--teal)}
+#bEvoTree,#bEvoEnd{width:88px;height:88px;color:#b6f08c;border-color:#b6f08c}
 #roomLine{display:flex;gap:8px;color:var(--teal);min-height:28px;align-items:center}
 #roomLine .ic{width:28px;height:28px;opacity:.3}#roomLine .ic.on{opacity:1}
 #roomLine.wait .ic{animation:p2 .9s infinite}
@@ -329,7 +348,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
   <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
 </div>
 <div id="ledger" hidden aria-live="polite"></div>
-<div id="evoCard" hidden role="dialog" aria-label="Evolve"><div id="evoList"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
+<div id="evoCard" hidden role="dialog" aria-label="Evolutions"><div id="evoHead"></div><div id="evoList"></div><div id="evoInfo"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
 <div id="backCard" hidden role="dialog" aria-label="Back in the cafe"></div>
 <div id="drinks" hidden></div>
 <button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
@@ -345,7 +364,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 <div id="navPin" hidden aria-label="Next marker"><i></i><span data-icon="pin"></span></div>
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>
-  <div class="gorow"><button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button><button class="btn" id="bSpirit" aria-label="My spirit" data-icon="spirit"></button></div>
+  <div class="gorow"><button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button><button class="btn" id="bSpirit" aria-label="My spirit" data-icon="spirit"></button><button class="btn" id="bEvoTree" aria-label="Evolutions" data-icon="grow" hidden></button></div>
   <div id="saveLine" hidden></div>
   <div id="roomLine" hidden></div>
 </div></div>

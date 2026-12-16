@@ -1,5 +1,5 @@
 // The town's controls and cards (sim/town.js): the board button top left (where Leave sits everywhere else), the
-// family's pebbles, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
+// family's pebbles, the evolution tree button, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
 // the cafe at its hatch), talk bubbles over the townsfolk, and the shop card. Icon buttons, words only where they
 // can't be helped: what the townsfolk say, and what a shop item is.
 import { talkable, shopNear, nearBoard, nextPrice, owned, npcDef, everyoneAboard } from '../sim/index.js';
@@ -13,6 +13,8 @@ body.watching #townUI{display:none}
 #bBoard .ic{width:52%;height:52%}
 #bBoard.on{background:color-mix(in srgb,var(--teal) 26%,rgba(6,10,12,.6));box-shadow:0 0 16px rgba(127,224,208,.5)}
 #townTop{position:fixed;top:var(--T);left:calc(var(--L) + 70px);display:flex;gap:10px;pointer-events:none}
+#bTownEvo{width:56px;height:56px;color:#b6f08c;border-color:#b6f08c;pointer-events:auto;flex:none}
+#bTownEvo .ic{width:46%;height:46%}
 #pebbleBox{color:#d9c9a8}
 #pebbleBox b{font:600 22px "Pixelify Sans",system-ui;color:var(--ink);min-width:28px}
 #aboard{color:var(--teal);gap:4px}
@@ -44,12 +46,12 @@ body.watching #townUI{display:none}
 @media (max-height:560px){#shopCard .row{padding:5px 0}#shopCard .what small{display:none}}
 `;
 
-export function makeTownUI(world, { send, toast, project }) {
+export function makeTownUI(world, { send, toast, project, onEvo = null }) {
   const TN = world.content.balance.town;
   const style = document.head.appendChild(document.createElement('style')); style.textContent = CSS;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'townUI' }));
   root.innerHTML = `<button class="btn" id="bBoard" aria-label="Board the cafe" aria-pressed="false">${icon('beetle')}</button>
-    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
+    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="btn" id="bTownEvo" aria-label="Evolutions">${icon('grow')}</button><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
     <button class="btn" id="bTownAct" hidden aria-label="Talk"></button>
     <div id="talkBubble" hidden><b></b><span></span></div>
     <div id="shopCard" hidden role="dialog" aria-label="Shop"><h2></h2><div class="items"></div><button class="btn" id="bShopClose" data-close aria-label="Close">${icon('close')}</button></div>`;
@@ -57,6 +59,7 @@ export function makeTownUI(world, { send, toast, project }) {
   let shop = null, bubble = null, lastS = null, lastMe = null, act = null, lastAct = '', lastShop = '', lastAboard = '';
 
   $('bBoard').addEventListener('click', () => { if (lastMe?.tw) send({ type: 'board', on: !lastMe.tw.board }); });
+  $('bTownEvo').addEventListener('click', () => onEvo?.());   // the evolution tree, to look over between runs (game/ui.js)
   $('bTownAct').addEventListener('click', () => action());
   $('bShopClose').addEventListener('click', () => closeShop());
   $('shopCard').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b && !b.disabled) send({ type: 'buy', item: b.dataset.item }); });
