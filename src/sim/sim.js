@@ -21,7 +21,7 @@ import { newOverseer, stepOverseer } from './overseer.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
 import * as FEATURE_LIST from './features.js';
-import { newProgress, cafeStats, molting } from './growth.js';
+import { newProgress, cafeStats, molting, stationLocked } from './growth.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
@@ -30,7 +30,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 
@@ -238,6 +238,7 @@ function canLeave(S, world, p, ev) {
 // leave() itself has no distance check (only the player's own commands do), so game rules can still bring you in
 function enter(S, world, p, id, ev, kind) {
   const st = stationOf(world, id); if (!st || p.mode === id) return;
+  if (stationLocked(S, id)) { ev.push({ type: 'locked', pid: p.id, station: id }); return; }   // the larva has no launcher yet (sim/growth.js)
   if (id === 'exit' && kind !== undefined) pickAvatar(world, p, kind);   // pick the avatar on the way out
   const other = !st.multi && workerAt(S, id); if (other && other !== p) { ev.push({ type: 'stationBusy', pid: p.id, station: id }); return; }
   if (p.mode !== 'deck') leave(S, p.id, world, ev);
@@ -274,6 +275,9 @@ function addGlow(S, v, why = 'other') {
 }
 // the cafe's numbers for its stage and evolutions (sim/growth.js cafeStats)
 const stats = (S, world) => S.cafe.stats || (S.cafe.stats = cafeStats(world, S.prog));
+// how far spirits notice the cafe, x: its stats (the Quiet evolution), and features (resting hides it: sim/rest.js)
+const notice = (S, world) => HOOKS.notice.reduce((k, f) => k * f.notice(S, world), stats(S, world).notice);
+const shellTop = (S, world) => stats(S, world).shellTop ?? world.cafe.shellTop;
 // what features may call back into (sim/features.js lists them and documents this)
 const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHit(...a), isLive, beetleToWorld, workerAt, queue,
   spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
@@ -352,7 +356,9 @@ function stepBeetle(S, world, dt, ev) {
   let target = 0, turn = 0;
   const steerer = live && workerAt(S, 'steer'), counter = live && workerAt(S, 'counter');
   const st = stats(S, world);
+  const hold = live && HOOKS.hold.reduce((h, f) => h || f.hold(S, world), false);   // a feature holds it still: 'hide' also shuts the cafe (resting)
   if (live && molting(S)) { /* shedding its skin: it can't walk until the molt is done (sim/growth.js) */ }
+  else if (hold) { /* held still (resting: sim/rest.js) */ }
   else if (steerer) { target = -steerer.stick.y * st.steer; turn = -steerer.stick.x; }
   else if (counter) { /* serving: the beetle holds still and opens the cafe */ }
   else if (live && C.bots.nav && navOpenStep(S, world, dt, ev)) { /* Navigator is holding the cafe open */ }
@@ -366,8 +372,9 @@ function stepBeetle(S, world, dt, ev) {
   // cafe mode: opens after a few still seconds, closes as soon as the beetle is driven again (Moss, 2026-12-15)
   const still = live && target === 0 && Math.abs(turn) < 0.05 && Math.abs(B.speed) < 0.2;
   C.stillT = still ? C.stillT + dt : 0;
+  if (hold === 'hide') C.stillT = 0;
   if (!C.open && C.stillT > (counter ? BAL.cafe.openAfterAtCounter : BAL.cafe.openAfter)) { C.open = true; ev.push({ type: 'cafeOpen', by: C.navOpen ? 'nav' : null }); }
-  else if (C.open && (Math.abs(target) > 0.1 || Math.abs(turn) > 0.1)) { C.open = false; ev.push({ type: 'cafeClosed' }); }
+  else if (C.open && (Math.abs(target) > 0.1 || Math.abs(turn) > 0.1 || hold === 'hide')) { C.open = false; ev.push({ type: 'cafeClosed' }); }
   const sand = world.sandW(B.x, B.z), water = world.onLog(B.x, B.z) ? 0 : world.creekBand(B.z);
   const slow = (1 - (sand * BAL.beetle.sandSlow + water * BAL.beetle.waterSlow) * st.terrain) * (1 - Math.min(0.7, C.cling));   // feral inchlings clinging to the legs
   B.speed = lerp(B.speed, target * slow, ease(BAL.beetle.accel, dt));
@@ -430,7 +437,7 @@ function stepSpirits(S, world, dt, ev) {
         tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; break;
       case 'crave': {
         s.need -= s.drain * dt * (open ? SP.openDrain : 1);
-        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius) * stats(S, world).notice, csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
+        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius) * notice(S, world), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
         if (near && s.kind === 'duskwing' && s.alt > 0.5) {   // circles the cafe lights, drinking their Glow
           const a = s.t * 0.5 + s.seed; tx = B.x + Math.cos(a) * K.circle; tz = B.z + Math.sin(a) * K.circle; sp = csp;
           if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt, 'losses');
@@ -457,7 +464,7 @@ function stepSpirits(S, world, dt, ev) {
         break; }
       case 'impatient': {
         if (live) { addGlow(S, -SP.impatientSipPerSec * dt * (open ? SP.openSip : 1), 'losses'); s.need += SP.impatientRefill * dt; }
-        const k = ii++; tx = B.x + r.x * 0.9 + f.x * (-1.2 + k * 0.9); tz = B.z + r.z * 0.9 + f.z * (-1.2 + k * 0.9); ty = B.y + world.cafe.shellTop; sp = 12;
+        const k = ii++; tx = B.x + r.x * 0.9 + f.x * (-1.2 + k * 0.9); tz = B.z + r.z * 0.9 + f.z * (-1.2 + k * 0.9); ty = B.y + shellTop(S, world); sp = 12;
         if (s.need >= 100) { s.state = 'content'; s.fade = 0; ev.push({ type: 'leftFull', sid: s.id }); }
         break; }
       case 'feral': {
@@ -473,10 +480,10 @@ function stepSpirits(S, world, dt, ev) {
           if (s.cling) s.cling = 0;
           break;
         }
-        if (live && dB < SP.feralChase * stats(S, world).notice && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
+        if (live && dB < SP.feralChase * notice(S, world) && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
         const close = dB < SP.feralReach * 1.3;
         if (s.kind === 'inchling') { s.cling = live && close ? 1 : 0; if (s.cling) C.cling += K.clingSlow; }    // hangs on a beetle leg
-        if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + world.cafe.shellTop; tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
+        if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + shellTop(S, world); tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
         if (live && dB < SP.feralReach && s.hitCD <= 0) {
           s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1) * stats(S, world).hit * (molting(S) ? world.content.balance.growth.molt.soft : 1); addGlow(S, -dmg, 'losses'); s.need += 12;
           ev.push({ type: 'feralHit', sid: s.id, dmg, braced: open, kind: s.kind });

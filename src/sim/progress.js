@@ -7,16 +7,17 @@
 // each molt (the new evolution), and when the run is won or lost (the pebbles: all of them on a win, a share on a loss).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
-import { defaultStage } from './growth.js';
+import { startStage } from './growth.js';
 
-export const SAVE_VERSION = 1;
-export function newSave(world) { return { v: SAVE_VERSION, stage: defaultStage(world), evo: [], pebbles: 0, runs: 0, won: 0, lost: 0 }; }
+// 2: a new family starts as the larva (version 1 saves, from before the larva, start over as one and keep the rest)
+export const SAVE_VERSION = 2;
+export function newSave(world) { return { v: SAVE_VERSION, stage: startStage(world), evo: [], pebbles: 0, runs: 0, won: 0, lost: 0 }; }
 
 // whatever comes back from storage (or a browser) becomes a valid save: unknown evolutions and stages are dropped
 export function cleanSave(raw, world) {
   const s = newSave(world); if (!raw || typeof raw !== 'object') return s;
   const ids = new Set((world.content.evolutions || []).map(e => e.id));
-  if (typeof raw.stage === 'string' && world.content.stages?.[raw.stage]) s.stage = raw.stage;
+  if (typeof raw.stage === 'string' && world.content.stages?.[raw.stage] && raw.v >= 2) s.stage = raw.stage;
   if (Array.isArray(raw.evo)) s.evo = [...new Set(raw.evo.filter(id => typeof id === 'string' && ids.has(id)))];
   for (const k of ['pebbles', 'runs', 'won', 'lost']) { const n = Math.floor(+raw[k]); if (Number.isFinite(n) && n > 0) s[k] = Math.min(n, 1e9); }
   return s;

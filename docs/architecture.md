@@ -164,6 +164,26 @@ from the world seed, with two doors on the side facing the path and a glowing br
   coloured by mood: violet patrol, amber search, pink chase). One batch per thicket, drawn only near the beetle.
 - The chase cameras rise over the maze while your avatar is inside (`makeChaseCam({ overAt })`).
 
+## The cafe's life: Growth, stages, rest
+
+The game loop (plan doc, "The game loop: from larva to beetle"). A family's cafe starts as a larva and grows up over
+many runs; the family's save keeps what lasts.
+
+- `src/sim/growth.js` (feature `grow`): Growth from content patrons, ingredient brews, cleared waves and Beast finds
+  fills toward the next molt; the family picks one evolution (`content/evolutions.js`) and the cafe molts once it
+  stands still. `cafeStats` turns the life stage (`STAGES`) and evolutions into `S.cafe.stats`, which the core reads
+  instead of balance.js (speed, sac, rack, pantry, hits, notice, locked stations, where sippers stand). Pebbles too.
+- Life stages: a new family's save (`newSave`) is the larva (`STAGES.larva`, `start: true`): slow, a small sac, short
+  shelves, no Launch or Automate (`stationLocked`; entering them gives a `locked` event). A game made without a save
+  plays the full-grown beetle, so tests and tools see balance.js's numbers. The forest view swaps the body by the
+  stage's `body` (`art/larva.js` or the Cozy beetle).
+- `src/sim/progress.js`: the save (`{ v, stage, evo, pebbles, runs, won, lost }`), folded back in after each molt and
+  at the end of a run. Online it lives in the Room Durable Object's storage, solo in localStorage (`game/save-store.js`).
+- `src/sim/rest.js` (feature `rest`): the Steer player beds the cafe down (`rest { on }`). It holds still and shut
+  (the `hold` hook), spirits notice it less (the `notice` hook), and Glow comes back up to part of the sac; in a hollow
+  (`balance.rest.hollows`, on the path) faster, all the way, and unseen. The stick wakes it. The client draws the
+  hollows and a breathing glow (`game/features/rest.js`, `art/hollow.js`); the Rest button is at Steer.
+
 ## Content
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and

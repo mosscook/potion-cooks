@@ -5,6 +5,7 @@
 //   S.prog   { stage, evo: [ids], pebbles (banked before this run), got (pebbles this run), molts (this run) }
 //   S.grow   { pts, next: id | null (picked, molts at the next stop), molt: { id, t } | null, still, found: [perch i] }
 //   S.cafe.stats   the cafe's numbers for its stage and evolutions (cafeStats); the sim reads these, not balance.js
+//                  (also locked: stations the stage lacks, shellTop: where sipping spirits stand on it)
 //
 // A registered feature (sim/features.js): S.grow is its state; it steps last (order 90), after everything else has
 // pushed this tick's events. S.prog and S.cafe.stats are the core's (newGame makes S.prog from the save).
@@ -19,10 +20,14 @@ const node = (world, id) => world.content.evolutions?.find(e => e.id === id) || 
 
 export function newGrowth() { return { pts: 0, next: null, molt: null, still: 0, found: [] }; }
 export function newProgress(world, save = null) {
-  const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : defaultStage(world);
+  const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : grownStage(world);
   return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0 };
 }
-export const defaultStage = world => Object.keys(world.content.stages || { beetle: 1 })[0];
+// a new family's first stage (the larva: content/evolutions.js STAGES start), and the full-grown one a run without a
+// save plays (tests and tools: today's Cozy beetle, the highest tier)
+const stageIds = world => Object.keys(world.content.stages || { beetle: 1 });
+export const startStage = world => stageIds(world).find(k => world.content.stages[k].start) || stageIds(world)[0];
+export const grownStage = world => stageIds(world).reduce((a, k) => (world.content.stages[k].tier > (world.content.stages[a]?.tier ?? -1) ? k : a), stageIds(world)[0]);
 
 // Growth for the family's nth evolution ever (0 = the first)
 export function moltCost(world, n) {
@@ -46,6 +51,7 @@ export function cafeStats(world, prog) {
   const B = world.content.balance, st = world.content.stages?.[prog?.stage] || {};
   const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1 };
   for (const k of [...TIMES, ...PLUS]) if (typeof st[k] === 'number') out[k] = st[k];
+  out.locked = [...(st.locked || [])]; if (typeof st.shellTop === 'number') out.shellTop = st.shellTop;
   for (const id of prog?.evo || []) {
     const fx = node(world, id)?.fx || {};
     for (const k of TIMES) if (typeof fx[k] === 'number') out[k] *= fx[k];
@@ -56,7 +62,10 @@ export function cafeStats(world, prog) {
 export function applyStats(S, world) {
   const st = S.cafe.stats = cafeStats(world, S.prog);
   S.cafe.max = st.glowMax; S.cafe.glow = Math.min(S.cafe.glow, st.glowMax);
+  if (st.locked.includes('automate')) for (const k in S.cafe.bots) S.cafe.bots[k] = false;   // no Automate, no bots
 }
+// a deck station this cafe doesn't have yet (its stage's locked list): nobody can enter it
+export const stationLocked = (S, id) => !!S.cafe?.stats?.locked?.includes(id);
 
 export function evolveCommand(S, world, p, id, ev) {
   if (!S.grow || S.grow.molt || !growthReady(S, world) || !canEvolve(world, S.prog, id)) return;

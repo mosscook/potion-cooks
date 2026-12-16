@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -29,6 +29,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span><span class="ing"></span></button>`).join('');
   drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
   $('act').addEventListener('click', () => send({ type: 'use' }));
+  let restOn = false;
+  $('bRest').addEventListener('click', () => send({ type: 'rest', on: !restOn }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
   $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
   // the cafe grows: tap the Growth bar for the evolution card; tap an evolution to molt into it at the next stop
@@ -49,7 +51,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', rest: 'rest', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
@@ -167,11 +169,16 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
     act.hidden = m !== 'deck' || !np || atExit;
-    const actKey = np ? np.id : '';
+    const locked = !!np && stationLocked(S, np.id);   // a station the larva doesn't have yet: a lock, greyed
+    const actKey = np ? np.id + (locked ? '/locked' : '') : '';
     if (actKey !== lastAct) {
-      act.innerHTML = np ? icon(np.id) : ''; act.style.color = act.style.borderColor = np ? hex(np.color) : '';
-      act.setAttribute('aria-label', np ? `Enter ${np.name}` : 'Enter'); act.disabled = !np; act.classList.toggle('ready', !!np); lastAct = actKey;
+      act.innerHTML = np ? icon(locked ? 'lock' : np.id) : ''; act.style.color = act.style.borderColor = np ? (locked ? GREY : hex(np.color)) : '';
+      act.setAttribute('aria-label', np ? `${locked ? 'Locked' : 'Enter'} ${np.name}` : 'Enter'); act.disabled = !np || locked; act.classList.toggle('ready', !!np && !locked); lastAct = actKey;
     }
+    // Rest, at Steer: bed the cafe down to rest and hide (sim/rest.js); pressed while it rests
+    const rb = $('bRest'), resting = !!S.rest?.on; rb.hidden = !play || m !== 'steer' || !S.rest;
+    if (rb.getAttribute('aria-pressed') !== String(resting)) rb.setAttribute('aria-pressed', String(resting));
+    restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
     const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew && !C.botBrew);

@@ -42,6 +42,8 @@ const P = {
   // ---- the cafe grows (sim/growth.js): Growth, pebbles, and one icon per evolution branch
   grow: '<path d="M12 21.5V11"/><path d="M12 13.5C8 13.5 5 11 5 6.5c4 0 7 2.5 7 7z" class="t"/><path d="M12 11c0-4 2.5-7 7-7 0 4.5-3 7-7 7z" class="t"/>',
   pebble: '<path d="M3.5 15c0-4.2 3.8-7.5 8.5-7.5s8.5 3 8.5 6.7c0 3.6-3.4 5.3-8.5 5.3S3.5 18.4 3.5 15z" class="t"/><path d="M8 12.5l3.2-1.4"/>',
+  rest: '<polygon points="13,3 8.5,5.5 6.5,10.5 7.5,15.5 11.5,19.5 16.5,20 20.5,17.5 15,16 11.5,12.5 11,7.5" class="t"/><path d="M16 4h4l-4 4h4" stroke-width="1.6"/>',
+  lock: '<path d="M5 11h14v10H5z"/><path d="M8 11V7.5L10 4h4l2 3.5V11"/><path d="M12 14.5v3"/>',
   legs: '<path d="M5 4l4 6.5L6 20M12 4l4 6.5-3 9.5M19 4l-1.5 6.5L20 20"/>',
   sac: '<path d="M12 3c4.2 4.2 7 8 7 11.5a7 7 0 0 1-14 0C5 11 7.8 7.2 12 3z" class="t"/><path d="M8 15.5h8"/>',
   shell: '<path d="M3 17.5C3 11 7 6 12 6s9 5 9 11.5z" class="t"/><path d="M12 6v11.5M3 17.5h18M7 9.5l2.5 8M17 9.5l-2.5 8"/>',
