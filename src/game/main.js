@@ -20,6 +20,7 @@ import { makeOverseerOut } from './overseer-out.js';
 import { makeCounterUI } from './counter-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { makeBackCard } from './back-card.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
 import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
@@ -47,6 +48,7 @@ const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name'
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
+let backCard = null;   // back after a drop: your spot or the ship (back-card.js)
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
@@ -302,7 +304,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : null }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : null }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -343,6 +345,9 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
+    // back after a drop: the room moved our spirit (to its old spot, or home to the ship), so prediction starts from there
+    if ((e.type === 'entered' && e.again || e.type === 'sentHome') && e.pid === PID) pred.reset(S.players[PID]);
+    if (e.type === 'entered' && !e.again && e.pid === PID || ['roomStart', 'won', 'lost'].includes(e.type)) backCard?.hide();
     if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
@@ -598,7 +603,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
+  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); backCard?.sync();
   let n = 0; const t0 = performance.now();
   if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {
@@ -663,8 +668,9 @@ requestAnimationFrame(frame);
 function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
+  backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
     onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();

@@ -4,7 +4,8 @@
 // and reconnects quickly comes back to the same run. The family's save (sim/progress.js) is kept in the object's
 // storage under 'save': read before the first player joins, written whenever a run changes it.
 // Each socket carries the page's TOKEN (?me= on the WebSocket URL) as its attachment, so a page that reconnects takes
-// its own spirit back instead of leaving a copy behind (worker/room-core.js join).
+// its own spirit back instead of leaving a copy behind, and one that dropped mid-run can return to its spot or the
+// ship (worker/room-core.js join and comeBack).
 import { DurableObject } from 'cloudflare:workers';
 import { RoomCore, tokenOk } from './room-core.js';
 import { TICK } from '../src/sim/index.js';
@@ -25,9 +26,9 @@ export class Room extends DurableObject {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    const token = new URL(request.url).searchParams.get('me');
+    const q = new URL(request.url).searchParams, token = q.get('me');
     if (tokenOk(token)) server.serializeAttachment({ token });
-    if (!this.core.join(server, tokenOk(token) ? token : null)) server.close(4000, 'room full');
+    if (!this.core.join(server, tokenOk(token) ? token : null, { fresh: q.get('new') === '1' }) && !this.core.closed.has(server)) server.close(4000, 'room full');
     this.run();
     return new Response(null, { status: 101, webSocket: client });
   }

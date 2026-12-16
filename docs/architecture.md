@@ -231,6 +231,13 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   name. A tab that gets 4001 while still open (a duplicated tab copied the token) makes a new
   token and joins as its own spirit. Pages ping every 5 s, and the room drops a tokened socket it hasn't heard from
   in 30 s (close 4002 `silent`), so a socket that died without closing doesn't keep its spirit, or the room, alive.
+- **Back after a drop**: when a tokened player drops mid-run, the room keeps a copy of their player for 10 minutes of
+  play (`AWAY_TICKS`, that run only). The same token gets the same id back, waits on the deck, and `hello` carries
+  `back: { mode, kind }`; the client's card (`src/game/back-card.js`, behind the spirit maker) answers `{ t: 'back', spot }`.
+  Spot restores the copy (a station someone took meanwhile leaves you beside it); ship from outside runs
+  `sendHome` (src/sim/sim.js: as in through the hatch, so the pack unloads). A quick reconnect that took over a spirit
+  at a station gets the same choice. The token is also kept in localStorage, so a closed tab can come back; a new
+  tab sends `new=1` and only reclaims a dropped player, never a live one (close 4003 `in use`, then a token of its own).
 - **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
   A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 

@@ -22,6 +22,7 @@ iPad <-- whole state + new events, 10 times a second --'
 ## Players and messages
 
 - Up to **5** players. Each gets the lowest free id (`p1`...). A leaver's station is just left empty.
+- Each tab sends a random **token** (`?me=` on the WebSocket URL; sessionStorage, and localStorage for the device). A socket with the token of a player still here takes that player over (the old socket is closed `4001`). A player who dropped mid-run is kept for 10 minutes of play: the same token gets the same id back and a `back` offer (spot or ship). Tokened pages ping every 5 s; one silent for 30 s is dropped (`4002`). A new tab borrowing the device's token (`new=1`) only reclaims a dropped player (`4003` otherwise).
 - Clients send batches of commands at most 20 times a second, keeping only the latest stick value. The room stamps each command with the sender, so nobody can act for anyone else.
 - The room sends the whole state and the events since the last send. A state message is about 15 KB.
 - The room ticks only while someone is connected; empty rooms stop and unload.
