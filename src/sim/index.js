@@ -10,6 +10,7 @@ export * from './dev.js';
 export * from './forage.js';
 export * from './foragor.js';
 export * from './growth.js';
+export * from './kite.js';
 export * from './linger.js';
 export * from './map.js';
 export * from './math.js';

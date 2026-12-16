@@ -163,8 +163,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     // ---- controls
     $('bLeave').hidden = !play || m === 'deck';
     $('bLeave').disabled = m === 'exit' && !nearHatch(S, world, me);   // outside, you climb back in only at the hatch
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite'));
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter

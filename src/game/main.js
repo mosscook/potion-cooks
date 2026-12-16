@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -17,6 +17,9 @@ import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeOverseerOut } from './overseer-out.js';
+import { makeKiteOut } from './kite-out.js';
+import { kiteView } from './features/kite.js';
+import { makeLightPools } from './light-pools.js';
 import { makeCounterUI } from './counter-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
@@ -80,6 +83,7 @@ renderer.setClearColor(0x000000, 1);
 renderer.info.autoReset = false;   // count draw calls over a whole frame (main view, inset, post passes)
 const rtOpts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true };
 const rtMain = new THREE.WebGLRenderTarget(4, 4, rtOpts), rtInset = new THREE.WebGLRenderTarget(4, 4, rtOpts);
+rtMain.depthTexture = new THREE.DepthTexture(4, 4);   // the Kite's light pools read where each pixel is (light-pools.js)
 const postMain = postMat(rtMain.texture, 1), postInset = postMat(rtInset.texture, 0.5);
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQuad.frustumCulled = false; postScene.add(postQuad);
@@ -91,6 +95,7 @@ const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
+const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
@@ -231,7 +236,7 @@ function groundAt(e) {
 }
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range, { color: (CONTENT.drinks[me.ammo] || CONTENT.white).color }); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
-const LOOK_MODES = ['launch', 'steer', 'exit', 'counter'];
+const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'kite'];
 // a tap on the 3D view: pick jars and bulbs in the brew nook, lock a spirit (Waiter), or lob a drink at the ground (Launch)
 function worldTap(e) {
   if (me.mode === 'brew') {
@@ -365,7 +370,7 @@ function onEvents(evs) {
 }
 
 // ---------------------------------------------------------------- cameras + render
-const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'title'];
+const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'kite', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : 'end';
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
 const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
@@ -395,6 +400,16 @@ function updateCameras(dt, B) {
   else if (m === 'counter') { off = null; fov = 58; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
+  if (m === 'kite') {   // flying a kite on its string: orbit it with the look stick (kite-out.js)
+    chase = null;
+    const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    if (kout.frame(dt, { me, S, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y } })) {
+      camPos.copy(outCam.position); camLook.copy(kout.focus());
+      outCam.aspect = W / H; outCam.updateProjectionMatrix();
+      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      updateDeckCam(m, k); return;
+    }
+  } else kout.hide();
   if (m === 'exit' && me.av?.kind === 'overseer') {   // the Overseer looks down from above (overseer-out.js)
     chase = null; wout.hide();
     const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
@@ -534,7 +549,7 @@ const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m
 const MINI = CONTENT.looks.outside?.minimap || { halfH: 18, see: 15 }, miniDir = new THREE.Vector3();
 let miniKind = 'cabin';   // what the mini view showed last frame (tests read it)
 function aimMinimap(B) {
-  const v = outside.avatarView(PID) || me.av; outCam.getWorldDirection(miniDir);
+  const v = outside.avatarView(PID) || kiteView(PID) || me.av; outCam.getWorldDirection(miniDir);
   mapView.aimLocal(v.x, v.z, miniDir.x, miniDir.z, MINI.halfH, inset.w / inset.h, MINI.see);
   const pin = $('cafePin'), p = mapView.toLocal(B.x, B.z), on = Math.abs(p.x) < 0.88 && Math.abs(p.y) < 0.84;
   pin.hidden = on; if (on) return;
@@ -544,9 +559,14 @@ function aimMinimap(B) {
   pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
 }
 function render(B) {
+<<<<<<< HEAD
   const wv = WATCH && S.phase === 'play' ? watchView : null;
   const m = view(), outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
   const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+=======
+  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
+  const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+>>>>>>> origin/main
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
@@ -556,6 +576,7 @@ function render(B) {
   mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
+  if (m === 'kite' && kout.pools()) mainTex = lightPools.render(renderer, rtMain, mC, kout.pools());   // only the cafe's light and the kite's own show
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
   if (av) {   // speed blur streaks out from the running Beast (returns the frame untouched when it is still)
     fxFocus.set(av.x, (av.y || 0) + chase.height * 0.9, av.z);
@@ -708,11 +729,12 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
   sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

@@ -122,6 +122,18 @@ the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/to
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
 replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
 
+## The Kite
+
+The Kite station (`kite`, any number of players) is an observation mode, not an avatar: the player's mode is `kite`
+(never `exit`), so no rule that reaches for avatars (shadow spirits, bosses, foraging, the map's scouting) touches it.
+`src/sim/kite.js` floats `p.av` (`kind: 'kite'`) at an altitude over the ground on a string tied to the beetle's back
+(`kiteAnchor`): the `avatar` command's wish drifts it, the string stops it `balance.kite.string` from the knot along
+the ground and tows it when the beetle walks on, and `leave` works from anywhere. It steps inside `stepPlayer`, so online
+prediction moves it like an avatar. The client half: `src/game/features/kite.js` draws every kite (`src/art/kite.js`)
+between ticks, `src/game/kite-out.js` runs its drift input and orbit camera, and `src/game/light-pools.js` darkens the
+main view to black outside two pools of light (the cafe's and the kite's, `balance.kite.light`), reading the frame's depth
+texture to find each pixel's place in the world.
+
 ## The map
 
 The Map station (`map`) keeps the cafe's chart of the route. `src/sim/map.js` holds the rules: a fog grid over the

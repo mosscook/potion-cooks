@@ -43,6 +43,7 @@ Inside is a cosy round cabin about seven wide and ten long, with a little alcove
 - **Automate** bot dock with charging bays and a workbench.
 - **Map** plan table on the rug in the middle.
 - **Exit** hatch with the avatar suits on stands.
+- **Kite** reel by the front right wall, its string up through a skylight, a spare kite pinned beside it.
 - The **Glow tank** in the back alcove fills and drains with the real meter.
 
 {{model cabin The cabin with spirits and bots at their stations. The Exit hatch opens and shuts now and then.}}
