@@ -1,7 +1,7 @@
 ---
 summary: Mushroom Hollow, the little town at the end of the route, where each of you walks your own spirit, talks to the townsfolk and spends the family's pebbles.
 status: live
-code: src/sim/town.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
+code: src/sim/town.js, src/content/music.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
 updated: 2026-12-16
 ---
 ## Going into town
@@ -9,6 +9,8 @@ updated: 2026-12-16
 When a run ends, the end card has a :mushroom: **town** button. After a win it is the big button; after a loss it sits beside play again. Press it and the cafe parks at the gate of **Mushroom Hollow**.
 
 In town, everyone gets out. Each player walks their **own spirit** round the town with the move stick, wherever they like. Nobody has to stay at a station, and nobody follows anyone else. The camera looks down on your spirit from above, like a little adventure game.
+
+Town has its own music: **Mushroom Hollow**, a sleepy lofi tune with dusty drums, a kalimba and a wobbly musical saw, made live like every other sound. The sound button sits beside your pebbles here (or press [[M]]).
 
 Online, one player pressing the town button takes the whole family's cafe into town.
 

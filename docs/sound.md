@@ -8,6 +8,8 @@ sample files, so sounds cost nothing to download and can be tweaked, varied and 
 | `src/audio/sfx.js` | The engine: `render(ctx, recipe)`, `renderOffline(recipe)`, `validate(recipe)`, and `createSfx({ bank })`, the player the game will use. |
 | `src/audio/sfx-gen.js` | The generator: `generate(kind, seed, mood)` rolls a recipe of one of 12 kinds; `mutate(recipe, amount, seed)` nudges one. |
 | `src/content/sounds.js` | The game's sound bank: one recipe per sim event type (`served`, `feral`, `stomp`, ...). |
+| `src/audio/music.js` | Music: `arrange(song, bar, seed)` (pure: the notes of a bar), `createMusic({ ctx })` (the live player), `renderSongOffline(song)`. |
+| `src/content/music.js` | Songs as plain data (`SONGS`), and which song plays where (`MUSIC_FOR`, e.g. `town: 'hollow'`). |
 | `src/sfx.html` | The generator page (artifact "Spirit cafe sound generator", `npm run build` -> `dist/sfx/`; on the site at `/sfx.html`). |
 
 ## Recipes
@@ -40,6 +42,10 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
 - A player's own moves (avatar jumps, swings and shots, stepping onto a station, brew-game steps,
   "can't do that" refusals) play only for that player. Avatar hits on patrons play for everyone.
 - An entry's `also` list in `sounds.js` maps more event types onto one sound (all the refusals -> `nope`).
+- `PERSONAL` in `game/sound.js` lists bank sounds only their own player hears (refusals, stepping on, picking,
+  unloading, caches, townsfolk talk, shopping, boarding, picking an evolution); `SOFT` plays some event types quieter.
+- Left silent on purpose (too frequent, or the bots' own business): `gait`, `grew`, `crew`, `crewMovingOn`,
+  `navStop`/`navMoveOn`, `forageOut`/`foraged`/`foragePantryFull`, `towerHit`, `guestLeft`, `restEnd`, `lift`, `dev`.
 - The speaker button in the top bar, next to the route (or **M**), mutes; it is remembered in `localStorage`.
 - `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
   short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
@@ -50,3 +56,24 @@ On the generator page, **Game sounds** lists each event: Play it, tap its name t
 put the current sound in its place. Changes stay in that browser; **Copy changes** gives JSON to paste back
 into `src/content/sounds.js`. `npm test` checks every bank recipe is valid and names an event the sim sends;
 `test/browser/sfx.test.js` renders each one and checks it is audible and unclipped.
+
+## Music
+
+Songs are plain data in `src/content/music.js`, played live by `src/audio/music.js`; no audio files. A song has
+8-bar **parts** (chords per bar with a bass note and a keys voicing, a kalimba `melody` and a musical-saw `lead` as
+`[step, midi, length]` in 16th steps), two-bar **drum**, **comp** and **bass** patterns, an **intro** and a **form**
+(the order the parts loop in). Form entries can `drop` layers, add the woodblock (`tok`), lift the kalimba an octave
+(`up`), thin it out (`sparse`), or drop layers on the last bar (`dropLast`). `critters` are small sfx-generator
+recipes dropped in quietly every few seconds.
+
+- Instruments are tiny synths: FM electric piano with tremolo, plucky bass, kalimba (FM tine + echo), musical saw
+  (gliding sine with vibrato), soft kick/snare/hat, woodblock, vinyl crackle. Everything goes through a lowpass,
+  soft saturation and a slow pitch "wow" for the lofi feel.
+- The scheduler runs every 200 ms and books a bar ahead (Web Audio clock), and jumps forward if the tab was asleep.
+- Each bar has its own seeded variation (sparse kalimba, ghost hats), so passes differ a little.
+- In the game, `makeSound().setMusicFor(S.phase)` is called each frame from `main.js`: `MUSIC_FOR[phase]` picks the
+  song (only `town` has one now). It starts once audio is unlocked, follows mute, and fades out when the phase changes.
+- Town hides the run's HUD, so `game/town-ui.js` has its own sound button (`#bTownSound`).
+- To add a song: add it to `SONGS`, point a phase at it in `MUSIC_FOR`, and audition it on the sound generator's
+  Music tab. `test/audio/music.test.js` checks the data; `test/browser/sfx.test.js` renders it offline and checks it is
+  audible and unclipped.

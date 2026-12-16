@@ -114,8 +114,9 @@ const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
-const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
-$('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+const SOUND_BTNS = ['bSound', 'bTownSound'];   // the run's top bar and the town's (game/town-ui.js)
+const showSound = () => { for (const id of SOUND_BTNS) { $(id).classList.toggle('muted', sound.muted); $(id).setAttribute('aria-pressed', String(!sound.muted)); } };
+for (const id of SOUND_BTNS) $(id).addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
 // watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
 const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
@@ -683,6 +684,7 @@ function frame(now) {
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
   pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
+  sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
   if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
