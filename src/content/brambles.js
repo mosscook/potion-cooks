@@ -3,7 +3,7 @@
 export const BRAMBLE = {
   hedge: 0.3, pad: 0.35, fence: 2.3,               // hedge thickness, a body's radius against it, the beetle's distance from a thicket
   linger: 6, rise: 1.4, sink: 1.2,                 // shadows stay up this long after the last avatar leaves; rising / sinking take this long
-  patrolSpeed: 1.5, searchSpeed: 2.6, chaseSpeed: 4.3, turn: 4,   // a Waiter (top 5) just outruns a chase; the Beast easily, but loudly
+  patrolSpeed: 1, searchSpeed: 1.8, chaseSpeed: 3.2, turn: 3,   // slowed down (Moss 2026-12-16): a Waiter (top 5) outruns a chase; the Beast easily, but loudly
   sight: { range: 7, half: 0.55 },                 // the cone in front: how far, and half its angle (radians); hedges block it
   feel: 1.2,                                       // right up close a shadow finds you whichever way it faces
   hear: { range: 5, fast: 0.55 },                  // hears an avatar moving faster than this share of its top speed, through hedges
