@@ -1,0 +1,35 @@
+---
+summary: How a family cafe runs on a Cloudflare room, what goes over the wire, and how your own spirit moves without lag.
+status: reference
+code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/predict.js
+updated: 2026-12-16
+---
+## One room per cafe
+
+Online play is **server-authoritative**: one **Room** (a Cloudflare Durable Object) per cafe runs the very same `src/sim` rules at 30 ticks a second. The iPads send what their players do and draw what the room says.
+
+```
+iPad --(WebSocket /room/here/ws)--> Worker --> Room (runs the sim at 30 Hz)
+iPad <-- whole state + new events, 10 times a second --'
+```
+
+## Which room
+
+`/play/` connects to `/room/here/ws`. The Worker names the room after a **hash** of the player's public IP address (for IPv6, its home network part), so every device on one home Wi-Fi lands in the same cafe and nobody else does. The address itself is never stored.
+
+`?room=CODE` joins a named room instead; `?solo` plays alone with the sim running on the iPad, like the workshop artifacts always do.
+
+## Players and messages
+
+- Up to **5** players. Each gets the lowest free id (`p1`...). A leaver's station is just left empty.
+- Clients send batches of commands at most 20 times a second, keeping only the latest stick value. The room stamps each command with the sender, so nobody can act for anyone else.
+- The room sends the whole state and the events since the last send. A state message is about 15 KB.
+- The room ticks only while someone is connected; empty rooms stop and unload.
+- The family's **save** lives in the room's storage. See [Pebbles and the family save](pebbles).
+
+## Your own spirit moves at once
+
+Waiting for the room would make your own spirit feel laggy. So the client keeps a copy of its own player and steps it with the sim's own movement code every tick. Each state from the room says which of your messages it has applied; the client takes the room's copy and replays only what the room hasn't seen yet. Walking the deck, swivelling the launcher and the avatars outside all feel instant. Everything else stays with the room.
+
+> [!plan] Not yet
+> Sending only what changed instead of the whole state, and keeping a run going when the room unloads.

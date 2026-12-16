@@ -1,0 +1,176 @@
+// Data blocks for the Learn guide: {{name args}} on its own line in a page renders here, straight from the game's
+// own content files, so the numbers in the guide are always the numbers in the game. Pure (no DOM): Node tests
+// render every page with it. Add a block by adding a function to BLOCKS; "Editing this guide" lists them.
+import { CONTENT } from '../content/index.js';
+import { BRANCH_CSS } from '../content/evolutions.js';
+import { icon } from '../game/icons.js';
+import { esc } from './md.js';
+
+const C = CONTENT, B = C.balance;
+const DRINK = Object.fromEntries([...C.drinks, C.white].map(d => [d.id, d]));
+const n = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toString();
+const pct = v => Math.round(v * 100) + '%';
+const sec = v => n(v) + ' s';
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const chip = (id, text) => { const d = DRINK[id]; return d ? `<span class="chip" style="--c:${d.css}"><span class="i">${icon(d.id in DRINK ? d.id : 'white')}</span>${esc(text ?? d.name)}</span>` : esc(id); };
+const ic = (name, color) => `<span class="i"${color ? ` style="color:${color}"` : ''}>${icon(name)}</span>`;
+const table = (head, rows, cls = '') => `<div class="table ${cls}"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const facts = list => `<dl class="facts">${list.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const card = (title, iconName, color, body, cls = '') => `<article class="card ${cls}" style="--c:${color || 'var(--ink)'}"><header>${iconName ? ic(iconName) : ''}<h4>${title}</h4></header>${body}</article>`;
+const grid = cards => `<div class="cards">${cards.join('')}</div>`;
+const hex = v => '#' + v.toString(16).padStart(6, '0');
+
+const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet hollows', rock: 'Against boulders', clearing: 'Open clearings',
+  log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Bramble patches', gift: 'Gifts from served spirits' };
+const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
+
+export const BLOCKS = {
+  // the guide's home: one card per section with its articles
+  sections(_, ctx) {
+    return `<div class="sections">${ctx.sections.filter(s => s.pages.length).map(s => `<section class="section-card"><a class="section-head" href="${ctx.link(s.pages[0][0])}">${ic(s.icon)}<span><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></span></a><ul>${s.pages.map(([slug, title, i]) => `<li><a href="${ctx.link(slug)}">${ic(i)}${esc(title)}</a></li>`).join('')}</ul></section>`).join('')}</div>`;
+  },
+
+  drinks() {
+    const games = { stir: ['stir', 'Stir: tap as the ladle passes the glowing arc'], pour: ['pour', 'Pour: hold to tip, let go between the rings'], pick: ['moss', 'Pick: tap the bulbs while they are ripe'] };
+    return grid([...C.drinks.map(d => card(d.name, d.id, d.css, `<p>${games[d.game][1]}.</p>`)),
+      card(C.white.name, 'white', C.white.css, `<p>The launcher's basic brew: always loaded, no brewing, ${B.launch.white.glow} Glow a shot. ${B.launch.white.hits} white hits satisfy any spirit that accepts it.</p>`)]);
+  },
+
+  stations() {
+    const what = { steer: 'Walk the cafe along the route. Rest here too.', launch: 'Throw drinks at spirits beyond the window.', counter: 'Serve the line at the window while the cafe is open.',
+      brew: 'Brew drinks onto the rack with a mini game per drink.', automate: 'Switch the stone golem bots on and off.', exit: 'Step outside as an avatar.', map: 'Plan the route on the chart.' };
+    return grid(C.stations.map(s => card(s.name, s.id, hex(s.color), `<p>${esc(what[s.id] || '')}</p><p class="muted">${s.multi ? 'Any number of players' : 'One player at a time'}</p>`)));
+  },
+
+  bots() {
+    return grid(C.bots.map(b => card(b.name, C.stations.find(s => s.id === b.station)?.id || 'automate', b.css,
+      `<p>${esc(b.desc)}.</p>${facts([['Works', esc(cap(b.station))], ['Costs', `${n(b.glowPerSec, 2)} Glow a second while on`]])}`)));
+  },
+
+  patrons() {
+    const plain = card('Plain spirit', 'spirit', '#ff8a3d', `<p>The everyday ink spirit. It wants one drink, waits ${B.spirits.patience} s in line, and turns feral if nobody serves it.</p>${facts([['Tier', 'Common'], ['Likes', 'Any drink']])}`);
+    return grid([plain, ...C.patrons.map(p => {
+      const tastes = Object.entries(p.tastes).sort((a, b) => b[1] - a[1]);
+      const fav = tastes[0][0];
+      return card(esc(p.name), 'spirit', DRINK[fav]?.css, `<p class="tier ${p.tier}">${TIER[p.tier]}${p.augment ? ' · wears a ' + esc(p.augment) : ''}</p><p>${esc(p.blurb)}</p>
+        ${facts([['Favourite', chip(fav)], ['Refuses', tastes.filter(t => !t[1]).map(t => chip(t[0])).join(' ') || 'nothing'], ['Drinks to fill', p.servings], ['Patience', sec(p.patience)], ['Comes in', p.group[0] === p.group[1] ? 'alone' : `groups of ${p.group[0]} to ${p.group[1]}`]])}
+        <ul>${p.tactics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`, 'wide');
+    })]);
+  },
+
+  ingredients() {
+    const night = B.forage.night;
+    return grid(C.ingredients.map(g => {
+      const ripe = g.habitat === 'gift' ? 'when gifted' : g.moonlit ? 'while a moonbeam rests on it' : g.ripe[0] === 0 && g.ripe[1] === 1 ? 'all night' : `${pct(g.ripe[0])} to ${pct(g.ripe[1])} of the night`;
+      return card(esc(g.name) + (g.rare ? ' <small>rare</small>' : ''), g.id, g.css, facts([
+        ['Grows', HABITAT[g.habitat]], ['Ripe', ripe], g.regrow ? ['Grows back', sec(g.regrow)] : null, g.count ? ['On the route', g.count] : null,
+        ['Brews into', g.drink ? chip(g.drink, `one extra ${DRINK[g.drink].name}`) : '<span class="muted">an add-in (recipes later)</span>'],
+        ['Trait', esc(g.trait)],
+      ]));
+    })) + `<p class="muted small">A night lasts ${Math.round(night / 60)} minutes of play (${night} s) from dusk to the small hours.</p>`;
+  },
+
+  evolutions() {
+    return `<div class="tree">${C.branches.map(br => `<section class="branch" style="--c:${BRANCH_CSS[br]}"><h4>${ic(br)}${cap(br)}</h4><ol>${C.evolutions.filter(e => e.branch === br).sort((a, b) => a.tier - b.tier).map(e =>
+      `<li class="${e.soon ? 'soon' : ''}"><span class="tier-n">${e.tier}</span><span><b>${esc(e.name)}</b><small>${esc(e.desc)}${e.soon ? ' · coming later' : ''}</small></span></li>`).join('')}</ol></section>`).join('')}</div>`;
+  },
+
+  'molt-costs'() {
+    const G = B.growth;
+    return table(['Evolution', 'Growth needed'], G.costs.map((c, k) => [`${k + 1}${['st', 'nd', 'rd'][k] || 'th'}`, c]).concat([['after that', `x ${G.costUp} each`]])) +
+      table(['Growth from', 'Amount'], [['A patron leaves content', `+${G.content}`], ['A brew that used an ingredient', `+${G.ingredient}`], ['A cleared swarm wave', `+${G.wave}`], ['First time standing on a Beast-only top', `+${G.find}`]]);
+  },
+
+  stages() {
+    const beetle = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage.pantry, locked: [] };
+    const rows = Object.entries(C.stages).map(([id, s]) => { const v = { ...beetle, ...s }; return [`<b>${esc(s.name)}</b>${s.start ? ' <small>(new families)</small>' : ''}`, n(v.steer), v.glowMax, v.rack, v.pantry, (v.locked || []).length ? v.locked.map(cap).join(', ') : 'none', s.tier]; });
+    return table(['Stage', 'Walk speed', 'Glow sac', 'Rack', 'Pantry', 'Locked stations', 'Evolution tiers'], rows);
+  },
+
+  glow() {
+    const T = B.tips, W = B.launch.white;
+    return `<div class="two">` +
+      table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+      table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
+        ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${B.towers.kinds.sprinkler.cost} or ${B.towers.kinds.snare.cost}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
+      facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
+  },
+
+  towers() {
+    const T = B.towers, S = T.kinds.sprinkler, N = T.kinds.snare;
+    return grid([
+      card('Sprinkler', 'sprinkler', '#f2efe6', `<p>A little stone golem with a spout. It mists white brew at the nearest spirits that want something: each mist is a white-brew hit.</p>` +
+        table(['Level', 'Range', 'Mist every', 'Spirits at once', 'Tank', 'Health'], [0, 1, 2].map(k => [k + 1, S.range[k], sec(S.every[k]), S.targets[k], S.tank[k], S.hp[k]])) + facts([['Build', `${S.cost} Glow`]]), 'wide'),
+      card('Snare', 'snare', '#9ff5e6', `<p>A spittlebug's foam patch. Spirits wading through it slow right down.</p>` +
+        table(['Level', 'Radius', 'Speed inside', 'Health'], [0, 1, 2].map(k => [k + 1, N.radius[k], pct(N.slow[k]), N.hp[k]])) + facts([['Build', `${N.cost} Glow`]]), 'wide'),
+    ]) + facts([['Pour', `${T.pour.glow} Glow: repairs ${T.pour.repair}, else refills, else counts toward the next level`], ['Pours to level up', `${T.ups[0]} to level 2, ${T.ups[1]} more to level 3`], ['Salvage', `gives back ${pct(T.salvage)} of what went in`], ['At most', `${T.max} towers down at once`], ['Packing up', `towers ${T.packDist} behind the cafe fold into the kit and drop again for free`]]);
+  },
+
+  waves() {
+    const W = B.waves, rows = [];
+    for (let k = 1; k <= W.count; k++) rows.push([k, n(W.b0 * W.growth ** (k - 1)), `+${W.bounty + W.perWave * k}`]);
+    return table(['Wave', 'Spirit budget', 'Bounty'], rows) + facts([['First wave', `after ${W.first} s`], ['Then', `every ${W.every[0]} to ${W.every[1]} s`], ['Warning', `${W.warn} s, with the side it comes from`], ['Clear it within', `${W.maxTime} s, or it passes with no bounty`], ['Savings bonus', `${pct(W.interest)} of the Glow you hold, up to ${W.interestMax}`]]) +
+      table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
+  },
+
+  caches() {
+    const K = B.caches;
+    return table(['Cache', 'How to open it', 'Glow', 'Waiter brew', 'Comes back', 'On the route'], [
+      [`${ic('glow', '#8be36b')} Glowing shrub`, `Mace whack or bomb, pays out ${pct(K.shrub.chance)} of the time`, `+${K.shrub.glow}`, `+${K.shrub.brew}`, `${K.shrub.regrow} s`, K.shrub.count],
+      [`${ic('glow', '#ffcf6b')} Nectar hive`, 'Arrow, bomb, or a mace swing on a jump', `+${K.hive.glow}`, `+${K.hive.brew}`, `${K.hive.regrow} s`, K.hive.count],
+      [`${ic('glow', '#c49bff')} Cracked stone`, 'Only a white brew bomb', `+${K.crack.glow}`, `+${K.crack.brew}`, 'once a run', K.crack.count],
+    ]);
+  },
+
+  brambles() {
+    const R = B.bramble;
+    return facts([['Shadows per thicket', C.route.brambles.map(b => b.shadows).join(', ')], ['Sight', `a cone ${R.sight.range} long in front; hedges block it`], ['Feel', `anything within ${R.feel}`], ['Hearing', `you moving faster than ${pct(R.hear.fast)} of your top speed, within ${R.hear.range}, even through hedges`],
+      ['Speeds', `patrol ${R.patrolSpeed}, search ${R.searchSpeed}, chase ${R.chaseSpeed}`], ['A catch', `saps ${R.sapGlow} Glow, spills your pack, sends you back inside`], ['White brew', `dazzles a shadow for ${sec(R.stun)}`], ['Bramble heart', `+${R.heart.glow} Glow, back after ${R.heart.regrow} s`]]);
+  },
+
+  route() {
+    const R = C.route, stops = [];
+    stops.push([R.start.z, 'play', 'Start clearing', 'The cafe wakes up here at dusk.']);
+    for (const h of B.rest.hollows) stops.push([h.z, 'rest', 'Hollow', 'A sheltered dip under roots: rest here to refill Glow all the way, unseen.']);
+    R.brambles.forEach(b => stops.push([b.z, 'feral', 'Bramble maze', `At the edge of the route. ${b.shadows} shadow spirits sleep inside.`]));
+    stops.push([R.creek.z, 'dewdrop', 'The creek and the log bridge', 'Water slows the beetle. A fallen log bridges it.']);
+    // high places: perches close together are one climb; a top at least forage.high over its ground is Beast-only
+    const groups = [];
+    for (const p of [...(R.perches || [])].sort((a, b) => a.z - b.z)) { const g = groups.at(-1); if (g && p.z - g.at(-1).z < 6) g.push(p); else groups.push([p]); }
+    for (const g of groups) {
+      const beast = g.some(p => p.h >= B.forage.high), kind = g.at(-1).kind === 'crag' ? 'crag' : 'stump';
+      stops.push([g[0].z, 'legs', g.length > 1 ? `A climb of ${g.length} steps` : `A tall ${kind}`, beast ? 'A Beast-only top with Thornrose growing on it.' : 'Low steps anyone can hop onto.']);
+    }
+    stops.push([R.sand.z, 'emberberry', 'The sand flats', 'Sand slows the beetle. Emberberries grow on the edges.']);
+    stops.push([R.town.z, 'mushroom', R.town.name, 'The town at the end of the route. Reach it to win the run.']);
+    stops.sort((a, b) => a[0] - b[0]);
+    return `<ol class="route">${stops.map(([z, i, name, txt]) => `<li><span class="z">${Math.round(z)}</span>${ic(i)}<span><b>${esc(name)}</b><small>${esc(txt)}</small></span></li>`).join('')}</ol>
+      <p class="muted small">Numbers are distance along the route (the beetle is about 3 long). The route is ${R.length} long and ${R.halfWidth * 2} wide.</p>`;
+  },
+
+  avatars() {
+    const A = C.avatars;
+    return table(['', 'Beast', 'Waiter', 'Overseer'], [
+      ['Moves', 'Heavy momentum, five gaits', 'Nimble, double jump, roll', 'Glides above it all'],
+      ['Jump', `${A.beast.jumpHeight} standing, ${A.beast.jumpHeightRun} running, scrambles up walls`, `${A.waiter.jumpHeight}, plus a double jump`, 'no need'],
+      ['Scouts the map', `yes, ${B.map.beastSight} around it`, 'no', 'no'],
+      ['Forages', B.forage.avatars.includes('beast') ? 'yes, cargo pack' : 'no', B.forage.avatars.includes('waiter') ? 'yes, a sling' : 'no', 'no'],
+      ['Helps spirits', 'no', 'white brew mace, bow and bombs', 'builds towers'],
+      ['Can be caught', 'by shadow spirits', 'by shadow spirits', 'never'],
+    ]);
+  },
+
+  keys() {
+    return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
+      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[M]]', 'Sound on or off']]
+      .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
+  },
+};
+
+// render one block; unknown names show as a visible marker (and fail the guide's tests)
+export function renderBlock(name, args, ctx) {
+  const f = BLOCKS[name];
+  if (!f) return `<div class="block-missing">Unknown block: ${esc(name)}</div>`;
+  return `<div class="data" data-block="${esc(name)}">${f(args, ctx)}</div>`;
+}

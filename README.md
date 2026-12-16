@@ -17,8 +17,11 @@ wireframe on black with a tilt-shift miniature look.
   - `/play/` is the game (`src/index.html`); `/play` redirects there. It plays online: every iPad on the same Wi-Fi
     that opens it joins the same cafe, up to 5 players. `?solo` plays alone, `?room=CODE` joins a named room.
   - `/room/here/ws` and `/room/CODE/ws` are the game's WebSocket into a room (the `Room` Durable Object).
+  - `/learn/` is the guidebook (`src/learn/`): Markdown articles in `src/learn/pages/`, one page that renders them, and
+    `/learn/<article>` addresses served by the Worker. How to edit it: its "Editing this guide" article.
   - Every other path is a plain file from `src/`, e.g. `/diorama` (with its style panels) and `/viewer`.
 
 How it fits together, including online play: [docs/architecture.md](docs/architecture.md).
 Adding a feature without stepping on other work: [docs/adding-a-feature.md](docs/adding-a-feature.md).
 Model and look notes: [src/README.md](src/README.md).
+The player and builder guide: [potioncooks.com/learn](https://potioncooks.com/learn/) (source in `src/learn/`).

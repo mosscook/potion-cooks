@@ -1,0 +1,27 @@
+---
+summary: The test suites, what each one checks, and the iPad performance budget.
+status: reference
+code: test/, test/perf-budget.js, .github/workflows/test.yml
+updated: 2026-12-16
+---
+## Three suites
+
+| Command | What it checks | Time |
+| --- | --- | --- |
+| `npm test` | Node only: content, sim purity (no three.js, DOM, clock or `Math.random` in the rules), determinism, rules played through commands, the room server, sounds, and this guide | about a second |
+| `npm run test:browser` | Headless Chromium: every page boots without errors, the game is played through every station, and each view's draw calls are within the budget | minutes |
+| `npm run test:online` | Two game pages sharing a cafe through `wrangler dev` | a minute |
+
+`npm run perf` runs just the performance budgets. One browser file: `node --test test/browser/map.test.js`.
+
+GitHub runs all of them on every push to a pull request, with the browser tests split in two halves side by side. A newer push cancels the older run.
+
+## The iPad budget
+
+The game targets an iPad. `test/perf-budget.js` holds the most draw calls, triangles and lines each view may use. The numbers sit a little above today's cost, and they should only ever go **down**. On a real iPad, add `?perf` to the game's address to see frames per second, frame time and draw calls.
+
+## Writing tests
+
+- New features get **their own test files**. The shared ones belong to everyone.
+- Browser tests on the CI machine run slowly (about 20 frames a second). Wait on game state with generous timeouts rather than fixed sleeps, and hold keys until the state changes.
+- The guide's tests check every article in the table of contents exists, every link points to a real article, every data block and icon is known, and every image is there.
