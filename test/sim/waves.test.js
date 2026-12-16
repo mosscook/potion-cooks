@@ -2,7 +2,7 @@
 // makes towers worth growing (the plan's "Tower swarms" and "Energy economy").
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types } from './helpers.js';
+import { setup, types, withBots } from './helpers.js';
 import { waveBudget, waveQueue, TICK } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
@@ -65,7 +65,7 @@ test('a wave nobody clears passes without a bounty, and the waves stop after the
 
 test('the Navigator holds the cafe open while a wave is on', () => {
   const g = parked(quiet({ balance: { glow: { start: 5000, max: 5000 } } }));
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   g.S.beetle.z = 60;
   const ev = g.run(g.secs(W.first + 2));
   assert.ok(ev.some(e => e.type === 'navStop' && e.crowd === 'rush'));

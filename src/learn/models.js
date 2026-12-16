@@ -13,6 +13,7 @@ import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeLarvaCafe } from '../art/larva.js';
 import { makeCabin } from '../art/cabin.js';
 import { makeGolem } from '../art/golems.js';
+import { makeForagor } from '../art/foragor.js';
 import { makeInkSpirit, INK_DEFAULTS, inkPreset } from '../art/ink.js';
 import { makePatron } from '../art/patrons.js';
 import { makePlant } from '../art/plants.js';
@@ -22,14 +23,16 @@ import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeOverseer } from '../art/overseer.js';
+import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
 import { newOverseer } from '../sim/overseer.js';
+import { newKite } from '../sim/kite.js';
 import { CONTENT } from '../content/index.js';
-import { MODEL_NAMES } from './model-list.js';
+import { MODEL_NAMES, BIG_BOSSES } from './model-list.js';
 
 const C = CONTENT, B = C.balance, LOOKS = C.looks;
 const ING = Object.fromEntries(C.ingredients.map(g => [g.id, g]));
@@ -90,6 +93,7 @@ function bottle(kind) {
   return { obj: b, view: { zoom: 1 }, tick() {} };
 }
 function golem(id) {
+  if (id === 'forage') { const f = makeForagor(1); return { obj: f.g, view: { zoom: 1 }, tick(t, dt) { f.set({ walking: 1, picking: false, carry: '#ff6a4d' }, t, dt ?? 0.016); } }; }
   const g = makeGolem(id);
   return { obj: g, view: { zoom: 1 }, tick(t) { g.userData.act(t, true, id === 'lob' ? (t % 2.2) / 1.2 : 0); } };
 }
@@ -120,6 +124,11 @@ function overseer(ctx) {
   art.setRing?.(0x9ff5e6);
   return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) { s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
 }
+function kite(ctx) {
+  const art = makeKite({}), s = newKite({ x: 0, y: 1.6, z: 0 }), anchor = { x: 0.6, y: -1.2, z: 3.2 };
+  s.taut = 0.7;
+  return { obj: group(art.root), fit: art.root.children[0], view: { zoom: 1 }, tick(t, dt) { s.y = 1.6 + Math.sin(t * 1.1) * 0.1; s.vx = Math.sin(t * 0.5) * 2; art.update(s, dt, t, ctx.cam, anchor); } };
+}
 function tower(kind) {
   const K = B.towers.kinds[kind], at = a => Array.isArray(a) ? a[0] : a, tw = makeTower(kind);
   const st = { id: 1, kind, lvl: 1, hp: at(K.hp), tank: at(K.tank), broken: false };
@@ -142,13 +151,14 @@ export const MODELS = {
   beetle: ctx => beetle(ctx, false),
   'beetle-open': ctx => beetle(ctx, true),
   larva, cabin, spirit,
-  patrons: ctx => ({ ...row(C.patrons.map((p, i) => patron(ctx, p.id, 3 + i)), 2.1), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.8 } }),
+  patrons: ctx => ({ ...row(C.patrons.filter(p => !BIG_BOSSES.includes(p.id)).map((p, i) => patron(ctx, p.id, 3 + i)), 2.1), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.8 } }),
+  bosses: ctx => ({ ...row(BIG_BOSSES.map((id, i) => patron(ctx, id, 3 + i)), 4.2), spin: false, view: { theta: 0.15, phi: 1.15, zoom: 0.85 } }),
   ...Object.fromEntries(C.patrons.map(p => ['patron:' + p.id, ctx => patron(ctx, p.id)])),
   bottles: () => ({ ...row(BOTTLE_KINDS.map(bottle), 2.2), spin: false, view: { theta: 0.15, phi: 1.2 } }),
   ...Object.fromEntries(BOTTLE_KINDS.map(k => ['bottle:' + k, () => bottle(k)])),
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, () => golem(b.id)])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, () => plant(g.id)])),
-  caches, beast, waiter, overseer,
+  caches, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
   shadow, 'bramble-heart': brambleHeart, logo,

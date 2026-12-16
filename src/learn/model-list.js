@@ -11,6 +11,7 @@ export const MODEL_NAMES = {
   cabin: 'Inside the beetle: every station with spirits and bots at work',
   spirit: 'A plain ink spirit',
   patrons: 'Every patron kind in a line',
+  bosses: 'Thornback the bramble centipede and the Lantern Matriarch moth side by side',
   ...Object.fromEntries(C.patrons.map(p => ['patron:' + p.id, `A ${p.name} patron`])),
   bottles: 'The four potion bottles',
   ...Object.fromEntries([...C.drinks, C.white].map(d => ['bottle:' + d.id, `A bottle of ${d.name}`])),
@@ -20,6 +21,7 @@ export const MODEL_NAMES = {
   beast: 'The Beast avatar with its cargo pack',
   waiter: 'The Waiter avatar with its mace and brew tank',
   overseer: 'The Overseer hot air balloon',
+  kite: 'A spirit flying as a diamond kite on its string, with a tail of bows',
   'tower:sprinkler': 'A Sprinkler tower',
   'tower:snare': 'A Snare tower',
   shadow: 'A shadow spirit on patrol',
@@ -27,3 +29,5 @@ export const MODEL_NAMES = {
   logo: 'The Potion Cooks logo',
 };
 export const MODEL_IDS = Object.keys(MODEL_NAMES);
+// the two bosses too big for the patron line-up (they get their own 'bosses' model)
+export const BIG_BOSSES = ['thornback', 'matriarch'];

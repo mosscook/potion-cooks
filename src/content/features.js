@@ -1,12 +1,14 @@
 // Each feature's balance numbers live in the feature's own content file and are merged into BALANCE under the key
 // the sim reads (balance.forage, balance.map, ...). One line per feature, sorted by file name, so features added in
 // parallel touch different lines. A new feature adds its file and one line here, and leaves balance.js alone.
+export { BOSSES as bosses } from './bosses.js';
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
 export { CREW as crew } from './crew.js';
 export { FORAGE as forage } from './forage.js';
 export { FORAGOR as foragor } from './foragor.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
+export { KITE as kite } from './kite.js';
 export { MAP as map } from './map.js';
 export { METAMORPH as metamorph } from './metamorph.js';
 export { REST as rest } from './rest.js';

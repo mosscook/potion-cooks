@@ -1,5 +1,6 @@
 // The Foragor (Moss, 2026-12-16: "Add a foraging bot"): a little stone golem the cafe gets with the Foragor evolution
-// (Crew, tier 1; content/evolutions.js). When the cafe has stood still a moment, it climbs out of the hatch, walks to
+// (Crew, tier 1; content/evolutions.js). Like every bot it is switched on and off at the Automate station
+// (S.cafe.bots.forage; content/bots.js). While on, when the cafe has stood still a moment, it climbs out of the hatch, walks to
 // the nearest ripe plant the family has scouted (the Map station's fog is lifted there) within reach of the cafe,
 // picks it, and carries it back to the pantry. It only picks what it can reach from the ground (never a perch top,
 // never inside a bramble maze), and it hurries home as soon as the cafe walks on. Each trip costs a little Glow.
@@ -20,7 +21,8 @@ import { isSeen } from './map.js';
 import { inPatch } from './brambles.js';
 
 const F = world => world.content.balance.foragor;
-export const hasForagor = S => !!S.prog?.evo?.includes('foragor');
+// on: the family owns it (or a tester forced the bots open) and someone switched it on at Automate
+export const hasForagor = S => !!S.cafe?.bots?.forage;
 
 // the plants it may go for from the cafe at (x, z): ripe, scouted, on the ground, outside the thickets, in reach,
 // with no feral near; a topping a ticket on the rail is waiting for counts as nearer (team play: sim/crew.js)

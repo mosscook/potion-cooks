@@ -12,4 +12,7 @@ export const DECK_STATIONS = [
   // the plan table in the middle of the room: the map of the route, fogged where nobody has been, and the markers
   // the Steer player follows one at a time (Moss, 2026-12-16). Any number of players can plan together.
   { id: 'map', name: 'Map', x: 0, z: -3.6, color: 0x8be36b, multi: true },
+  // the kite reel by the front right wall: float up on a string tied to the cafe's back and look around, out of
+  // everything's reach (Moss, 2026-12-16; sim/kite.js). Any number of players can fly a kite at once.
+  { id: 'kite', name: 'Kite', x: -3.3, z: 4.5, color: 0xf4e27a, multi: true },
 ];

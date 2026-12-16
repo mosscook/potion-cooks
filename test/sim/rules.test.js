@@ -1,7 +1,7 @@
 // Game rules, driven only through commands, the way a player (or a server) would.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types, plainSpirit } from './helpers.js';
+import { setup, types, plainSpirit, withBots } from './helpers.js';
 import { queue, right, tick, topSpeed, nearHatch, beetleToWorld } from '../../src/sim/index.js';
 
 // put spirit s in front of the window, waiting for drink `want`
@@ -137,14 +137,14 @@ test('reaching the town wins; running out of Glow loses; then commands stop', ()
 });
 
 test('Navigator alone walks the whole route without getting stuck', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, waves: { on: false } } } });   // the path alone (waves hold it open: test/sim/waves.test.js)
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, waves: { on: false }, bosses: { list: [] } } } });   // the path alone (waves hold it open: test/sim/waves.test.js; Thornback coils round it: test/sim/bosses.test.js)
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   g.run(g.secs(600));
   assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)}`);
 });
 
 test('Servor serves the queue from the rack', () => {
-  const g = setup(); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 1 });
+  const g = setup(); withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 1 });
   const s = plainSpirit(g.S); atWindow(g, s, 0);
   const ev = g.run(g.secs(4)).find(e => e.type === 'served');   // once the stopped cafe opens
   assert.equal(ev.how, 'servor'); assert.equal(ev.sid, s.id);
@@ -152,7 +152,7 @@ test('Servor serves the queue from the rack', () => {
 
 test('Brewor tops up a low rack', () => {
   const g = setup(); g.S.cafe.rack = [];
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 2 });
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 2 });
   const ev = g.run(g.secs(5)).find(e => e.type === 'brewed');
   assert.equal(ev.by, 'brew'); assert.equal(ev.kept, 2);
 });
@@ -167,7 +167,7 @@ test('impatient spirits climb on the shell and sip Glow', () => {
 });
 
 test('two players can play the same run', () => {
-  const g = setup({ players: ['a', 'b'] });
+  const g = withBots(setup({ players: ['a', 'b'] }));
   g.run(1, [{ pid: 'a', type: 'enter', station: 'steer' }, { pid: 'b', type: 'enter', station: 'automate' }]);
   g.run(1, [{ pid: 'a', type: 'stick', x: 0, y: -1 }, { pid: 'b', type: 'drink', i: 1 }]);
   g.run(g.secs(2));
@@ -338,7 +338,7 @@ test('rush hour brings a swarm over several seconds, then thins out', () => {
 
 test('Navigator stops to open the cafe for a rush and holds it while the rush arrives', () => {
   const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 3 } }, waves: { on: false } } } });
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');
   assert.equal(ev?.crowd, 'rush');
   g.run(g.secs(g.content.balance.crowds.rush.over));   // longer than its usual minimum hold
@@ -349,7 +349,7 @@ test('Navigator stops to open the cafe for a rush and holds it while the rush ar
 test('Navigator opens the cafe for a group', () => {
   const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 3 }, rush: { first: 9999 } }, waves: { first: 9999 } } } });
   g.world.bot.nav.open.groupChance = 1;   // content is a copy here, so this does not leak into other tests
-  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
+  withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');
   assert.equal(ev?.crowd, 'group');
 });

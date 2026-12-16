@@ -13,8 +13,10 @@ const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999
 const K = world.plants.findIndex(p => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - world.hgt(p.x, p.z) < 0.5 && p.z > 60 && Math.abs(p.x) < 18; });
 const G = CONTENT.ingredients[world.plants[K].g];
 
-function near(evo = ['foragor'], scouted = true) {
+// on: switch it on at the Automate station (bot 4), as a player would; it only takes when the family owns the Foragor
+function near(evo = ['foragor'], scouted = true, on = true) {
   const g = setup({ over: quiet, progress: { ...newSave(world), stage: 'beetle', evo } }), { S } = g, p = world.plants[K];
+  if (on) { g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: CONTENT.bots.findIndex(b => b.id === 'forage') }); g.cmd('leave'); }
   S.time = (G.ripe[0] + G.ripe[1]) / 2 * CONTENT.balance.forage.night;
   S.beetle.x = p.x + (p.x > 0 ? -9 : 9); S.beetle.z = p.z; S.beetle.speed = 0;
   if (scouted) reveal(S, g.world, p.x, p.z, 4);
@@ -42,6 +44,16 @@ test('it never goes for a plant nobody has scouted, and there is no Foragor with
   assert.ok(!types(g.events).includes('forageOut'));
   const h = near([]); h.run(h.secs(10));
   assert.ok(!types(h.events).includes('forageOut'));
+  assert.equal(h.S.cafe.bots.forage, false, 'without the evolution it cannot be switched on');
+});
+
+test('owning the Foragor is not enough: it waits until someone switches it on at Automate', () => {
+  const g = near(['foragor'], true, false); g.run(g.secs(10));
+  assert.ok(!types(g.events).includes('forageOut'));
+  g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: CONTENT.bots.findIndex(b => b.id === 'forage') });
+  assert.equal(g.S.cafe.bots.forage, true);
+  g.run(g.secs(FO.after + FO.rest + 0.5));
+  assert.ok(types(g.events).includes('forageOut'));
 });
 
 test('when the cafe walks on, it hurries home empty-handed', () => {

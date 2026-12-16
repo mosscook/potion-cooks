@@ -3,15 +3,14 @@
 // rescues the line first and steps back for a person; the Brewor brews for the rail; the Launchor guards the family.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, types, plainSpirit } from './helpers.js';
+import { setup, types, plainSpirit, ALL_BOTS } from './helpers.js';
 import { CONTENT } from '../../src/content/index.js';
 import { makeWorld, newSave, reveal, ripe, hollows, pathX, launchorPick, breworPick, right, queue, TICK } from '../../src/sim/index.js';
 
 const CW = CONTENT.balance.crew, N = CW.nav;
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, glow: { start: 400, max: 400 } } };
-const beetle = { ...newSave(makeWorld(CONTENT)), stage: 'beetle' };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, glow: { start: 400, max: 400 }, bosses: { list: [] } } };   // (a coiled Thornback would hold the cafe)
 function crew(o = {}, bots = ['nav']) {
-  const g = setup({ over: quiet, ...o });
+  const g = setup({ over: quiet, progress: ALL_BOTS, ...o });
   for (const b of bots) g.S.cafe.bots[b] = true;
   g.S.cafe.navOpenCD = 9999;   // no stops to open the cafe on its own (rules.test.js covers those)
   return g;
@@ -44,7 +43,7 @@ test('a marker it cannot reach is put aside, then taken off the map, and it goes
 const W = makeWorld(CONTENT);
 const K = W.plants.findIndex(p => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - W.hgt(p.x, p.z) < 0.5 && p.z > 70 && p.z < 300 && Math.abs(p.x - pathX(W, p.z)) < 10; });
 test('with the Foragor, it stops beside scouted ripe plants until they are picked, then walks on', () => {
-  const g = crew({ progress: { ...beetle, evo: ['foragor'] } }), { S } = g, p = g.world.plants[K], G = CONTENT.ingredients[p.g];
+  const g = crew({}, ['nav', 'forage']), { S } = g, p = g.world.plants[K], G = CONTENT.ingredients[p.g];
   S.time = (G.ripe[0] + G.ripe[1]) / 2 * CONTENT.balance.forage.night;
   S.beetle.z = p.z - 22; S.beetle.x = pathX(g.world, S.beetle.z); S.beetle.h = 0;
   reveal(S, g.world, p.x, p.z, 4); assert.ok(ripe(S, g.world, K));
@@ -90,7 +89,7 @@ test('it waits for an avatar far from the hatch, and moves on after a minute', (
 });
 
 test('it stops for a molt once an evolution is picked', () => {
-  const g = crew({ progress: beetle }), { S } = g;
+  const g = crew(), { S } = g;
   g.run(g.secs(3)); assert.ok(Math.abs(S.beetle.speed) > 0.3);
   S.grow.pts = 999; g.cmd('evolve', { id: 'stride' });
   g.run(g.secs(10));
@@ -98,7 +97,7 @@ test('it stops for a molt once an evolution is picked', () => {
 });
 
 test('a larva with its evolutions is walked to a hollow to change', () => {
-  const g = crew({ progress: { ...newSave(makeWorld(CONTENT)), evo: ['stride', 'bigsac', 'thick'] } }), { S } = g;
+  const g = crew({ progress: { ...newSave(makeWorld(CONTENT)), evo: ['navigator', 'stride', 'bigsac'] } }), { S } = g;
   assert.equal(S.prog.stage, 'larva');
   S.cafe.bots.nav = true;
   g.run(g.secs(240));
@@ -162,7 +161,7 @@ test('the Launchor guards an avatar outside first, and leaves near cravers to a 
 });
 
 test('a hands-off run with every bot still reaches the town', () => {
-  const g = setup({ progress: { ...beetle, evo: ['foragor'] }, over: { balance: { glow: { start: 5000, max: 5000 } } } });
+  const g = setup({ progress: ALL_BOTS, over: { balance: { glow: { start: 5000, max: 5000 } } } });
   for (const b of CONTENT.bots) g.S.cafe.bots[b.id] = true;
   for (let i = 0; i < g.secs(900) && g.S.phase === 'play'; i++) g.run(1);
   assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)} doing ${g.S.crew.plan}`);

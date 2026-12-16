@@ -49,13 +49,16 @@ export const BLOCKS = {
 
   stations() {
     const what = { steer: 'Walk the cafe along the route. Rest here too.', launch: 'Throw drinks at spirits beyond the window.', counter: 'Serve the line at the window while the cafe is open.',
-      brew: 'Brew drinks onto the rack with a mini game per drink.', automate: 'Switch the stone golem bots on and off.', exit: 'Step outside as an avatar.', map: 'Plan the route on the chart.' };
+      brew: 'Brew drinks onto the rack with a mini game per drink.', automate: 'Switch the stone golem bots on and off.', exit: 'Step outside as an avatar.', map: 'Plan the route on the chart.', kite: 'Float up on a string and look around, safe from everything.' };
     return grid(C.stations.map(s => card(s.name, s.id, hex(s.color), `<p>${esc(what[s.id] || '')}</p><p class="muted">${s.multi ? 'Any number of players' : 'One player at a time'}</p>`)));
   },
 
   bots() {
-    return grid(C.bots.map(b => card(b.name, C.stations.find(s => s.id === b.station)?.id || 'automate', b.css,
-      `<p>${esc(b.desc)}.</p>${facts([['Works', esc(cap(b.station))], ['Costs', `${n(b.glowPerSec, 2)} Glow a second while on`]])}`, '', 'golem:' + b.id)));
+    const evo = id => C.evolutions.find(e => e.id === id);
+    return grid(C.bots.map(b => card(b.name, b.icon || C.stations.find(s => s.id === b.station)?.id || 'automate', b.css,
+      `<p>${esc(b.desc)}.</p>${facts([['Works', b.station === 'pantry' ? 'Outside, for the pantry' : esc(cap(b.station))],
+        ['Costs', b.glowPerSec ? `${n(b.glowPerSec, 2)} Glow a second while on` : `${B.foragor.tripGlow} Glow a trip`],
+        ['Upgrade', evo(b.evo) ? `${esc(evo(b.evo).name)} (Crew, tier ${evo(b.evo).tier})` : 'none']])}`, '', 'golem:' + b.id)));
   },
 
   patrons() {
@@ -139,6 +142,25 @@ export const BLOCKS = {
     ]);
   },
 
+  // the bosses (content/bosses.js): where each turns up, what it wants, what it pays
+  bosses() {
+    const BO = B.bosses, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g])), RT = C.route;
+    const want = kind => { const w = kind === 'thornback' ? BO.thornback.head : kind === 'matriarch' ? { want: BO.matriarch.want, topping: BO.matriarch.topping } : { want: 'moss', topping: B.orders.special.toppings.hollow[0] };
+      return `${chip(w.want)} + <span class="chip" style="--c:${ING[w.topping].css}">${esc(ING[w.topping].name)}</span>`; };
+    const what = { thornback: `a ${chip('ember', 'drink')} for each of its ${BO.thornback.segs} segments, then the head:`, hollow: `five drinks, mostly`, matriarch: `${BO.matriarch.servings} of:` };
+    const rows = BO.list.map(e => {
+      const P = C.patrons.find(p => p.id === e.kind), at = e.kind === 'hollow' ? P.sim.boss.at : e.at, R = BO.reward[e.kind];
+      return [`<b>${esc(P.name)}</b>`, `${pct(at)} of the way (about ${Math.round(RT.start.z + at * (RT.town.z - RT.start.z))})`, `${what[e.kind]} ${want(e.kind)}`,
+        `+${R.glow} Glow, ${R.pebbles} pebbles, ${R.growth} Growth, ${R.gift[1]} ${esc(ING[R.gift[0]].name)}`];
+    });
+    const T = BO.thornback, M = BO.matriarch;
+    return table(['Boss', 'Turns up', 'Wants', 'Pays'], rows) + facts([
+      ['Rumour', `about ${BO.rumour} before its spot`],
+      ['Thornback', `coils within ${T.coil.at}; squeezes ${n(T.squeeze, 2)} Glow a second per hungry segment; splits after ${sec(T.patience)} coiled; a mace trim stuns it ${sec(T.trim.stun)}; ${T.whiteHits} white hits fill a segment; ${T.sprigs.n} Thornrose sprigs sprout where it coils`],
+      ['Lantern Matriarch', `drinks ${M.siphon[0]} Glow a second while the cafe is open, ${M.siphon[1]} while shut, ${M.siphon[2]} while resting; dives every ${sec(M.dive.every)}; ${M.riders} riders, each drops ${M.riderDust} Starmoth dust when served full; settles after ${sec(M.patience)} and drinks ${M.settle.siphon} a second until ${M.settle.shoo} white hits shoo her`],
+    ]);
+  },
+
   brambles() {
     const R = B.bramble;
     return facts([['Shadows per thicket', C.route.brambles.map(b => b.shadows).join(', ')], ['Sight', `a cone ${R.sight.range} long in front; hedges block it`], ['Feel', `anything within ${R.feel}`], ['Hearing', `you moving faster than ${pct(R.hear.fast)} of your top speed, within ${R.hear.range}, even through hedges`],
@@ -201,7 +223,7 @@ export const BLOCKS = {
   },
 
   keys() {
-    return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
+    return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
       ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },

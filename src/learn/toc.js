@@ -24,6 +24,7 @@ export const SECTIONS = [
     ['brewing', 'Brewing', 'brew'],
     ['launch', 'Launch', 'launch'],
     ['map-station', 'The Map', 'map'],
+    ['kite', 'The Kite', 'kite'],
     ['bots', 'Bots', 'automate'],
   ] },
   { id: 'outside', title: 'Outside', icon: 'exit', blurb: 'Step out of the hatch as the Beast, the Waiter or the Overseer.', pages: [
@@ -43,6 +44,7 @@ export const SECTIONS = [
     ['patrons', 'How patrons behave', 'crave'],
     ['patron-kinds', 'Patron kinds', 'spirit'],
     ['swarm-waves', 'Swarm waves', 'wave'],
+    ['bosses', 'Bosses', 'feral'],
   ] },
   { id: 'growth', title: 'Glow and growth', icon: 'glow', blurb: 'The shared Glow meter, and how the cafe grows up over many runs.', pages: [
     ['glow', 'Glow', 'glow'],

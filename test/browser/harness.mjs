@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { serve } from '../../scripts/serve.mjs';
+import { BOTS } from '../../src/content/bots.js';
 
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -24,8 +25,9 @@ export async function openPage(browser, root, path, opts) {
 }
 // open any URL (e.g. a `wrangler dev` server) with the same setup; returns { page, errors, close }
 // stage: the family save the game page starts from when it has none (the full-grown beetle, so the tests can use
-// every station; null: none, a new family's larva)
-export async function openUrl(browser, url, { width = 1180, height = 820, init, stage = 'beetle' } = {}) {
+// every station; null: none, a new family's larva); evo: that save's evolutions (BOT_EVOS: every bot, which are upgrades)
+export const BOT_EVOS = BOTS.map(b => b.evo).filter(Boolean);
+export async function openUrl(browser, url, { width = 1180, height = 820, init, stage = 'beetle', evo = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, async route => {
     const rel = route.request().url().replace(/^.*?three@[^/]+\//, '');
@@ -34,7 +36,7 @@ export async function openUrl(browser, url, { width = 1180, height = 820, init, 
   });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await ctx.newPage(), errors = [];
-  if (stage) await page.addInitScript(st => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: st })); }, stage);
+  if (stage) await page.addInitScript(([st, ev]) => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: st, evo: ev })); }, [stage, evo]);
   if (init) await page.addInitScript(init); // runs before the page's own scripts
   // CPU_THROTTLE=4 npm run test:browser runs the pages as if on a 4x slower CPU (to reproduce slow CI runners)
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }

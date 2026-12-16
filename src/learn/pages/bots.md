@@ -1,14 +1,22 @@
 ---
-summary: The stone golem bots that work stations nobody is working, and what each one costs.
+summary: The stone golem bots that work stations nobody is working, how the cafe earns each one, and what they cost.
 status: live
-code: src/content/bots.js, src/sim/sim.js, src/sim/crew.js, src/content/crew.js, src/art/golems.js
+code: src/content/bots.js, src/sim/sim.js, src/sim/crew.js, src/content/crew.js, src/sim/growth.js, src/sim/foragor.js, src/art/golems.js, src/art/foragor.js
 updated: 2026-12-16
 ---
 ## Stone golems
 
 Bots are little **stone golems**: rough stones stacked into bodies, each with a glowing rune in its job's colour. They work the stations nobody else is working. Switch them on and off at the :automate: Automate station, one toggle per bot.
 
-Every bot costs Glow **every second it is on**, so switch them off when a person takes over.
+Every bot costs Glow **every second it is on** (the Foragor costs Glow per trip instead), so switch them off when a person takes over.
+
+## Every bot is an upgrade
+
+A cafe starts with **no bots**. Each one is an **evolution** on the **Crew** branch of the [evolution tree](growth#the-evolution-tree): pick it at a molt and the cafe keeps that bot for good.
+
+- **Navigator**, **Servor**, **Brewor** and **Foragor** are tier 1, so even a larva can have them.
+- The **Launchor** is tier 2: it needs a beetle (with the launcher) and one Crew bot first.
+- The :automate: Automate station opens once the cafe owns its first bot. Bots it doesn't own yet show there dim and dashed, and do nothing.
 
 {{bots}}
 
@@ -22,7 +30,7 @@ A tall standing stone with a compass disc and a floating lantern stone. It walks
 - **Rest.** Under **30%** Glow it walks to a hollow up to 45 ahead (or 12 behind) and beds down until the sac is **90%** full. With no hollow in reach and under 15%, it rests where it is.
 - **Hide.** A swarm is coming (or on) and the sac is under half: it hides in a hollow if one is within **18**, and gets up when the swarm has passed. With none that close, it stays and opens up for the swarm.
 - **Wait for you.** An avatar is out more than **9** from the hatch, or the Overseer is out at all: it waits, for up to a minute, then moves on.
-- **Forage stop.** With the [Foragor](#the-foragor), when the pantry holds fewer than **6** (or a ticket wants a topping the shelf lacks): it stops on the path beside scouted ripe plants until the Foragor has picked them.
+- **Forage stop.** With the [Foragor](#foragor), when the pantry holds fewer than **6** (or a ticket wants a topping the shelf lacks): it stops on the path beside scouted ripe plants until the Foragor has picked them.
 - **Markers.** It walks to the next marker set at the [Map station](map-station), round the rocks, then on to the next. A marker it can't reach twice comes off the map.
 - **The safe path**, otherwise. It stops to open the cafe when a line of three builds up or four spirits crave nearby, for most groups, for every swarm, and now and then on its own, holding it open for 8 to 24 seconds (longer for a swarm, until it thins out).
 
@@ -40,16 +48,12 @@ Low and braced, with a stone throwing arm and a sling cup. It lobs drinks at cra
 ### Resting
 While the cafe is bedded down, by a person or the Navigator, the bots **doze**: they cost no Glow, and the Servor, Brewor and Launchor start nothing new (a brew already on finishes).
 
+### Foragor
+A little round golem with a woven basket on its back and a sprout on its head. Switched on, it waits until the cafe has stood still a moment, climbs out of the hatch, walks to the nearest ripe plant the family has **scouted** (the Map's fog is lifted there) within **20**, picks it and carries it back to the pantry. It never climbs to high places or goes into bramble mazes, and it hurries home when the cafe walks on. Each trip costs **1 Glow**. It goes first for a topping a ticket is waiting for, won't go for a plant with a feral within 7, and turns back if one comes near. With the Navigator on, the cafe stops for it when the pantry runs low.
+
 ## A family of bots
 
-With all four bots on, the cafe can almost play itself, but it costs nearly 0.9 Glow a second and the bots aren't as good as people. Use them to fill gaps. The **Tireless** evolution makes bots 30% cheaper. See [Growth](growth).
+With all five bots on, the cafe can almost play itself, but it costs nearly 0.9 Glow a second plus the Foragor's trips, and the bots aren't as good as people. Use them to fill gaps. The **Tireless** evolution makes bots 30% cheaper. See [Growth](growth).
 
-> [!note] Larva
-> A larva cafe has no bot dock. Automate opens when the cafe becomes a beetle.
-
-## The Foragor
-
-> [!plan] Being built
-> A fifth bot, the **Foragor**, is in an open change. It is the first evolution on the Crew branch. When the cafe stands still it walks out to scouted plants within 20 and brings them back to the pantry, one per trip.
-
-When the Navigator is on, it stops the cafe for the Foragor when the pantry runs low. The Foragor goes first for a topping a ticket is waiting for, won't go for a plant with a feral within 7, and turns back if one comes near.
+> [!note] Testing all the bots
+> Open the game with `?dev` (for example potioncooks.com/play/?dev) and press the dashed :automate: button beside the sound button. Automate opens on any cafe and **every bot** can be switched on, without the upgrades. Press it again to go back to the bots the family owns.

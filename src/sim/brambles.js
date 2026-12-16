@@ -283,5 +283,5 @@ export const feature = {
   targets(S, world, av, R, A, out) {   // shadow spirits up and about in the brambles
     for (const sh of awakeShadows(S)) if (Math.abs(sh.x - av.x) <= R && Math.abs(sh.z - av.z) <= R) out.push({ id: sh.id, x: sh.x, y: sh.y, z: sh.z, r: A.targetR, h: A.targetH });
   },
-  hit(S, world, e, p, ev) { if (e.id >= 0) return false; stunShadow(S, world, e.id, p.id, ev); return true; },   // dazzled for a moment
+  hit(S, world, e, p, ev) { if (typeof e.id !== 'number' || e.id >= 0) return false; stunShadow(S, world, e.id, p.id, ev); return true; },   // dazzled for a moment
 };

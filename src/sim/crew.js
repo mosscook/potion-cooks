@@ -118,12 +118,16 @@ function decide(S, world, api, ev) {
   }
   // low on Glow, or weak with a swarm coming: off to a hollow. With a swarm coming or on, only a hollow close by:
   // walking far through a swarm costs more than staying open and serving it
-  const sw = swarm(S), low = C.glow < N.restBelow * max, hide = sw && C.glow < N.hideBelow * max;
-  if ((low || hide) && !skip('rest')) {
+  // (once on its way to a hollow it keeps going until the sac is well up again, so it doesn't dither at a threshold;
+  // with a boss about, or a swarm already on, it only hides if it was already on its way)
+  const sw = swarm(S), going = (X.plan === 'rest' || X.plan === 'hide') && C.glow < N.restUntil * max;
+  const fight = !!S.waves?.active || !!S.bosses?.list?.length;
+  const low = C.glow < N.restBelow * max, hide = !!S.waves?.warn && !fight && C.glow < N.hideBelow * max;
+  if ((going || ((low || hide) && !(fight && sw))) && !skip('rest')) {
     const h = sw ? hollowNear(S, world, N.hideReach, N.hideReach) : hollowNear(S, world, N.hollowAhead, N.hollowBehind);
     const plan = X.plan === 'rest' || X.plan === 'hide' ? X.plan : sw ? 'hide' : 'rest';
     if (h && (!sw || Math.hypot(h.x - B.x, h.z - B.z) < N.hideReach)) return { plan, goal: { x: h.x, z: h.z, kind: 'rest' } };
-    if (C.glow < N.restOpenBelow * max && !sw) return { plan: 'rest', goal: null, here: true };
+    if (C.glow < N.restOpenBelow * max && !sw && !fight) return { plan: 'rest', goal: null, here: true };
   }
   // waiting for the family out in the forest (it lets go once they are back near the hatch)
   const out = strays(S, world, api, X.plan === 'wait' ? N.waitFar * 0.6 : N.waitFar);

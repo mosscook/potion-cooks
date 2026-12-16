@@ -1,4 +1,4 @@
-// Dev toggles (sim/dev.js): a tester can force a station the stage keeps locked open for the run (Automate on the
+// Dev toggles (sim/dev.js): a tester can force a station the cafe keeps locked open for the run (Automate on the
 // larva), and let it lock again.
 import test from 'node:test';
 import assert from 'node:assert/strict';

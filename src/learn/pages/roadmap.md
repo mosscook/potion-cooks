@@ -5,7 +5,6 @@ updated: 2026-12-16
 ---
 ## Being built now
 
-- **The Foragor**, a foraging bot unlocked by the first Crew evolution. It fetches scouted plants for the pantry when the cafe stands still. (Open change [#42](https://github.com/mosscook/potion-cooks/pull/42).)
 - **Camps**: spirits gathered at spots ahead, whose wants stay hidden until someone scouts them, and an order board.
 
 ## Next in the game loop
@@ -22,7 +21,7 @@ The family's plan for growing the cafe, roughly in order:
 - **Recipes**: add-in ingredients mixed into stronger drinks, quality stars, patrons who like certain traits, gifts like Starmoth dust.
 - **Rewards and counters**: what each kind of patron gives, and the right answer to each kind of trouble.
 - **A director** that paces the night, and **rare visitors**: the Tea sage, Twin wisps, the Mirror moth, the Sleepwalker, the Lantern bearer.
-- **More bosses**: Thornback and the Lantern Matriarch, alongside Old Hollow.
+- **Boss ingredients**: each boss leaving an ingredient only it gives, opening a new tier of special drinks; bosses on every map.
 - **More Overseer structures**: barricades, webs, lures, a calm carpet, a lookout, a runner; sprinklers that use rack drinks.
 - **Regions and larger maps**, with routes that are less obvious.
 - **Cafe metamorphosis**: the cafe's body changing shape as it grows, with enhancements and accessories.

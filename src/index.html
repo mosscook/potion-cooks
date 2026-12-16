@@ -170,6 +170,7 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 #bots .btn.on{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,rgba(6,10,12,.6));box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
 #bots .btn::after{content:"";position:absolute;bottom:10px;width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
 #bots .btn.on::after{background:currentColor;box-shadow:0 0 8px currentColor}
+#bots .btn.locked{opacity:.25;border-style:dashed}#bots .btn.locked::after{display:none}
 /* Exit pad: pick the avatar to step out as, in the Enter corner (no swapping once outside) */
 #avPick{position:fixed;right:var(--R);bottom:var(--B);display:flex;flex-direction:row-reverse;gap:16px;z-index:4}
 #avPick .btn{width:104px;height:104px;color:var(--avatar);border-color:color-mix(in srgb,var(--avatar) 50%,transparent)}
@@ -312,7 +313,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 <button class="btn" id="bKeys" aria-label="Keyboard keys" data-icon="keys"></button>
 <div id="keysCard" hidden>
   <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
-  <b>1 2 3 4</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
+  <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
   <b>Z X · C · V</b><span>sprinkler, snare · pour · salvage</span><b>M</b><span>sound on · off</span>
 </div>

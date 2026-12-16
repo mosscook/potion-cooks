@@ -8,6 +8,7 @@
 //   and the Map station's round plan table on the rug, where the crew fogs, scouts and pins the way ahead
 //   right wall: Counter with the serving window, register, menu board   left: Brew corner with stove, cauldron,
 //   jars and the drink rack   back right: Automate bot dock   back left: Exit hatch with the avatar suit on its stand
+//   front right: the Kite reel, its string running up through a round skylight, a spare kite pinned to the wall
 //   back alcove (the abdomen): the Glow tank, the same sac as the beetle's abdomen outside (art/glow-sac.js),
 //   which fills, drains and sloshes with the real meter and the walk.
 // Everything static is batched (art/batch.js); only pads, bottles, bots, labels and the live bits are separate.
@@ -20,7 +21,7 @@ import { lumberAt } from './cafe-beetle.js';
 
 const TAU = Math.PI * 2;
 const SHELL = 0xd9c9a6, DIM = 0x6f6656, DARK = 0x4a4438, FLOOR = 0x1b2026, WOOD = 0x8a7a60, WOOD_D = 0x5a4c3a, HULL = 0x07080b;
-const WARM = 0xffc070, AMBER = 0xffa040, GLOW = 0x9ff5e6, TEAL = 0x7fe0d0, ROSE = 0xff6f91, LILAC = 0xc49bff, BLUE = 0x9fb4ff, MOSS = 0x8be36b, MOSS_D = 0x4f8a3e;
+const KITE = 0xf4e27a, WARM = 0xffc070, AMBER = 0xffa040, GLOW = 0x9ff5e6, TEAL = 0x7fe0d0, ROSE = 0xff6f91, LILAC = 0xc49bff, BLUE = 0x9fb4ff, MOSS = 0x8be36b, MOSS_D = 0x4f8a3e;
 export const CABIN = { rx: 7, rz: 10, wall: 1.6, alcove: { z: -10.6, r: 2.3 } };
 
 const at = (st, id) => st.find(s => s.id === id) || {};
@@ -296,6 +297,36 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   const lights = makeDots(lightPts, [0xff9f6b, 0x6fc8ff, 0x8be36b, 0xffd27a], 5); root.add(lights);
   for (const [x, z] of [[-2.8, 3.8], [3.0, 3.8], [-3.0, -3.6]]) { B.line([[x, 3.6, z], [x, 2.9, z]], 0x4a4030); B.wire(new THREE.OctahedronGeometry(0.18, 0), 0xffd27a, null, { p: [x, 2.75, z] }); const h = halo(0xffd27a, 2.2, 0.35); h.position.set(x, 2.75, z); root.add(h); }
 
+  // ---------------------------------------------------------------- Kite: a reel by the front right wall (Moss, 2026-12-16)
+  // a wooden spool on a post with a crank, the string running up from it through a round skylight in the shell, and
+  // a spare diamond kite with its bow tail pinned to the wall. While anyone flies, the spool turns and the string shows.
+  const Kt = S('kite'), KR = { x: (Kt.x ?? -3.3) - 1.35, z: (Kt.z ?? 4.5) + 0.75 }, SKY = [KR.x + 0.7, 3.4, KR.z - 0.3];
+  const spool = new THREE.Group(); spool.position.set(KR.x, 1.05, KR.z); spool.rotation.y = 0.5; root.add(spool);
+  const kiteString = polyline([[KR.x, 1.25, KR.z], SKY], KITE, { o: 0.8 }); kiteString.visible = false; root.add(kiteString);
+  { for (const s of [-1, 1]) B.line([[KR.x + s * 0.3 * Math.cos(0.5), 0, KR.z - s * 0.3 * Math.sin(0.5)], [KR.x + s * 0.3 * Math.cos(0.5), 1.05, KR.z - s * 0.3 * Math.sin(0.5)]], WOOD);   // the post's two uprights
+    B.wire(new THREE.BoxGeometry(0.8, 0.08, 0.3), WOOD, 0x0a0805, { p: [KR.x, 0.04, KR.z], r: [0, 0.5, 0] });
+    // the skylight: a round hatch in the shell, propped open
+    const sky = circlePts(0.55, 14, 0).map(([x, , z]) => [SKY[0] + x, SKY[1], SKY[2] + z]);
+    B.line(sky, KITE, { loop: true }).line(sky.map(([x, y, z]) => [x, y + 0.08, z]), WOOD_D, { loop: true });
+    B.line([[SKY[0] - 0.55, SKY[1], SKY[2]], [SKY[0] - 0.75, SKY[1] + 0.7, SKY[2] + 0.1], [SKY[0] + 0.3, SKY[1] + 0.85, SKY[2] + 0.2], [SKY[0] + 0.55, SKY[1], SKY[2]]], WOOD);
+    // the spare kite on the wall, and its tail of bows
+    const wz = KR.z + 1.2, wx = -rx * Math.sqrt(1 - (wz / rz) ** 2) + 0.3, ky = 2.1, t = { p: [wx, ky, wz], r: [0, Math.PI / 2 + 0.45, 0] };
+    const D = [[0, 0.5, 0], [0.36, 0.08, 0], [0, -0.72, 0], [-0.36, 0.08, 0]];
+    B.line(D, KITE, { loop: true, t }).line([D[0], D[2]], 0xfff1cc, { t }).line([D[1], D[3]], 0xfff1cc, { t });
+    B.fill(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...D[0], ...D[1], ...D[2], ...D[0], ...D[2], ...D[3]].map((v, i) => i % 3 === 2 ? -0.01 : v), 3)), 0x07080b, t);
+    const tail = [[0, -0.72, 0], [0.12, -0.95, 0.02], [-0.04, -1.18, 0.03], [0.1, -1.4, 0.04]];
+    B.line(tail, 0xfff1cc, { t });
+    for (const [x, y, z] of tail.slice(1)) B.line([[x - 0.07, y - 0.05, z], [x + 0.07, y + 0.05, z]], KITE, { t }).line([[x - 0.07, y + 0.05, z], [x + 0.07, y - 0.05, z]], KITE, { t });
+  }
+  { const sp = makeBatch();   // the spool itself (turns while a kite is up): two rims, the wound string, a crank
+    const rim = circlePts(0.26, 10, 0).map(([x, , z]) => [0, x, z]);
+    sp.line(rim.map(([, y, z]) => [-0.22, y, z]), WOOD, { loop: true }).line(rim.map(([, y, z]) => [0.22, y, z]), WOOD, { loop: true });
+    for (let i = 0; i < 10; i += 2) { const [, y, z] = rim[i]; sp.line([[-0.22, y, z], [0.22, y, z]], WOOD_D); }
+    for (let k = 0; k < 5; k++) { const r = 0.16; sp.line(circlePts(r, 10, 0).map(([x, , z]) => [-0.16 + k * 0.08, x, z]), KITE, { loop: true }); }
+    sp.line([[0.24, 0, 0], [0.34, 0, 0], [0.34, 0.22, 0], [0.44, 0.22, 0]], WOOD);
+    spool.add(sp.build());
+  }
+
   // ---------------------------------------------------------------- work spots: where whoever works a station stands
   // posts[station] = { spirit, bot }: each { p: [x, y, z], face (yaw, 0 = +z), pose }. A player's spirit takes the spirit
   // spot, the station's bot (bots.js `station`) takes the bot spot, so both can be there at once (Moss 2026-12-15).
@@ -310,6 +341,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
     automate: { spirit: spot([bench[0] + bn[0] * 0.85, 0, bench[1] + bn[1] * 0.85], Math.PI + 0.5), bot: null },   // at the workbench
     exit: { spirit: spot([exx - 0.55, 0, exz + 0.3], Math.PI / 2 - 0.3), bot: null },                                             // on the doormat
     map: { spirit: spot([MT.x - 0.2, 0, MT.z - 1.75], [MT.x, 0, MT.z]), bot: null, table: [MT.x, MT.z], around: 1.75 },             // at the plan table (several can stand round it)
+    kite: { spirit: spot([KR.x + 0.9, 0, KR.z - 0.6], [KR.x, 0, KR.z]), bot: null },                                               // at the reel (their spirit is up on the string)
   };
   // stand an object on a work spot (who: 'spirit' or 'bot'); returns false if the station has no such spot
   const place = (obj, station, who = 'spirit') => { const q = posts[station]?.[who]; if (!q) return false; obj.position.set(...q.p); obj.rotation.y = q.face; return true; };
@@ -327,9 +359,9 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // ---------------------------------------------------------------- live bits
   let shown = -1, hatchK = 0;
   const api = {
-    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, mapPins, avatar: null, posts, place,
-    // glow, max: the real meter; phase, moving: the beetle's walk (for the slosh); brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar
-    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false, phase = 0, moving = 0, marks = 0 } = {}) {
+    root, padRings, bots, bottles, cauldronGlow, tank, hatchDoor, mapPins, spool, avatar: null, posts, place,
+    // glow, max: the real meter; phase, moving: the beetle's walk (for the slosh); brewing: the drink colour in the pot (or null); hatchOpen: someone is out as an avatar; kites: how many are flying
+    tick(t, dt, { glow = 90, max = 150, ref = 150, brewing = null, hatchOpen = false, phase = 0, moving = 0, marks = 0, kites = 0 } = {}) {
       mapPins.forEach((p, i) => { p.visible = i < marks; if (i === 0) p.position.y = MT.y + 0.045 + (marks ? Math.max(0, Math.sin(t * 4)) * 0.06 : 0); });   // the next one bobs
       const k = 1 - Math.exp(-dt * 3);
       // the tank is the abdomen sac: same swell, liquid and blink; the cabin walks with the body, so the liquid
@@ -344,6 +376,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
       cauldronGlow.material.opacity = 0.35 + Math.sin(t * 3) * 0.08;
       hatchK += ((hatchOpen ? 1 : 0) - hatchK) * k; hatchDoor.userData.pivot.rotation.y = -hatchK * 1.6; hatchGlow.material.opacity = 0.15 + hatchK * 0.5;
       lights.material.opacity = 0.75 + Math.sin(t * 2.5) * 0.2;
+      kiteString.visible = kites > 0; if (kites) spool.children[0].rotation.x += dt * (0.6 + Math.sin(t * 0.7) * 0.5);   // paying out and reeling in on the breeze
     },
   };
   // bots: built here, parked by deck-view from content/bots.js
