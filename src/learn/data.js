@@ -28,6 +28,11 @@ const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet
   log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Bramble patches', gift: 'Gifts from served spirits' };
 const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
+// what a town upgrade level does, in words (content/town.js fx)
+const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v => `+${v} rack slots`, pantry: v => `+${v} pantry jars`, glowMax: v => `+${v} Glow in the sac`,
+  walk: v => `walking burns ${pct(1 - v)} less Glow` };
+const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
+
 export const BLOCKS = {
   // a live 3D model on its own: {{model id Caption}} (ids in model-list.js)
   model(args) {
@@ -220,6 +225,18 @@ export const BLOCKS = {
     return grid(R.cast.map(c => card(esc(c.name), ING[c.topping]?.id || 'spirit', DRINK[c.usual]?.css, facts([
       ['Kind', esc(kind(c.kind))], ['The usual', chip(c.usual)], ['Topped with', `<span class="chip" style="--c:${ING[c.topping].css}"><span class="i">${icon(c.topping)}</span>${esc(ING[c.topping].name)}</span>`],
     ]), '', c.kind === 'spirit' ? 'spirit' : 'patron:' + c.kind)));
+  },
+
+  // the town's shops: each item, its levels' prices and what each level adds (content/town.js)
+  shops() {
+    const T = B.town;
+    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
+      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+  },
+  // the townsfolk: who they are and where to find them
+  townsfolk() {
+    const T = B.town, shopOf = id => T.shops.find(s => s.keeper === id);
+    return table(['Who', 'What they are', 'Where'], T.npcs.map(n => [esc(n.name), esc(C.patrons.find(p => p.id === n.kind)?.name || 'A forest spirit'), esc(shopOf(n.id) ? `Behind the counter of ${shopOf(n.id).name}` : n.route ? 'Out and about' : 'By the tea house')]));
   },
 
   keys() {

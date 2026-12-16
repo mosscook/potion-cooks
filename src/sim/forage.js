@@ -105,13 +105,15 @@ export function stepForage(S, world, dt) {
 }
 // the avatars that forage (balance.forage.avatars): the Beast, and the Waiter with its sling (Moss, 2026-12-16)
 export const forages = (world, kind) => (world.content.balance.forage?.avatars || ['beast']).includes(kind);
+// pack slots: balance.forage.pack, plus the bigger packs bought in town (sim/town.js, through S.cafe.stats.pack)
+export const packSize = (S, world) => S.cafe?.stats?.pack ?? world.content.balance.forage.pack;
 // harvest the nearest ripe plant into the player's pack (for now a single tap)
 export function harvest(S, world, p, ev) {
   if (p.mode !== 'exit' || !p.av || !forages(world, p.av.kind)) return;
   const F = world.content.balance.forage, k = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, true, p.av.y);
   p.pack ??= [];
   if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
-  if (p.pack.length >= F.pack) { ev.push({ type: 'packFull', pid: p.id }); return; }
+  if (p.pack.length >= packSize(S, world)) { ev.push({ type: 'packFull', pid: p.id }); return; }
   const pl = world.plants[k], g = world.content.ingredients[pl.g];
   S.forage.plants[k] = g.regrow; p.pack.push(pl.g);
   ev.push({ type: 'harvested', pid: p.id, ing: pl.g, plant: k, x: pl.x, y: pl.y, z: pl.z, n: p.pack.length });

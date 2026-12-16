@@ -28,6 +28,7 @@ export * from './rng.js';
 export * from './sim.js';
 export * from './terrain.js';
 export * from './towers.js';
+export * from './town.js';
 export * from './waiter.js';
 export * from './waves.js';
 export * from './world.js';

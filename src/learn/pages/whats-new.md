@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Mushroom Hollow, the town.** After a run, go into town from the end card. Everyone walks their own spirit round a little town of mushroom houses, chats with the townsfolk, and spends the family's pebbles in three shops: bigger packs, longer shelves, pantry jars, a longer wick and slow-burn oil. Board the cafe together to set off again. See [The town](town).
 - **The bots play as a team.** The Navigator follows Map markers, stops for the Foragor when the pantry runs low, rests and hides in hollows, waits for avatars outside and stops for molts. The Servor rescues the line first and steps back for a person at the Counter, the Brewor brews for the ticket rail, and the Launchor guards avatars and towers. Bots doze while the cafe rests. See [Bots](bots).
 - **Eight players.** A family cafe now takes up to eight spirits. See [Playing together](playing-together).
 - **Back after a drop.** An iPad that drops out mid-run comes back as the same spirit, and picks between its old spot (station, or avatar where it stood) and the ship. A dropped iPad no longer leaves a copy of its spirit stuck at a station. See [Coming back after a drop](playing-together#coming-back-after-a-drop).

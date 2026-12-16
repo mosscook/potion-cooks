@@ -13,7 +13,7 @@ Simple drinks brew from Glow alone. But a drink brewed with its **matching ingre
 1. Step outside as the **Beast** or the **Waiter**.
 2. Find a **ripe** plant. Ripe plants glow; closed ones don't.
 3. Stand next to it. A **Harvest** button wearing the ingredient's icon appears ([[E]] on a keyboard). Press it.
-4. It goes into your **pack**, which holds **4**. Each full slot slows you 6%.
+4. It goes into your **pack**, which holds **4** (Auntie Loop sells bigger ones in [town](town)). Each full slot slows you 6%.
 5. Come back near the hatch (or Leave) and the pack empties onto the **pantry** shelves in the cabin.
 
 A picked plant **grows back** after a while, so the same patch can feed several brews in one night.
@@ -39,7 +39,6 @@ Only Emberberry, Dewdrop and Mossbulb brew into drinks today. The others are **a
 > - **Harvest mini games**: tug, dig, shake and pop, one per ingredient, in place of the single tap.
 > - **Recipes**: mixing add-ins into stronger drinks, with quality stars and patrons who like certain traits.
 > - **Thieves**: spirits that steal from your pack and pantry and carry it to their dens, where you can get it back.
-> - **Bigger packs** bought in towns.
 > - **Starmoth dust**, a rare gift from spirits you've served.
 >
 > See the [Roadmap](roadmap).

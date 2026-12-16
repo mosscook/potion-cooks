@@ -82,6 +82,7 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     // the number the next message will carry (commands queued now go out in it)
     get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
+    town: () => raw({ t: 'town' }),
     // answer hello's `back`: true = back where you were, false = stay on the ship
     back: spot => raw({ t: 'back', spot: !!spot }),
     // a watcher flies a kite (on) or lands it (worker/room-core.js)
