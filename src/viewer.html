@@ -217,6 +217,10 @@ import { makeBrambles, rayToWall } from './sim/brambles.js';
 import { newAvatar } from './sim/avatar.js';
 import { newOverseer } from './sim/overseer.js';
 import { CONTENT } from './content/index.js';
+import { makeTown } from './art/town.js';
+import { addGlade } from './art/glade.js';
+import { makeKite } from './art/kite.js';
+import { townSpots } from './sim/town.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -568,6 +572,35 @@ function hollowModel() {
   const r = CB.rest?.r || 4, B = makeBatch(); addHollow(B, 0, 0, flat, r); const g = wrap(B.build()), glow = halo(0x8be36b, 9, 0); glow.position.y = 1.2; g.add(glow);
   g.userData.tick = t => { glow.visible = V.hrest; glow.material.opacity = 0.18 + Math.sin(t * 1.3) * 0.08; }; return g;
 }
+
+// ---- Mushroom Hollow (art/town.js) and its townsfolk (content/town.js npcs: a patron rig, or a plain ink spirit)
+const TOWN_WORLD = { content: CONTENT }, TN = CB.town;
+function townModel() { const t = makeTown(TN, townSpots(TOWN_WORLD)), g = wrap(t.root); g.userData.tick = tt => t.tick(tt); return g; }
+V.folk = TN?.npcs?.[0]?.id;
+const FOLK_VARIANTS = (TN?.npcs || []).map(n => ({ id: n.id, name: n.name, desc: `${n.name}, ${PATRONS.some(p => p.id === n.kind) ? 'a ' + PATRONS.find(p => p.id === n.kind).name.toLowerCase() : 'a plain spirit'} of Mushroom Hollow: "${n.lines?.[0] || ''}"` }));
+function folkModel(id) {
+  const n = TN.npcs.find(x => x.id === id), seed = [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  if (PATRONS.some(p => p.id === n.kind)) { const p = makePatron(n.kind, { seed, ...(n.color && { color: n.color }) }), w = wrap(p.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6); p.setMood('content');
+    w.userData.tick = (t, dt) => { const q = p.pos; p.drive(-q.x * 0.8, -q.z * 0.8); p.tick(t, dt, cam); }; livePatrons.push(p); return w; }
+  const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: n.color ?? 0x9ff5e6, seed: seed % 97 }), w = wrap(e.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6);
+  w.userData.tick = (t, dt) => { e.drive(0, 0); e.tick(t, dt, cam); }; return w;
+}
+// ---- the Lantern Glade (art/glade.js): the safe ring where a run begins
+function gladeModel() {
+  const G = { x: 0, z: 0, r: C.route.glade?.r || 11 }, B = makeBatch(), spots = addGlade(B, G, flat), g = wrap(B.build({ glassOpacity: 0.7 }));
+  const lamps = spots.lamps.map(([x, y, z, sz]) => { const h = halo(0xffa84a, (sz || 1) * 2.6, 0.5); h.position.set(x, y, z); g.add(h); return h; });
+  g.userData.tick = t => lamps.forEach((h, i) => { h.material.opacity = 0.4 + 0.12 * Math.sin(t * 1.3 + i * 1.7); }); return g;
+}
+// ---- the Kite (art/kite.js): your spirit on a diamond kite, its string tied to an anchor post standing in for the cafe
+V.kwind = true;
+function kiteModel() {
+  const k = makeKite({}), g = wrap(k.root), anchor = { x: 0, y: 0.6, z: -4 }, post = polyline([[0, 0, -4], [0, 0.6, -4]], 0x7a8a90); g.add(post);
+  const v = { x: 0, y: 3, z: 0, vx: 0, vz: 0, yawRate: 0, taut: 1 }; let px = 0, pz = 0;
+  g.userData.tick = (t, dt) => { const w = V.kwind ? 1 : 0.2, x = Math.sin(t * 0.5) * 1.6 * w, z = Math.cos(t * 0.37) * 0.6 * w, y = 3 + Math.sin(t * 0.8) * 0.4 * w;
+    v.vx = dt > 0 ? (x - px) / dt : 0; v.vz = dt > 0 ? (z - pz) / dt : 0; v.yawRate = v.vx * 0.3; px = x; pz = z; Object.assign(v, { x, y, z, taut: V.kwind ? 1 : 0.4 });
+    k.update(v, dt, t, cam, anchor); };
+  return g;
+}
 const GOLEMS = {
   nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
   serv: { name: 'Servor', desc: 'Squat and wide: a tabletop slab for shoulders, an apron, a tray of cups held out front.' },
@@ -589,6 +622,9 @@ const ASSETS = [
   { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
     desc: 'Two line-frame panniers slung either side of the Beast\'s spine with a strap over the back, and one glowing bundle per ingredient it carries, filling left, right, left, right. Shown at game size.',
     build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
+  { id: 'kite', group: 'Avatars', name: 'Kite', fn: 'makeKite({ spirit })', zoom: 0.8, ref: false,
+    desc: 'Your spirit flying as a little diamond kite on a string tied to the cafe\'s back: nearly flat, nose a little up, the spirit riding where the spars cross. It dips and banks with its drift, a tail of bows streams behind, and the string sags when slack.',
+    build: () => kiteModel(), ctl: () => [toggle('Windy', 'kwind')] },
   { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
@@ -620,7 +656,7 @@ const ASSETS = [
       };
       return d.root; }, ref: false,
     ctl: () => [toggle('Workers', 'dwork'), slider('Glow in the tank', 'dglow', 0, 1, 0.05)] },
-  { id: 'bot', group: 'Bots', name: 'Crew bots', fn: 'makeGolem(job) · makeForagor()', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
+  { id: 'bot', group: 'Bots', name: 'Crew bots', fn: 'makeGolem(job) · makeForagor()', desc: 'The helper bots as stone slab golems: rough low-poly stones stacked into bodies on single-line stick legs and arms, woken by a glowing rune in the job\'s colour (no eyes). Each one is shaped for its job. Toggle Working to see their job animation.',
     variants: BOT_IDS.map(id => ({ id, ...GOLEMS[id] })), vkey: 'botk', gap: 3,
     build() {
       const mk = id => { if (id === 'forage') return forageModel(); const g = makeGolem(id); g.userData.tick = t => g.userData.act(t, V.gwork, id === 'lob' && V.gwork ? (t % 2.2) / 1.2 : 0); return g; };
@@ -699,6 +735,15 @@ const ASSETS = [
   { id: 'maze', group: 'Forest', name: 'Bramble maze', fn: 'makeBrambles(route) · addBrambleBody() · makeBrambleHeart()', zoom: 0.8,
     desc: 'A thicket from the route\'s outer edges: twisted thorny hedges on a black floor, arches over the two doors, the bramble heart glowing in the deepest cell, and its shadow spirits patrolling with their sight fans (cut short by the hedges).',
     build: () => mazeModel(), ctl: () => [toggle('Sight fans', 'mfans'), button('Raise the alarm', () => { mazeAlarm = 4; }), button('New maze', () => { V.mseed++; rebuild(); })] },
+  { id: 'glade', group: 'Forest', name: 'Lantern Glade', fn: 'addGlade(batch, glade, hgt)',
+    desc: 'The safe ring where a run begins: lantern mushrooms with low stones between them, a faint gold ward line, a root gate hung with lanterns to the north and a signpost to town, stepping stones, the glow spring where the sac tops up, a log bench, moss and night flowers.',
+    build: () => gladeModel() },
+  { id: 'town', group: 'Town', name: 'Mushroom Hollow', fn: 'makeTown(TOWN, townSpots(world))', zoom: 0.8,
+    desc: 'The little town between runs: mushroom houses and shops round a square with a well, trees and a pond, and the gate where the cafe parks. Swaying shop signs and glowing lamps.',
+    build: () => townModel() },
+  { id: 'folk', group: 'Town', name: 'Townsfolk', fn: 'makePatron(kind) · makeInkSpirit()', zoom: 0.75,
+    desc: 'The people of Mushroom Hollow: shopkeepers and folk out and about, each a patron rig or a plain spirit.', variants: FOLK_VARIANTS, vkey: 'folk',
+    build() { livePatrons = []; return V.lineup ? row(FOLK_VARIANTS.map(v => folkModel(v.id)), 3.4) : folkModel(V.folk); } },
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
@@ -774,6 +819,7 @@ function rebuild() {
   model = current.build(); stage.add(model);
   const box = new THREE.Box3().setFromObject(model.userData.fit || model), sph = box.getBoundingSphere(new THREE.Sphere());
   fitR = Math.max(current.minFit ?? 1.5, sph.radius); orbit.target.set(sph.center.x, Math.max(0.6, sph.center.y), sph.center.z);
+  if (!play) { scene.fog.near = Math.max(60, fitR * 5); scene.fog.far = Math.max(160, fitR * 12); }   // big models (the town) stay clear
   $('iStats').textContent = stats(model);
 }
 function hashFor() { return current.id + (current.variants ? '/' + V[current.vkey] : ''); }
@@ -1234,7 +1280,7 @@ function buildTune() {
 // ---------------------------------------------------------------- the asset list: groups that fold, a find box, the open asset's variants
 // On a phone (or a phone on its side) the list is a sheet over the model: ☰ opens it, picking an asset closes it.
 const NARROW = matchMedia('(max-width:760px),(max-height:520px)'), narrow = () => NARROW.matches;
-const GROUPS = ['Spirits', 'Patrons', 'Avatars', 'Cafe', 'Bots', 'Towers', 'Forest', 'Brand', 'Explorations'];
+const GROUPS = ['Spirits', 'Patrons', 'Avatars', 'Cafe', 'Bots', 'Towers', 'Forest', 'Town', 'Brand', 'Explorations'];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('viewer.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('viewer.' + k, JSON.stringify(v)); } catch {} } };
 const shut = new Set(store.get('shut', ['Explorations']));
 let sideW = 0;

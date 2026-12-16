@@ -1,13 +1,13 @@
 ---
 summary: Pebbles, the money that lasts between runs, and the family save that remembers your cafe.
 status: mixed
-code: src/sim/progress.js, src/sim/growth.js, src/content/growth.js, worker/room.js, src/game/save-store.js
+code: src/sim/progress.js, src/sim/growth.js, src/content/growth.js, src/sim/town.js, worker/room.js, src/game/save-store.js
 updated: 2026-12-16
 ---
 ## Two kinds of money
 
 - **Glow** is spent and earned within a run, and starts fresh each night.
-- **Pebbles** last. They are earned in a run and kept in the family's save, to be spent in towns.
+- **Pebbles** last. They are earned in a run and kept in the family's save, to be spent in [town](town).
 
 ## Earning pebbles
 
@@ -27,11 +27,13 @@ The save remembers:
 - the cafe's **life stage** (larva or beetle),
 - its **evolutions**,
 - its **pebbles**,
+- the **upgrades** bought in town,
 - how many runs it has **played**, **won** and **lost**.
 
-It is updated after every molt, when a larva becomes a beetle, and at the end of every run.
+It is updated after every molt, when a larva becomes a beetle, at the end of every run, and each time someone buys something in town.
 
 **Where it lives:** playing online, the save belongs to your family's cafe and is kept on the server, so it's the same whichever iPad you use. Playing solo, it is kept on that iPad.
 
-> [!plan] Spending pebbles
-> Pebbles are for **towns**, which aren't built yet: bigger cargo packs and upgrade trees. Until then, they pile up. See the [Roadmap](roadmap).
+## Spending pebbles
+
+Pebbles are spent in [Mushroom Hollow](town), the town at the end of the route: bigger cargo packs, longer shelves, pantry jars, a longer wick for the Glow sac and slow-burn oil for the walk. Go into town from the end card.

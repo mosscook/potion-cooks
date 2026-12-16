@@ -23,6 +23,12 @@ export async function openPage(browser, root, path, opts) {
   const o = await openUrl(browser, `http://127.0.0.1:${srv.port}/${path}`, opts);
   return { ...o, close: async () => { await o.close(); await srv.close(); } };
 }
+// walk the cafe out of the Lantern Glade round the start (sim/glade.js): no spirit comes in there and the crowd and
+// wave clocks wait, so tests of those set the cafe down just past the gate first (a local game only)
+export async function leaveGlade(page) {
+  await page.evaluate(() => { const g = __game, G = g.world.route.glade; if (!G) return; const B = g.S.beetle; B.z = G.z + G.r + 4; B.y = g.world.hgt(B.x, B.z); });
+  await page.waitForFunction(() => !__game.S.glade?.in, null, { timeout: 10000 });
+}
 // open any URL (e.g. a `wrangler dev` server) with the same setup; returns { page, errors, close }
 // stage: the family save the game page starts from when it has none (the full-grown beetle, so the tests can use
 // every station; null: none, a new family's larva); evo: that save's evolutions (BOT_EVOS: every bot, which are upgrades)

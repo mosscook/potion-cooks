@@ -3,7 +3,7 @@
 // handed to it, a plain tap on a drink button still serves, and the bell rings.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openBrowser, openPage } from './harness.mjs';
+import { openBrowser, openPage, leaveGlade } from './harness.mjs';
 
 let browser;
 before(async () => { browser = await openBrowser(); });
@@ -25,6 +25,7 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     await page.click('#sm [data-a="close"]');
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await page.evaluate(() => { const C = __game.CONTENT.balance; C.crowds.group.first = C.crowds.rush.first = 1e9; __game.S.crowd.groupT = __game.S.crowd.rushT = 1e9; __game.S.regulars.t = 1e9; });
+    await leaveGlade(page);   // no patron comes into the Lantern Glade round the start
     await page.evaluate(() => __game.enterStation('counter'));
     await page.waitForFunction(() => __game.me.mode === 'counter' && __game.S.cafe.open, null, { timeout: 15000 });
     const ids = await lineUp(page);

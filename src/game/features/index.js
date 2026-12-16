@@ -20,13 +20,16 @@
 export { client as bosses } from './bosses.js';
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
+export { client as crew } from './crew.js';
 export { client as dev } from './dev.js';
 export { client as forage } from './forage.js';
 export { client as foragor } from './foragor.js';
+export { client as glade } from './glade.js';
 export { client as grow } from './grow.js';
 export { client as kite } from './kite.js';
 export { client as map } from './map.js';
 export { client as metamorph } from './metamorph.js';
+export { client as pause } from './pause.js';
 export { client as rest } from './rest.js';
 export { client as serve } from './serve.js';
 export { client as towers } from './towers.js';

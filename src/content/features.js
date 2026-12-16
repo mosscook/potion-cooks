@@ -4,8 +4,10 @@
 export { BOSSES as bosses } from './bosses.js';
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
+export { CREW as crew } from './crew.js';
 export { FORAGE as forage } from './forage.js';
 export { FORAGOR as foragor } from './foragor.js';
+export { GLADE as glade } from './glade.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
 export { KITE as kite } from './kite.js';
 export { MAP as map } from './map.js';
@@ -13,4 +15,5 @@ export { METAMORPH as metamorph } from './metamorph.js';
 export { REST as rest } from './rest.js';
 export { ORDERS as orders, REGULARS as regulars, LINGER as linger } from './serve.js';
 export { TOWERS as towers } from './towers.js';
+export { TOWN as town } from './town.js';
 export { WAVES as waves } from './waves.js';

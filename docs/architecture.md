@@ -48,7 +48,7 @@ its rules, its slice of the state and its glue in its own file and **registers**
   `order` among the core steps (crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70);
   `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.kit`);
   `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `avatarStepped`, `targets`, `hit`,
-  `leftOutside`) reach into the core steps where a feature needs to. A feature calls back into the core through the
+  `leftOutside`, `freeze`...) reach into the core steps where a feature needs to. A feature calls back into the core through the
   `api` it is given (`addGlow`, `leave`, `whiteHit`, `spawn`, `opened`...), never by importing `sim.js`.
 - `src/sim/features.js` lists the features, one line each, sorted by file name.
 - `src/content/<feature>.js` holds its balance numbers, merged into `BALANCE` under its key by
@@ -203,6 +203,31 @@ many runs; the family's save keeps what lasts.
   there; never on a perch top or in a thicket), picks it and brings it to the pantry, for a little Glow a trip. It
   hurries home when the cafe walks on. Drawn by `game/features/foragor.js` (`art/foragor.js`).
 
+## The town
+
+Mushroom Hollow (Moss 2026-12-16: "a little rpg town with shops and npcs for the players to individually run around
+in"). Between runs the family can go into town from the end card. The town is a game of its own phase:
+`newGame(world, { phase: 'town', progress: save })`, made from the family's save like a run.
+
+- `src/content/town.js` (`balance.town`): the layout (well, trees, pond, garden, houses, the gate where the cafe parks),
+  the shops (keeper, items, levels with a price in pebbles and an `fx` on the cafe's numbers) and the townsfolk (a
+  patron rig kind, where they stand or the route they walk, their lines).
+- `src/sim/town.js` (feature `town`): `S.town` (the townsfolk's places, who they are talking to) and each player's
+  `tw` (their spirit in town). Walking is the ordinary `stick` command: `stepPlayer` calls `stepWalker` in town, so
+  online prediction works there as on the deck. Commands `talk`, `buy`, `board` run only in town (a feature command
+  may list other phases it runs in: `phases: ['town']`). Everyone aboard gives `setOff`: the client (solo) or the room
+  (online) starts the next run. A purchase is a save moment (`bought`): `saveAfter` keeps the pebbles left and
+  `save.town` (levels by item id); `cafeStats` adds every owned level's `fx` (`upgradeFx`), so a run started from
+  that save has the bigger pack (`packSize`), shelf, pantry, sac or cheaper walk.
+- `src/art/town.js`: the houses, stalls (goods out on the counter), square, well, lamps, trees, pond, garden, fence
+  and gate, one batch for everything that never moves.
+- `src/game/town-view.js`: its own scene and a fixed three-quarter camera that follows your spirit; players' spirits,
+  townsfolk (patron rigs placed where the sim has them), the parked cafe in the family's life stage.
+  `src/game/town-ui.js`: the board button (top left, where Leave sits elsewhere), pebbles, who is aboard, the action
+  button (talk, shop, board), talk bubbles and the shop card. `main.js` draws the town instead of the forest and
+  cabin while `S.phase === 'town'`.
+- Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
+
 ## Content
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and
@@ -228,7 +253,7 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   public IP (an IPv6 address by its /64), so every device on one home Wi-Fi lands in the same cafe and nobody else
   does. The address itself is never stored. `?room=CODE` joins a named room instead (for tests, or family on
   different networks); `?solo` plays alone with the local sim, as the artifact and `npm run serve` always do.
-- **Players**: up to 5 (`MAX_PLAYERS`). Each gets the lowest free id (`p1`...). Anyone can start a run from the
+- **Players**: up to 8 (`MAX_PLAYERS`; 5 until 2026-12-16). Each gets the lowest free id (`p1`...). Anyone can start a run from the
   title or end card, and it starts for everyone. When a player leaves, their station is simply left empty.
 - **Messages** (JSON, listed at the top of `worker/room-core.js`): clients send batches of sim commands at most
   20 times a second, keeping only the latest stick/avatar value; the room stamps each command with the sender's
@@ -243,8 +268,26 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   name. A tab that gets 4001 while still open (a duplicated tab copied the token) makes a new
   token and joins as its own spirit. Pages ping every 5 s, and the room drops a tokened socket it hasn't heard from
   in 30 s (close 4002 `silent`), so a socket that died without closing doesn't keep its spirit, or the room, alive.
-- **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
-  A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
+- **Back after a drop**: when a tokened player drops mid-run, the room keeps a copy of their player for 10 minutes of
+  play (`AWAY_TICKS`, that run only). The same token gets the same id back, waits on the deck, and `hello` carries
+  `back: { mode, kind }`; the client's card (`src/game/back-card.js`, behind the spirit maker) answers `{ t: 'back', spot }`.
+  Spot restores the copy (a station someone took meanwhile leaves you beside it); ship from outside runs
+  `sendHome` (src/sim/sim.js: as in through the hatch, so the pack unloads). A quick reconnect that took over a spirit
+  at a station gets the same choice. The token is also kept in localStorage, so a closed tab can come back; a new
+  tab sends `new=1` and only reclaims a dropped player, never a live one (close 4003 `in use`, then a token of its own).
+- **Watchers** (`src/game/watch.js`, Moss 2026-12-16: a spectator mode for grandparents): `/play/?watch` connects with
+  `?watch=1`, or from another network a watch link `/play/?watch=ID.KEY` connects to `/watch/ID/ws?key=KEY` (ID: the
+  Room's Durable Object id; KEY: random, kept in its storage as 'watchKey'; wrong key closes 4004). The room keeps
+  watchers apart from players (`RoomCore.watch`, up to `MAX_WATCHERS`): hello with `pid: null`, every state message
+  (with `w`, the watcher count, for the players' eye button), and nothing they send but pings counts. Watchers fly a
+  kite by default (`{ t: 'kite', on }`): the room adds a player `w1`... marked `watcher`, put straight into Kite mode
+  (not through `enter`, so a larva's locks don't matter), taking only `WATCHER_COMMANDS` (avatar drift, look, name),
+  raised again on a new run, removed when it lands or the watcher goes. Room counts (roomLine) skip `watcher` players. The client
+  stands a stub `me` in for the spirit, hides the controls (`body.watching`), and lets watch.js move both cameras.
+- **Cost**: the room ticks only while a player is connected (watchers alone don't keep it ticking); empty rooms stop
+  and Cloudflare unloads them.
+  A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad. Each
+  player adds only about 0.1 KB, so 8 players cost each iPad about the same; the room sends 8 copies.
 
 - **Your own spirit moves at once** (`src/game/predict.js`): the client keeps a copy of its own player and steps it
   with the sim's own `stepPlayer`/`applyMove` every tick. Each state carries `ack[pid] = { n, tick }` (the last
@@ -252,6 +295,10 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   only the ticks the room hasn't run yet. With steady lag the two agree exactly; jitter costs a correction smaller
   than one tick's walk (`test/worker/predict.test.js`). Deck walking, the launcher swivel and the Beast and Waiter
   outside are predicted; Waiter hits, stations and everything else stay with the room.
+- **The shared pause** (`src/sim/pause.js`, `src/game/pause.js`): anyone sends `pause { on }` and the whole room
+  stops. It is a sim feature with a `freeze` hook: while it is truthy, `tick` takes only movement input (so a stick
+  let go is heard) and commands marked `frozen: true`, runs no steps and leaves `S.tick` and `S.time` alone. The room
+  keeps sending state, so every iPad shows the veil; the predictor stands still and snaps to the room's copy.
 
 Not done yet: sending smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
 

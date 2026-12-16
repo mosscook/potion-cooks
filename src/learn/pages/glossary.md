@@ -21,6 +21,7 @@ updated: 2026-12-16
 | **Hollow** | A sheltered dip on the path where resting refills Glow fully, unseen |
 | **Impatient**, **sipper** | A spirit whose patience ran out, sitting on the shell drinking Glow |
 | **Kit** | Towers packed up when the cafe walks on, ready to drop again for free |
+| **Lantern Glade** | The safe ring round the start of every run. See [The Lantern Glade](the-route#the-lantern-glade) |
 | **Larva** | A new family's first cafe stage. See [Life stages](life-stages) |
 | **Ledger** | The card showing where Glow went since the last wave |
 | **Leash** | How far an avatar can go from the cafe |
@@ -31,7 +32,7 @@ updated: 2026-12-16
 | **Patron** | A forest spirit the cafe serves. See [Patron kinds](patron-kinds) |
 | **Pebbles** | The money that lasts between runs. See [Pebbles](pebbles) |
 | **Rack** | The shelves of finished drinks |
-| **Run** | One night's walk from the start clearing to town |
+| **Run** | One night's walk from the Lantern Glade to town |
 | **Save** | What the family's cafe keeps between runs |
 | **Scramble** | The Beast clawing up a wall |
 | **Shadow spirit** | A guardian of a bramble maze. See [Bramble mazes](brambles) |

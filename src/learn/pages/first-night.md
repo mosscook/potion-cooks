@@ -44,7 +44,7 @@ When the rack runs low, enter :brew: **Brew**. Pick a drink and play its little 
 
 ## 9. Reach town
 
-Keep walking, serving and brewing. If the cafe reaches Mushroom Hollow you win the run. If Glow runs out first, the night is over. Either way the end card shows how you did, and anything the cafe grew into is kept for next time.
+Keep walking, serving and brewing. If the cafe reaches Mushroom Hollow you win the run. If Glow runs out first, the night is over. Either way the end card shows how you did, and anything the cafe grew into is kept for next time. From the end card you can go into [town](town) to spend your pebbles.
 
 > [!note] A new family starts small
 > A brand new family's cafe is a **larva**: slower, with a smaller Glow sac and shorter shelves, and without the launcher and the bots. It needs to rest and hide on the way. See [Life stages](life-stages).

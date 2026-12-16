@@ -13,6 +13,7 @@ export const SECTIONS = [
     ['first-night', 'Your first night', 'play'],
     ['the-run', 'How a run works', 'mushroom'],
     ['playing-together', 'Playing together', 'crew'],
+    ['watching', 'Watching the family play', 'watch'],
     ['controls', 'Controls', 'keys'],
   ] },
   { id: 'cafe', title: 'The cafe', icon: 'beetle', blurb: 'The walking beetle cafe and every station inside it.', pages: [
@@ -35,6 +36,7 @@ export const SECTIONS = [
   ] },
   { id: 'forest', title: 'The forest', icon: 'mushroom', blurb: 'The route, what grows on it, and what hides in it.', pages: [
     ['the-route', 'The route to Mushroom Hollow', 'mushroom'],
+    ['town', 'Mushroom Hollow, the town', 'talk'],
     ['foraging', 'Foraging and ingredients', 'pack'],
     ['high-places', 'High places', 'legs'],
     ['brambles', 'Bramble mazes', 'feral'],

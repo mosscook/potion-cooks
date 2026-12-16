@@ -24,8 +24,10 @@ before(async () => {
 });
 after(async () => { await browser?.close(); dev?.kill(); });
 
-const ipad = async () => {
-  const o = await openUrl(browser, `http://127.0.0.1:${PORT}/play/`);
+// q: '?room=CODE' for a room of the test's own, so spirits another test left behind (a socket the room hasn't seen
+// close yet) can't be counted here
+const ipad = async (q = '') => {
+  const o = await openUrl(browser, `http://127.0.0.1:${PORT}/play/${q}`);
   await o.page.waitForFunction(() => window.__game?.online?.status === 'open' && !!window.__game.S.players[window.__game.pid], null, { timeout: 30000 });
   return o;
 };
@@ -87,18 +89,18 @@ test('?solo plays alone without the server', async () => {
 // reloaded tab or a reconnect the room didn't notice would, and takes A's spirit over where it stands. A, which
 // really is a different tab, hears 'replaced', makes a token of its own and comes back as a spirit of its own.
 test('a page that comes back takes its own spirit over, and no copy is left', async () => {
-  const A = await ipad(); let B = null;
+  const A = await ipad('?room=BACK1'); let B = null;
   try {
     await g(A, () => __game.startGame());
     await g(A, () => __game.enterStation('steer'));
     await A.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 5000 });
     const [pa, token] = await g(A, () => [__game.pid, __game.online.token]);
     assert.match(token, /^[0-9a-f]{32}$/);
-    B = await openUrl(browser, `http://127.0.0.1:${PORT}/play/`, { init: `sessionStorage.setItem('potion-cooks.room-me', ${JSON.stringify(token)})` });
+    B = await openUrl(browser, `http://127.0.0.1:${PORT}/play/?room=BACK1`, { init: `sessionStorage.setItem('potion-cooks.room-me', ${JSON.stringify(token)})` });
     await B.page.waitForFunction(pa => __game.online?.status === 'open' && __game.pid === pa && __game.S.players[pa]?.mode === 'steer', pa, { timeout: 30000 });
     await A.page.waitForFunction(pa => __game.online.status === 'open' && __game.pid && __game.pid !== pa && !!__game.S.players[__game.pid], pa, { timeout: 15000 });
     assert.notEqual(await g(A, () => __game.online.token), token);
-    await B.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
+    await B.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 15000 });
     await B.page.waitForTimeout(1000);
     assert.equal(await g(B, () => Object.keys(__game.S.players).length), 2, 'two tabs, two spirits');
     // B can steer from where A left the spirit
@@ -106,4 +108,32 @@ test('a page that comes back takes its own spirit over, and no copy is left', as
     await B.page.waitForFunction(z => __game.S.beetle.z > z + 1, z, { timeout: 8000 });
     assert.deepEqual([...A.errors, ...B.errors], []);
   } finally { await A.close(); await B?.close(); }
+});
+
+// A device that drops mid-run (closed tab, flat battery, lost Wi-Fi) comes back to the same run: the room kept its
+// spot, and the card asks whether to go back to it or stay on the ship.
+test('back after a drop: the card offers the old spot or the ship', async () => {
+  const A = await ipad('?room=BACK2'), B = await ipad('?room=BACK2'); let C = null;
+  try {
+    await g(A, () => __game.startGame());
+    await g(A, () => __game.enterStation('steer'));
+    await A.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 8000 });
+    const [pa, token] = await g(A, () => [__game.pid, __game.online.token]);
+    await A.close();
+    await B.page.waitForFunction(pa => !__game.S.players[pa], pa, { timeout: 8000 });
+    // the same device opens the game again in a new tab: only its saved token is left (localStorage)
+    C = await openUrl(browser, `http://127.0.0.1:${PORT}/play/?room=BACK2`, { init: `if (!sessionStorage.getItem('potion-cooks.room-me')) localStorage.setItem('potion-cooks.room-me', ${JSON.stringify(token)})` });
+    await C.page.waitForFunction(pa => __game.online?.status === 'open' && __game.pid === pa && !!__game.maker?.el, pa, { timeout: 30000 });
+    assert.equal(await g(C, () => document.getElementById('backCard').hidden), true, 'waits behind the spirit maker');
+    await C.page.click('[data-a="close"]');   // the spirit maker's Play
+    await C.page.waitForFunction(() => !document.getElementById('backCard').hidden, null, { timeout: 5000 });
+    assert.equal(await g(C, () => __game.me.mode), 'deck', 'waiting on the ship');
+    assert.ok(await g(C, () => !!document.querySelector('#bBackSpot [data-i="steer"], #bBackSpot svg')));
+    if (process.env.SHOTS) await C.page.screenshot({ path: process.env.SHOTS + '/back-card.png' });
+    await C.page.click('#bBackSpot');
+    await C.page.waitForFunction(() => __game.me.mode === 'steer' && document.getElementById('backCard').hidden, null, { timeout: 8000 });
+    await B.page.waitForFunction(pa => __game.S.players[pa]?.mode === 'steer', pa, { timeout: 8000 });
+    assert.equal(await g(B, () => Object.keys(__game.S.players).length), 2, 'no copy');
+    assert.deepEqual([...A.errors, ...B.errors, ...C.errors], []);
+  } finally { await A.close().catch(() => {}); await B.close(); await C?.close(); }
 });

@@ -3,8 +3,11 @@ import { makeWorld, newGame, addPlayer, tick, TICK, applyStats } from '../../src
 
 // a fresh game with one player. `over` deep-merges into content (e.g. { balance: { glow: { start: 999 } } })
 // progress: the family save the run starts from (none: the full-grown beetle)
-export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play', progress } = {}) {
-  const content = over ? merge(structuredClone(CONTENT), over) : CONTENT;
+// glade: keep the Lantern Glade round the start (sim/glade.js). Off by default: most tests try their rules right where
+// the cafe wakes up, and the glade keeps spirits away from there and stops the crowd and wave clocks.
+export function setup({ seed = 7, players = ['p1'], over = null, phase = 'play', progress, glade = false } = {}) {
+  if (!glade) over = merge(over ? structuredClone(over) : {}, { route: { glade: null } });
+  const content = merge(structuredClone(CONTENT), over);
   const world = makeWorld(content), S = newGame(world, { seed, phase, progress });
   for (const id of players) addPlayer(S, world, id);
   const events = [];

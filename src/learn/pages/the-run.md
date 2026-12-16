@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## A night on the route
 
-A **run** is one night's walk from the start clearing to **Mushroom Hollow**, the town at the end of the route. The whole family plays the same run together.
+A **run** is one night's walk from the **Lantern Glade**, a safe ring round the start, to **Mushroom Hollow**, the town at the end of the route. The whole family plays the same run together.
 
 - **You win** when the cafe reaches the town.
 - **You lose** when the cafe's Glow drops to zero.
@@ -14,6 +14,8 @@ A **run** is one night's walk from the start clearing to **Mushroom Hollow**, th
 Everything else in the game is about getting there with Glow to spare.
 
 ## What happens along the way
+
+- The cafe wakes up in the **Lantern Glade**, where no spirit comes in and the night waits until the cafe walks out through its gate. See [The Lantern Glade](the-route#the-lantern-glade).
 
 - Spirits appear along the route and get hungry as the cafe comes near. See [How patrons behave](patrons).
 - Groups of three to five turn up now and then, mostly wanting one drink.
@@ -28,13 +30,14 @@ Everything else in the game is about getting there with Glow to spare.
 | --- | --- |
 | Title | The spirit maker, then Play goes straight into the cafe |
 | Play | The run itself |
-| Won or lost | The end card: icons and numbers for the run, and a button to go again |
+| Won or lost | The end card: icons and numbers for the run, a button to go again, and one into [town](town) |
+| Town | Everyone walks round Mushroom Hollow, talks and shops; when all have boarded the cafe, the next run starts |
 
 Online, anyone can start a run from the title or the end card, and it starts for everyone in the cafe.
 
 ## What carries over
 
-The family's **save** keeps what lasts between runs: the cafe's life stage, its evolutions, its pebbles, and how many runs it has won and lost. Glow, the rack, the pantry and towers start fresh each run. See [Pebbles and the family save](pebbles).
+The family's **save** keeps what lasts between runs: the cafe's life stage, its evolutions, its pebbles, the upgrades bought in [town](town), and how many runs it has won and lost. Glow, the rack, the pantry and towers start fresh each run. See [Pebbles and the family save](pebbles).
 
 > [!plan] Later
-> Today there is one route. The plan adds more maps, towns between them where pebbles buy upgrades, and camps of spirits whose wants you scout ahead. See the [Roadmap](roadmap).
+> Today there is one route and one town. The plan adds more maps, more towns between them, and camps of spirits whose wants you scout ahead. See the [Roadmap](roadmap).

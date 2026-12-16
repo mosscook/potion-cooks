@@ -23,6 +23,7 @@ const P = {
   stir: '<path d="M4 15.5c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5-3.6-4.5-8-4.5c-2.6 0-4.6.8-5.6 2"/><polygon points="3.8,10.2 7.6,13 3.6,14.6" class="f"/><path d="M12 15.5L17.5 2.5"/>',
   pour: '<path d="M12 2.5l5.5 8.5a6.2 6.2 0 1 1-11 0z"/><path d="M9 14.5a3 3 0 0 0 2 3"/>',
   play: '<polygon points="7,4 20,12 7,20" class="f"/>',
+  pause: '<polygon points="6,4 10,4 10,20 6,20" class="f"/><polygon points="14,4 18,4 18,20 14,20" class="f"/>',
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
@@ -30,6 +31,17 @@ const P = {
   mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   pin: '<path d="M12 22c-4-5-6.5-8.4-6.5-12a6.5 6.5 0 0 1 13 0c0 3.6-2.5 7-6.5 12z"/><polygon points="12,6.5 14.5,9.5 12,12.5 9.5,9.5" class="f"/>',
   center: '<polygon points="12,6 15.5,9 16,15 12,18.5 8,15 8.5,9"/><path d="M12 2v3M12 19v3M2 12h4M18 12h4"/>',
+  // ---- watching (spectators, watch.js): pick who to follow, how the camera follows, inside or out; share the watch link
+  watch: '<path d="M2 12l5-5.5h10L22 12l-5 5.5H7z"/><polygon points="12,8.5 15,12 12,15.5 9,12" class="f"/>',
+  prev: '<path d="M15 3.5L6.5 12l8.5 8.5"/>',
+  next: '<path d="M9 3.5l8.5 8.5L9 20.5"/>',
+  follow: '<polygon points="16,3 20,7 16,11 12,7" class="f"/><path d="M3 21c2-6 5-10 9-12.5" stroke-dasharray="2 2"/>',
+  above: '<path d="M3 17l9-4 9 4-9 4z"/><path d="M12 2v8.5M8.5 7L12 10.5 15.5 7"/>',
+  orbit: '<polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/><path d="M5 8.5c-3.5 3.5 0 8.5 7 8.5s10.5-5 7-8.5"/><polygon points="17,5.5 21,7.5 17.5,10.5" class="f"/>',
+  inside: '<path d="M3 21V10l9-7 9 7v11z"/><polygon points="12,12 14.5,14.5 12,17 9.5,14.5" class="f"/>',
+  outside: '<polygon points="6,3 10,12 2,12"/><path d="M6 12v4"/><polygon points="18,6 22,14 14,14"/><path d="M18 14v3M2 21h20"/><polygon points="12,15 14,17 12,19 10,17" class="f"/>',
+  tour: '<path d="M4 12a8 8 0 0 1 14-5.3"/><polygon points="19.5,2.5 20,8 14.6,7.4" class="f"/><path d="M20 12a8 8 0 0 1-14 5.3"/><polygon points="4.5,21.5 4,16 9.4,16.6" class="f"/>',
+  share: '<path d="M8 9H5v12h14V9h-3"/><path d="M12 15V2.5M8 6.5l4-4 4 4"/>',
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
@@ -42,6 +54,8 @@ const P = {
   wave: '<path d="M2 15.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M2 20.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M12 2.5c1.5 1.7 2.5 3.1 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.5 1-2.9 2.5-4.6z" class="t"/>',
   // ---- the cafe grows (sim/growth.js): Growth, pebbles, and one icon per evolution branch
   grow: '<path d="M12 21.5V11"/><path d="M12 13.5C8 13.5 5 11 5 6.5c4 0 7 2.5 7 7z" class="t"/><path d="M12 11c0-4 2.5-7 7-7 0 4.5-3 7-7 7z" class="t"/>',
+  // the town (sim/town.js): talking to the townsfolk
+  talk: '<path d="M3.5 4.5h17v11h-9l-4.5 4v-4H3.5z"/><path d="M7.5 8.5h9M7.5 11.5h5.5"/>',
   pebble: '<path d="M3.5 15c0-4.2 3.8-7.5 8.5-7.5s8.5 3 8.5 6.7c0 3.6-3.4 5.3-8.5 5.3S3.5 18.4 3.5 15z" class="t"/><path d="M8 12.5l3.2-1.4"/>',
   rest: '<polygon points="13,3 8.5,5.5 6.5,10.5 7.5,15.5 11.5,19.5 16.5,20 20.5,17.5 15,16 11.5,12.5 11,7.5" class="t"/><path d="M16 4h4l-4 4h4" stroke-width="1.6"/>',
   lock: '<path d="M5 11h14v10H5z"/><path d="M8 11V7.5L10 4h4l2 3.5V11"/><path d="M12 14.5v3"/>',
@@ -62,7 +76,7 @@ const P = {
   crave: '<path d="M12 2.5c3 3.2 6 6.4 6 11a6 6 0 0 1-12 0c0-2.4 1-4.2 2.6-5.6.2 2 1 3 2.2 3.4C10.5 8 11 5.5 12 2.5z"/>',
   feral: '<polygon points="12,2 14,8 20,5 16.5,10.5 22,13 16,14.5 18,21 12,17 6,21 8,14.5 2,13 7.5,10.5 4,5 10,8"/>',
   rush: '<path d="M6 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C3.2 10 4.6 8.5 6 7zM18 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.2 1.4-3.7 2.8-5.2zM12 3c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C9.2 6 10.6 4.5 12 3z"/><path d="M4 19h16"/>',
-  stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M9.5 8.5v7M14.5 8.5v7"/>',
+  stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M7.5 12h9"/>',   // a stop sign (not two bars: that's pause)
   spirit: '<path d="M12 3c2.8 3 5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9 9.2 6 12 3z"/><circle cx="12" cy="14" r="1.6" class="f"/>',
   served: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M8.5 13.5l2.5 2.5 4-4.5"/>',
   // ---- serving at the Counter (sim/orders.js): the bell, a ticket, a taster sip, a streak, a regular's rumour

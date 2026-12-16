@@ -26,6 +26,7 @@ export const MODEL_NAMES = {
   'tower:snare': 'A Snare tower',
   shadow: 'A shadow spirit on patrol',
   'bramble-heart': 'A bramble heart in its thorny cradle',
+  glade: 'The Lantern Glade: a ring of lantern mushrooms round the start, a root gate hung with lanterns, the glow spring and a log bench',
   logo: 'The Potion Cooks logo',
 };
 export const MODEL_IDS = Object.keys(MODEL_NAMES);

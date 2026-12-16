@@ -28,6 +28,11 @@ const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet
   log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Bramble patches', gift: 'Gifts from served spirits' };
 const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
+// what a town upgrade level does, in words (content/town.js fx)
+const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v => `+${v} rack slots`, pantry: v => `+${v} pantry jars`, glowMax: v => `+${v} Glow in the sac`,
+  walk: v => `walking burns ${pct(1 - v)} less Glow` };
+const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
+
 export const BLOCKS = {
   // a live 3D model on its own: {{model id Caption}} (ids in model-list.js)
   model(args) {
@@ -167,9 +172,17 @@ export const BLOCKS = {
       ['Speeds', `patrol ${R.patrolSpeed}, search ${R.searchSpeed}, chase ${R.chaseSpeed}`], ['A catch', `saps ${R.sapGlow} Glow, spills your pack, sends you back inside`], ['White brew', `dazzles a shadow for ${sec(R.stun)}`], ['Bramble heart', `+${R.heart.glow} Glow, back after ${R.heart.regrow} s`]]);
   },
 
+  glade() {
+    const G = C.route.glade, K = B.glade;
+    return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
+      ['Spirits', `none come in; a feral that gets in calms down, and nothing notices a cafe standing in the glade`],
+      ['The night', 'groups, rush hour and swarm waves wait while the cafe is in the glade'],
+      ['The glow spring', `after the cafe stands still for ${sec(K.settle)}, ${n(K.regen)} Glow a second, up to the ${B.glow.start} a run starts with`]]);
+  },
+
   route() {
     const R = C.route, stops = [];
-    stops.push([R.start.z, 'play', 'Start clearing', 'The cafe wakes up here at dusk.']);
+    stops.push([R.start.z, 'play', R.glade ? 'The Lantern Glade' : 'Start clearing', R.glade ? 'The cafe wakes up here at dusk, safe inside a ring of lantern mushrooms.' : 'The cafe wakes up here at dusk.']);
     for (const h of B.rest.hollows) stops.push([h.z, 'rest', 'Hollow', 'A sheltered dip under roots: rest here to refill Glow all the way, unseen.']);
     R.brambles.forEach(b => stops.push([b.z, 'feral', 'Bramble maze', `At the edge of the route. ${b.shadows} shadow spirits sleep inside.`]));
     stops.push([R.creek.z, 'dewdrop', 'The creek and the log bridge', 'Water slows the beetle. A fallen log bridges it.']);
@@ -222,9 +235,21 @@ export const BLOCKS = {
     ]), '', c.kind === 'spirit' ? 'spirit' : 'patron:' + c.kind)));
   },
 
+  // the town's shops: each item, its levels' prices and what each level adds (content/town.js)
+  shops() {
+    const T = B.town;
+    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
+      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+  },
+  // the townsfolk: who they are and where to find them
+  townsfolk() {
+    const T = B.town, shopOf = id => T.shops.find(s => s.keeper === id);
+    return table(['Who', 'What they are', 'Where'], T.npcs.map(n => [esc(n.name), esc(C.patrons.find(p => p.id === n.kind)?.name || 'A forest spirit'), esc(shopOf(n.id) ? `Behind the counter of ${shopOf(n.id).name}` : n.route ? 'Out and about' : 'By the tea house')]));
+  },
+
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off']]
+      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
