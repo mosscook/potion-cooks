@@ -181,7 +181,6 @@ export function tick(S, world, commands = [], dt = TICK) {
     if (S.beetle.z >= world.route.town.z) { S.phase = 'won'; ev.push({ type: 'won' }); }
     else if (S.cafe.glow <= 0) { S.phase = 'lost'; ev.push({ type: 'lost' }); }
   }
-  stepGrowth(S, world, dt, ev, isLive(S));   // last: it reads this tick's events (sim/growth.js)
   return ev;
 }
 
