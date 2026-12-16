@@ -51,6 +51,9 @@ const P = {
   // ---- the Overseer's towers and what it does with them; swarm waves; the Glow ledger
   sprinkler: '<path d="M5.5 21.5h13l-1-5h-11z"/><path d="M7.5 16.5l.5-5.5h8l.5 5.5"/><path d="M12 11V8l5-3.5"/><path d="M19.5 2.5l1.2-1M20.5 6h2M19 8.5l1.2 1.2"/>',
   snare: '<circle cx="8" cy="15.5" r="3.6" class="t"/><circle cx="15.5" cy="13.5" r="4.6" class="t"/><circle cx="11.5" cy="7" r="2.2"/><circle cx="18.5" cy="5.5" r="1.4"/><path d="M2 21.5h20"/>',
+  lure: '<path d="M6 21.5c0-6 1-11 5-15.5 1.6-1.8 3.6-2.5 5.5-2"/><path d="M16.5 4v3"/><circle cx="16.5" cy="9.5" r="2.5" class="t"/><circle cx="16.5" cy="14" r="2"/><path d="M3 21.5h7"/>',
+  glowcap: '<path d="M3.5 12a8.5 6.5 0 0 1 17 0z" class="t"/><path d="M10.5 12v9.5h3V12"/><circle cx="8.5" cy="9" r="1"/><circle cx="14.5" cy="7.5" r="1"/><path d="M5 21.5h14"/>',
+  treasure: '<path d="M12 13V4"/><path d="M12 4l-4.5-1.5M12 4l4.5-1.5M12 4L8 7M12 4l4 3M12 4v-2.5"/><circle cx="12" cy="16.5" r="3.5" class="t"/>',
   dose: '<path d="M3.5 4l6.5 3-2.6 5.4-6.4-3z" class="t"/><path d="M9.6 10l2.6 1.3"/><path d="M13.2 13.2l1.6 2.4a1.9 1.9 0 1 1-3.2 0z"/><path d="M5.5 21.5h13l1-3.2H4.5z"/>',
   salvage: '<path d="M5 14h14v7.5H5z" class="t"/><path d="M12 11V2.5"/><path d="M8 6.5l4-4 4 4"/><path d="M8.5 17.5h7"/>',
   wave: '<path d="M2 15.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M2 20.5c2.5-3 5-3 7.5 0s5 3 7.5 0c1.5-1.8 3.5-2.2 5-1"/><path d="M12 2.5c1.5 1.7 2.5 3.1 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.5 1-2.9 2.5-4.6z" class="t"/>',

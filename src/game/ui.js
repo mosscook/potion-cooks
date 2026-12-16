@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -58,7 +58,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', rest: 'rest', guests: 'spirit', taster: 'taster', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', rest: 'rest', guests: 'spirit', taster: 'taster', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
@@ -305,8 +305,8 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     $('ovBtns').hidden = !ov;
     if (ov) {
       const t = towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
-      for (const k of ['sprinkler', 'snare']) {
-        const b = $(k === 'sprinkler' ? 'bSprinkler' : 'bSnare'), cost = buildCost(S, world, k);
+      for (const k of TOWER_KINDS) {
+        const b = $('b' + k[0].toUpperCase() + k.slice(1)), cost = buildCost(S, world, k); if (!b) continue;
         b.hidden = !!t; b.disabled = !!why || C.glow < cost + TW.minGlowAfter; b.classList.toggle('kit', cost === 0);
         const n = b.querySelector('.n'), txt = cost === 0 ? '◆'.repeat(S.kit.filter(i => i.kind === k).reduce((a, i) => Math.max(a, i.lvl), 0)) : String(cost); if (n.textContent !== txt) n.textContent = txt;
       }

@@ -116,6 +116,8 @@ export const AVATARS = {
       moveScale: 0.4, cost: 0.08 },
     // white brew bomb (Moss, 2026-12-16): hold the Bomb button to lift a big white brew bottle overhead (lift s), keep
     // holding to throw farther (minDist to maxDist over charge s), let go to lob it. Locked on, it lands on that spirit.
+    // Aimed (Moss 2026-12-16: the held button is an aim stick, like the bow), it goes where the thumb points instead,
+    // minDist to maxDist by how far the thumb slides (game/waiter-play.js BOMB_AIM).
     // It bursts where it lands: every spirit within splash takes `hits` white hits, and only a bomb breaks the cracked
     // stones that hold locked-away energy (sim/caches.js). Costs `cost` of the tank.
     bomb: { cost: 0.3, lift: 0.22, charge: 0.9, minDist: 2, maxDist: 9, height: 1.25, flightPerUnit: 0.085, flight: [0.45, 1.0], gravity: 16,

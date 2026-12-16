@@ -27,7 +27,7 @@ export const WAITER_DEFAULTS = {
   handle: 0.6,      // mace handle length
   orb: 0.17,        // mace orb radius (twice the first one, Moss 2026-12-16)
   bow: 0.23,        // bow half height
-  stride: 0.75,     // stride length (longer = slower steps)
+  stride: 1,        // stride length (longer = slower, longer steps; Moss 2026-12-16 asked for a longer, smoother run)
   bob: 1,           // body rise and fall with the steps
   lean: 1,          // lean into speed and turns
   swing: 1,         // arm and mace swing while running
@@ -124,7 +124,7 @@ export function makeWaiter(opts = {}, move = null) {
   const setColors = () => { col.frame.set(o.color); col.metal.set(o.metal); col.brew.set(o.brew); col.dim.copy(col.frame).multiplyScalar(0.6); col.string.copy(col.metal).multiplyScalar(0.7); col.spirit.set(o.spirit.color); };
   setColors();
 
-  const A = { pack: [], packKey: "", phase: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, bombK: 0, lob: -1, hitFlash: 0, loose: -1, prevPhase: 'idle',
+  const A = { pack: [], packKey: "", phase: 0, spd: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, bombK: 0, lob: -1, hitFlash: 0, loose: -1, prevPhase: 'idle',
     fairy: new THREE.Vector3(), fairyV: new THREE.Vector3(), fairyInit: false, fTrail: [], orbTrail: [], fp: false, mark: 0 };
   const V = () => new THREE.Vector3();
   const hub = V(), hipL = V(), hipR = V(), foot = V(), knee = V(), end = V(), sh = V(), elbow = V(), hand1 = V(), hand2 = V(), G = V(), D = V(), head = V(),
@@ -192,7 +192,10 @@ export function makeWaiter(opts = {}, move = null) {
     A.air += ((s.ground ? 0 : 1) - A.air) * damp(s.ground ? 20 : 12, dt);
     A.sqv += (-90 * A.sq - 2 * Math.sqrt(90) * 0.5 * A.sqv) * dt; A.sq += A.sqv * dt; A.sq = clamp(A.sq, -0.3, 0.25);
     A.bowK += ((s.mode === 'bow' ? 1 : 0) - A.bowK) * damp(14, dt);
-    const spB = sp / K, strideLen = o.stride * (0.6 + 0.12 * spB), freq = spB / strideLen;   // in body lengths, so a small frame takes quicker steps
+    // steps: the stride grows with speed (a run bounds along in long strides with a moment in the air between them) and
+    // follows a smoothed speed, so a change of pace never snaps the feet. In body lengths: a small frame takes quicker steps.
+    A.spd += (sp - A.spd) * damp(9, dt);
+    const spB = A.spd / K, strideLen = o.stride * (0.55 + 0.16 * spB), freq = spB / strideLen;
     if (s.ground && s.roll <= 0) A.phase = frac(A.phase + Math.max(freq, Math.abs(s.yawRate || 0) * 0.15) * dt);
     const moving = smooth(0.05, 0.5, sp);
     // lean: forward with speed and acceleration, sideways into turns
@@ -217,23 +220,33 @@ export function makeWaiter(opts = {}, move = null) {
     const pivY = hubRest * 0.75;
     pivot.position.set(0, pivY, 0); inner.position.set(0, -pivY, 0); qPivot.setFromAxisAngle(axis, rot); pivot.quaternion.copy(qPivot);
     // ---- hub height: bob on the steps, squash on landing, crouch when tucked
-    const bobA = 0.035 * o.bob * moving * (1 - A.air);
-    const hubY = hubRest - bobA * Math.abs(Math.cos(TAU * A.phase)) + A.sq * 0.4 - tuck * hubRest * 0.35 - A.air * 0.02;
-    hub.set(-lx * 0.004, hubY, lz * 0.01);
+    // a smooth wave twice per stride: lowest as each foot passes under the hub, highest in the float between steps; the
+    // run sits a little lower (knees bent) and floats a little more; the hips sway gently over the standing foot
+    const duty = lerp(0.62, 0.3, A.run), bobA = 0.03 * (1 + 0.5 * A.run) * o.bob * moving * (1 - A.air);
+    const wave = 0.5 + 0.5 * Math.cos(TAU * 2 * (A.phase - duty / 2));
+    const hubY = hubRest * (1 - 0.07 * A.run * moving) - bobA * wave + A.sq * 0.4 - tuck * hubRest * 0.35 - A.air * 0.02;
+    hub.set(-lx * 0.004 + Math.cos(TAU * (A.phase - duty / 2)) * o.stance * 0.18 * moving * (1 - A.air), hubY, lz * 0.01);
     eul.set(A.lean, 0, A.bank, 'YXZ'); qLean.setFromEuler(eul);
 
     lines.begin();
     const c = col.frame;
     // ---- legs: hips at the hub, two bones each, knees forward; the steps follow the local velocity (so strafing steps
     // sideways); tucked in the air and in rolls
-    const duty = lerp(0.62, 0.38, A.run), vl = Math.hypot(lx, lz), sdx = vl > 0.05 ? lx / vl : 0, sdz = vl > 0.05 ? lz / vl : 1;
-    const sweep = moving * Math.min(duty * strideLen, 0.55) * (1 - A.air), lift = (0.07 + 0.09 * A.run) * moving;
+    // the planted foot sweeps back as far as the body travels while it stands (so it never slides), as far as the leg reaches
+    const vl = Math.hypot(lx, lz), sdx = vl > 0.05 ? lx / vl : 0, sdz = vl > 0.05 ? lz / vl : 1;
+    const reach = 2 * Math.sqrt(Math.max(0, (o.leg * 2 * 0.99) ** 2 - (hub.y - 0.02) ** 2));
+    const sweep = moving * Math.min(duty * strideLen, reach) * (1 - A.air), lift = (0.07 + 0.1 * A.run) * moving;
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 1 : -1, hip = i === 0 ? hipL : hipR, p = frac(A.phase + i * 0.5);
       hip.set(hub.x + side * o.stance, hub.y, hub.z);
       let fx2 = side * o.stance * 1.05, fy = -s.y * 0, fz = 0, along = 0;
       if (p < duty) along = 0.5 - p / duty;
-      else { const u = (p - duty) / (1 - duty), e = u * u * (3 - 2 * u); along = e - 0.5; fy += lift * Math.sin(Math.PI * u); }
+      else {
+        // the swing: leaves the ground at the planted speed and eases forward (no stop at either end), the heel kicking up
+        // behind early in a run, then reaching out to land
+        const u = (p - duty) / (1 - duty), mv = -0.35 * (1 - duty) / duty, e = u * u * (3 - 2 * u) + mv * (u * (1 - u) * (1 - u) - u * u * (1 - u));
+        along = e - 0.5; fy += lift * Math.sin(Math.PI * Math.pow(u, lerp(1, 0.7, A.run)));
+      }
       fx2 += sdx * sweep * along; fz += sdz * sweep * along;
       // air: knees come up on the way up and reach down to land; tucked tight in a flip or roll
       const airY = lerp(hub.y - 0.32 - (i ? 0.04 : 0.1), hub.y - o.leg * 1.6, s.vy < 0 ? 0.7 : 0);

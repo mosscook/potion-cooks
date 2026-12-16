@@ -52,7 +52,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -516,7 +516,7 @@ function stepSpirits(S, world, dt, ev) {
       case 'feral': {
         C.ferals++;
         // a tower nearer than the cafe gets chewed first (sim/towers.js)
-        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase) : null;
+        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase, world) : null;
         if (tw) {
           if (!s.stun) { tx = tw.x; tz = tw.z; sp = SP.feralSpeed; }
           if (Math.hypot(s.x - tw.x, s.z - tw.z) < SP.feralReachTower && s.hitCD <= 0) {
@@ -676,6 +676,8 @@ export function applyMove(p, c) {
   else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
+    if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
     if (c.tail) { let tx = finite(c.tx), tz = finite(c.tz); const tl = Math.hypot(tx, tz); if (tl > 1) { tx /= tl; tz /= tl; } Object.assign(p.avIn, { tail: true, tx, tz }); }   // the Beast's tail swing (sim/beast.js)
   }
 }
@@ -684,7 +686,10 @@ export function applyMove(p, c) {
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
 function stepOutside(S, world, p, dt, ev, predict = false) {
-  if (p.av.kind === 'overseer') { stepOverseerOut(S, world, p, dt); return; }
+  if (p.av.kind === 'overseer') {   // (its hooks too: it sweeps up sky treasures, sim/sky.js)
+    stepOverseerOut(S, world, p, dt); if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);
+    return;
+  }
   const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle;
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
@@ -746,7 +751,7 @@ function avatarTargets(S, world, av) {
 // hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); a feature's
 // hit hook takes hits on its own targets (shrubs, hives and cracks pay out energy; shadow spirits are dazzled).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
-  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
+  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, bombYaw: h.bombYaw ?? null, bombDist: h.bombDist ?? null, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
     if (t.act === 'bomb') { inp.bombTap = true; continue; }
