@@ -18,7 +18,7 @@ Potion Cooks has a real economy hiding in it, on purpose. Glow works like money:
 
 ## Investing
 
-A **tower** costs Glow to build. On its own that's a loss. But a sprinkler that calms spirits earns tips, and its **payback arc** turns gold when it has earned back what went into it. After that, everything it earns is profit. And towers pack up and come back for free at the next stop, so the investment keeps paying all night.
+A **tower** costs Glow to build. On its own that's a loss. But a sprinkler that calms spirits earns tips, and its **payback arc** turns gold when it has earned back what went into it. After that, everything it earns is profit. A **glowcap** is the plainest investment of all: it costs the most of any tower, does nothing for the spirits, and simply ripens a little Glow every few seconds while the cafe stands near. Build it at a long stop and it pays for itself; build it just before the cafe walks on and it never does. And towers pack up and come back for free at the next stop, so the investment keeps paying all night.
 
 That's investing: spend now, earn more later. The question is always **how long until it pays back?**
 

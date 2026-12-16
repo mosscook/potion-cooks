@@ -163,13 +163,19 @@ Design in the plan doc's Loop design tab ("Tower defense: the Overseer", "Tower 
   drifts to a stop), floats `altitude` over the ground, ignores rocks and walls, stays within `leash` of the cafe, and
   nothing can hit it. The camera looks down on it from above; the look stick turns and tips the view. A ring on the
   ground marks the spot under it.
-- **Towers** (`balance.towers`, sim/towers.js, art/towers.js): over open ground the corner button drops a Sprinkler
-  (15 Glow) and the one above it a Snare (10). Over a tower the same spots pour brew in (4 Glow: repairs, else
-  refills, else works toward the next level; 3 then 5 pours a level) and salvage it (half of what went in). Keys Z, X,
-  C, V. Sprinklers mist white brew at the nearest wanting spirits (a white-brew hit each, one tank shot a mist);
-  snares slow spirits in their foam. Ferals chew a tower nearer than the cafe; a broken one slumps until a pour. Towers
+- **Towers** (`balance.towers`, sim/towers.js, art/towers.js): over open ground four buttons round the corner drop a
+  Sprinkler (15 Glow, corner), Snare (10, above), Lure (12, beside) or Glowcap (22, between). Over a tower the corner
+  and the one above pour brew in (4 Glow: repairs, else refills, else works toward the next level; 3 then 5 pours a
+  level) and salvage it (half of what went in). Keys Z, X, R, G, C, V. Sprinklers mist white brew at the nearest
+  wanting spirits (a white-brew hit each, one tank shot a mist); snares slow spirits in their foam; a lure draws ferals
+  within its pull to chew it first, even with the cafe or another tower nearer; a glowcap ripens Glow into the sac
+  every few seconds while the cafe stands within its light (not in the glade), its payback arc filling with what it
+  ripened. Ferals chew a tower nearer than the cafe; a broken one slumps until a pour. Towers
   left 40 behind the beetle fold into the kit with their levels and drop again for free. Each tower shows its level
   pips and a payback arc that turns gold once its tips have paid back what went in.
+- **Sky treasures** (`balance.sky`, sim/sky.js, art/sky.js, game/features/sky.js): seed-borne treasures drifting
+  6.4 to 8.4 over the route, placed from the route seed. Only the Overseer catches them, gliding within `pick` of one:
+  a dandelion puff (Glow), a maple seed (pebbles) or a tower seed (a free level 1 tower in the kit). All back each run.
 - **Swarm waves** (`balance.waves`, sim/waves.js): they replace rush hour. 8 waves per map; the first after 90 s, then
   every 75 to 90 s. A 12 s warning names the side (ahead, left, right, behind) and a pillar of light stands where it
   gathers. Wave n spends `b0 x growth^(n-1)` on spirits by kind cost; later waves unlock tougher kinds and arrive

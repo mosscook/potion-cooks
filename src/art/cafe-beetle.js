@@ -35,7 +35,7 @@ export const COZY_DEFAULTS = {
   y: 0.86,                 // body centre height (low: a squat beetle on short legs)
   abdomen: 1,              // energy sac size at full capacity
   legReach: 1,             // how far the feet splay out
-  launcher: 0.82,          // launcher size
+  launcher: 0.6,           // launcher size (Moss 2026-12-16: smaller; was 0.82)
   decor: 1,                // 0 hides the creatures and cafe trim (for metamorphosis stages later)
   headLift: 0.16,          // head raised over the pronotum (Moss 2026-12-15)
   abdLift: 0.16,           // energy sac raised (Moss 2026-12-15)
