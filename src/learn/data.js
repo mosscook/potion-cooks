@@ -171,9 +171,32 @@ export const BLOCKS = {
     ]);
   },
 
+  // serving at the Counter (sim/orders.js, sim/linger.js): what each extra pays, and the bell, taster and streak
+  serving() {
+    const T = B.tips, O = B.orders, L = B.linger;
+    return table(['At the window', 'Tip'], [
+      ['A drink to a patron still patient', `${T.quick}`], ['A drink to a patron that waited a while', `${T.served}`], ['A drink to one sipping on the shell', `${T.impatient}`],
+      ['Its order was taken (a ticket)', `+${O.ticket}`], ['Handed over (dragged onto it)', `+${O.handed}`], ['A Hopper caught mid-hop', `+${O.catch}`],
+      ['Each drink in a row (the streak)', `+${O.streak.tipPer} more each time, up to +${O.streak.max * O.streak.tipPer}`],
+      ['A special request with its topping', `x ${O.special.tip}, plus ${O.special.growth} Growth and ${O.special.pebbles} pebble`],
+    ]) + facts([
+      ['Tickets on the rail', O.rail], ['Taking an order', `+${O.patience} s patience`], ['The wrong drink handed over', `−${O.wrongPatience} s patience`],
+      ['The bell', `+${O.bell.patience} s for everyone in line, every ${O.bell.cooldown} s`], ['A taster sip', `${O.taster.glow} Glow, once per patron, patience back to full`],
+      ['Streak', `ends after ${O.streak.window} s without a serve`], ['Guests on the stools', `${L.seats.length}, for ${L.time} s, +${L.glowPerSec} Glow a second each`],
+    ]);
+  },
+
+  // the regulars (content/serve.js REGULARS cast)
+  regulars() {
+    const R = B.regulars, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g])), kind = id => C.patrons.find(p => p.id === id)?.name || 'Plain spirit';
+    return grid(R.cast.map(c => card(esc(c.name), ING[c.topping]?.id || 'spirit', DRINK[c.usual]?.css, facts([
+      ['Kind', esc(kind(c.kind))], ['The usual', chip(c.usual)], ['Topped with', `<span class="chip" style="--c:${ING[c.topping].css}"><span class="i">${icon(c.topping)}</span>${esc(ING[c.topping].name)}</span>`],
+    ]), '', c.kind === 'spirit' ? 'spirit' : 'patron:' + c.kind)));
+  },
+
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[M]]', 'Sound on or off']]
+      ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 };

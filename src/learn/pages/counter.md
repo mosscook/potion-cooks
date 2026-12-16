@@ -1,7 +1,7 @@
 ---
 summary: Serving at the window, what cafe mode changes, and what earns the best tips.
 status: live
-code: src/sim/sim.js, src/content/balance.js
+code: src/sim/sim.js, src/content/balance.js, src/sim/orders.js, src/game/counter-ui.js
 updated: 2026-12-16
 ---
 ## Cafe mode
@@ -24,11 +24,13 @@ So the cafe draws in more spirits and handles them more calmly while it is open.
 
 At the :counter: Counter you look out through the window from inside. The line fans out sideways in front of you. The drink buttons under your left thumb show how many of each are on the rack.
 
-Tap a drink and it goes to the first spirit in line who wants it. Each spirit's outline is the colour of the drink it wants.
+Tap a drink and it goes to the first spirit in line who wants it. Each spirit's outline is the colour of the drink it wants. Or **drag** the bottle onto the spirit you choose to hand it over.
 
 - You can only serve while the cafe is **open**.
-- Serving someone who doesn't want that drink does nothing; the drink stays on the rack.
+- A tapped drink nobody wants does nothing; it stays on the rack. A drink handed to the wrong spirit is turned down.
 - Some spirits want more than one drink. Each serving counts.
+
+There is much more to the window: taking orders, special requests with toppings, the streak, the bell, regulars and their rumours. See [Serving](serving).
 
 ## Tips
 
@@ -37,6 +39,8 @@ Tap a drink and it goes to the first spirit in line who wants it. Each spirit's 
 | A spirit still patient (served quickly) | 16 Glow |
 | A spirit that has waited a while | 12 Glow |
 | A spirit sipping on the shell | 5 Glow |
+
+Taking its order first, handing it over, a streak and a special request's topping all add to these. See [Serving](serving#the-bell-and-a-taster-sip).
 
 Quick service pays best, and it stops spirits from turning impatient in the first place.
 
