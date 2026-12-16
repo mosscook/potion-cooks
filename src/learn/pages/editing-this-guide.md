@@ -76,6 +76,8 @@ Never copy a number from the game's content into an article if a data block show
 | `{{route}}` | Landmarks along the route |
 | `{{avatars}}` | The three avatars compared |
 | `{{keys}}` | Keyboard keys |
+| `{{serving}}` | Tips and extras at the Counter |
+| `{{regulars}}` | The regulars |
 | `{{sections}}` | The home page's section cards |
 | `{{model id Caption}}` | A live 3D model you can turn (ids in `src/learn/model-list.js`) |
 

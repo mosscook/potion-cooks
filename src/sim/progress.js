@@ -1,7 +1,7 @@
 // The family's save (Moss, 2026-12-16: "save on server"): what lasts from run to run. The Room Durable Object keeps
 // one per room (worker/room.js); solo play keeps it in the browser (src/game/save-store.js). Plain JSON:
 //
-//   { v, stage, evo: [evolution ids], pebbles, runs, won, lost }
+//   { v, stage, evo: [evolution ids], pebbles, runs, won, lost, regs: { regular's name: times served full } }
 //
 // A run starts from it (newGame(world, { progress: save }) -> S.prog), and saveAfter() folds a run back in: after
 // each molt (the new evolution), and when the run is won or lost (the pebbles: all of them on a win, a share on a loss).
@@ -20,12 +20,16 @@ export function cleanSave(raw, world) {
   if (typeof raw.stage === 'string' && world.content.stages?.[raw.stage] && raw.v >= 2) s.stage = raw.stage;
   if (Array.isArray(raw.evo)) s.evo = [...new Set(raw.evo.filter(id => typeof id === 'string' && ids.has(id)))];
   for (const k of ['pebbles', 'runs', 'won', 'lost']) { const n = Math.floor(+raw[k]); if (Number.isFinite(n) && n > 0) s[k] = Math.min(n, 1e9); }
+  // the regulars the family knows (content/serve.js REGULARS cast), by name
+  const names = new Set((world.content.balance.regulars?.cast || []).map(c => c.name));
+  if (raw.regs && typeof raw.regs === 'object') for (const [k, v] of Object.entries(raw.regs)) { const n = Math.floor(+v); if (names.has(k) && Number.isFinite(n) && n > 0) (s.regs ??= {})[k] = Math.min(n, 1e6); }
   return s;
 }
 
 // the save after a moment of the run in S: why = 'molted' | 'won' | 'lost'
 export function saveAfter(save, S, why, world) {
   const out = { ...save, stage: S.prog.stage, evo: [...S.prog.evo] };
+  if (S.prog.regs && Object.keys(S.prog.regs).length) out.regs = { ...S.prog.regs };   // the regulars served (sim/regulars.js)
   if (why === 'won' || why === 'lost') {
     out.pebbles = (save.pebbles | 0) + runPebbles(S, world, why === 'won');
     out.runs = (save.runs | 0) + 1; out[why] = (save[why] | 0) + 1;

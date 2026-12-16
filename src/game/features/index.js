@@ -24,5 +24,6 @@ export { client as foragor } from './foragor.js';
 export { client as grow } from './grow.js';
 export { client as map } from './map.js';
 export { client as rest } from './rest.js';
+export { client as serve } from './serve.js';
 export { client as towers } from './towers.js';
 export { client as waves } from './waves.js';

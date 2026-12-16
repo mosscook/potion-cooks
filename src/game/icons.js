@@ -64,6 +64,12 @@ const P = {
   stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M9.5 8.5v7M14.5 8.5v7"/>',
   spirit: '<path d="M12 3c2.8 3 5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9 9.2 6 12 3z"/><circle cx="12" cy="14" r="1.6" class="f"/>',
   served: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M8.5 13.5l2.5 2.5 4-4.5"/>',
+  // ---- serving at the Counter (sim/orders.js): the bell, a ticket, a taster sip, a streak, a regular's rumour
+  bell: '<path d="M6 17.5V11a6 6 0 0 1 12 0v6.5"/><path d="M3.5 17.5h17"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v2"/>',
+  ticket: '<path d="M5 3h14v18l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6L5 21z" class="t"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
+  taster: '<path d="M8 8.5h8l-1 7H9z"/><path d="M10.5 15.5v4M13.5 15.5v4M8.5 19.5h7"/><path d="M11 5.5l1-2 1 2"/>',
+  streak: '<polygon points="12,2.5 14.6,8.6 21,9.2 16.1,13.4 17.6,19.8 12,16.4 6.4,19.8 7.9,13.4 3,9.2 9.4,8.6" class="t"/>',
+  rumour: '<path d="M3.5 4.5h17v11h-9l-5 4.5v-4.5h-3z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="2.4"/>',
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
   pack: '<path d="M5 9h14l-1.5 12h-11z" class="t"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M5.5 13.5h13"/><path d="M12 13.5v3"/>',
