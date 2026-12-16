@@ -11,3 +11,4 @@ export { placePlants, nightAt, beamOn, grown, ripe, nearestPlant, pantryCount, p
 export { newOverseer, stepOverseer } from './overseer.js';
 export { TOWER_KINDS, towerStat, towerUnder, spotProblem, buildCost } from './towers.js';
 export { wavesOn, waveBudget, waveQueue } from './waves.js';
+export { mapCfg, mapGrid, newMap, cellAt, isSeen, seenShare, reveal, stepMap, addMark, removeMark, markNear } from './map.js';

@@ -112,6 +112,9 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'towerSalvaged': if (e.pid === me?.id) toast(`+${e.back}`, '#ffcf6b'); break;
       case 'towerBroken': toast(`${e.kind === 'snare' ? 'Snare' : 'Sprinkler'} broken`, '#c08aff'); break;
       case 'towerNo': toast({ glow: 'Low Glow', spot: 'Not here', max: 'No more towers', full: 'Full', none: '' }[e.why] || '', e.why === 'glow' ? '#ff7a7a' : GREY); break;
+      case 'markReached': toast(e.left ? `Marker reached · ${e.left} more` : 'Marker reached', '#ffd27a'); break;
+      case 'markFog': toast('Still in the fog', GREY); break;
+      case 'marksFull': toast('Every pin is out', GREY); break;
       case 'brewStart': if (e.ing !== undefined && (e.pid === me?.id || e.by === 'brew')) toast(`${e.by === 'brew' ? 'Brewor: ' : ''}${ING[e.ing].name} +${FOR.brewBonus}`, ING[e.ing].css); break;
     }
   }

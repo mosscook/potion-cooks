@@ -83,6 +83,15 @@ the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/to
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
 replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
 
+## The map
+
+The Map station (`map`) keeps the cafe's chart of the route. `src/sim/map.js` holds the rules: a fog grid over the
+route (`S.map.seen`, one number per row, one bit per 3-unit cell) that the beetle and any Beast out scouting uncover
+every tick, and the navigation markers (`S.map.marks`, in order) that players at the table set with `mark` and take
+away with `unmark`. The beetle reaching the first marker removes it (`markReached`). `src/game/map-view.js` draws the
+chart in its own scene with a top-down orthographic camera (fog as a small texture the grid fills); the Steer player
+sees only the first marker, as a beacon in the forest (`src/game/nav-marker.js`).
+
 ## Patrons
 
 Patron spirits come in kinds, each with its own movement, tastes and tactics. Plain ink spirits (`kind: 'spirit'`)

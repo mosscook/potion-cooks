@@ -20,10 +20,11 @@ import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIng
 import { newOverseer, stepOverseer } from './overseer.js';
 import { stepTowers, towerCommand, feralTower, hitTower } from './towers.js';
 import { newWaves, stepWaves, wavesOn } from './waves.js';
+import { newMap, stepMap, addMark, removeMark } from './map.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 5;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: towers, waves, ledger
+export const STATE_VERSION = 6;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: towers, waves, ledger
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -43,6 +44,8 @@ export const COMMANDS = {
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
   harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
   tower: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
+  mark: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
+  unmark: 'i: at the Map station, take marker i away',
 };
 // avatars a player can pick at the Exit hatch, and how each is made
 const AVATAR_MAKERS = {
@@ -65,6 +68,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
       brew: null, botBrew: null, pantry: newPantry(world),
     },
     forage: newForage(world),
+    map: newMap(world),
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
     towers: [], kit: [], waves: newWaves(world), ledger: {},
@@ -171,6 +175,7 @@ export function tick(S, world, commands = [], dt = TICK) {
   stepBots(S, world, dt, ev);
   stepProjectiles(S, world, dt, ev);
   stepForage(S, world, dt);
+  if (isLive(S)) stepMap(S, world, ev);
   stepPlayers(S, world, dt, ev);
   if (S.cafe.brew) for (const e of brewTick(S, S.cafe.brew, world.content.balance.brew, dt)) brewEvent(S, world, e, ev);
   if (isLive(S)) {
@@ -193,6 +198,8 @@ function applyCommand(S, world, c, ev) {
     case 'leave': leave(S, p.id, world, ev); break;
     case 'harvest': harvest(S, world, p, ev); break;
     case 'tower': towerCommand(S, world, p, c, ev, HOOKS); break;
+    case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
+    case 'unmark': removeMark(S, world, p, c.i, ev); break;
     case 'drink': drinkAction(S, world, p, c.i | 0, ev); break;
     case 'fire': fire(S, world, p, +c.x, +c.z, ev); break;
     case 'brewTap': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b) break;
