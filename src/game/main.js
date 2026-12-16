@@ -25,6 +25,7 @@ import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
 import { makeSound } from './sound.js';
+import { makeGamepad } from './gamepad.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -295,6 +296,29 @@ function fireRepeat(dt) {
   if ((fireRep -= dt) <= 0) { fireNow(); fireRep = FIRE_EVERY; }
 }
 
+// a game controller (gamepad.js): its sticks stand in for the touch sticks while no thumb is on them, its buttons press
+// the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
+const gamepad = makeGamepad({
+  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden,
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : null }),
+  special: {
+    growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
+    avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
+      if (ks.length) send({ type: 'avatarKind', kind: ks[(i + d + ks.length) % ks.length] }); },
+  },
+  onConnect: () => ui.toast('Controller connected', '#7fe0d0'),
+});
+let padSticks = false;   // the controller moved the sticks last frame (so they go back to rest when it stops)
+function pollGamepad(dt) {
+  const p = gamepad.poll(dt); if (!p) return;
+  const on = !!(p.move.x || p.move.y || p.look.x || p.look.y);
+  if (on || padSticks) {
+    if (joy.id === null) { joy.x = p.move.x; joy.y = p.move.y; }
+    if (swivel.id === null) { swivel.x = p.look.x; swivel.y = p.look.y; }
+  }
+  padSticks = on;
+}
+
 // ---------------------------------------------------------------- events from the sim
 let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
@@ -542,7 +566,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  sendStick(); sendAvatar();
+  pollGamepad(dt); sendStick(); sendAvatar();
   let n = 0; const t0 = performance.now();
   if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {
@@ -565,7 +589,7 @@ function frame(now) {
   deck.sync(S, dt, deckCam);
   if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
   if (m === 'map') {
-    const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
+    const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick
     if (pan) mapView.panBy(-pan * 700 * dt, W);
     mapView.sync(S, I, dt, W / H, me);
   }
@@ -632,7 +656,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  sound, send, stepTicks, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

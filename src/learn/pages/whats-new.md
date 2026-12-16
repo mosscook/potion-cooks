@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Game controllers.** Play with an Xbox, PlayStation, Switch Pro or MFi controller: sticks to walk and look, buttons for every station and avatar, and a focus ring on the cards. See [Controls](controls#game-controller).
 - **The larva becomes a beetle.** With 3 evolutions, rest in a hollow: a cocoon wraps it, and out comes the beetle with its launcher and bots, kept in the save. Striders no longer come to a larva, which can't serve them. ([life stages](life-stages))
 - **Serving at the Counter.** Tap a patron to take its order: tickets on a rail over the cauldron (and on screen at Brew), **special requests** with a topping from the pantry, drag a bottle to **hand it over** (Hoppers mid-hop, shy Pillbugs, slow Inchlings), a **streak**, the **bell**, a taster sip, **regulars** who come back and tell rumours, and guests on the stools. See [Serving](serving).
 - **This guide.** Potion Cooks Learn opens at potioncooks.com/learn, with live 3D models of the cafe, patrons, potions, plants, bots, avatars and towers that you can turn with a finger.

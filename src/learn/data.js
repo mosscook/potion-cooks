@@ -6,6 +6,7 @@ import { BRANCH_CSS } from '../content/evolutions.js';
 import { icon } from '../game/icons.js';
 import { esc } from './md.js';
 import { MODEL_NAMES } from './model-list.js';
+import { PAD_GUIDE } from '../game/gamepad.js';
 
 const C = CONTENT, B = C.balance;
 const DRINK = Object.fromEntries([...C.drinks, C.white].map(d => [d.id, d]));
@@ -203,6 +204,11 @@ export const BLOCKS = {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
       ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]]', 'Waiter: bomb'], ['[[Z]] [[X]] [[C]] [[V]]', 'Overseer: sprinkler, snare, pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
+  },
+
+  // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)
+  pad() {
+    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
   },
 };
 
