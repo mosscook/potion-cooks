@@ -17,6 +17,7 @@ import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeOverseerOut } from './overseer-out.js';
+import { makeCounterUI } from './counter-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
@@ -79,6 +80,7 @@ const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
+const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
 $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
@@ -572,6 +574,7 @@ function frame(now) {
   nav.sync(S, dt, outCam, m === 'steer' || m === 'map', W, H, m === 'steer');   // the steerer follows the next marker; the planner sees it in the mini view
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); }   // the spirit maker draws over everything
+  counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
@@ -629,7 +632,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  sound, send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  sound, send, stepTicks, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

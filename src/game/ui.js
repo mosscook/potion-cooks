@@ -51,7 +51,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', rest: 'rest', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', energy: 'waiter', rest: 'rest', guests: 'spirit', taster: 'taster', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;

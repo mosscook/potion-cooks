@@ -7,7 +7,8 @@
 //   S.regulars   { t (seconds to the next one), seen: [cast indices this run], pins: [{ x, z, what, ing, reg }] }
 //   a regular is a patron spirit with reg: its cast index
 //
-// Events: regular { sid, reg, back (served before) }, rumour { reg, what, ing, x, z }, gift { reg, ing | pebbles }.
+// Events: regular { sid, reg, back (served before) }, rumour { reg, what, ing, x, z, side: ahead | left | right },
+//         gift { reg, ing | pebbles }.
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { rand, pick, range } from './rng.js';
@@ -59,7 +60,8 @@ function tellRumour(S, world, reg, ev) {
   const [what, x, z, ing] = r;
   if (S.map) reveal(S, world, x, z, P.reveal);
   X.pins.push({ x: +x.toFixed(2), z: +z.toFixed(2), what, ing, reg }); while (X.pins.length > P.pins) X.pins.shift();
-  ev.push({ type: 'rumour', reg, what, ing, x, z });
+  const B = S.beetle, side = (x - B.x) * -Math.cos(B.h) + (z - B.z) * Math.sin(B.h);   // + on the beetle's right (the window side)
+  ev.push({ type: 'rumour', reg, what, ing, x, z, side: Math.abs(side) < 5 ? 'ahead' : side > 0 ? 'right' : 'left' });
 }
 function giveGift(S, world, reg, ev) {
   const P = R(world), k = ingIndex(world, P.gift), C = S.cafe, room = (C.stats?.pantry ?? world.content.balance.forage?.pantry ?? 0) - (C.pantry || []).reduce((a, b) => a + b, 0);
