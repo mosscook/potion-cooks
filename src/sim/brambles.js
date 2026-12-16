@@ -17,6 +17,7 @@
 // Pure: plain data in, plain data out, no three.js or DOM. Randomness comes from the state's generator.
 import { clamp, angDiff } from './math.js';
 import { makeRandom, rand } from './rng.js';
+import { topSpeed } from './avatar.js';
 
 // ---------------------------------------------------------------- the mazes (world building)
 export function makeBrambles(route, T, seed = 1) {
@@ -146,7 +147,7 @@ export function newBrambles(world) {
 }
 export const shadowAwake = sh => sh.st !== 'hidden' && sh.st !== 'rise' && sh.st !== 'sink';
 
-// One tick of every thicket. hooks: { sap(p, sh, b), glow(v), top(av) } come from sim.js (sending a player home,
+// One tick of every thicket. hooks: { sap(p, sh, b), glow(v), top(av) } come from the feature below (sending a player home,
 // the cafe's Glow, an avatar's top speed).
 export function stepBrambles(S, world, dt, ev, hooks) {
   const K = world.content.balance.bramble; if (!K || !world.brambles?.length) return;
@@ -256,3 +257,31 @@ export function awakeShadows(S) {
   for (const P of S.brambles || []) for (const sh of P.shadows) if (shadowAwake(sh) && sh.st !== 'stun') out.push(sh);
   return out;
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+// what the thickets need from the rest of the game: a caught avatar is sapped (Glow, its pack) and its player is back
+// in the cafe; a bramble heart's Glow; how fast an avatar can go (fast movement is what a shadow hears)
+function hooksFor(S, world, ev, api) {
+  const K = world.content.balance.bramble;
+  return {
+    sap(p, sh, b) {
+      const lost = K.spill ? (p.pack?.length || 0) : 0; if (K.spill) p.pack = [];
+      api.addGlow(S, -K.sapGlow); api.leave(S, p.id);   // no world: nothing is unloaded on the way in
+      ev.push({ type: 'sapped', pid: p.id, sid: sh.id, patch: b.i, glow: K.sapGlow, lost });
+    },
+    glow: v => api.addGlow(S, v),
+    top: av => topSpeed(world.content.avatars[av.kind]),
+  };
+}
+const on = world => world.brambles?.length && world.content.balance.bramble;
+export const feature = {
+  id: 'brambles', version: 1, order: 65, live: true,
+  init: world => newBrambles(world),
+  step: (S, world, dt, ev, api) => stepBrambles(S, world, dt, ev, hooksFor(S, world, ev, api)),
+  beetleMoved(S, world, B) { const K = on(world); if (K) patchFence(world, B, K.fence); },   // it walks round the bramble thickets
+  avatarMoved(S, world, av) { const K = on(world); if (K) hedgeWalls(world, av, K.pad, K.hedge); },   // thorns all the way up: nobody climbs or hops them
+  targets(S, world, av, R, A, out) {   // shadow spirits up and about in the brambles
+    for (const sh of awakeShadows(S)) if (Math.abs(sh.x - av.x) <= R && Math.abs(sh.z - av.z) <= R) out.push({ id: sh.id, x: sh.x, y: sh.y, z: sh.z, r: A.targetR, h: A.targetH });
+  },
+  hit(S, world, e, p, ev) { if (e.id >= 0) return false; stunShadow(S, world, e.id, p.id, ev); return true; },   // dazzled for a moment
+};

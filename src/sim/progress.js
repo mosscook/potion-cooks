@@ -31,7 +31,11 @@ export function saveAfter(save, S, why, world) {
   }
   return out;
 }
-// the pebbles a run banks: all it earned on a win, balance.pebbles.lostKeep of them on a loss
-export const runPebbles = (S, world, won) => Math.floor((S.prog?.got || 0) * (won ? 1 : world.content.balance.pebbles.lostKeep));
+// the pebbles a run banks: on a win all it earned plus one per balance.pebbles.glowPer Glow left on arrival (saving
+// pays), on a loss balance.pebbles.lostKeep of what it earned
+export function runPebbles(S, world, won) {
+  const PB = world.content.balance.pebbles, got = S.prog?.got || 0;
+  return won ? got + Math.floor(Math.max(0, S.cafe.glow) / PB.glowPer) : Math.floor(got * PB.lostKeep);
+}
 // the save events in a tick's events: the moments the save changes
 export const saveMoment = ev => { for (const e of ev) if (e.type === 'won' || e.type === 'lost' || e.type === 'molted') return e.type; return null; };

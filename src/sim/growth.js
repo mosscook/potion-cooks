@@ -6,6 +6,9 @@
 //   S.grow   { pts, next: id | null (picked, molts at the next stop), molt: { id, t } | null, still, found: [perch i] }
 //   S.cafe.stats   the cafe's numbers for its stage and evolutions (cafeStats); the sim reads these, not balance.js
 //
+// A registered feature (sim/features.js): S.grow is its state; it steps last (order 90), after everything else has
+// pushed this tick's events. S.prog and S.cafe.stats are the core's (newGame makes S.prog from the save).
+//
 // Command: evolve { id }: pick the evolution for the next molt (any player; it can be changed until the molt starts).
 // Events: growthReady { cost } (the bar is full), evoPicked { id, pid }, moltStart { id }, molted { id, n },
 //         grew { v, why } (Growth gained; why: content | ingredient | wave | find), pebble { v, why }.
@@ -70,7 +73,7 @@ export function addGrowth(S, world, v, why, ev) {
 export function addPebbles(S, v, why, ev) { if (!S.prog || !v) return; S.prog.got += v; ev.push({ type: 'pebble', v, why }); }
 
 // once a tick, after everything else: earnings from this tick's events, Beast finds, and the molt itself.
-// live: the run is still on (the 'won' event of this very tick still pays its Glow-left pebbles)
+// live: the run is still on. (Glow left on arrival pays its pebbles when the run banks them: sim/progress.js runPebbles.)
 export function stepGrowth(S, world, dt, ev, live, hooks = {}) {
   if (!S.grow || !S.prog) return;
   const G = world.content.balance.growth, PB = world.content.balance.pebbles, g = S.grow;
@@ -80,7 +83,6 @@ export function stepGrowth(S, world, dt, ev, live, hooks = {}) {
     if (e.type === 'served' && !(e.left > 0)) { addGrowth(S, world, G.content, 'content', ev); addPebbles(S, PB.content, 'content', ev); }
     else if (e.type === 'brewStart' && e.ing !== undefined) addGrowth(S, world, G.ingredient, 'ingredient', ev);
     else if (e.type === 'waveCleared') { addGrowth(S, world, G.wave, 'wave', ev); addPebbles(S, PB.wave * e.n, 'wave', ev); }
-    else if (e.type === 'won') addPebbles(S, Math.floor(S.cafe.glow / PB.glowPer), 'glow', ev);
   }
   if (!live) return;
   // Beast finds: the first time anyone stands on a Beast-only top
@@ -105,3 +107,13 @@ export function stepGrowth(S, world, dt, ev, live, hooks = {}) {
     if (g.still >= M.after && growthReady(S, world) && canEvolve(world, S.prog, g.next)) { g.molt = { id: g.next, t: 0 }; ev.push({ type: 'moltStart', id: g.next }); }
   }
 }
+
+export const feature = {
+  id: 'grow', version: 1, order: 90,
+  init(world, S) { applyStats(S, world); return newGrowth(); },
+  step: (S, world, dt, ev, api) => stepGrowth(S, world, dt, ev, api.isLive(S)),
+  commands: {
+    evolve: { doc: 'id: pick the evolution (content/evolutions.js) the cafe takes at its next molt, once the Growth bar is full (sim/growth.js)',
+      run: (S, world, p, c, ev) => evolveCommand(S, world, p, c.id, ev) },
+  },
+};

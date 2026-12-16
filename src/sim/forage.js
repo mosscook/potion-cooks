@@ -131,3 +131,19 @@ export function matchingIngredient(S, world, i) {
   const id = world.content.drinks[i]?.id, P = S.cafe.pantry; if (!id || !P) return -1;
   return (world.content.ingredients || []).findIndex((g, k) => g.drink === id && P[k] > 0);
 }
+
+// ---------------------------------------------------------------- the feature (sim/features.js)
+// (a loaded pack's slowdown, packCfg, and brewing with an ingredient, matchingIngredient, are called from sim.js)
+export const feature = {
+  id: 'forage', version: 1, order: 52,
+  init(world, S) { S.cafe.pantry = newPantry(world); return newForage(world); },
+  step: (S, world, dt) => stepForage(S, world, dt),
+  commands: { harvest: { doc: 'the Beast picks the nearest ripe plant within reach into its pack', run: (S, world, p, c, ev) => harvest(S, world, p, ev) } },
+  // back at the hatch, or back in through it: the pack empties onto the pantry shelves
+  avatarStepped(S, world, p, ev, api) {
+    if (!p.pack?.length) return;
+    const h = api.beetleToWorld(S.beetle, ...world.content.balance.avatar.out);
+    if (Math.hypot(p.av.x - h.x, p.av.z - h.z) < world.content.balance.forage.unloadReach) unload(S, world, p, ev);
+  },
+  leftOutside: (S, world, p, ev) => unload(S, world, p, ev),
+};

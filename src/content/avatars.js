@@ -91,14 +91,21 @@ export const AVATARS = {
     // targeting: the mind eye picks the best spirit in front; lock holds it, the frame faces it and strafes
     lock: { range: 9, cone: 1.3, lose: 13, anglePenalty: 3, strafe: 0.75, turn: 20 },
     // default applicator: a two-handed mace with a white brew orb. Three-hit combo: right sweep, left sweep, overhead slam.
-    mace: { reach: 0.95, arc: 2.6, windup: 0.09, active: 0.15, recover: 0.24, combo: 3, slam: 1.5, slamReach: 1.15, lunge: 2.4, moveScale: 0.35, height: 1.4 },
+    mace: { reach: 1.05, arc: 2.6, windup: 0.09, active: 0.15, recover: 0.24, combo: 3, slam: 1.5, slamReach: 1.25, lunge: 2.4, moveScale: 0.35, height: 1.4 },
     // ranged applicator: hold the bow button for first-person archery; the arrow draws while held and looses on release.
     // spread (radians, half-angle) starts wide, closes to spreadMin at full draw, holds for `steady` s, then opens again
     // over `decay` s toward spreadLoose if not released. After a shot it reloads (nock) and waits `linger` s for another.
     bow: { nock: 0.42, draw: 0.62, minDraw: 0.2, steady: 0.75, decay: 1.8, spreadMax: 0.11, spreadMin: 0.004, spreadLoose: 0.07,
       moveSpread: 0.03, airSpread: 0.04, recover: 0.2, linger: 0.7, speedMin: 9, speedMax: 26, gravity: 9, life: 3, stuck: 2,
       moveScale: 0.4, cost: 0.08 },
-    // white brew in the backpack tank: arrows cost a little, it refills over time
+    // white brew bomb (Moss, 2026-12-16): hold the Bomb button to lift a big white brew bottle overhead (lift s), keep
+    // holding to throw farther (minDist to maxDist over charge s), let go to lob it. Locked on, it lands on that spirit.
+    // It bursts where it lands: every spirit within splash takes `hits` white hits, and only a bomb breaks the cracked
+    // stones that hold locked-away energy (sim/caches.js). Costs `cost` of the tank.
+    bomb: { cost: 0.3, lift: 0.22, charge: 0.9, minDist: 2, maxDist: 9, height: 1.25, flightPerUnit: 0.085, flight: [0.45, 1.0], gravity: 16,
+      splash: 1.6, hits: 2, cooldown: 0.3, moveScale: 0.6, life: 3 },
+    // white brew in the backpack tank: arrows and bombs cost some, it refills over time (and from glowing shrubs, nectar
+    // hives and cracked stones, sim/caches.js)
     brew: { max: 1, regen: 0.07 },
   },
   // The Overseer (tower defense, Moss 2026-12-16): a little hot air balloon. The spirit's flame fills the orb balloon,

@@ -125,6 +125,9 @@ import { PATRONS, PATRON_IDS } from './content/patrons.js';
 import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
 import { makeWaiterPlay } from './game/waiter-play.js';
+import { addCacheBody, makeCacheBit } from './art/caches.js';
+import { makeBatch } from './art/batch.js';
+import { BALANCE } from './content/balance.js';
 import { AVATARS } from './content/avatars.js';
 import { LOOKS } from './content/looks.js';
 import { makeLogo, LOGO_LAYOUTS } from './art/logo.js';
@@ -392,6 +395,20 @@ const ASSETS = [
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },
+  { id: 'energy', group: 'Forest', name: 'Waiter energy', fn: 'addCacheBody(batch, c) + makeCacheBit(c)', desc: 'Energy for the Waiter out on the route: a glowing shrub to whack with the mace (it pays out now and then), a nectar hive hanging from a bent stalk to shoot down, and a cracked plug of rubble in a big stone that only a white brew bomb breaks open. Each gives Glow to the cafe and brew to the tank.',
+    build() {
+      const C = BALANCE.caches, H = C.hive.hang, g = new THREE.Group(), B = makeBatch();
+      const list = [{ kind: 'shrub', x: -2.6, y: 0, z: 0.6, rot: 0.4 }, { kind: 'hive', x: 0, y: 0, z: 0.4, bx: 1.2, by: 0, bz: -0.4, rot: 0 }, { kind: 'crack', x: 2.4, y: 0, z: 0.2, nx: 0, nz: 1, rot: 0 }];
+      for (const c of list) addCacheBody(B, c, H); g.add(B.build());
+      const rock = makeRock(2.2, 3); rock.position.set(2.4, 2.2 * 0.2, 0.2 - 2.2); g.add(rock);
+      const bits = list.map(c => { const b = makeCacheBit(c, H); b.root.position.set(c.x, c.y, c.z); g.add(b.root); return b; });
+      const st = list.map(() => ({ t: 0 })); let last = 0;
+      g.userData.tick = t => { const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
+        bits.forEach((b, i) => { const s = st[i], R = C[list[i].kind].regrow || 6; if (s.t > 0) s.t = Math.max(0, s.t - dt * (R / 6)); b.set({ ready: s.t === 0, growth: s.t > 0 ? 1 - s.t / R : 0 }, t, dt); }); };
+      g.userData.hit = i => { const s = st[i], R = C[list[i].kind].regrow || 6; if (s.t !== 0) { bits[i].hit('rustle'); return; } bits[i].hit('energy'); s.t = R; };
+      V.energyG = g; return g;
+    },
+    ctl: () => [button('Whack the shrub', () => V.energyG?.userData.hit(0)), button('Shoot the hive', () => V.energyG?.userData.hit(1)), button('Bomb the crack', () => V.energyG?.userData.hit(2))] },
   { id: 'mushroom', group: 'Forest', name: 'Mushroom', fn: 'makeMushroom(size, capColor, house)', desc: 'A glowing low-poly mushroom. With a window it becomes a house in Mushroom Hollow.',
     build() { return makeMushroom(V.mush, V.house ? 0xff9f6b : 0x6fa8ff, V.house); },
     ctl: () => [slider('Size', 'mush', 0.6, 3.2, 0.1), toggle('House', 'house')] },

@@ -3,26 +3,54 @@ on:
   push:
     branches: [main]
   pull_request:
+# a new push to a pull request cancels its older run (main keeps every run)
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   sim:
     name: Sim, content and perf budget (Node)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+  # the browser tests run in two halves side by side (by file), and the online rooms test on its own
   browser:
-    name: Pages boot, prototype play-through, render budget (Chromium)
+    name: Browser tests ${{ matrix.shard }}/2 (Chromium)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm install --no-save playwright@1
+      - id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ steps.pw.outputs.version }}" }
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-      - name: Online rooms (wrangler dev, two pages)
-        run: npm run test:online
+      - run: node --test --test-concurrency=1 --test-shard=${{ matrix.shard }}/2 "test/browser/*.test.js"
+  online:
+    name: Online rooms (wrangler dev, two pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright@1
+      - id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ steps.pw.outputs.version }}" }
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:online

@@ -85,7 +85,7 @@ Three.js 0.183.2 loads from jsdelivr through an importmap. To try locally: `npm 
 No instructions on screen, and icon buttons everywhere (`game/icons.js`, line icons in the world's style); words only where an icon can't say it (aria-labels carry the names). Layout on iPad landscape:
 - **Top left:** Leave (in every station and outside), kept far from the action buttons; dimmed outside until your avatar is back by the hatch. Then the HUD: Glow bar + rack dots, the route track (beetle marker to Mushroom Hollow) and alert chips (icon + count: cafe open, rush, at the window, sipping Glow, craving, feral, nobody steering). Mini view top right, no label.
 - **Left thumb:** the move stick (floats under the thumb), or the drinks with their counts (Counter serves, Brew brews a batch, the badge is the Glow cost), or at Launch the Fire button with the four loads on an arc around it.
-- **Right thumb:** the look stick, which floats too: a touch anywhere on the right half of an outside view starts it there, and a quick tap there still taps the view (lock a spirit, lob a drink). Its ring also rests at a home spot that can be dragged. The right corner holds the main action: Enter on the deck (the icon of the station you stand at; hidden off the pads), Jump for the Beast, the brewing game's button (stir, hold to pour) with its three tries above it. The Waiter's buttons arc round the corner: Mace in it, Jump, Roll, Bow around it, Lock above; the second Bow sits on the left for a left-handed archer.
+- **Right thumb:** the look stick, which floats too: a touch anywhere on the right half of an outside view starts it there, and a quick tap there still taps the view (lock a spirit, lob a drink). Its ring also rests at a home spot that can be dragged. The right corner holds the main action: Enter on the deck (the icon of the station you stand at; hidden off the pads), Jump for the Beast, the brewing game's button (stir, hold to pour) with its three tries above it. The Waiter's buttons arc round the corner: Mace in it, Jump, Roll, Bow around it, Lock above, Bomb out past Roll; the second Bow sits on the left for a left-handed archer.
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
 - **Map:** the chart fills the view. Drag it along the route; a tap on visited ground sets the next marker, a tap on a marker takes it away. When the chart has been dragged, a centre button in the right corner brings it back to the beetle. **Steer:** the next marker stands in the forest as a gold beacon; while it is out of view, a gold pointer on the screen's edge turns toward it.
@@ -122,6 +122,23 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
   above the right Bow), same E key, same pack, slowdown and unloading. What it carries hangs in a sling under its
   tank, one little bundle per item (art/waiter.js `setPack`). Swapping avatars outside keeps the pack.
 - Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).
+
+## The Waiter's energy: shrubs, hives, cracked stones and bombs (Moss, 2026-12-16)
+Rules in `sim/caches.js` (placement + state) and `sim/waiter.js` (bombs); numbers in `balance.caches` and
+`AVATARS.waiter.bomb`; art in `art/caches.js`; viewer Forest › Waiter energy.
+- Applicator orbs are twice as big: the mace orb (`WAITER_DEFAULTS.orb` 0.17) and the white brew tips on the arrows.
+  Mace reach grew a little with the head (1.05, slam 1.25).
+- **Bomb** (button past Roll, B key, gamepad Y in the viewer): press to lift a big white brew bottle overhead, hold to
+  throw farther (2 to 9 over 0.9 s), let go to lob it along an arc that shows while held (landing ring = splash).
+  Locked on, it lands on that spirit. It bursts on the first thing it touches: 2 white hits on every spirit within
+  1.6, and it is the only thing that breaks a cracked stone. Costs 0.3 of the tank. A roll drops it for free.
+- 18 **glowing shrubs** beside the path: a mace whack (or a bomb) pays out 40% of the time, then it needs 25 s.
+- 9 **nectar hives** hang 2.1 up from bent stalks: an arrow (or a bomb, or a mace on a jump) brings one down; a new
+  one grows in 90 s.
+- 8 **cracked stones**: plugs of rubble with glowing seams in the face of big boulders and border walls. The mace
+  clanks off; a bomb breaks one open for good.
+- Energy goes two ways: Glow for the cafe (shrub 3, hive 8, crack 18) and brew into the Waiter's tank (0.15, 0.35,
+  0.5). Motes stream from the cache into the tank. Caches are hit spheres like spirits but never lockable.
 
 ## High places only the Beast can reach (Moss, 2026-12-16)
 - `route.perches` lists stumps and crags with flat tops (sim/perches.js, art/perches.js). The ground is still the

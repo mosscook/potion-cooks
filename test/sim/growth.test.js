@@ -94,11 +94,11 @@ test('a Beast standing on a Beast-only top for the first time is a find', () => 
   g.run(5); assert.equal(S.grow.pts, GR.find, 'once only');
 });
 
-test('winning pays a pebble per Glow left (balance.pebbles.glowPer)', () => {
+test('winning banks a pebble per Glow left (balance.pebbles.glowPer) on top of what the run earned', () => {
   const g = setup({ over: quiet }), { S } = g;
-  S.cafe.glow = 57; S.beetle.z = g.world.route.town.z + 1;
+  S.cafe.glow = 57; S.prog.got = 5; S.beetle.z = g.world.route.town.z + 1;
   const out = g.run(1);
-  assert.ok(types(out).includes('won')); assert.equal(S.prog.got, Math.floor(57 / PB.glowPer));
+  assert.ok(types(out).includes('won')); assert.equal(runPebbles(S, g.world, true), 5 + Math.floor(57 / PB.glowPer));
 });
 
 test('the save: cleaned on the way in, molts keep evolutions, a win banks every pebble, a loss a share', () => {
@@ -111,7 +111,7 @@ test('the save: cleaned on the way in, molts keep evolutions, a win banks every 
   const base = { ...newSave(world), evo: ['bigsac'], pebbles: 30 };
   assert.deepEqual(saveAfter(base, S, 'molted', world), { ...base, evo: ['bigsac', 'stride'] });
   const won = saveAfter(base, S, 'won', world);
-  assert.equal(won.pebbles, 51); assert.equal(won.runs, 1); assert.equal(won.won, 1);
+  assert.equal(won.pebbles, 30 + 21 + Math.floor(S.cafe.glow / PB.glowPer)); assert.equal(won.runs, 1); assert.equal(won.won, 1);
   const lost = saveAfter(base, S, 'lost', world);
   assert.equal(lost.pebbles, 30 + Math.floor(21 * PB.lostKeep)); assert.equal(lost.lost, 1);
   assert.equal(runPebbles(S, world, false), Math.floor(21 * PB.lostKeep));

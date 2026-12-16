@@ -25,6 +25,7 @@ const ICONS = {
   mace: '<svg viewBox="0 0 40 40"><line x1="9" y1="33" x2="25" y2="15" stroke="currentColor" stroke-width="3"/><polygon points="28,4 36,9 35,18 27,20 21,14 22,7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
   bow: '<svg viewBox="0 0 40 40"><path d="M12 4 Q34 20 12 36" fill="none" stroke="currentColor" stroke-width="3"/><line x1="12" y1="4" x2="12" y2="36" stroke="currentColor" stroke-width="1.5"/><line x1="6" y1="20" x2="33" y2="20" stroke="currentColor" stroke-width="2"/><circle cx="34" cy="20" r="3" fill="currentColor"/></svg>',
   roll: '<svg viewBox="0 0 40 40"><path d="M30 12 A12 12 0 1 0 32 24" fill="none" stroke="currentColor" stroke-width="3"/><polygon points="26,6 35,9 30,17" fill="currentColor"/></svg>',
+  bomb: '<svg viewBox="0 0 40 40"><path d="M15 8 H25 M17 8 V14 Q8 18 8 27 Q8 36 20 36 Q32 36 32 27 Q32 18 23 14 V8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M12 26 Q20 30 28 26" fill="none" stroke="currentColor" stroke-width="2"/><path d="M27 4 L31 2 M30 8 L35 7 M20 3 L20 0" stroke="currentColor" stroke-width="2"/></svg>',
   lock: '<svg viewBox="0 0 40 40"><circle cx="20" cy="21" r="3.5" fill="currentColor"/><polygon points="16,5 24,5 20,11" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="5,30 9,23 12,31" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="35,30 31,23 28,31" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
 };
 const CSS = `
@@ -34,6 +35,7 @@ const CSS = `
 .wp-btn.down{background:rgba(233,243,241,.26);transform:scale(.94)}
 .wp-btn.mace{border-color:rgba(255,255,255,.8)}
 .wp-btn.bow{border-color:rgba(127,224,208,.75);color:#7fe0d0}.wp-btn.bow.down{background:rgba(127,224,208,.25)}
+.wp-btn.bomb{border-color:rgba(255,255,255,.7)}.wp-btn.bomb.on{background:rgba(255,255,255,.22);box-shadow:0 0 14px rgba(255,255,255,.45)}
 .wp-btn.lock{border-color:rgba(255,241,204,.6);color:#fff1cc}.wp-btn.lock.on{background:rgba(255,241,204,.28);box-shadow:0 0 14px rgba(255,241,204,.5)}
 .wp-btn.lock.ready{border-color:#fff1cc}
 .wp-btn.dim{opacity:.4}
@@ -43,31 +45,31 @@ const CSS = `
 `;
 
 // ---------------------------------------------------------------- the Waiter's touch buttons
-// Mace, Roll, a Bow on each side and Lock. A press is latched until the next read(), so a quick tap between two frames
+// Mace, Roll, a Bow on each side, Bomb and Lock. A press is latched until the next read(), so a quick tap between two frames
 // still counts; a Bow button captures its thumb, and dragging it aims (aimDX/DY pile up until read).
 // place(els, W, H) lays them out; the default is the viewer's layout around its sticks.
 export function makeWaiterButtons(host = document.body, place = null) {
   if (!document.getElementById('wp-css')) { const st = document.createElement('style'); st.id = 'wp-css'; st.textContent = CSS; document.head.append(st); }
   const btn = (cls, label, size) => { const b = document.createElement('div'); b.className = 'wp-btn ' + cls; b.innerHTML = ICONS[cls] || '';
     b.style.width = b.style.height = size + 'px'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', label); host.append(b); return b; };
-  const els = { mace: btn('mace', 'Mace', 104), roll: btn('roll', 'Roll', 76), bowR: btn('bow', 'Bow', 84), bowL: btn('bow', 'Bow', 84), lock: btn('lock', 'Lock', 64) };
+  const els = { mace: btn('mace', 'Mace', 104), roll: btn('roll', 'Roll', 76), bowR: btn('bow', 'Bow', 84), bowL: btn('bow', 'Bow', 84), lock: btn('lock', 'Lock', 64), bomb: btn('bomb', 'Bomb', 76) };
   els.bowR.classList.add('right'); els.bowL.classList.add('left');
   const at = (el, cx, cy) => { const s = parseFloat(el.style.width); el.style.left = (cx - s / 2) + 'px'; el.style.top = (cy - s / 2) + 'px'; };
   const home = () => {
     const W = innerWidth, H = innerHeight;
     if (place) { place(els, W, H, at); return; }
     at(els.mace, W - 222, H - 84); at(els.roll, W - 72, H - 250); at(els.bowR, W - 200, H - 250);
-    at(els.bowL, 200, H - 250); at(els.lock, 74, H - 262);
+    at(els.bowL, 200, H - 250); at(els.lock, 74, H - 262); at(els.bomb, W - 330, H - 170);
   };
   home(); addEventListener('resize', home);
-  const st = { mace: false, roll: false, lock: false, bow: false, bowSide: null, aimDX: 0, aimDY: 0, latch: {}, onPress: null };
+  const st = { mace: false, roll: false, lock: false, bomb: false, bow: false, bowSide: null, aimDX: 0, aimDY: 0, latch: {}, onPress: null };
   const hold = (el, key) => {
     let id = null;
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); id = e.pointerId; st[key] = true; st.latch[key] = true; el.classList.add('down'); st.onPress?.(key); });
     const u = e => { if (e.pointerId === id) { id = null; st[key] = false; el.classList.remove('down'); } };
     el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u);
   };
-  hold(els.mace, 'mace'); hold(els.roll, 'roll'); hold(els.lock, 'lock');
+  hold(els.mace, 'mace'); hold(els.roll, 'roll'); hold(els.lock, 'lock'); hold(els.bomb, 'bomb');
   // bow buttons: hold for archery; the thumb drags to aim
   for (const [el, side] of [[els.bowR, 'R'], [els.bowL, 'L']]) {
     let id = null, lx = 0, ly = 0;
@@ -79,7 +81,7 @@ export function makeWaiterButtons(host = document.body, place = null) {
   return {
     els, st, home,
     // held || pressed since the last read, and the aim drag since then
-    read() { const L = st.latch; const o = { mace: st.mace || !!L.mace, roll: st.roll || !!L.roll, lock: st.lock || !!L.lock, pressed: { ...L }, bow: st.bow, bowSide: st.bow ? st.bowSide : null, aimDX: st.aimDX, aimDY: st.aimDY };
+    read() { const L = st.latch; const o = { mace: st.mace || !!L.mace, roll: st.roll || !!L.roll, lock: st.lock || !!L.lock, bomb: st.bomb, bombP: !!L.bomb, pressed: { ...L }, bow: st.bow, bowSide: st.bow ? st.bowSide : null, aimDX: st.aimDX, aimDY: st.aimDY };
       st.latch = {}; st.aimDX = st.aimDY = 0; return o; },
     setVisible(v) { for (const el of Object.values(els)) el.hidden = !v; },
     dispose() { for (const el of Object.values(els)) el.remove(); removeEventListener('resize', home); },
@@ -104,19 +106,20 @@ export function makeWaiterPad(host = document.body) {
   const pu = e => { const d = downs.get(e.pointerId); downs.delete(e.pointerId); if (!d) return;
     if (performance.now() - d.t < 260 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 14) st.taps.push({ x: e.clientX, y: e.clientY }); };
   addEventListener('pointerdown', pd, true); addEventListener('pointerup', pu, true);
-  // keys: E mace, Shift or K roll, Q or Z lock, Tab switch target, F (hold) bow; mouse drag aims while the bow is up
+  // keys: E mace, Shift or K roll, Q or Z lock, Tab switch target, F (hold) bow, B (hold) bomb; mouse drag aims while the bow is up
   const keys = new Set();
   const kd = e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; const k = e.key.toLowerCase();
-    if (['e', 'k', 'q', 'z', 'f', 'tab', 'shift'].includes(k)) { if (k !== 'shift') e.preventDefault(); if (!e.repeat) st.latch['key:' + k] = true; keys.add(k); pad.source = 'keys'; } };
+    if (['e', 'k', 'q', 'z', 'f', 'b', 'tab', 'shift'].includes(k)) { if (k !== 'shift') e.preventDefault(); if (!e.repeat) st.latch['key:' + k] = true; keys.add(k); pad.source = 'keys'; } };
   const ku = e => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
 
-  const out = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, mouseLook: pad.mouseLook, jump: false, mace: false, roll: false, lock: false, bow: false, bowSide: null, cycle: 0, aim: { x: 0, y: 0 }, aimDrag: { x: 0, y: 0 }, pad, els };
+  const out = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, mouseLook: pad.mouseLook, jump: false, mace: false, roll: false, lock: false, bomb: false, bombP: false, bow: false, bowSide: null, cycle: 0, aim: { x: 0, y: 0 }, aimDrag: { x: 0, y: 0 }, pad, els };
   out.read = () => {
     pad.read();
     out.move = pad.move; out.look = pad.look; out.jump = pad.jump || !!st.latch.jump;
     const L = st.latch, kh = k => keys.has(k) || !!L['key:' + k], b = B.read();
     out.mace = b.mace || kh('e'); out.roll = b.roll || kh('k') || kh('shift'); out.lock = b.lock || kh('q') || kh('z');
+    out.bomb = b.bomb || keys.has('b'); out.bombP = b.bombP || !!L['key:b'];
     st.latch = {};
     out.bow = b.bow || keys.has('f'); out.bowSide = b.bow ? b.bowSide : (keys.has('f') ? 'K' : null);
     out.cycle = keys.has('tab') ? 1 : 0;
@@ -125,6 +128,7 @@ export function makeWaiterPad(host = document.body) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (gp) {
       const b = i => !!gp.buttons[i]?.pressed;
+      if (b(3)) { out.bomb = true; if (!out.gpBomb) out.bombP = true; } out.gpBomb = b(3);
       if (b(2)) out.mace = true; if (b(1)) out.roll = true; if (b(6)) out.lock = true; if (b(7)) { out.bow = true; out.bowSide = out.bowSide || 'K'; }
       if (b(5)) out.cycle = 1; else if (b(4)) out.cycle = -1;
       const dz = v => Math.abs(v) < 0.12 ? 0 : v; const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
@@ -229,9 +233,12 @@ function makeSpirits({ makeInkSpirit, INK_DEFAULTS, scale = 0.75 }, n = 7) {
   };
 }
 
-// ---------------------------------------------------------------- arrows in flight and white bursts on a hit
+// ---------------------------------------------------------------- arrows and bombs in flight, white bursts on a hit
+// sync(arrows, dt, bombs) each frame with the sim's lists; burst(x, y, z, power) on a hit; boom(x, y, z, splash) where a
+// bomb bursts (a white ring out to the splash radius)
+export const ARROW_TIP = 0.32, BOMB_SIZE = 0.34;   // white brew bottle sizes: the arrow tip (twice the first, Moss 2026-12-16) and a bomb
 export function makeShots() {
-  const root = new THREE.Group(), arrows = new Map();
+  const root = new THREE.Group(), arrows = new Map(), bombs = new Map();
   const cap = 600, g = new THREE.BufferGeometry(), P = new Float32Array(cap * 3), C = new Float32Array(cap * 3);
   g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 3).setUsage(THREE.DynamicDrawUsage));
   const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); lines.frustumCulled = false; root.add(lines);
@@ -241,22 +248,36 @@ export function makeShots() {
   return {
     root,
     burst(x, y, z, power = 1) { bursts.push({ x, y, z, t: 0, k: power, seed: Math.random() * 6 }); },
-    sync(list, dt) {
+    boom(x, y, z, splash = 1.6) { bursts.push({ x, y, z, t: 0, k: 2.2, seed: Math.random() * 6 }); bursts.push({ x, y: y + 0.05, z, t: 0, k: 1, ring: splash, seed: 0 }); },
+    sync(list, dt, bombList = []) {
       const seen = new Set();
       for (const a of list) {
         seen.add(a.id); let m = arrows.get(a.id);
-        if (!m) { const tip = makeBottle('white'); tip.scale.setScalar(0.16); const grp = new THREE.Group(); grp.add(tip); root.add(grp); m = { grp, tip, dir: new THREE.Vector3(0, 0, 1) }; arrows.set(a.id, m); }
+        if (!m) { const tip = makeBottle('white'); tip.scale.setScalar(ARROW_TIP); const grp = new THREE.Group(); grp.add(tip); root.add(grp); m = { grp, tip, dir: new THREE.Vector3(0, 0, 1) }; arrows.set(a.id, m); }
         if (!a.stuck) { d.set(a.vx, a.vy, a.vz); if (d.lengthSq() > 1e-6) m.dir.copy(d.normalize()); }
         m.grp.position.set(a.x, a.y, a.z); m.tip.quaternion.setFromUnitVectors(Y, m.dir);
         m.fade = a.stuck ? Math.max(0, 1 - a.t / 2) : 1;
       }
       for (const [id, m] of arrows) if (!seen.has(id)) { root.remove(m.grp); arrows.delete(id); }
+      // bombs: a big white brew bottle tumbling end over end
+      const seenB = new Set();
+      for (const b of bombList) {
+        seenB.add(b.id); let m = bombs.get(b.id);
+        if (!m) { const bt = makeBottle('white'); bt.scale.setScalar(BOMB_SIZE); bt.position.y = -0.1; const grp = new THREE.Group(), spin = new THREE.Group(); spin.add(bt); grp.add(spin); root.add(grp); m = { grp, spin }; bombs.set(b.id, m); }
+        m.grp.position.set(b.x, b.y, b.z); m.grp.rotation.y = Math.atan2(b.vx, b.vz); m.spin.rotation.x += dt * 9;
+      }
+      for (const [id, m] of bombs) if (!seenB.has(id)) { root.remove(m.grp); bombs.delete(id); }
       n = 0;
       // shafts: from behind the tip back along the flight
       for (const [, m] of arrows) { const p = m.grp.position, k = m.fade; v(p.x, p.y, p.z, 0.95 * k); v(p.x - m.dir.x * shaft, p.y - m.dir.y * shaft, p.z - m.dir.z * shaft, 0.6 * k); }
       // bursts: white rays and a ring that expand and fade
       for (let i = bursts.length - 1; i >= 0; i--) {
-        const b = bursts[i]; b.t += dt; const u = b.t / 0.42; if (u >= 1) { bursts.splice(i, 1); continue; }
+        const b = bursts[i]; b.t += dt; const u = b.t / (b.ring ? 0.5 : 0.42); if (u >= 1) { bursts.splice(i, 1); continue; }
+        if (b.ring) {   // a bomb's splash: a ring on the ground racing out to the splash radius
+          const rr = b.ring * Math.sqrt(u), c = (1 - u) * 0.9;
+          for (let j = 0; j < 28; j++) { const a0 = j / 28 * Math.PI * 2, a1 = (j + 1) / 28 * Math.PI * 2; v(b.x + Math.cos(a0) * rr, b.y, b.z + Math.sin(a0) * rr, c); v(b.x + Math.cos(a1) * rr, b.y, b.z + Math.sin(a1) * rr, c); }
+          continue;
+        }
         const r0 = 0.08 + u * 0.45 * b.k, r1 = r0 + 0.12 * (1 - u), c = (1 - u) * (1 - u);
         for (let j = 0; j < 10; j++) { const a = j / 10 * Math.PI * 2 + b.seed, e = Math.sin(j * 2.3 + b.seed) * 0.8;
           const dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e) + 0.3, dz = Math.sin(a) * Math.cos(e);
@@ -285,7 +306,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
   const hud = document.createElement('div'); hud.className = 'ap-hud'; hud.innerHTML = '<span>Stand</span><small></small><div class="bar"><i></i></div>'; host.append(hud);
   const flash = document.createElement('div'); flash.className = 'wp-flash'; host.append(flash);
   const play = { root, waiter, spirits, shots, pad, cam, cfg, timeScale: 1, acc: 0, events: [], firstPerson: true, fpK: 0, aimYaw: 0, aimPitch: 0,
-    cur: newWaiter({ seed: 7 }), prev: null, view: {}, steps: 0, frames: 0, hits: 0, pendingLock: null, lastTargets: [], pend: { jump: false, roll: false, mace: false, lock: false } };
+    cur: newWaiter({ seed: 7 }), prev: null, view: {}, steps: 0, frames: 0, hits: 0, booms: 0, pendingLock: null, lastTargets: [], pend: { jump: false, roll: false, mace: false, lock: false, bomb: false } };
   play.prev = structuredClone(play.cur);
   const gaitName = id => (cfg.gaits.find(g => g.id === id) || {}).name || id;
   const tPos = new THREE.Vector3(), softPos = new THREE.Vector3(), lockPos = new THREE.Vector3(), eye = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), proj = new THREE.Vector3(), look = new THREE.Vector3();
@@ -312,14 +333,14 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     // locked and not aiming: flicking the look stick sideways switches spirits
     let cycle = P.cycle; if (!cycle && s.lock != null && !inBow && P.bowSide !== 'L') cycle = P.look.x > 0.75 ? 1 : P.look.x < -0.75 ? -1 : 0;
     // a press seen in a frame that ran no sim step is kept for the next step, so no tap is lost
-    const q = play.pend; play.pend = { jump: false, roll: false, mace: false, lock: false };
-    return { x: w.x, z: w.z, jump: P.jump || q.jump, roll: P.roll || q.roll, attack: P.mace || q.mace, bow: P.bow, lock: P.lock || q.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch };
+    const q = play.pend; play.pend = { jump: false, roll: false, mace: false, lock: false, bomb: false };
+    return { x: w.x, z: w.z, jump: P.jump || q.jump, roll: P.roll || q.roll, attack: P.mace || q.mace, bow: P.bow, bomb: P.bomb, bombTap: q.bomb, lock: P.lock || q.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch };
   };
 
   play.frame = (dtReal, t) => {
     dtReal = Number.isFinite(dtReal) ? Math.max(0, dtReal) : 0; play.frames++;
     pad.read();
-    { const q = play.pend; q.jump ||= pad.jump; q.roll ||= pad.roll; q.mace ||= pad.mace; q.lock ||= pad.lock; }
+    { const q = play.pend; q.jump ||= pad.jump; q.roll ||= pad.roll; q.mace ||= pad.mace; q.lock ||= pad.lock; q.bomb ||= pad.bombP; }
     for (const tap of pad.taps()) { const id = pickAt(tap.x, tap.y); if (id) play.pendingLock = id; }
     const dt = Math.min(0.1, dtReal) * play.timeScale, s = play.cur;
     // aim: follows the camera until the bow comes up; then drags, sticks, keys and the mouse move it.
@@ -346,7 +367,10 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
       play.prev = { ...play.cur };
       play.events.push(...stepWaiter(play.cur, cfg, play.input(), AVATAR_DT, { targets }));
     }
-    for (const e of play.events) if (e.type === 'hit') { spirits.hit(e.id, e.power, play.cur); shots.burst(e.x, e.y, e.z, e.power); play.hits++; if (e.by === 'arrow' && play.fpK > 0.5) flashT = 0.12; }
+    for (const e of play.events) {
+      if (e.type === 'hit') { spirits.hit(e.id, e.power * (e.hits || 1), play.cur); shots.burst(e.x, e.y, e.z, e.power); play.hits++; if (e.by === 'arrow' && play.fpK > 0.5) flashT = 0.12; }
+      if (e.type === 'boom') { shots.boom(e.x, e.y, e.z, cfg.bomb?.splash); play.booms++; }
+    }
     const a = play.acc / AVATAR_DT, p = play.prev, c = play.cur, v = play.view;
     Object.assign(v, c);
     for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'accel']) v[k] = p[k] + (c[k] - p[k]) * a;
@@ -356,7 +380,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     waiter.update(v, dt, t, camera, play.events, { soft: softP, lock: lockP });
     play.events.length = 0;
     field.update(v.x, v.z);
-    shots.sync(c.arrows, dt);
+    shots.sync(c.arrows, dt, c.bombs || []);
 
     // ---- camera: chase behind; framing the locked spirit; first person while the bow is up
     const camDt = Math.min(0.1, dtReal);
@@ -397,10 +421,11 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     flashT = Math.max(0, flashT - dtReal); flash.style.opacity = flashT > 0 ? 1 : 0;
     pad.els.lock.classList.toggle('on', c.lock != null); pad.els.lock.classList.toggle('ready', c.soft != null);
     pad.els.mace.classList.toggle('dim', c.mode === 'bow');
+    pad.els.bomb.classList.toggle('on', c.bomb?.phase !== 'none'); pad.els.bomb.classList.toggle('dim', c.bomb?.phase === 'none' && c.brew < (cfg.bomb?.cost ?? 0));
     if ((hudAcc += dtReal) > 0.1) {
       hudAcc = 0;
       const label = c.roll > 0 ? (c.rollAir ? 'Dash' : 'Roll') : c.mode === 'bow' ? ({ nock: 'Nock', draw: B.draw >= 1 ? (B.hold > cfg.bow.steady ? 'Losing aim' : 'Full draw') : 'Draw', ready: 'Aim', loose: 'Loose', empty: 'No brew', idle: 'Aim' })[B.phase]
-        : c.swing.n >= 0 ? ['Sweep', 'Sweep', 'Slam'][c.swing.n] : !c.ground ? (c.airJumps ? 'Double jump' : c.vy > 0 ? 'Jump' : 'Falling') : gaitName(c.gait);
+        : c.bomb?.phase === 'lift' ? 'Lift' : c.bomb?.phase === 'hold' ? (c.bomb.charge >= 1 ? 'Far throw' : 'Wind up') : c.swing.n >= 0 ? ['Sweep', 'Sweep', 'Slam'][c.swing.n] : !c.ground ? (c.airJumps ? 'Double jump' : c.vy > 0 ? 'Jump' : 'Falling') : gaitName(c.gait);
       hud.firstChild.textContent = label;
       hud.children[1].textContent = (c.lock != null ? 'Locked on' : c.soft != null ? 'Mind eye sees a spirit' : 'No spirit near') + ` · ${play.hits} hits` + (play.timeScale !== 1 ? ` · ${play.timeScale}x` : '');
       hud.querySelector('.bar i').style.width = (c.brew * 100).toFixed(0) + '%';

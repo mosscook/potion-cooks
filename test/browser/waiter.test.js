@@ -70,6 +70,26 @@ test('waiter: Mace swings and energizes a spirit, Lock holds it, Roll and double
   } finally { await close(); }
 });
 
+test('waiter: holding Bomb lifts a white brew bomb overhead; letting go lobs it onto the locked spirit and it bursts', async () => {
+  const { page, errors, close } = await open();
+  try {
+    const touch = await touchSession(page), c = await center(page, '.wp-btn.bomb'), l = await center(page, '.wp-btn.lock');
+    await until(page, () => __viewer.play.cur.soft === 'spirit0', 'soft target');
+    // locked on, the bomb lands on the spirit however long it was held
+    await page.evaluate(() => { const q = __viewer.play.spirits.list[0]; q.e.body.pos.set(0, 0, 3 / 0.75); });
+    await touch('touchStart', [{ ...l, id: 4 }]); await page.waitForTimeout(60); await touch('touchEnd', []);
+    await until(page, () => __viewer.play.cur.lock === 'spirit0', 'locked on');
+    const hits0 = await page.evaluate(() => __viewer.play.hits);
+    await touch('touchStart', [{ ...c, id: 5 }]);
+    await until(page, () => __viewer.play.cur.bomb.phase === 'hold', 'the bomb goes up overhead');
+    await touch('touchEnd', []);
+    await until(page, () => __viewer.play.booms >= 1, 'it lands and bursts');
+    await until(page, h => __viewer.play.hits > h, 'the burst energizes the spirit', 15000, hits0);
+    assert.ok(await page.evaluate(() => __viewer.play.cur.brew < 1), 'it took brew from the tank');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('waiter: holding the right Bow button goes first person, dragging aims, letting go shoots', async () => {
   const { page, errors, close } = await open();
   try {
@@ -82,8 +102,11 @@ test('waiter: holding the right Bow button goes first person, dragging aims, let
     assert.ok(yaw0 - await page.evaluate(() => __viewer.play.aimYaw) > 0.2, 'dragging right turns the aim right');
     await until(page, () => __viewer.play.cur.bow.phase === 'draw' && __viewer.play.cur.bow.draw >= 1, 'full draw');
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('.wp-reticle')).display !== 'none'), 'reticle shows');
+    // count loosed arrows from here on: an arrow at the spirit just ahead can hit and vanish between two polls on a
+    // slow runner, so waiting to see one in flight is a race (it failed that way on CI)
+    await page.evaluate(() => { const ev = __viewer.play.events, push = ev.push; window.__loosed = 0; ev.push = (...a) => { __loosed += a.filter(e => e.type === 'loose').length; return push.apply(ev, a); }; });
     await touch('touchEnd', []);
-    await until(page, () => __viewer.play.cur.arrows.length > 0, 'release shoots');
+    await until(page, () => window.__loosed > 0 || __viewer.play.cur.arrows.length > 0, 'release shoots');
     await until(page, () => __viewer.play.cur.mode === 'mace' && !__viewer.play.fp, 'back to the mace');
     assert.deepEqual(errors, [], JSON.stringify(await diag(page)));
   } finally { await close(); }
