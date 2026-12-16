@@ -130,21 +130,30 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   // Leave sits in the top-left corner, away from Jump and the look stick
   const leave = await game(() => { const r = document.getElementById('bLeave').getBoundingClientRect(); return { x: r.x, y: r.y }; });
   assert.ok(leave.x < 100 && leave.y < 100, `Leave at ${JSON.stringify(leave)}`);
+  // Leave works only back by the hatch (Moss, 2026-12-16): dimmed out in the forest, live again at the hatch
+  await game(() => { const a = __game.me.av; a.x += 12; a.vx = a.vz = 0; });
+  await P.page.waitForSelector('#bLeave[disabled]', { timeout: 15000 });
+  await P.page.keyboard.press('KeyQ');
+  await P.page.waitForFunction(() => [...document.querySelectorAll('#toasts div')].some(d => d.textContent.includes('Too far')), null, { timeout: 15000 });
+  assert.equal(await game(() => __game.me.mode), 'exit', 'Q far from the hatch does nothing');
+  await game(() => __game.toHatch());
+  await P.page.waitForSelector('#bLeave:not([disabled])', { timeout: 15000 });
   await P.page.click('#bLeave');
-  await P.page.waitForFunction(() => __game.me.mode === 'deck', null, { timeout: 2000 });
+  await P.page.waitForFunction(() => __game.me.mode === 'deck', null, { timeout: 15000 });
   assert.deepEqual(P.errors, []);
 });
 
-test('Exit: pick the Waiter, swing the mace, shoot the bow in first person, then swap back to the Beast', async () => {
+test('Exit: pick the Waiter on the Exit pad, swing the mace, shoot the bow in first person, come back and go out as the Beast', async () => {
   const wait = (fn, label, arg = null) => P.page.waitForFunction(fn, arg, { timeout: 15000 }).catch(async e => assert.fail(`${label}: ${e.message} ${JSON.stringify(await game(() => ({ mode: __game.me.mode, av: __game.me.av && { kind: __game.me.av.kind, mode: __game.me.av.mode, bow: __game.me.av.bow, swing: __game.me.av.swing } })))}`));
   const press = async (sel, hold) => { const r = await game(s => { const e = document.querySelector(s).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; }, sel);
     await P.page.mouse.move(r.x, r.y); await P.page.mouse.down(); if (hold) await wait(hold, sel); else await P.page.waitForTimeout(60); await P.page.mouse.up(); };
-  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('exit'); });
-  await wait(() => __game.me.mode === 'exit' && !!__game.me.av && !document.getElementById('avPick').hidden, 'picker shows outside');
+  // stand on the Exit pad: the two avatars replace Enter
+  await game(() => { __game.send({ type: 'leave' }); const st = __game.CONTENT.stations.find(s => s.id === 'exit'); __game.me.ax = st.x; __game.me.az = st.z; });
+  await wait(() => __game.me.mode === 'deck' && !document.getElementById('avPick').hidden && document.getElementById('act').hidden, 'picker shows on the Exit pad');
   await P.page.click('#avPick [data-k="waiter"]');
   await wait(() => __game.me.av?.kind === 'waiter' && __game.wout.active, 'steps out as the Waiter');
   assert.equal(await P.page.isVisible('.wp-btn.mace'), true, 'the Waiter buttons show');
-  assert.equal(await game(() => document.querySelector('#avPick .sel').dataset.k), 'waiter');
+  assert.equal(await P.page.isVisible('#avPick'), false, 'no picker outside: no swapping until back in');
   await P.page.waitForFunction(() => { let n = 0; __game.outside.scene.traverse(o => { if (o.name === 'beast') n++; }); return n === 0; }, null, { timeout: 3000 });
   // a quick tap on Mace swings (the press goes to the sim at once)
   await press('.wp-btn.mace');
@@ -153,11 +162,12 @@ test('Exit: pick the Waiter, swing the mace, shoot the bow in first person, then
   await press('.wp-btn.bow.right', () => __game.me.av.mode === 'bow' && __game.wout.fp && __game.me.av.bow.draw >= 1);
   await wait(() => __game.me.av.arrows.length > 0, 'letting go shoots');
   await wait(() => __game.me.av.mode === 'mace' && !__game.wout.fp, 'back to the mace');
-  // the pick is kept: leave and come back as the Waiter, then swap to the Beast on the spot
-  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('exit'); });
-  await wait(() => __game.me.mode === 'exit' && __game.me.av?.kind === 'waiter', 'comes back out as the Waiter');
+  // back in at the hatch: the pad lights the Waiter (the last pick); go out as the Beast this time
+  await game(() => { __game.toHatch(); __game.send({ type: 'leave' }); });
+  await wait(() => __game.me.mode === 'deck' && !document.getElementById('avPick').hidden, 'back in, on the Exit pad');
+  assert.equal(await game(() => document.querySelector('#avPick .sel').dataset.k), 'waiter', 'the pick is remembered');
   await P.page.click('#avPick [data-k="beast"]');
-  await wait(() => __game.me.av?.kind === 'beast' && !__game.wout.active, 'swaps to the Beast');
+  await wait(() => __game.me.av?.kind === 'beast' && !__game.wout.active, 'steps out as the Beast');
   assert.equal(await P.page.isVisible('.wp-btn.mace'), false, 'the Waiter buttons hide');
   await game(() => __game.send({ type: 'leave' }));
   await wait(() => __game.me.mode === 'deck', 'back in');

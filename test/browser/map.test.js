@@ -28,11 +28,11 @@ test('map: scout, plan and follow the markers', async () => {
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => __game.S.map.marks.length), 0, 'no marker in the fog');
     // a Beast runs ahead and uncovers it
-    await page.evaluate(() => { __game.send({ type: 'leave' }); __game.send({ type: 'avatarKind', kind: 'beast' }); __game.enterStation('exit'); });
+    await page.evaluate(() => { __game.send({ type: 'leave' }); __game.send({ type: 'enter', station: 'exit', kind: 'beast' }); });
     await page.waitForFunction(() => __game.me.mode === 'exit' && __game.me.av, null, { timeout: 10000 });
     await page.evaluate(z => { const g = __game, a = g.me.av; Object.assign(a, { x: 0, z, y: g.world.hgt(0, z), vx: 0, vz: 0 }); }, B.z + 45);
     await page.waitForFunction(z => __game.S.map.seen[Math.floor(z / __game.CONTENT.balance.map.cell)] > 0, B.z + 45, { timeout: 15000 });   // that row of the fog is lifted
-    await page.evaluate(() => { __game.send({ type: 'leave' }); __game.enterStation('map'); });
+    await page.evaluate(() => { __game.toHatch(); __game.send({ type: 'leave' }); __game.enterStation('map'); });   // back in only at the hatch
     await page.waitForFunction(() => __game.me.mode === 'map', null, { timeout: 10000 });
     await page.waitForTimeout(300);
     // now the same tap sets marker 1, and one nearer the beetle sets marker 2
