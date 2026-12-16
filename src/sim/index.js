@@ -9,3 +9,4 @@ export { newWaiter, stepWaiter, pickTarget, cycleTarget, swingTimes, bowSpread }
 export { PLAIN, patronOf, pickKind, pickWant, flying } from './patrons.js';
 export { placePlants, nightAt, beamOn, grown, ripe, nearestPlant, pantryCount, packCfg, matchingIngredient, forages } from './forage.js';
 export { newBrambles, inPatch, patchAt, cellOf, clearView, rayToWall, shadowAwake, awakeShadows } from './brambles.js';
+export { mapCfg, mapGrid, newMap, cellAt, isSeen, seenShare, reveal, stepMap, addMark, removeMark, markNear } from './map.js';

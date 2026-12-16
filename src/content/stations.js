@@ -9,4 +9,7 @@ export const DECK_STATIONS = [
   { id: 'automate', name: 'Automate', x: -3.4, z: -5.0, color: 0x9fb4ff },
   // the hatch: step out as your avatar (the Beast) and roam outside; Leave brings you back in. Any number of players.
   { id: 'exit', name: 'Exit', x: 3.6, z: -5.6, color: 0x9fb4ff, multi: true },
+  // the plan table in the middle of the room: the map of the route, fogged where nobody has been, and the markers
+  // the Steer player follows one at a time (Moss, 2026-12-16). Any number of players can plan together.
+  { id: 'map', name: 'Map', x: 0, z: -3.6, color: 0x8be36b, multi: true },
 ];

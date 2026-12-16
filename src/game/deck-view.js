@@ -22,8 +22,11 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   function sync(S, dt, cam) {
     const C = S.cafe, t = S.time;
     // players walk the deck (smoothed toward the sim position); at a station they take its work spot (cabin posts)
+    const planners = Object.values(S.players).filter(p => p.mode === 'map');   // several can stand round the plan table
     for (const p of Object.values(S.players)) {
-      const { holder: ap, ink } = avatarFor(p), k = ease(14, dt), post = p.mode !== 'deck' ? cabin.posts[p.mode]?.spirit : null;
+      const { holder: ap, ink } = avatarFor(p), k = ease(14, dt);
+      let post = p.mode !== 'deck' ? cabin.posts[p.mode]?.spirit : null;
+      if (p.mode === 'map' && planners.length > 1) post = roundTable(planners.indexOf(p), planners.length);
       ap.visible = p.mode !== 'exit';   // out in the world as an avatar
       const [tx, ty, tz] = post ? post.p : [p.ax, 0, p.az], kk = post ? ease(6, dt) : k;
       ap.position.x = lerp(ap.position.x, tx, kk); ap.position.z = lerp(ap.position.z, tz, kk); ap.position.y = lerp(ap.position.y, ty, ease(5, dt));
@@ -52,12 +55,17 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
     const brewing = C.brew || C.botBrew;
     cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit'),
-      phase: S.beetle.phase, moving: Math.min(1, Math.abs(S.beetle.speed) / 2) });   // the tank sloshes with the walk
+      phase: S.beetle.phase, moving: Math.min(1, Math.abs(S.beetle.speed) / 2), marks: S.map?.marks.length || 0 });   // the tank sloshes with the walk
     // pads glow where someone stands or works
     const lit = new Set();
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
+  }
+  // spot k of n round the plan table, spread over its near side, facing the middle
+  function roundTable(k, n) {
+    const M = cabin.posts.map, [tx, tz] = M.table, a = Math.PI + (k - (n - 1) / 2) * Math.min(0.8, 2.6 / n);
+    return { p: [tx + Math.sin(a) * M.around, 0, tz + Math.cos(a) * M.around], face: a + Math.PI };
   }
   // name tags: the players' spirits on the deck -> [{ pid, e }]
   function nameSpots(S, out = []) { for (const [pid, a] of avatars) if (a.holder.visible) out.push({ pid, e: a.ink.e }); return out; }

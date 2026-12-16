@@ -21,7 +21,7 @@ export const SOUND_EVENTS = [
   { id: "boss", label: "Hollow boss appears" },
   { id: "stomp", label: "Hollow stomp" },
   { id: "entered", label: "Step onto a station" },
-  { id: "bot", label: "Bot on or off" },
+  { id: "bot", label: "Bot on or off", also: ["bot","marked","unmarked","markReached"] },
   { id: "jump", label: "Jump" },
   { id: "land", label: "Land", also: ["land","climbed"] },
   { id: "roll", label: "Roll", also: ["roll","scramble"] },
@@ -39,7 +39,7 @@ export const SOUND_EVENTS = [
   { id: "sapped", label: "Sapped by a shadow" },
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
-  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy"] },
+  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","markFog","marksFull"] },
 ];
 
 export const SOUNDS = {
