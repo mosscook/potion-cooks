@@ -188,6 +188,23 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #navPin i{position:absolute;inset:0;transform:rotate(var(--a,0rad))}
 #navPin i::before{content:"";position:absolute;left:50%;top:-6px;margin-left:-9px;border:9px solid transparent;border-bottom:12px solid currentColor;border-top:0}
 #navPin::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.6);z-index:-1}
+/* the cafe grows: the Growth bar (tap it to pick the next evolution), and the evolution card */
+#growBox{color:#b6f08c;font:inherit;cursor:pointer;pointer-events:auto}
+#growBox .bar{width:74px}
+#growBox #evoN{font:600 16px "Pixelify Sans",system-ui;color:var(--ink);min-width:10px}
+#growBox.ready{border-color:currentColor;animation:p 1.1s infinite}
+#growBox.molting .bar i{background:#fff1cc;box-shadow:0 0 12px #fff1cc}
+#evoCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;
+  background:rgba(5,8,10,.92);border:2px solid #b6f08c}
+#evoList{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:640px}
+#evoList .btn{width:112px;height:112px;border-radius:22px;flex-direction:column;gap:6px;color:var(--c,#b6f08c);border-color:var(--c,#b6f08c);font:600 15px "Pixelify Sans",system-ui}
+#evoList .btn .ic{width:44px;height:44px}
+#evoList .btn.sel{background:var(--c,#b6f08c);color:#0a0c10}
+#evoList .tier{display:flex;gap:3px}#evoList .tier i{width:7px;height:7px;border-radius:50%;background:currentColor}
+#bEvoClose{width:52px;height:52px;color:var(--dim);border-color:var(--line)}
+.stats small{font-size:22px;color:var(--dim);margin-left:6px}
+#saveLine{display:flex;gap:14px;align-items:center;color:#d9c9a8;font:600 28px "Pixelify Sans",system-ui}
+#saveLine .ic{width:30px;height:30px}#saveLine .evo{display:flex;gap:4px;color:#b6f08c}#saveLine .evo .ic{width:24px;height:24px}
 /* ---- title and end cards */
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.1),rgba(0,0,0,.75));z-index:5;padding:24px}
 #overlay.off{display:none}
@@ -228,6 +245,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
     <div class="pill" id="packBox" hidden aria-label="Pack"><span data-icon="pack"></span><div id="pack"></div></div>
     <div class="pill" id="pantryBox" hidden aria-label="Pantry"><span data-icon="pantry"></span><div id="pantry"></div></div>
     <div class="pill" id="waveBox" hidden aria-label="Waves"><span data-icon="wave"></span><div id="waveDots"></div></div>
+    <button class="pill" id="growBox" hidden aria-label="Growth"><span data-icon="grow"></span><div class="bar"><i id="growBar"></i></div><span id="evoN"></span></button>
   </div>
   <div id="alerts"></div>
 </div>
@@ -243,6 +261,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
   <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
 </div>
 <div id="ledger" hidden aria-live="polite"></div>
+<div id="evoCard" hidden role="dialog" aria-label="Evolve"><div id="evoList"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
 <div id="drinks" hidden></div>
 <button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
 <div id="botBrew" hidden></div>
@@ -257,6 +276,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>
   <div class="gorow"><button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button><button class="btn" id="bSpirit" aria-label="My spirit" data-icon="spirit"></button></div>
+  <div id="saveLine" hidden></div>
   <div id="roomLine" hidden></div>
 </div></div>
 <button class="btn" id="bKeys" aria-label="Keyboard keys" data-icon="keys"></button>

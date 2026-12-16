@@ -112,3 +112,20 @@ test("everyone sees each spirit's own look and name, and they last into the next
   msg(room, b, { t: 'start' });
   assert.equal(a.last('s').S.players.p1.look, code); assert.equal(a.last('s').S.players.p1.name, 'Fern');
 });
+
+test('the family save: runs start from it, a molt or the end of a run folds back in and goes to onSave', () => {
+  const saved = [];
+  const room = new RoomCore({ seed: 4, save: { evo: ['bigsac'], pebbles: 12 }, onSave: s => saved.push(s) }), a = conn();
+  room.join(a);
+  assert.deepEqual(room.S.prog.evo, ['bigsac'], 'the title card shows the save');
+  room.useSave({ evo: ['bigsac', 'stride'], pebbles: 20, junk: 1 });
+  assert.deepEqual(room.S.prog.evo, ['bigsac', 'stride']); assert.equal(room.S.prog.pebbles, 20);
+  msg(room, a, { t: 'start' });
+  assert.equal(room.S.cafe.max, 150 + 25, 'the run starts from the save');
+  room.S.prog.got = 9; room.S.beetle.z = room.world.route.town.z + 1;
+  steps(room, 1);
+  assert.equal(room.S.phase, 'won');
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].pebbles, 20 + 9 + Math.floor(room.S.cafe.glow / 10)); assert.equal(saved[0].won, 1);
+  assert.deepEqual(room.save, saved[0]);
+});

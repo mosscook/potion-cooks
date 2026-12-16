@@ -1,7 +1,8 @@
 // The Room Durable Object: one per room code (potioncooks.com/play/?room=CODE). It holds the players'
 // WebSockets and runs RoomCore at 30 Hz while anyone is connected; when the last player leaves it stops
 // ticking, and Cloudflare can unload it. The game is kept while it stays loaded, so a player who drops
-// and reconnects quickly comes back to the same run.
+// and reconnects quickly comes back to the same run. The family's save (sim/progress.js) is kept in the object's
+// storage under 'save': read before the first player joins, written whenever a run changes it.
 import { DurableObject } from 'cloudflare:workers';
 import { RoomCore } from './room-core.js';
 import { TICK } from '../src/sim/index.js';
@@ -11,7 +12,8 @@ const TICK_MS = TICK * 1000;
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.core = new RoomCore();
+    this.core = new RoomCore({ onSave: save => { this.ctx.storage.put('save', save).catch(() => {}); } });
+    ctx.blockConcurrencyWhile(async () => { try { this.core.useSave(await ctx.storage.get('save')); } catch { /* a fresh save */ } });
     this.timer = null; this.last = 0; this.acc = 0;
     // sockets that outlived an unload rejoin as new players
     for (const ws of ctx.getWebSockets()) this.core.join(ws);

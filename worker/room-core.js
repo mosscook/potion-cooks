@@ -14,8 +14,11 @@
 //                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
 // Extra events the room adds to the sim's own: joined { pid, players }, left { pid, station, players }, roomStart.
+//
+// The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
+// (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 5;                      // family on separate iPads (Moss, 2026-12-15)
 export const SEND_EVERY = 3;                       // ticks per state message: 30 Hz sim, 10 updates a second
@@ -23,14 +26,20 @@ export const MAX_CMDS = 40;                        // commands taken from one me
 let sharedWorld = null;
 
 export class RoomCore {
-  constructor({ seed = (Math.random() * 2 ** 31) | 0, world = (sharedWorld ??= makeWorld(CONTENT)) } = {}) {
+  constructor({ seed = (Math.random() * 2 ** 31) | 0, world = (sharedWorld ??= makeWorld(CONTENT)), save = null, onSave = null } = {}) {
     this.world = world; this.seed = seed;
-    this.S = newGame(world, { seed: this.seed++, phase: 'title' });
+    this.save = cleanSave(save, world); this.onSave = onSave;
+    this.S = newGame(world, { seed: this.seed++, phase: 'title', progress: this.save });
     this.conns = new Map();     // connection -> pid
     this.cmds = []; this.events = []; this.ticks = 0;
     this.acks = {}; this.moveSeq = new Map();   // pid -> n of a movement message waiting for the next tick
   }
   get size() { return this.conns.size; }
+  // the save arrived from storage (after the room was made): the title card shows it, the next run starts from it
+  useSave(raw) {
+    this.save = cleanSave(raw, this.world);
+    if (this.S.phase !== 'play') { this.S.prog = newProgress(this.world, this.save); applyStats(this.S, this.world); }
+  }
   pidOf(conn) { return this.conns.get(conn) || null; }
 
   // a connection arrives: give it the lowest free player id, or tell it the room is full
@@ -68,7 +77,7 @@ export class RoomCore {
   // a new run for everyone in the room
   start() {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
-    this.S = newGame(this.world, { seed: this.seed++, phase: 'play' });
+    this.S = newGame(this.world, { seed: this.seed++, phase: 'play', progress: this.save });
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
     this.broadcast();
@@ -79,7 +88,11 @@ export class RoomCore {
     const ev = tick(this.S, this.world, this.cmds.splice(0));
     for (const [pid, n] of this.moveSeq) this.acks[pid] = { n, tick: before };
     this.moveSeq.clear();
-    if (ev.length) this.events.push(...ev);
+    if (ev.length) {
+      this.events.push(...ev);
+      const why = saveMoment(ev);
+      if (why) { this.save = saveAfter(this.save, this.S, why, this.world); try { this.onSave?.(this.save); } catch { /* storage hiccup: kept in memory */ } }
+    }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
   }
   broadcast() {

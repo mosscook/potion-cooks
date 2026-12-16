@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -20,6 +20,7 @@ import { makeOverseerOut } from './overseer-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
+import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
 import { makeSound } from './sound.js';
@@ -32,7 +33,8 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
 const send = cmd => { if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
-function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; sendMe(); }
+// playing alone, runs start from the save in this browser (online, the room has the family's save)
+function newRun(phase) { S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); me = addPlayer(S, world, PID); pending = []; prev = null; sendMe(); }
 // your spirit's look (the spirit maker's style code) and name, kept on this device; the room hears them on joining and after a change
 let myLook = savedStyleCode(), myName = savedName(), maker = null;
 const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); };
@@ -292,6 +294,7 @@ function fireRepeat(dt) {
 let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
+  if (!net) { const why = saveMoment(evs); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);

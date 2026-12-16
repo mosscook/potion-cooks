@@ -22,10 +22,11 @@ import { stepTowers, towerCommand, feralTower, hitTower } from './towers.js';
 import { newWaves, stepWaves, wavesOn } from './waves.js';
 import { newBrambles, stepBrambles, hedgeWalls, patchFence, stunShadow, awakeShadows } from './brambles.js';
 import { newMap, stepMap, addMark, removeMark } from './map.js';
+import { newGrowth, newProgress, cafeStats, applyStats, evolveCommand, molting, stepGrowth } from './growth.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 7;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts); 7: towers, waves, ledger
+export const STATE_VERSION = 8;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts); 7: towers, waves, ledger; 8: growth, molts, progress (S.prog, S.grow, cafe.stats)
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -45,6 +46,7 @@ export const COMMANDS = {
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
   harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
   tower: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
+  evolve: 'id: pick the evolution (content/evolutions.js) the cafe takes at its next molt, once the Growth bar is full (sim/growth.js)',
   mark: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
   unmark: 'i: at the Map station, take marker i away',
 };
@@ -57,7 +59,8 @@ const AVATAR_MAKERS = {
 const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle'];
 
 // ---------------------------------------------------------------- setup
-export function newGame(world, { seed = 1, phase = 'play' } = {}) {
+// progress: the family's save (sim/progress.js): the cafe's stage and evolutions; none = a fresh cafe
+export function newGame(world, { seed = 1, phase = 'play', progress = null } = {}) {
   const { balance: BAL, route: RT, bots } = world.content, nav = world.bot.nav;
   const S = {
     v: STATE_VERSION, tick: 0, time: 0, rng: seed | 0, phase, nextId: 1,
@@ -73,7 +76,9 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
     towers: [], kit: [], waves: newWaves(world), ledger: {},
+    prog: newProgress(world, progress), grow: newGrowth(),
   };
+  applyStats(S, world);
   const P = RT.patrons;
   for (let i = 0; i < P.count; i++) { const z = P.firstZ + i * P.every + rand(S) * P.jitterZ, x = (rand(S) - 0.5) * P.spreadX; spawnSpirit(S, world, x, z); }
   for (const [x, z] of RT.town.spirits) spawnSpirit(S, world, x, z, true);
@@ -184,6 +189,7 @@ export function tick(S, world, commands = [], dt = TICK) {
     if (S.beetle.z >= world.route.town.z) { S.phase = 'won'; ev.push({ type: 'won' }); }
     else if (S.cafe.glow <= 0) { S.phase = 'lost'; ev.push({ type: 'lost' }); }
   }
+  stepGrowth(S, world, dt, ev, isLive(S));   // last: it reads this tick's events (sim/growth.js)
   return ev;
 }
 
@@ -200,6 +206,7 @@ function applyCommand(S, world, c, ev) {
     case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'harvest': harvest(S, world, p, ev); break;
     case 'tower': towerCommand(S, world, p, c, ev, HOOKS); break;
+    case 'evolve': evolveCommand(S, world, p, c.id, ev); break;
     case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
     case 'unmark': removeMark(S, world, p, c.i, ev); break;
     case 'drink': drinkAction(S, world, p, c.i | 0, ev); break;
@@ -265,6 +272,8 @@ function addGlow(S, v, why = 'other') {
   const g = S.cafe.glow; S.cafe.glow = clamp(g + v, 0, S.cafe.max);
   if (S.ledger && S.cafe.glow !== g) S.ledger[why] = (S.ledger[why] || 0) + S.cafe.glow - g;
 }
+// the cafe's numbers for its stage and evolutions (sim/growth.js cafeStats)
+const stats = (S, world) => S.cafe.stats || (S.cafe.stats = cafeStats(world, S.prog));
 // what towers and waves may call back into (they live in their own files)
 const HOOKS = { addGlow, whiteHit: (...a) => whiteHit(...a), spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o), opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
@@ -292,7 +301,7 @@ function startBrew(S, world, p, i, ev) {
   const C = S.cafe, B = world.content.balance;
   if (C.brew) return;
   if (C.botBrew) { ev.push({ type: 'cauldronBusy', pid: p.id }); return; }
-  if (C.rack.length >= B.rack.max) { ev.push({ type: 'rackFull', pid: p.id }); return; }
+  if (C.rack.length >= stats(S, world).rack) { ev.push({ type: 'rackFull', pid: p.id }); return; }
   if (C.glow < B.brew.cost + B.brew.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   addGlow(S, -B.brew.cost, 'brew');
   C.brew = newBrew(S, i, p.id, B.brew);
@@ -307,8 +316,8 @@ function brewEvent(S, world, e, ev) {
 function useIngredient(S, world, i) { const k = matchingIngredient(S, world, i); if (k >= 0) S.cafe.pantry[k]--; return k; }
 const brewBonus = (world, b) => b.ing != null && b.ing >= 0 ? world.content.balance.forage.brewBonus : 0;
 function finishBrew(S, world, b, ev) {
-  const B = world.content.balance, made = B.brew.yields[b.hits] + brewBonus(world, b); let kept = 0;
-  for (let k = 0; k < made; k++) if (S.cafe.rack.length < B.rack.max) { S.cafe.rack.push(b.type); kept++; }
+  const B = world.content.balance, st = stats(S, world), made = B.brew.yields[b.hits] + brewBonus(world, b) + st.brewExtra; let kept = 0;
+  for (let k = 0; k < made; k++) if (S.cafe.rack.length < st.rack) { S.cafe.rack.push(b.type); kept++; }
   ev.push({ type: 'brewed', i: b.type, kept, by: b.by });
   S.cafe.brew = null;
 }
@@ -340,7 +349,9 @@ function stepBeetle(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, BAL = world.content.balance, nav = world.bot.nav, live = isLive(S);
   let target = 0, turn = 0;
   const steerer = live && workerAt(S, 'steer'), counter = live && workerAt(S, 'counter');
-  if (steerer) { target = -steerer.stick.y * BAL.beetle.steerSpeed; turn = -steerer.stick.x; }
+  const st = stats(S, world);
+  if (live && molting(S)) { /* shedding its skin: it can't walk until the molt is done (sim/growth.js) */ }
+  else if (steerer) { target = -steerer.stick.y * st.steer; turn = -steerer.stick.x; }
   else if (counter) { /* serving: the beetle holds still and opens the cafe */ }
   else if (live && C.bots.nav && navOpenStep(S, world, dt, ev)) { /* Navigator is holding the cafe open */ }
   else if (live && C.bots.nav) {
@@ -348,7 +359,7 @@ function stepBeetle(S, world, dt, ev) {
     while (C.navIdx < PATH.length - 1 && (Math.hypot(PATH[C.navIdx][0] - B.x, PATH[C.navIdx][1] - B.z) < nav.waypointReach || PATH[C.navIdx][1] < B.z - 1)) C.navIdx++;
     while (C.navIdx > 1 && PATH[C.navIdx - 1][1] > B.z + 3) C.navIdx--;
     const [wx, wz] = PATH[C.navIdx], d = angDiff(B.h, Math.atan2(wx - B.x, wz - B.z));
-    turn = clamp(d * 2, -1, 1); target = nav.speed * (Math.abs(d) < 0.6 ? 1 : 0.35);
+    turn = clamp(d * 2, -1, 1); target = nav.speed * st.steer / BAL.beetle.steerSpeed * (Math.abs(d) < 0.6 ? 1 : 0.35);
   }
   // cafe mode: opens after a few still seconds, closes as soon as the beetle is driven again (Moss, 2026-12-15)
   const still = live && target === 0 && Math.abs(turn) < 0.05 && Math.abs(B.speed) < 0.2;
@@ -356,7 +367,7 @@ function stepBeetle(S, world, dt, ev) {
   if (!C.open && C.stillT > (counter ? BAL.cafe.openAfterAtCounter : BAL.cafe.openAfter)) { C.open = true; ev.push({ type: 'cafeOpen', by: C.navOpen ? 'nav' : null }); }
   else if (C.open && (Math.abs(target) > 0.1 || Math.abs(turn) > 0.1)) { C.open = false; ev.push({ type: 'cafeClosed' }); }
   const sand = world.sandW(B.x, B.z), water = world.onLog(B.x, B.z) ? 0 : world.creekBand(B.z);
-  const slow = (1 - sand * BAL.beetle.sandSlow - water * BAL.beetle.waterSlow) * (1 - Math.min(0.7, C.cling));   // feral inchlings clinging to the legs
+  const slow = (1 - (sand * BAL.beetle.sandSlow + water * BAL.beetle.waterSlow) * st.terrain) * (1 - Math.min(0.7, C.cling));   // feral inchlings clinging to the legs
   B.speed = lerp(B.speed, target * slow, ease(BAL.beetle.accel, dt));
   B.h += turn * BAL.beetle.turnRate * dt * (0.35 + Math.min(1, Math.abs(B.speed) / 3));
   const f = fwd(B); B.x += f.x * B.speed * dt; B.z += f.z * B.speed * dt;
@@ -370,8 +381,8 @@ function stepBeetle(S, world, dt, ev) {
   B.pitch = lerp(B.pitch, onLog ? 0 : -Math.atan2(hf - hb, 4) * 0.8, ease(5, dt));
   B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
-    const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0);
-    addGlow(S, -BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) * dt, 'walk');
+    const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0) * st.bots;
+    addGlow(S, -BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + (sand + water * 1.2) * st.terrain) * st.walk * dt, 'walk');
     if (botCost) addGlow(S, -botCost * dt, 'bots');
   }
 }
@@ -417,7 +428,7 @@ function stepSpirits(S, world, dt, ev) {
         tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; break;
       case 'crave': {
         s.need -= s.drain * dt * (open ? SP.openDrain : 1);
-        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
+        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius) * stats(S, world).notice, csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
         if (near && s.kind === 'duskwing' && s.alt > 0.5) {   // circles the cafe lights, drinking their Glow
           const a = s.t * 0.5 + s.seed; tx = B.x + Math.cos(a) * K.circle; tz = B.z + Math.sin(a) * K.circle; sp = csp;
           if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt, 'losses');
@@ -460,12 +471,12 @@ function stepSpirits(S, world, dt, ev) {
           if (s.cling) s.cling = 0;
           break;
         }
-        if (live && dB < SP.feralChase && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
+        if (live && dB < SP.feralChase * stats(S, world).notice && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
         const close = dB < SP.feralReach * 1.3;
         if (s.kind === 'inchling') { s.cling = live && close ? 1 : 0; if (s.cling) C.cling += K.clingSlow; }    // hangs on a beetle leg
         if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + world.cafe.shellTop; tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
         if (live && dB < SP.feralReach && s.hitCD <= 0) {
-          s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1); addGlow(S, -dmg, 'losses'); s.need += 12;
+          s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1) * stats(S, world).hit * (molting(S) ? world.content.balance.growth.molt.soft : 1); addGlow(S, -dmg, 'losses'); s.need += 12;
           ev.push({ type: 'feralHit', sid: s.id, dmg, braced: open, kind: s.kind });
           if (s.kind === 'pillbug' && dB > 0.01) { s.x += (s.x - B.x) / dB * K.bounce; s.z += (s.z - B.z) / dB * K.bounce; }   // rams, then bounces off
           if (s.kind === 'hollow') stomp(S, world, s, ev, false);
@@ -497,7 +508,7 @@ function stepBots(S, world, dt, ev) {
   // Servor
   if (live && C.bots.serv) { C.servT -= dt; if (C.servT <= 0) { C.servT = serv.every; for (const s of queue(S)) if (C.rack.includes(s.want)) { serveAtCounter(S, world, s.want, 'serv', ev); break; } } }
   // Brewor: brews 2 of whatever is wanted most when the rack runs low
-  if (live && C.bots.brew && !C.botBrew && !C.brew && C.rack.length < brew.rackBelow && C.glow > BAL.brew.cost + brew.glowReserve) {
+  if (live && C.bots.brew && !C.botBrew && !C.brew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve) {
     const score = [0, 0, 0], B = S.beetle;
     for (const o of S.spirits) if (brew.weights[o.state] && Math.abs(o.z - B.z) < brew.lookAhead) score[o.want] += brew.weights[o.state];
     let best = 0, bv = -1e9;
@@ -509,7 +520,7 @@ function stepBots(S, world, dt, ev) {
   if (C.botBrew) {
     const bb = C.botBrew; if (live) bb.t += dt;
     if (bb.t >= bb.T) {
-      let kept = 0; for (let k = 0, n = brew.batch + brewBonus(world, bb); k < n; k++) if (C.rack.length < BAL.rack.max) { C.rack.push(bb.type); kept++; }
+      let kept = 0; const st = stats(S, world); for (let k = 0, n = brew.batch + brewBonus(world, bb) + st.brewExtra; k < n; k++) if (C.rack.length < st.rack) { C.rack.push(bb.type); kept++; }
       ev.push({ type: 'brewed', i: bb.type, kept, by: 'brew' });
       C.botBrew = null;
     }

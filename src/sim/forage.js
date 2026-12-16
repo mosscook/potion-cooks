@@ -119,7 +119,7 @@ export function harvest(S, world, p, ev) {
 // empty the pack onto the pantry shelves, as far as they have room
 export function unload(S, world, p, ev) {
   if (!p.pack?.length) return;
-  const max = world.content.balance.forage.pantry, items = [];
+  const max = S.cafe.stats?.pantry ?? world.content.balance.forage.pantry, items = [];   // Larder adds shelves (sim/growth.js)
   S.cafe.pantry ??= newPantry(world);
   while (p.pack.length && pantryCount(S) < max) { const g = p.pack.shift(); S.cafe.pantry[g]++; items.push(g); }
   if (items.length) ev.push({ type: 'unloaded', pid: p.id, items, n: items.length });

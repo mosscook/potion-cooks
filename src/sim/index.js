@@ -13,3 +13,5 @@ export { TOWER_KINDS, towerStat, towerUnder, spotProblem, buildCost } from './to
 export { wavesOn, waveBudget, waveQueue } from './waves.js';
 export { newBrambles, inPatch, patchAt, cellOf, clearView, rayToWall, shadowAwake, awakeShadows } from './brambles.js';
 export { mapCfg, mapGrid, newMap, cellAt, isSeen, seenShare, reveal, stepMap, addMark, removeMark, markNear } from './map.js';
+export { newGrowth, newProgress, moltCost, nextCost, growthReady, canEvolve, evoChoices, cafeStats, applyStats, molting } from './growth.js';
+export { SAVE_VERSION, newSave, cleanSave, saveAfter, runPebbles, saveMoment } from './progress.js';

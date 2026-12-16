@@ -1,0 +1,107 @@
+// The cafe grows (Moss, 2026-12-16): Growth earned inside a map fills toward the next molt; at a molt the family
+// picks one evolution from the tree (content/evolutions.js), which is kept for good. Pebbles, the lasting currency,
+// are counted here too and banked by the family's save (sim/progress.js) when the run ends.
+//
+//   S.prog   { stage, evo: [ids], pebbles (banked before this run), got (pebbles this run), molts (this run) }
+//   S.grow   { pts, next: id | null (picked, molts at the next stop), molt: { id, t } | null, still, found: [perch i] }
+//   S.cafe.stats   the cafe's numbers for its stage and evolutions (cafeStats); the sim reads these, not balance.js
+//
+// Command: evolve { id }: pick the evolution for the next molt (any player; it can be changed until the molt starts).
+// Events: growthReady { cost } (the bar is full), evoPicked { id, pid }, moltStart { id }, molted { id, n },
+//         grew { v, why } (Growth gained; why: content | ingredient | wave | find), pebble { v, why }.
+//
+// Pure: plain data in, plain data out, no three.js or DOM.
+
+const node = (world, id) => world.content.evolutions?.find(e => e.id === id) || null;
+
+export function newGrowth() { return { pts: 0, next: null, molt: null, still: 0, found: [] }; }
+export function newProgress(world, save = null) {
+  const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : defaultStage(world);
+  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0 };
+}
+export const defaultStage = world => Object.keys(world.content.stages || { beetle: 1 })[0];
+
+// Growth for the family's nth evolution ever (0 = the first)
+export function moltCost(world, n) {
+  const G = world.content.balance.growth, c = G.costs;
+  return n < c.length ? c[n] : Math.round(c[c.length - 1] * G.costUp ** (n - c.length + 1));
+}
+export const nextCost = (S, world) => moltCost(world, S.prog.evo.length);
+export const growthReady = (S, world) => !!S.grow && S.grow.pts >= nextCost(S, world);
+
+// may this cafe take evolution id now? (not owned, not 'soon', its tier allowed by the stage, the tier below it owned)
+export function canEvolve(world, prog, id) {
+  const e = node(world, id), st = world.content.stages?.[prog.stage];
+  if (!e || e.soon || !st || prog.evo.includes(id) || e.tier > st.tier) return false;
+  return e.tier === 1 || prog.evo.some(o => { const n = node(world, o); return n && n.branch === e.branch && n.tier === e.tier - 1; });
+}
+export const evoChoices = (world, prog) => (world.content.evolutions || []).filter(e => canEvolve(world, prog, e.id)).map(e => e.id);
+
+// the cafe's numbers: balance.js, then the stage's own, then each evolution's fx (x for rates, + for sizes)
+const TIMES = ['steer', 'walk', 'terrain', 'hit', 'notice', 'bots'], PLUS = ['glowMax', 'rack', 'pantry', 'brewExtra'];
+export function cafeStats(world, prog) {
+  const B = world.content.balance, st = world.content.stages?.[prog?.stage] || {};
+  const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1 };
+  for (const k of [...TIMES, ...PLUS]) if (typeof st[k] === 'number') out[k] = st[k];
+  for (const id of prog?.evo || []) {
+    const fx = node(world, id)?.fx || {};
+    for (const k of TIMES) if (typeof fx[k] === 'number') out[k] *= fx[k];
+    for (const k of PLUS) if (typeof fx[k] === 'number') out[k] += fx[k];
+  }
+  return out;
+}
+export function applyStats(S, world) {
+  const st = S.cafe.stats = cafeStats(world, S.prog);
+  S.cafe.max = st.glowMax; S.cafe.glow = Math.min(S.cafe.glow, st.glowMax);
+}
+
+export function evolveCommand(S, world, p, id, ev) {
+  if (!S.grow || S.grow.molt || !growthReady(S, world) || !canEvolve(world, S.prog, id)) return;
+  S.grow.next = id; ev.push({ type: 'evoPicked', id, pid: p.id });
+}
+export const molting = S => !!S.grow?.molt;
+
+export function addGrowth(S, world, v, why, ev) {
+  if (!S.grow || !v) return;
+  const was = growthReady(S, world);
+  S.grow.pts += v; ev.push({ type: 'grew', v, why });
+  if (!was && growthReady(S, world)) ev.push({ type: 'growthReady', cost: nextCost(S, world) });
+}
+export function addPebbles(S, v, why, ev) { if (!S.prog || !v) return; S.prog.got += v; ev.push({ type: 'pebble', v, why }); }
+
+// once a tick, after everything else: earnings from this tick's events, Beast finds, and the molt itself.
+// live: the run is still on (the 'won' event of this very tick still pays its Glow-left pebbles)
+export function stepGrowth(S, world, dt, ev, live, hooks = {}) {
+  if (!S.grow || !S.prog) return;
+  const G = world.content.balance.growth, PB = world.content.balance.pebbles, g = S.grow;
+  const n = ev.length;
+  for (let i = 0; i < n; i++) {
+    const e = ev[i];
+    if (e.type === 'served' && !(e.left > 0)) { addGrowth(S, world, G.content, 'content', ev); addPebbles(S, PB.content, 'content', ev); }
+    else if (e.type === 'brewStart' && e.ing !== undefined) addGrowth(S, world, G.ingredient, 'ingredient', ev);
+    else if (e.type === 'waveCleared') { addGrowth(S, world, G.wave, 'wave', ev); addPebbles(S, PB.wave * e.n, 'wave', ev); }
+    else if (e.type === 'won') addPebbles(S, Math.floor(S.cafe.glow / PB.glowPer), 'glow', ev);
+  }
+  if (!live) return;
+  // Beast finds: the first time anyone stands on a Beast-only top
+  for (const p of Object.values(S.players)) {
+    const a = p.mode === 'exit' && p.av; if (!a || a.kind === 'overseer') continue;
+    (world.perches || []).forEach((o, i) => {
+      if (!o.beastOnly || g.found.includes(i) || Math.abs(a.y - o.top) > 0.4 || Math.hypot(a.x - o.x, a.z - o.z) > o.r + 0.2) return;
+      g.found.push(i); ev.push({ type: 'found', i, pid: p.id }); addGrowth(S, world, G.find, 'find', ev);
+    });
+  }
+  // the molt: once an evolution is picked, it starts when the beetle has stood still a moment, and takes a while
+  const M = G.molt, B = S.beetle;
+  if (g.molt) {
+    g.molt.t += dt;
+    if (g.molt.t >= M.time) {
+      const id = g.molt.id; g.pts -= nextCost(S, world); S.prog.evo.push(id); S.prog.molts++; g.molt = null; g.next = null;
+      applyStats(S, world); ev.push({ type: 'molted', id, n: S.prog.evo.length });
+      if (growthReady(S, world)) ev.push({ type: 'growthReady', cost: nextCost(S, world) });
+    }
+  } else if (g.next) {
+    g.still = Math.abs(B.speed) < M.still ? g.still + dt : 0;
+    if (g.still >= M.after && growthReady(S, world) && canEvolve(world, S.prog, g.next)) { g.molt = { id: g.next, t: 0 }; ev.push({ type: 'moltStart', id: g.next }); }
+  }
+}
