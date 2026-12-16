@@ -16,6 +16,8 @@ Tougher kinds start appearing further along the route, and in later swarm waves.
 
 {{model patrons Left to right: Drifter, Hopper, Strider, Inchling, Pillbug knight, Duskwing rider and Old Hollow, each outlined in its favourite drink's colour.}}
 
+The two biggest bosses, Thornback and the Lantern Matriarch, have their own article: [Bosses](bosses).
+
 ## Every kind
 
 The cards below come straight from the game's data.
@@ -33,3 +35,5 @@ The cards below come straight from the game's data.
 | Fills the line for ages (Inchling) | It needs four drinks; keep Dew and Moss coming |
 | Fades away hungry (Drifter) | Not dangerous, but a lost sale; don't splash Ember near it |
 | Big order, stomps when kept waiting (Old Hollow) | Brew Moss ahead; it calms everyone near it while it's content |
+| Coils round the cafe, a drink per segment (Thornback) | Launch each segment its colour; forage the Thornrose that sprouts round it for the head |
+| Circles the lights, dives now and then (Lantern Matriarch) | Shut up or rest to keep her out; serve her riders for Starmoth dust; lob Dew as she dives |
