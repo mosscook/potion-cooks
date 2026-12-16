@@ -37,7 +37,8 @@ test('two iPads on one Wi-Fi share a cafe', async () => {
     const [pa, pb] = [await g(A, () => __game.pid), await g(B, () => __game.pid)];
     assert.notEqual(pa, pb);
     await A.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
-    assert.match(await g(A, () => document.getElementById('roomLine').textContent), /2 of 5 spirits here/);
+    // the room line lights one flame per spirit in the cafe
+    await A.page.waitForFunction(() => document.getElementById('roomLine').dataset.n === '2' && document.querySelectorAll('#roomLine .ic.on').length === 2, null, { timeout: 5000 });
 
     // one player starts the run for both
     await g(A, () => __game.startGame());

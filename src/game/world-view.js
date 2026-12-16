@@ -294,6 +294,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     polyline([[0, 0, -1.8], [0, 0, -0.7]], 0xff6f91), polyline([[0, 0, 0.7], [0, 0, 1.8]], 0xff6f91));
   reticle.visible = false; scene.add(reticle);
   const rangeRing = polyline(circlePts(world.content.balance.launch.range, 96), 0xff6f91, { loop: true, o: 0.35 }); rangeRing.visible = false; scene.add(rangeRing);
+  // the throw's path from the nozzle to the reticle: a dotted arc in the loaded drink's colour
+  const ARC_N = 14, arcGeo = new THREE.BufferGeometry(); arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_N * 2 * 3), 3));
+  const arc = new THREE.LineSegments(arcGeo, new THREE.LineBasicMaterial({ color: 0xff6f91, transparent: true, opacity: 0.8 })); arc.frustumCulled = false; arc.visible = false; scene.add(arc);
+  const muzzleAt = new THREE.Vector3();
 
   // one patron's frame: place the rig where the sim has it, hand it the kind's extras, fade it out when it leaves
   function patronStep(v, s, p, B, dt, time, cam, live) {
@@ -344,7 +348,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
     avatarViews(S, I, dt, time, cam);
-    if (!launching) reticle.visible = false;
+    if (!launching) reticle.visible = arc.visible = false;
     // spirits
     const seen = new Set();
     for (const s of S.spirits) {
@@ -395,10 +399,22 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     else if (e.type === 'stomp' && v?.patron) v.patron.act('move');   // Old Hollow's stomp, with its shock rings
     else if (e.type === 'driftedOff' && v?.patron) v.patron.act('move');
   }
-  function aimAt(p, B, range) {
+  // place the reticle at ground point p (clamped to the launcher's range) and draw the throw's arc to it;
+  // opts.locked: p is a spirit the aim has snapped to (the reticle tightens), opts.color: the loaded drink
+  function aimAt(p, B, range, { locked = false, color } = {}) {
     const dx = p.x - B.x, dz = p.z - B.z, d = Math.hypot(dx, dz);
     if (d > range) { p.x = B.x + dx / d * range; p.z = B.z + dz / d * range; }
-    reticle.position.set(p.x, hgt(p.x, p.z) + 0.25, p.z); reticle.visible = true;
+    const gy = hgt(p.x, p.z);
+    reticle.position.set(p.x, gy + 0.25, p.z); reticle.visible = true; reticle.scale.setScalar(locked ? 0.7 : 1);
+    const m = beetle.launcher?.muzzle;
+    if (m) {
+      m.getWorldPosition(muzzleAt);
+      const a = arcGeo.attributes.position.array, L = Math.hypot(p.x - muzzleAt.x, p.z - muzzleAt.z), up = Math.max(0.8, L * 0.16);
+      const at = t => [muzzleAt.x + (p.x - muzzleAt.x) * t, muzzleAt.y + (gy + 0.3 - muzzleAt.y) * t + up * 4 * t * (1 - t), muzzleAt.z + (p.z - muzzleAt.z) * t];
+      for (let i = 0; i < ARC_N; i++) { a.set(at(i / ARC_N), i * 6); a.set(at((i + 0.45) / ARC_N), i * 6 + 3); }
+      arcGeo.attributes.position.needsUpdate = true; arc.visible = true;
+      if (color !== undefined) arc.material.color.setHex(color);
+    }
     return p;
   }
   return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, get openK() { return openK; } };
