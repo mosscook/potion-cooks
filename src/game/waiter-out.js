@@ -31,7 +31,7 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
   const btns = makeWaiterButtons(host, placeButtons), reticle = makeReticle(host);
   btns.setVisible(false); reticle.set(false);
   const K = cfg.scale ?? 1;   // framing follows the body size
-  const chase = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.3, groundAt: world.hgt, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
+  const chase = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.42, groundAt: world.hgt, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
   chase.fov = 54;
   const o = { chase, active: false, fpK: 0, fp: false, aimYaw: 0, aimPitch: 0, sent: null, firstPerson: true };
   const tap = (act, extra = {}) => send({ type: 'avatarTap', act, ...extra });
