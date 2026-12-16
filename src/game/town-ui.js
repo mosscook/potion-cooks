@@ -1,5 +1,5 @@
 // The town's controls and cards (sim/town.js): the board button top left (where Leave sits everywhere else), the
-// family's pebbles, the action button in the right corner (talk to whoever is near, open their shop, or climb into
+// family's pebbles, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
 // the cafe at its hatch), talk bubbles over the townsfolk, and the shop card. Icon buttons, words only where they
 // can't be helped: what the townsfolk say, and what a shop item is.
 import { talkable, shopNear, nearBoard, nextPrice, owned, npcDef, everyoneAboard } from '../sim/index.js';
@@ -49,7 +49,7 @@ export function makeTownUI(world, { send, toast, project }) {
   const style = document.head.appendChild(document.createElement('style')); style.textContent = CSS;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'townUI' }));
   root.innerHTML = `<button class="btn" id="bBoard" aria-label="Board the cafe" aria-pressed="false">${icon('beetle')}</button>
-    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div></div>
+    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
     <button class="btn" id="bTownAct" hidden aria-label="Talk"></button>
     <div id="talkBubble" hidden><b></b><span></span></div>
     <div id="shopCard" hidden role="dialog" aria-label="Shop"><h2></h2><div class="items"></div><button class="btn" id="bShopClose" data-close aria-label="Close">${icon('close')}</button></div>`;

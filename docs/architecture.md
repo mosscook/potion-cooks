@@ -236,7 +236,7 @@ later, game modes) can run with other numbers. `looks.js` says which art presets
 `CAFE_OPTIONS`...) still live next to their builders in `src/art`; the viewer's Copy settings JSON pastes into
 those or into `looks.js`.
 
-`sounds.js` is the game's sound bank: a procedural sound recipe per sim event type. See [sound.md](sound.md).
+`sounds.js` is the game's sound bank: a procedural sound recipe per sim event type. `music.js` holds the songs (town music). See [sound.md](sound.md).
 
 ## Online play
 

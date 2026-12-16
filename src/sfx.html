@@ -90,6 +90,7 @@ input[type=range]{width:100%;accent-color:var(--teal);height:36px;touch-action:n
 .item .nm{font-size:15px}
 .item .nm[data-edit]{cursor:pointer}
 .item .nm small{display:block;font-size:12px;color:var(--dim)}
+.item .nm small.now{color:#7fe0d0}
 .item .nm.mod{color:var(--glow)}
 .item button{min-height:40px;font-size:14px;padding:0 10px}
 .note{font-size:13px;color:var(--dim);margin:6px 0}
@@ -117,7 +118,7 @@ textarea{width:100%;height:120px;background:#000;color:var(--teal);border:2px so
   </section>
   <section id="right">
     <div id="kinds"></div>
-    <div id="tabs"><button data-tab="tweak" class="on">Tweak</button><button data-tab="kept">Kept</button><button data-tab="game">Game sounds</button></div>
+    <div id="tabs"><button data-tab="tweak" class="on">Tweak</button><button data-tab="kept">Kept</button><button data-tab="game">Game sounds</button><button data-tab="music">Music</button></div>
     <div id="panel"></div>
   </section>
 </div>
@@ -126,6 +127,8 @@ textarea{width:100%;height:120px;background:#000;color:var(--teal);border:2px so
 import { render, renderOffline, length, validate, reshape } from './audio/sfx.js';
 import { KINDS, KIND_IDS, generate, mutate } from './audio/sfx-gen.js';
 import { SOUNDS, SOUND_EVENTS } from './content/sounds.js';
+import { createMusic } from './audio/music.js';
+import { SONGS, MUSIC_FOR } from './content/music.js';
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,6 +157,7 @@ function audio() {
   bus.connect(comp); comp.connect(an); an.connect(ctx.destination);
   return ctx;
 }
+const music = createMusic({ ctx: () => ctx, dest: () => bus });
 function play(r = cur()) {
   if (!r) return;
   const c = audio(); if (!c) return;
@@ -310,6 +314,18 @@ function panel() {
       if (d) { S.kept.splice(+d.dataset.del, 1); store.set('kept', S.kept); panel(); }
       if (e.target.id === 'copyKept') copy(JSON.stringify(S.kept, null, 1));
     };
+  } else if (S.tab === 'music') {
+    const where = id => Object.keys(MUSIC_FOR).filter(k => MUSIC_FOR[k] === id).join(', ');
+    P.innerHTML = `<p class="note">The game's music, played live like the sounds: no audio files. It loops.</p>`
+      + Object.entries(SONGS).map(([id, s]) => `<div class="item"><span class="nm">${esc(s.name)}<small>${esc(s.about)}${where(id) ? ` · plays in: ${esc(where(id))}` : ''} · ${s.bpm} bpm</small><small class="now" data-now="${esc(id)}"></small></span><button data-song="${esc(id)}">${music.playing === s ? 'Stop' : 'Play'}</button></div>`).join('');
+    P.onclick = e => {
+      const b = e.target.closest('[data-song]'); if (!b) return;
+      const s = SONGS[b.dataset.song];
+      if (music.playing === s) music.stop(); else { const c = audio(); if (!c) return; if (c.state !== 'running') c.resume().then(() => music.play(s)).catch(() => {}); else music.play(s); }
+      setTimeout(panel, 50);
+    };
+    clearInterval(panel.nowT);
+    panel.nowT = setInterval(() => { if (S.tab !== 'music') return clearInterval(panel.nowT); for (const el of P.querySelectorAll('[data-now]')) { const n = music.playing === SONGS[el.dataset.now] && music.now; el.textContent = n ? `Now: ${n.part} · ${n.chord}` : ''; } }, 250);
   } else {
     const mods = Object.keys(S.bank).length;
     P.innerHTML = `<p class="note">The sound the game plays for each event. Play one, tap its name to edit it, or put the sound you are editing in its place.</p>`
@@ -334,7 +350,7 @@ async function copy(text, field) {
 size(); refresh(); frame();
 // open mid-use: a first sound is ready to play (the browser plays nothing until the first tap)
 S.seed = 7; set(generate(S.kind in KINDS ? S.kind : 'chime', 7, S.mood), { sound: false });
-window.__sfx = { S, cur, play, roll, set, analyse, renderOffline, SOUNDS, generate, mutate, panel };
+window.__sfx = { S, cur, play, roll, set, analyse, renderOffline, SOUNDS, generate, mutate, panel, music, SONGS };
 }
 </script>
 </body>
