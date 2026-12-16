@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Eight players.** A family cafe now takes up to eight spirits. See [Playing together](playing-together).
 - **Back after a drop.** An iPad that drops out mid-run comes back as the same spirit, and picks between its old spot (station, or avatar where it stood) and the ship. A dropped iPad no longer leaves a copy of its spirit stuck at a station. See [Coming back after a drop](playing-together#coming-back-after-a-drop).
 - **Bosses.** **Thornback**, a bramble centipede, coils round the cafe and wants a drink for every segment; the **Lantern Matriarch** circles the lights with her Duskwing riders and wants Dew glimmering with Starmoth dust. A rumour says what each boss wants before it comes, and a content boss pays Glow, pebbles, Growth and an ingredient. Old Hollow pays a boss reward too. See [Bosses](bosses).
 - **Every bot is an upgrade.** A cafe starts with no bots and earns each one as a **Crew** evolution: Navigator, Servor, Brewor and Foragor at tier 1, the Launchor at tier 2. The **Foragor** is on the Automate menu now, switched on and off like the others. Testers can try every bot without upgrades with `?dev`. See [Bots](bots#every-bot-is-an-upgrade).

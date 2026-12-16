@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## One cafe per home
 
-Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **five** players can share a cafe.
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars or plan at the Map.
 
 Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
 

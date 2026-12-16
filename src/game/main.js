@@ -49,6 +49,7 @@ const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name'
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
 let backCard = null;   // back after a drop: your spot or the ship (back-card.js)
+let netMax = 8;   // places in the room (hello's max)
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
@@ -670,7 +671,7 @@ function setupRoom() {
   $('roomLine').hidden = false;
   backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
     onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
@@ -680,14 +681,14 @@ function setupRoom() {
   });
   roomLine();
 }
-// the spirits in the family cafe, as five flames (lit: here); they pulse while connecting
+// the spirits in the family cafe, a flame for each place (lit: here; the room says how many in hello); they pulse while connecting
 function roomLine() {
   const el = $('roomLine'); if (!el) return;
   const n = netStatus === 'open' ? Object.keys(S.players).length : 0, key = netStatus + n;
   if (key === lastRoomLine) return; lastRoomLine = key;
-  el.innerHTML = Array.from({ length: 5 }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
+  el.innerHTML = Array.from({ length: netMax }, (_, i) => icon('spirit', i < n ? 'on' : '')).join('');
   el.dataset.n = n; el.dataset.status = netStatus; el.classList.toggle('wait', netStatus !== 'open');
-  el.setAttribute('aria-label', netStatus === 'open' ? `${n} of 5 spirits here` : netStatus);
+  el.setAttribute('aria-label', netStatus === 'open' ? `${n} of ${netMax} spirits here` : netStatus);
 }
 
 // test and tooling hooks (headless tests drive the game through these)

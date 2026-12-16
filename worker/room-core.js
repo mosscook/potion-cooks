@@ -35,7 +35,8 @@
 import { CONTENT } from '../src/content/index.js';
 import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
 
-export const MAX_PLAYERS = 5;                      // family on separate iPads (Moss, 2026-12-15)
+export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
+                                                   // is the same size for everyone; the iPad's drawing is the limit)
 export const SEND_EVERY = 3;                       // ticks per state message: 30 Hz sim, 10 updates a second
 export const MAX_CMDS = 40;                        // commands taken from one message
 export const PING_MS = 5000;                       // a client with a TOKEN says something at least this often

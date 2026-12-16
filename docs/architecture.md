@@ -216,7 +216,7 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   public IP (an IPv6 address by its /64), so every device on one home Wi-Fi lands in the same cafe and nobody else
   does. The address itself is never stored. `?room=CODE` joins a named room instead (for tests, or family on
   different networks); `?solo` plays alone with the local sim, as the artifact and `npm run serve` always do.
-- **Players**: up to 5 (`MAX_PLAYERS`). Each gets the lowest free id (`p1`...). Anyone can start a run from the
+- **Players**: up to 8 (`MAX_PLAYERS`; 5 until 2026-12-16). Each gets the lowest free id (`p1`...). Anyone can start a run from the
   title or end card, and it starts for everyone. When a player leaves, their station is simply left empty.
 - **Messages** (JSON, listed at the top of `worker/room-core.js`): clients send batches of sim commands at most
   20 times a second, keeping only the latest stick/avatar value; the room stamps each command with the sender's
@@ -239,7 +239,8 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   at a station gets the same choice. The token is also kept in localStorage, so a closed tab can come back; a new
   tab sends `new=1` and only reclaims a dropped player, never a live one (close 4003 `in use`, then a token of its own).
 - **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
-  A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
+  A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad. Each
+  player adds only about 0.1 KB, so 8 players cost each iPad about the same; the room sends 8 copies.
 
 - **Your own spirit moves at once** (`src/game/predict.js`): the client keeps a copy of its own player and steps it
   with the sim's own `stepPlayer`/`applyMove` every tick. Each state carries `ack[pid] = { n, tick }` (the last
