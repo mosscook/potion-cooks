@@ -17,7 +17,7 @@ test('perches: the Beast scrambles up the old stump and the Thornrose is within 
     await page.evaluate(() => {
       const g = __game, o = g.world.perches[0];
       Object.assign(g.S.beetle, { x: o.x - 14, z: o.z - 6, y: g.world.hgt(o.x - 14, o.z - 6) });
-      g.send({ type: 'avatarKind', kind: 'beast' }); g.enterStation('exit');
+      g.send({ type: 'enter', station: 'exit', kind: 'beast' });
     });
     await page.waitForFunction(() => __game.me.mode === 'exit' && __game.me.av, null, { timeout: 10000 });
     // stand at the foot of the wall with the stump straight ahead of the camera, so W runs at it
