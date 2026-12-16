@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, routeProgress, rackCount } from '../sim/index.js';
+import { clamp, queue, nearPad, routeProgress, rackCount, nearestPlant, matchingIngredient } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -16,15 +16,17 @@ const LAUNCH_ARC = [[0, 152], [30, 152], [60, 152], [90, 152]];
 export function makeUI(world, { send, onStart, onSpirit = null }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
+  const ING = world.content.ingredients || [], FOR = BAL.forage;
   const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
   const drinksEl = $('drinks');
   for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
   // the white brew (launcher only) comes first; coloured drinks keep their indices
   drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) =>
-    `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span></button>`).join('');
+    `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span><span class="ing"></span></button>`).join('');
   drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
   $('act').addEventListener('click', () => send({ type: 'use' }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
+  $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
   // the avatar you go out as (Exit): picked here, kept in the sim so everyone in the cafe sees it
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'avatarKind', kind: b.dataset.k }); });
   $('bStart').addEventListener('click', onStart);
@@ -34,7 +36,9 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('bots').innerHTML = BOTS.map((b, i) => `<button class="btn" data-bot="${i}" aria-label="${b.name}" style="--c:${b.css}">${icon(b.station)}</button>`).join('');
   $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
-  let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '';
+  let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '';
+  // the ripe plant my Beast could pick right now (ingredient index), or -1
+  const harvestable = (S, me) => me.mode === 'exit' && me.av?.kind === 'beast' ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true) : -1;
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);
@@ -79,11 +83,17 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'wrongDrink': toast('Wrong drink', GREY); break;
       case 'notTheirs': toast('Not theirs', GREY); break;
       case 'miss': toast(e.by === 'lob' ? 'Launchor missed' : 'Missed', GREY); break;
+      case 'harvested': toast(`+1 ${ING[e.ing].name}`, ING[e.ing].css); break;
+      case 'notRipe': toast(`${ING[e.ing].name}: not ripe`, GREY); break;
+      case 'packFull': toast('Pack full', GREY); break;
+      case 'unloaded': toast(`Pantry +${e.n}`, '#e9f3f1'); break;
+      case 'pantryFull': toast('Pantry full', GREY); break;
+      case 'brewStart': if (e.ing !== undefined && (e.pid === me?.id || e.by === 'brew')) toast(`${e.by === 'brew' ? 'Brewor: ' : ''}${ING[e.ing].name} +${FOR.brewBonus}`, ING[e.ing].css); break;
     }
   }
 
   function sync(S, me) {
-    const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : 'end';
+    const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : 'end', play = m !== 'title' && m !== 'end';
     const av = m === 'exit' ? (me.av?.kind ?? me.avKind ?? BAL.avatar.kind) : '';
     if (document.body.dataset.m !== m) document.body.dataset.m = m;
     if ((document.body.dataset.av || '') !== av) document.body.dataset.av = av;
@@ -109,8 +119,19 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       !C.open && !C.bots.nav && !steering && Math.abs(B.speed) < 0.2 && chip('stopped', GREY, '', false, 'Nobody steering'),
     ].filter(Boolean).join('');
     if (alerts !== lastAlerts) { $('alerts').innerHTML = alerts; lastAlerts = alerts; }
+    // ---- foraging: my Beast's pack while outside, and the pantry shelves whenever they hold something
+    const beastOut = m === 'exit' && av === 'beast', pack = me.pack || [];
+    $('packBox').hidden = !beastOut;
+    const packKey = beastOut ? pack.join(',') + '/' + FOR.pack : '';
+    if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: FOR.pack }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
+    const pantry = C.pantry || [], pKey = m === 'title' ? '' : pantry.join(',');
+    $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0);
+    if (pKey !== lastPantry) { $('pantry').innerHTML = pantry.map((n, k) => n ? `<span style="--c:${ING[k].css}" aria-label="${ING[k].name} ${n}">${icon(ING[k].id)}${n}</span>` : '').join(''); lastPantry = pKey; }
+    const hk = play ? harvestable(S, me) : -1, hb = $('bHarvest'), hg = hk >= 0 ? ING[world.plants[hk].g] : null;
+    hb.hidden = !hg;
+    const hKey = hg ? hg.id + (pack.length >= FOR.pack ? '/full' : '') : '';
+    if (hKey !== lastHarvest) { hb.innerHTML = hg ? icon(hg.id) : ''; if (hg) { hb.style.setProperty('--c', hg.css); hb.setAttribute('aria-label', `Harvest ${hg.name}`); } hb.classList.toggle('full', pack.length >= FOR.pack); lastHarvest = hKey; }
     // ---- controls
-    const play = m !== 'title' && m !== 'end';
     $('bLeave').hidden = !play || m === 'deck';
     $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
     $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
@@ -133,6 +154,8 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       b.hidden = white && m !== 'launch';
       b.querySelector('.n').textContent = m === 'brew' ? BREW_COST : white ? '' : n;
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
+      const ingEl = b.querySelector('.ing'), gk = m === 'brew' && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
+      if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
       b.disabled = m === 'counter' ? n === 0 || shut : m === 'launch' ? n === 0 : C.glow < BREW_COST;
       if (m === 'launch' && !b.hidden) { const [a, r] = LAUNCH_ARC[k++], rad = a * Math.PI / 180; b.style.left = 58 + Math.sin(rad) * r + 'px'; b.style.top = 280 - 58 - Math.cos(rad) * r + 'px'; }
       else b.style.left = b.style.top = '';
