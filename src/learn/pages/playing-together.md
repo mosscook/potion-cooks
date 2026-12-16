@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## One cafe per home
 
-Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars or plan at the Map.
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
 
 Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
 
@@ -38,6 +38,8 @@ Add `?solo` to the address ([potioncooks.com/play/?solo](/play/?solo)) to play a
 ## Family on different networks
 
 Grandparents in another house? Everyone can open the same named room by adding `?room=` and a code of four to eight letters or numbers, for example `potioncooks.com/play/?room=OWLS`.
+
+Would they rather just watch? Tap the **eye** button by the sound button and send them the link. See [Watching the family play](watching).
 
 > [!tip] Talk to each other
 > The game is designed so that one person can't see everything. The steerer sees the road ahead, the planner sees the map, the person outside sees what is ripe, and the person at the counter sees the line. Say what you see.

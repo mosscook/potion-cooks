@@ -51,8 +51,8 @@ export function makePredictor(world) {
       const was = mine, now = mine ? input(mine) : null;
       mine = structuredClone(base);
       for (const r of recs) { mine.stick = r.stick; mine.avIn = r.avIn; stepPlayer(S, world, mine, TICK, [], true); }
-      if (now) { mine.stick = now.stick; if (mine.mode === 'exit') mine.avIn = now.avIn; }
-      drift = !was || was.mode !== mine.mode ? 0 : mine.mode === 'exit' && mine.av && was.av ? Math.hypot(mine.av.x - was.av.x, mine.av.z - was.av.z) : Math.hypot(mine.ax - was.ax, mine.az - was.az);
+      if (now) { mine.stick = now.stick; if (mine.mode === 'exit' || mine.mode === 'kite') mine.avIn = now.avIn; }
+      drift = !was || was.mode !== mine.mode ? 0 : (mine.mode === 'exit' || mine.mode === 'kite') && mine.av && was.av ? Math.hypot(mine.av.x - was.av.x, mine.av.z - was.av.z) : Math.hypot(mine.ax - was.ax, mine.az - was.az);
     },
   };
 }

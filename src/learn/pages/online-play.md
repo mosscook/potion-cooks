@@ -1,7 +1,7 @@
 ---
 summary: How a family cafe runs on a Cloudflare room, what goes over the wire, and how your own spirit moves without lag.
 status: reference
-code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/predict.js
+code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/predict.js, src/game/watch.js
 updated: 2026-12-16
 ---
 ## One room per cafe
@@ -26,6 +26,7 @@ iPad <-- whole state + new events, 10 times a second --'
 - Clients send batches of commands at most 20 times a second, keeping only the latest stick value. The room stamps each command with the sender, so nobody can act for anyone else.
 - The room sends the whole state and the events since the last send. A state message is about 15 KB.
 - The room ticks only while someone is connected; empty rooms stop and unload.
+- **Watchers** (up to 8) get the same state messages but have no spirit and no player slot; the room drops whatever they send. See [Watching the family play](watching).
 - The family's **save** lives in the room's storage. See [Pebbles and the family save](pebbles).
 
 ## Your own spirit moves at once

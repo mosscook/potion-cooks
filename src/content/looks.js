@@ -13,7 +13,7 @@ export const LOOKS = {
   // exit fog left that ground nearly black; Moss 2026-12-16: "too dark, I can barely see things").
   // Moss 2026-12-16 later: "We made the shadow darkness too intense" -> on foot 4-22 became 10-40, the beetle's
   // stations about a third farther (steer 12-52, launch 16-60, counter 10-44 before).
-  outside: { fog: { exit: [10, 40], overseer: [22, 52], steer: [16, 66], launch: [20, 76], counter: [14, 56], title: [12, 48], end: [12, 52], inset: [38, 125] },
+  outside: { fog: { exit: [10, 40], overseer: [22, 52], kite: [30, 90], steer: [16, 66], launch: [20, 76], counter: [14, 56], title: [12, 48], end: [12, 52], inset: [38, 125] },
     // out as an avatar the mini view is a local map round you (Moss 2026-12-16): halfH = world units from its centre
     // to its top edge, see = how far round you the map's fog of visitation opens; beyond it, a pin on the map's
     // edge points the way back to the cafe

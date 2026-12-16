@@ -31,7 +31,7 @@ Add a **Builder**: the Overseer, dropping and tending towers whenever the cafe s
 Every one-spirit station is busy by now, so the extra players work outside: a second **Forager** (the Beast or the Waiter) so one can scout ahead while the other picks, a **Guard** with the Waiter's mace and bow keeping ferals off the cafe, or a **Planner** at the Map, which several spirits can share.
 
 > [!kids] Young players
-> Good first jobs: the **Counter** (match the colours), the **Beast** (run, jump, climb, pick berries) and the **Overseer** (fly the balloon, drop towers; nothing can hurt it). The bramble mazes are spooky in a fun way, and a good dare for the brave.
+> Good first jobs: the **Counter** (match the colours), the **Beast** (run, jump, climb, pick berries) and the **Overseer** (fly the balloon, drop towers; nothing can hurt it) and the **Kite** (float up and call out what you see). The bramble mazes are spooky in a fun way, and a good dare for the brave.
 
 ## Things worth saying out loud
 

@@ -3,7 +3,7 @@
 // outside) or stay on the ship (the beetle). Icons only, like every other card (src/README.md "Controls and UI").
 import { icon } from './icons.js';
 
-const STATION_ICONS = new Set(['steer', 'launch', 'counter', 'brew', 'automate', 'exit', 'map']);
+const STATION_ICONS = new Set(['steer', 'launch', 'counter', 'brew', 'automate', 'exit', 'map', 'kite']);
 const AVATAR_ICONS = new Set(['beast', 'waiter', 'overseer']);
 
 // the icon for the spot you left: the avatar you were outside as, or the station you worked

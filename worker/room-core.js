@@ -23,17 +23,31 @@
 //                                                     avatar) from that player, and S.tick just before it applied,
 //                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
+//                   { t: 'link', id, key }            to players: the room's watch link (worker/room.js), for a grandparent
+//                                                     on another network (potioncooks.com/play/?watch=ID.KEY)
+//   watching        /room/CODE/ws?watch=1             a spectator (src/game/watch.js): no spirit, not counted in
+//                   /watch/ID/ws?key=KEY              MAX_PLAYERS, its commands are ignored. It gets hello with pid null
+//                                                     and watch: true, then every state message like a player; `w` in each
+//                                                     state message counts the watchers (players see someone is watching).
+//                                                     { t: 'full', watch: true } past MAX_WATCHERS.
+//   watcher -> room { t: 'kite', on }                 fly a kite (Moss 2026-12-16: watchers play as a kite, by default) or
+//                                                     land it. Flying, the watcher has a player of its own, id 'w1'...,
+//                                                     marked watcher: true and held at the Kite station (sim/kite.js:
+//                                                     nothing out there can touch it, and it touches nothing). The room
+//                                                     answers with hello again (pid: its kite's id, or null once landed).
+//                   { t: 'cmd', n, c }                from a kite: only WATCHER_COMMANDS count (drift, look, name)
 //   room closes     4001 'replaced'                   the same TOKEN connected again (another tab copied it: make a new one)
 //                   4003 'in use'                     new=1 with the TOKEN of a player who is here (make a new one)
 //                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
 //                                                     player back if it is still here)
 // Extra events the room adds to the sim's own: joined { pid, players, again? }, left { pid, station, players }, roomStart,
-// entered { pid, station, again: true } (back at the spot it dropped from), sentHome { pid } (back on the ship).
+// entered { pid, station, again: true } (back at the spot it dropped from), sentHome { pid } (back on the ship),
+// watching { n } (a watcher came or went).
 //
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -44,6 +58,8 @@ export const SILENT_TICKS = 30 * TICK_HZ;          // ...or is dropped after 30 
                                                    // (iPad asleep, Wi-Fi change) no longer leaves its spirit behind
 export const AWAY_TICKS = 10 * 60 * TICK_HZ;       // a dropped player's spot is kept for 10 minutes of play, so they can
                                                    // come back to it or to the ship
+export const MAX_WATCHERS = 8;                     // spectators (grandparents following along), on top of the players
+export const WATCHER_COMMANDS = ['avatar', 'look', 'name'];   // what a watcher's kite may send
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 let sharedWorld = null;
 
@@ -56,13 +72,16 @@ export class RoomCore {
     this.cmds = []; this.events = []; this.ticks = 0;
     this.acks = {}; this.moveSeq = new Map();   // pid -> n of a movement message waiting for the next tick
     this.tokens = new Map();    // connection -> TOKEN it connected with
-    this.heard = new Map();     // connection with a TOKEN -> this.ticks when it last sent anything
+    this.heard = new Map();     // connection with a TOKEN, or a watcher -> this.ticks when it last sent anything
     this.closed = new WeakSet();   // connections the room closed itself: they never join again
     this.away = new Map();      // TOKEN -> { pid, p, at, run }: a player who dropped mid-run, as they were
     this.offers = new Map();    // pid -> { p } (came back after a drop) | { live: true } (took over its own spirit)
     this.run = 0;               // counts runs: a spot from an earlier run is no use
+    this.watchers = new Set();  // spectators: they get the state, and nothing they send changes the game
+    this.kites = new Map();     // watcher connection -> the id of the kite it flies ('w1'...)
   }
-  get size() { return this.conns.size; }
+  get size() { return this.conns.size; }   // players only: the room ticks while someone plays
+  has(conn) { return this.conns.has(conn) || this.watchers.has(conn); }
   // the save arrived from storage (after the room was made): the title card shows it, the next run starts from it
   useSave(raw) {
     this.save = cleanSave(raw, this.world);
@@ -132,9 +151,53 @@ export class RoomCore {
     }
     this.events.push(...ev);
   }
+  // a spectator arrives: it sees what the players see, but has no spirit and sends nothing that counts
+  watch(conn) {
+    if (this.closed.has(conn) || this.conns.has(conn)) return false;
+    if (this.watchers.has(conn)) return true;
+    if (this.watchers.size >= MAX_WATCHERS) { send(conn, { t: 'full', max: MAX_WATCHERS, watch: true }); return false; }
+    this.watchers.add(conn); this.heard.set(conn, this.ticks);
+    this.events.push({ type: 'watching', n: this.watchers.size });
+    send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+    return true;
+  }
+  // a watcher may ping, fly or land a kite, and steer the kite it flies; anything else it sends is dropped
+  watcherSays(conn, raw) {
+    if (typeof raw !== 'string' || raw.length > 4096) return;
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m?.t === 'ping') send(conn, { t: 'pong', n: m.n });
+    else if (m?.t === 'kite') { if (m.on) this.fly(conn); else this.land(conn, true); }
+    else if (m?.t === 'cmd' && this.kites.has(conn)) {
+      const pid = this.kites.get(conn), list = Array.isArray(m.c) ? m.c.slice(0, MAX_CMDS) : [m.c];
+      let moved = false;
+      for (const c of list) if (c && typeof c === 'object' && WATCHER_COMMANDS.includes(c.type)) { this.cmds.push({ ...c, pid }); moved ||= MOVE_COMMANDS.includes(c.type); }
+      if (moved && Number.isSafeInteger(m.n)) this.moveSeq.set(pid, m.n);
+    }
+  }
+  // a watcher's kite goes up (only during a run): a player of its own, up on the string from the cafe's back
+  fly(conn) {
+    if (this.kites.has(conn) || this.S.phase !== 'play') return;
+    const used = new Set(this.kites.values());
+    let n = 1; while (used.has('w' + n)) n++;
+    const pid = 'w' + n; this.kites.set(conn, pid); this.raiseKite(pid);
+    send(conn, { t: 'hello', pid, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+  }
+  raiseKite(pid, keep = null) {
+    const p = addPlayer(this.S, this.world, pid), B = this.S.beetle, K = this.world.content.balance.kite;
+    p.watcher = true; if (keep?.look) p.look = keep.look; if (keep?.name) p.name = keep.name;
+    p.mode = 'kite'; p.av = newKite({ ...kiteAnchor(this.S, this.world), heading: B.h + Math.PI, vx: -Math.sin(B.h) * K.launch, vz: -Math.cos(B.h) * K.launch }); p.avIn = { x: 0, z: 0 };
+  }
+  // reeled in: back to just watching (tell = answer the watcher with hello pid null)
+  land(conn, tell) {
+    const pid = this.kites.get(conn); if (!pid) return;
+    this.kites.delete(conn); removePlayer(this.S, pid); delete this.acks[pid]; this.moveSeq.delete(pid);
+    if (tell) send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
+  }
   forget(conn) { this.conns.delete(conn); this.tokens.delete(conn); this.heard.delete(conn); }
   close(conn, code, why) { this.closed.add(conn); try { conn.close?.(code, why); } catch { /* already closed */ } }
   leave(conn) {
+    if (this.watchers.has(conn)) this.land(conn, false);
+    if (this.watchers.delete(conn)) { this.heard.delete(conn); this.events.push({ type: 'watching', n: this.watchers.size }); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     const token = this.tokens.get(conn), p = this.S.players[pid];
     if (token && p && this.S.phase === 'play') {   // kept so the same page or device can come back to it (see join)
@@ -148,6 +211,7 @@ export class RoomCore {
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
   }
   message(conn, raw) {
+    if (this.watchers.has(conn)) { this.heard.set(conn, this.ticks); this.watcherSays(conn, raw); return; }
     const pid = this.conns.get(conn); if (!pid) return;
     if (this.heard.has(conn)) this.heard.set(conn, this.ticks);
     if (typeof raw !== 'string' || raw.length > 16384) return;
@@ -167,6 +231,7 @@ export class RoomCore {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
     this.S = newGame(this.world, { seed: this.seed++, phase: 'play', progress: this.save });
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
+    for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
     this.run++; this.away.clear(); this.offers.clear();
     this.broadcast();
@@ -186,8 +251,9 @@ export class RoomCore {
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
   }
   broadcast() {
-    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks });
+    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks, w: this.watchers.size });
     for (const conn of this.conns.keys()) send(conn, msg);
+    for (const conn of this.watchers) send(conn, msg);
   }
 }
 function send(conn, m) { try { conn.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch { /* closing */ } }
