@@ -100,7 +100,7 @@ test('mace: a press swings, more presses chain the three-hit combo, and spirits 
 });
 
 test('bow: hold to draw (spread closes, holds, then opens), release looses an arrow that hits what it is aimed at', () => {
-  const target = { id: 't', x: 0, y: 0, z: 8, r: 0.35, h: W.eyeHeight }, world = { targets: [target] };
+  const target = { id: 't', x: 0, y: 0, z: 8, r: 0.35, h: W.eyeHeight * (W.scale ?? 1) }, world = { targets: [target] };
   const w = newWaiter({ seed: 3 });
   let ev = run(w, 1, { bow: true, aimYaw: 0, aimPitch: 0.02 }, world);
   assert.equal(w.mode, 'bow'); assert.ok(types(ev).includes('nock'));

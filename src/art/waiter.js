@@ -87,6 +87,7 @@ const SWINGS = [
 export function makeWaiter(opts = {}, move = null) {
   const o = { ...WAITER_DEFAULTS, ...opts, spirit: { ...WAITER_DEFAULTS.spirit, ...(opts.spirit || {}) } };
   const root = new THREE.Group(); root.name = 'waiter';
+  const K = o.scale ?? move?.scale ?? 1; root.scale.setScalar(K);   // body size (AVATARS.waiter.scale); the mind eye shrinks with it
   const pivot = new THREE.Group(), inner = new THREE.Group(); root.add(pivot); pivot.add(inner);
   const lines = lineBuf(900), shadow = lineBuf(64);
   shadow.obj.material.opacity = 0.6;
@@ -184,7 +185,7 @@ export function makeWaiter(opts = {}, move = null) {
     A.air += ((s.ground ? 0 : 1) - A.air) * damp(s.ground ? 20 : 12, dt);
     A.sqv += (-90 * A.sq - 2 * Math.sqrt(90) * 0.5 * A.sqv) * dt; A.sq += A.sqv * dt; A.sq = clamp(A.sq, -0.3, 0.25);
     A.bowK += ((s.mode === 'bow' ? 1 : 0) - A.bowK) * damp(14, dt);
-    const strideLen = o.stride * (0.6 + 0.12 * sp), freq = sp / strideLen;
+    const spB = sp / K, strideLen = o.stride * (0.6 + 0.12 * spB), freq = spB / strideLen;   // in body lengths, so a small frame takes quicker steps
     if (s.ground && s.roll <= 0) A.phase = frac(A.phase + Math.max(freq, Math.abs(s.yawRate || 0) * 0.15) * dt);
     const moving = smooth(0.05, 0.5, sp);
     // lean: forward with speed and acceleration, sideways into turns
@@ -375,10 +376,11 @@ export function makeWaiter(opts = {}, move = null) {
 
     // ---- shadow
     shadow.begin();
-    const hs = clamp(1 - s.y / 2.5, 0.3, 1), rr = 0.2 * hs;
+    if (s.ground || A.groundY === undefined) A.groundY = s.y;   // the ground under it: where it last stood
+    const airUp = Math.max(0, s.y - A.groundY), hs = clamp(1 - airUp / 2.5, 0.3, 1), rr = 0.2 * hs;
     col.tmp.copy(col.shadow).multiplyScalar(hs);
     let p0 = null;
-    for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU; const p = V().set(Math.sin(a) * rr, -s.y + 0.01, Math.cos(a) * rr * 1.2); if (p0) shadow.seg(p0, p, col.tmp); p0 = p; }
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU; const p = V().set(Math.sin(a) * rr, (0.01 - airUp) / K, Math.cos(a) * rr * 1.2); if (p0) shadow.seg(p0, p, col.tmp); p0 = p; }
     shadow.end();
 
     // ---- fairy (world space): over the shoulder, darting to the soft target, hovering over the locked one
@@ -389,10 +391,10 @@ export function makeWaiter(opts = {}, move = null) {
     if (lockP) want.set(lockP.x, lockP.y + 0.32 + Math.sin(t * 3) * 0.03, lockP.z);
     else {
       // behind and above the right shoulder, drifting in a lazy loop
-      want.set(-0.24 + Math.sin(t * 1.3) * 0.04, o.eyeUp * 0.4 + 0.28 + Math.sin(t * 2.1) * 0.035, -0.14 + Math.cos(t * 1.1) * 0.04).applyAxisAngle(tmp.set(0, 1, 0), s.heading);
-      want.add(tmp.set(s.x, s.y + hubRest, s.z));
+      want.set(-0.24 + Math.sin(t * 1.3) * 0.04, o.eyeUp * 0.4 + 0.28 + Math.sin(t * 2.1) * 0.035, -0.14 + Math.cos(t * 1.1) * 0.04).multiplyScalar(K).applyAxisAngle(tmp.set(0, 1, 0), s.heading);
+      want.add(tmp.set(s.x, s.y + hubRest * K, s.z));
       // a spirit in view: the mind eye leans a little toward it, glancing now and then
-      if (softP) { tmp.set(softP.x - want.x, 0, softP.z - want.z); const l = tmp.length() || 1; want.addScaledVector(tmp, (0.1 + 0.05 * Math.max(0, Math.sin(t * 1.7)) ** 4) / l); }
+      if (softP) { tmp.set(softP.x - want.x, 0, softP.z - want.z); const l = tmp.length() || 1; want.addScaledVector(tmp, (0.1 + 0.05 * Math.max(0, Math.sin(t * 1.7)) ** 4) * K / l); }
     }
     if (!A.fairyInit) { A.fairy.copy(want); A.fairyInit = true; }
     // a springy flight: quick, with a little overshoot
@@ -401,7 +403,7 @@ export function makeWaiter(opts = {}, move = null) {
     A.fairy.addScaledVector(A.fairyV, dt);
     fOrb.position.copy(A.fairy); fGlow.position.copy(A.fairy);
     const pulse = 1 + 0.25 * Math.sin(t * (lockP ? 10 : 4));
-    fGlow.scale.setScalar(0.3 * pulse * (lockP ? 1.3 : 1));
+    fGlow.scale.setScalar(0.3 * pulse * (lockP ? 1.3 : 1) * Math.sqrt(K)); fOrb.scale.setScalar(Math.sqrt(K));
     A.fTrail.unshift(A.fairy.clone()); if (A.fTrail.length > 12) A.fTrail.length = 12;
     fx.begin();
     for (let i = 1; i < A.fTrail.length; i++) { col.tmp.setScalar(0.7 * (1 - i / A.fTrail.length)); fx.seg(A.fTrail[i - 1], A.fTrail[i], col.tmp); }

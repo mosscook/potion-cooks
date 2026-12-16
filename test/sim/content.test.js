@@ -57,3 +57,17 @@ test('patrons: unique ids, tastes name real drinks, each has a favourite', () =>
     assert.equal(!!p.augment, p.tier !== 'common', `${p.id}: augmented and boss patrons wear an augment`);
   }
 });
+
+test('ingredients: unique ids, real drinks and habitats, sane windows', async () => {
+  const { HABITATS } = await import('../../src/content/ingredients.js');
+  const I = CONTENT.ingredients, drinks = CONTENT.drinks.map(d => d.id);
+  assert.equal(new Set(I.map(g => g.id)).size, I.length);
+  for (const g of I) {
+    assert.ok(g.drink === null || drinks.includes(g.drink), `${g.id} brews into a real drink`);
+    assert.ok(HABITATS.includes(g.habitat), g.id);
+    assert.ok(g.ripe[0] >= 0 && g.ripe[1] <= 1 && g.ripe[0] < g.ripe[1], g.id);
+    assert.equal(g.css, '#' + g.color.toString(16).padStart(6, '0'), `${g.id} css matches color`);
+    if (g.count) assert.ok(g.regrow > 0, `${g.id} regrows`);
+  }
+  for (const d of drinks) assert.ok(I.some(g => g.drink === d), `${d} has a matching ingredient`);
+});

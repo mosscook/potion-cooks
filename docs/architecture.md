@@ -54,7 +54,7 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
 - `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
-The second is the **Waiter**, a tall stick frame that energizes spirits with white brew (viewer Avatars › Waiter, and
+The second is the **Waiter**, a spirit-sized stick frame (`AVATARS.waiter.scale`) that energizes spirits with white brew (viewer Avatars › Waiter, and
 in the game through the Exit hatch). Each player picks Beast or Waiter (`avatarKind`, kept as `player.avKind`); the
 picker shows while outside and swaps the avatar on the spot.
 
@@ -103,6 +103,8 @@ later, game modes) can run with other numbers. `looks.js` says which art presets
 `CAFE_OPTIONS`...) still live next to their builders in `src/art`; the viewer's Copy settings JSON pastes into
 those or into `looks.js`.
 
+`sounds.js` is the game's sound bank: a procedural sound recipe per sim event type. See [sound.md](sound.md).
+
 ## Online play
 
 Server-authoritative: one `Room` Durable Object per cafe runs `src/sim` unchanged. Only for family in the same room
@@ -129,8 +131,14 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
 - **Cost**: the room ticks only while someone is connected; empty rooms stop and Cloudflare unloads them.
   A state message is about 15 KB (18 KB at most in a minute of play with 5 players), about 150 KB/s per iPad.
 
-Not done yet: predicting your own spirit's movement (deck walking follows the room, about 0.1 s behind), sending
-smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
+- **Your own spirit moves at once** (`src/game/predict.js`): the client keeps a copy of its own player and steps it
+  with the sim's own `stepPlayer`/`applyMove` every tick. Each state carries `ack[pid] = { n, tick }` (the last
+  message with movement the room applied, and its tick), so the client takes the room's copy of itself and replays
+  only the ticks the room hasn't run yet. With steady lag the two agree exactly; jitter costs a correction smaller
+  than one tick's walk (`test/worker/predict.test.js`). Deck walking, the launcher swivel and the Beast and Waiter
+  outside are predicted; Waiter hits, stations and everything else stay with the room.
+
+Not done yet: sending smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
 
 ## Tests and the iPad perf budget
 
@@ -146,7 +154,7 @@ smaller deltas instead of the whole state, and keeping a run when the room is un
 
 ## Artifacts
 
-`artifacts.json` lists the three published pages. `npm run build` writes `dist/prototype`, `dist/viewer` and
-`dist/diorama`, each with its page as `index.html` and only the modules it imports (folders kept). Publish a
+`artifacts.json` lists the published pages. `npm run build` writes `dist/prototype`, `dist/viewer`,
+`dist/diorama` and `dist/sfx` (the sound generator), each with its page as `index.html` and only the modules it imports (folders kept). Publish a
 folder to its artifact replacing the old files. The pages load three.js from jsdelivr, so they need no build
 step and still open from `src/` with `npm run serve`.

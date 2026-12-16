@@ -44,6 +44,16 @@ test('two iPads on one Wi-Fi share a cafe', async () => {
     await g(A, () => __game.startGame());
     await B.page.waitForFunction(() => __game.S.phase === 'play' && document.getElementById('overlay').classList.contains('off'), null, { timeout: 5000 });
 
+    // A walks on the deck: its own spirit moves at once, and the room agrees once A lets go
+    const z0 = await g(A, () => { const z = __game.me.az; __game.send({ type: 'stick', x: 0, y: -1 }); return z; });
+    await A.page.waitForFunction(z0 => __game.me.az > z0 + 0.05, z0, { timeout: 1000 });
+    await A.page.waitForTimeout(400);
+    await g(A, () => __game.send({ type: 'stick', x: 0, y: 0 }));
+    await A.page.waitForTimeout(800);
+    const [mine, room] = await g(A, () => [__game.me.az, __game.roomCopyOfMe?.az]);
+    assert.ok(mine > z0 + 1, `walked: ${z0} -> ${mine}`);
+    assert.ok(Math.abs(mine - room) < 0.05, `prediction ${mine} vs room ${room}`);
+
     // B steers, A sees the beetle walk and can't take Steer
     await g(B, () => { __game.enterStation('steer'); __game.send({ type: 'stick', x: 0, y: -1 }); });
     await A.page.waitForFunction(pb => __game.S.players[pb]?.mode === 'steer' && __game.S.beetle.z > 4, pb, { timeout: 8000 });

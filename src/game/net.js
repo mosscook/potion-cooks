@@ -14,7 +14,7 @@ export function roomFromUrl() {
 // connect to room `code`; calls onHello({ pid, S, hz }), onState({ S, ev }), onStatus('open' | 'reconnecting' | 'full')
 export function connectRoom(code, { onHello, onState, onStatus }) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}/ws`;
-  let ws = null, queue = [], lastFlush = 0, tries = 0, done = false;
+  let ws = null, queue = [], lastFlush = 0, tries = 0, done = false, seq = 0;
   function open() {
     ws = new WebSocket(url);
     ws.onopen = () => { tries = 0; onStatus('open'); };
@@ -36,8 +36,10 @@ export function connectRoom(code, { onHello, onState, onStatus }) {
     // send queued commands, at most 20 times a second (call every frame)
     flush(now) {
       if (!queue.length || ws?.readyState !== 1 || now - lastFlush < 50) return;
-      raw({ t: 'cmd', c: queue }); queue = []; lastFlush = now;
+      raw({ t: 'cmd', n: ++seq, c: queue }); queue = []; lastFlush = now;
     },
+    // the number the next message will carry (commands queued now go out in it)
+    get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
     close: () => { done = true; ws?.close(); },
   };

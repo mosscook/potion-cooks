@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant } from '../sim/index.js';
 import { makeWorldView } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -16,7 +16,9 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
+import { makeSound } from './sound.js';
 
 const $ = id => document.getElementById(id);
 let PID = 'p1';   // online, the room gives us our id
@@ -25,16 +27,24 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => net ? net.cmd(cmd) : pending.push({ pid: PID, ...cmd });
+const send = cmd => { if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
 function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; }
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
-function takeState(next, events) {
-  prev = S ? snapshot() : null; S = next; netAt = performance.now();
+const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
+let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
+function takeState(next, events, ack) {
+  prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
+  pred.reconcile(S, PID, ack?.[PID]); usePredicted();
   me = S.players[PID] || me;
   if (events?.length) onEvents(events);
+}
+// draw our own player from the prediction: it steps on its own 30 Hz clock (the avatar view reads _tick and _alpha)
+function usePredicted() {
+  const p = pred.mine; if (!p || !S.players[PID]) return;
+  p._tick = pred.tick; p._alpha = pred.alpha; S.players[PID] = me = p;
 }
 let prev = null;   // last tick's positions, for drawing between ticks
 
@@ -55,6 +65,10 @@ const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), no
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
+const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
+const showSound = () => { $('bSound').classList.toggle('muted', sound.muted); $('bSound').setAttribute('aria-pressed', String(!sound.muted)); };
+$('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
+showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
 function snapshot() {
@@ -133,7 +147,8 @@ let launchPitch = LAUNCH_PITCH, counterYaw = 0, counterPitch = 0;
 const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
 // Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
 // Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
-const STEER_PITCH = 0.065, STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
+const STEER_PITCH = 0.2,   // raised (Moss 2026-12-16; was 0.065)
+      STEER_PITCH_RANGE = [-0.25, 1.1], LOOK_SENS = 0.0035;
 let steerPitch = STEER_PITCH, unlockedAt = -1e9;
 const lockedHere = () => document.pointerLockElement === canvas;
 document.addEventListener('pointerlockchange', () => { if (!lockedHere()) unlockedAt = performance.now(); });
@@ -154,8 +169,12 @@ const holdOff = () => send({ type: 'brewHold', on: false });
 const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
+  if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
-  if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
+  // E outside as the Beast next to a ripe plant harvests it; anywhere else it enters or leaves as before
+  const pickable = me.mode === 'exit' && me.av?.kind === 'beast' && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true) >= 0;
+  if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
+  else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
   else if (/^Digit[1-4]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
@@ -250,6 +269,7 @@ function onEvents(evs) {
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
+    sound.onEvent(e, PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
@@ -257,7 +277,7 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
-    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); }
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
   }
@@ -444,7 +464,7 @@ function frame(now) {
   U.time.value = now / 1000;
   sendStick(); sendAvatar();
   let n = 0; const t0 = performance.now();
-  if (net) net.flush(now);
+  if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {
     acc += dt;
     while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
@@ -482,8 +502,8 @@ function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
-    onState: m => { takeState(m.S, m.ev); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
       if (st === 'full') ui.toast('This cafe is full', '#c08aff');
@@ -507,7 +527,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  sound, send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },

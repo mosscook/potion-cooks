@@ -94,3 +94,17 @@ No instructions on screen, and icon buttons everywhere (`game/icons.js`, line ic
 - `art/logo.js` `makeLogo({ layout })`: a 3D wireframe emblem (a spirit popping out of a potion flask, its white mind eye showing, a wooden spoon crossed behind; the drink drifts through Ember, Dew and Moss) and the title in chunky low-poly capitals (octagon curves, black fills, amber POTION, mint COOKS). Layouts: `row` (landing), `stack` (portrait), `emblem`, `title`. Letters pop in one by one, then bob; the logo sways so its depth shows.
 - Landing (`diorama.html?landing`, potioncooks.com/): the logo is drawn in its own scene into a see-through target the size of the main one and laid over the frame by the post shader, so it keeps the pixel look but skips the tilt-shift blur and vignette. Row layout in landscape, stacked when the screen is taller than wide. A Play icon button under it links to `/play/`. The plain diorama shows neither.
 - Viewer: Brand › Logo, one variant per layout, Sway toggle and Replay intro.
+
+## Foraging: ingredients, the cargo pack and the pantry (Moss, 2026-12-16)
+First step of the Loop design (plan doc, Loop design tab). Data in `content/ingredients.js` (8 ingredients: habitat,
+ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js`; art in `art/plants.js` and
+`art/cargo-pack.js`.
+- 47 plants grow along the route by habitat (sand edges and warm rocks, creek banks and wet hollows, against boulders,
+  open clearings, the log bridge and border roots), placed from their own seed so the decor is unchanged.
+- A night clock (`forage.night`, 420 s from dusk to the small hours) opens and closes each ingredient's ripe window.
+  Moonpetals only open while their own moonbeam rests on them. A picked plant grows back after `regrow` seconds.
+- Outside as the Beast, a Harvest button (wearing the ingredient's icon) shows next to a ripe plant; E does the same.
+  The pack holds 4 and each full slot slows the Beast 6%. It empties onto the pantry (24) at the hatch or on Leave.
+- Brewing a drink with its matching ingredient on the shelf (Emberberry, Dewdrop, Mossbulb) makes one extra drink;
+  Brew's drink buttons wear that ingredient's badge. Brewor does the same. Simple drinks still brew without one.
+- Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).

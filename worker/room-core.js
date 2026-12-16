@@ -3,15 +3,19 @@
 // WebSockets in a Durable Object.
 //
 // Messages are JSON text.
-//   client -> room  { t: 'cmd', c: [command, ...] }   commands as in src/sim COMMANDS, without pid (the room adds it)
+//   client -> room  { t: 'cmd', n, c: [command, ...] } commands as in src/sim COMMANDS, without pid (the room adds it);
+//                                                     n counts up with each message
 //                   { t: 'start' }                    start a run (from the title or end card)
 //                   { t: 'ping', n }                  -> { t: 'pong', n }
 //   room -> client  { t: 'hello', pid, max, hz, S }   your player id and the whole state, on joining
-//                   { t: 's', S, ev }                 state + the events since the last one, `hz` times a second
+//                   { t: 's', S, ev, ack }            state + the events since the last one, `hz` times a second;
+//                                                     ack[pid] = { n, tick }: the last message with movement (stick,
+//                                                     avatar) from that player, and S.tick just before it applied,
+//                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
 // Extra events the room adds to the sim's own: joined { pid, players }, left { pid, station, players }, roomStart.
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 5;                      // family on separate iPads (Moss, 2026-12-15)
 export const SEND_EVERY = 3;                       // ticks per state message: 30 Hz sim, 10 updates a second
@@ -24,6 +28,7 @@ export class RoomCore {
     this.S = newGame(world, { seed: this.seed++, phase: 'title' });
     this.conns = new Map();     // connection -> pid
     this.cmds = []; this.events = []; this.ticks = 0;
+    this.acks = {}; this.moveSeq = new Map();   // pid -> n of a movement message waiting for the next tick
   }
   get size() { return this.conns.size; }
   pidOf(conn) { return this.conns.get(conn) || null; }
@@ -45,6 +50,7 @@ export class RoomCore {
     this.conns.delete(conn);
     const station = this.S.players[pid]?.mode || null;
     removePlayer(this.S, pid);   // their station is simply left empty (Moss, 2026-12-15)
+    delete this.acks[pid]; this.moveSeq.delete(pid);
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
   }
   message(conn, raw) {
@@ -53,7 +59,9 @@ export class RoomCore {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'cmd') {
       const list = Array.isArray(m.c) ? m.c.slice(0, MAX_CMDS) : [m.c];
-      for (const c of list) if (c && typeof c === 'object' && Object.hasOwn(COMMANDS, c.type)) this.cmds.push({ ...c, pid });
+      let moved = false;
+      for (const c of list) if (c && typeof c === 'object' && Object.hasOwn(COMMANDS, c.type)) { this.cmds.push({ ...c, pid }); moved ||= MOVE_COMMANDS.includes(c.type); }
+      if (moved && Number.isSafeInteger(m.n)) this.moveSeq.set(pid, m.n);
     } else if (m.t === 'start') { if (this.S.phase !== 'play') this.start(); }
     else if (m.t === 'ping') send(conn, { t: 'pong', n: m.n });
   }
@@ -61,17 +69,20 @@ export class RoomCore {
   start() {
     this.S = newGame(this.world, { seed: this.seed++, phase: 'play' });
     for (const pid of this.conns.values()) addPlayer(this.S, this.world, pid);
-    this.cmds = []; this.events.push({ type: 'roomStart' });
+    this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: 'roomStart' });
     this.broadcast();
   }
   // one 30 Hz tick; every SEND_EVERY ticks everyone gets the state
   step() {
+    const before = this.S.tick;
     const ev = tick(this.S, this.world, this.cmds.splice(0));
+    for (const [pid, n] of this.moveSeq) this.acks[pid] = { n, tick: before };
+    this.moveSeq.clear();
     if (ev.length) this.events.push(...ev);
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
   }
   broadcast() {
-    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0) });
+    const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks });
     for (const conn of this.conns.keys()) send(conn, msg);
   }
 }
