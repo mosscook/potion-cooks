@@ -29,7 +29,7 @@ export function inkSpirit(color, scale, seed, over = {}) {
   return { g, flame, e, mats, eye, scale };
 }
 // a player's own spirit (their spirit-maker style code, or the starter look) over the game's player look tweaks
-export function playerInk(looks, code) { return { ...looks.player.ink, ...styleInk(decodeStyle(code) || STYLE_DEFAULT) }; }
+export function playerInk(looks, code) { return { ...looks.player.ink, ...styleInk(decodeStyle(code) || STYLE_DEFAULT), lod: 'hero' }; }   // hero: the family's spirits keep more detail when busy (art/ink-lod.js)
 // the world point just over an ink spirit's flame (where a name tag goes); e: an ink spirit (makeInkSpirit)
 export function overSpirit(e, out) { const B = e.body; out.set(0, (B.lift || 0) + B.bounds[3] * (B.s || 1) + 0.12, 0); return e.root.localToWorld(out); }
 export function playerSpirit(looks, code, scale, over = {}) { const o = { ...playerInk(looks, code), ...over }; const m = inkSpirit(o.color, scale, o.seed, o); m.look = code ?? null; return m; }

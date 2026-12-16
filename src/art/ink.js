@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { halo, DRINKS } from './assets.js';
 import { newFrame, genPrims, seeded, marchSquares, chainLoops } from './flames.js';
 import { HAIR_DEFAULTS, addHair } from './hair.js';
+import { INK_LOD, inkLodFor } from './ink-lod.js';
 
 // Moss's first pick from the Flame lab (boiling ink), kept as a preset
 const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.4, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.02, core: 0.55,
@@ -70,6 +71,7 @@ export class InkBody {
     this.y = 0; this.vy = 0; this.ground = true; this.d = [0, 0]; this.dv = [0, 0]; this.s = 1; this.sv = 0;
     this.flare = 0; this.startle = 0; this.bow = 0; this.walk = 0; this.phase = 0; this.clock = 0; this.lx = 0; this.lz = 0;
     this.blobs = []; this.spawnAcc = 0; this.rnd = seeded(o.seed * 3 + 1);
+    this.lodPh = ((o.seed || 1) * 0.6180339887) % 1;   // its own moment to re-trace within a frame-rate tick (ink-lod.js)
     this.lastQ = -1; this.lastBoil = -1; this.loops = []; this.tris = []; this.bounds = [0, 0, 1, 1];
     this.basis = { r: new THREE.Vector3(1, 0, 0), u: new THREE.Vector3(0, 1, 0), f: new THREE.Vector3(0, 0, 1) };
     this.pr = [1, 0, 0]; this.pu = [0, 1, 0]; this.pf = [0, 0, 1]; this.eye = [0, 0.3];
@@ -130,10 +132,12 @@ export class InkBody {
   }
   // recompute the outline when the animation steps; camLocal = camera position in this spirit's shape space
   shape(t, camLocal) {
-    const o = this.o, q = o.fps >= 60 ? t : Math.floor(t * o.fps) / o.fps;
+    // fps / res: this frame's Frame rate and Detail, lowered by ink-lod.js when it is on (else the spirit's own)
+    const o = this.o, fps = this.fpsE ?? o.fps, q = fps >= 60 ? t : Math.floor(t * fps + (this.fpsE !== undefined ? this.lodPh : 0)) / fps;
     if (q === this.lastQ) return false; this.lastQ = q;
+    const t0 = INK_LOD.on ? performance.now() : 0;
     const o2 = Object.assign(this.o2, o); o2.flicker = o.flicker * (1 + this.flare * 0.8 + this.startle * 1.5); o2.height = o.height * (1 + this.flare * 0.4);
-    const T = Math.floor(this.clock * o.fps) / o.fps, F = genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
+    const T = Math.floor(this.clock * fps) / fps, F = genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
     addHair(o2, T, F, { sx: this.d[0], sz: this.d[1], vy: this.ground ? 0 : this.vy });
     this.T = T;
     // view basis: true silhouette from the camera direction, or the old flat card
@@ -170,7 +174,7 @@ export class InkBody {
     for (let i = 0; i < nq; i++) { const j = i * 6; for (const e of [0, 3]) { const r = Q[j + e + 2]; x0 = Math.min(x0, Q[j + e] - r); x1 = Math.max(x1, Q[j + e] + r); y0 = Math.min(y0, Q[j + e + 1] - r); y1 = Math.max(y1, Q[j + e + 1] + r); } }
     const pad = 0.04 + o.roil * 0.08 * L; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad; this.bounds = [x0, y0, x1, y1]; this.yb = y0; this.ht = y1 - y0;
     // outlines
-    const res = Math.max(4, Math.round(o.res));
+    const res = Math.max(4, Math.round(this.resE ?? o.res));
     this.loops = this.contour((x, y) => this.field(x, y), x0, x1, y0, y1, res).map(pts => ({ kind: 0, pts, closed: true }));
     if (o.core > 0.05) { const c = o.core, pv = [0, 0, 0]; def(0, F.piv, 0, pv);
       const cl = this.contour((x, y) => c * this.field(pv[0] + (x - pv[0]) / c, pv[1] + (y - pv[1]) / c, F.hairFrom), pv[0] + (x0 - pv[0]) * c, pv[0] + (x1 - pv[0]) * c, pv[1] + (y0 - pv[1]) * c, pv[1] + (y1 - pv[1]) * c, Math.max(4, Math.round(res * 0.8)));
@@ -196,7 +200,9 @@ export class InkBody {
       lp.pts.forEach((q, n) => { let [x, y] = q; if (o.roil) [x, y] = this.warp(x, y); let best = 1e9, bi = 0; for (let i = 0; i < F.n; i++) { const di = this.cap(i, x, y); if (di < best) { best = di; bi = i; } } lp.hair[n] = bi >= F.hairFrom ? 1 : 0; }); }
     this.tris.length = 0;
     if (o.dark > 0.5) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
-    this.lastBoil = -1; return true;
+    this.lastBoil = -1;
+    if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
+    return true;
   }
   contour(fn, x0, x1, y0, y1, res) {
     const cs = (y1 - y0) / res, nx = Math.max(2, Math.ceil((x1 - x0) / cs)), W = nx + 1, f = new Float32Array(W * (res + 1));
@@ -359,6 +365,10 @@ export function makeInkSpirit(opts = {}) {
       B.step(dt, t);
       root.position.set(B.pos.x, 0, B.pos.z); root.rotation.y = B.heading; body.position.y = B.lift; root.updateMatrixWorld(true);
       const cam = camera ? body.worldToLocal(camera.getWorldPosition(tmpV)) : null;
+      if (INK_LOD.on && o.lod !== 'full') { const r = inkLodFor(B, o, cam ? cam.length() : null); if (r.res !== B.resE || r.fps !== B.fpsE) {
+        // new settings show at this spirit's own next step, so a level change doesn't re-trace a whole crowd at once
+        B.resE = r.res; B.fpsE = r.fps; if (B.lastQ !== -1 && r.fps < 60) B.lastQ = Math.floor(t * r.fps + B.lodPh) / r.fps; } }
+      else if (B.fpsE !== undefined) { B.resE = B.fpsE = undefined; B.lastQ = -1; }
       const changed = B.shape(t, cam);
       if (changed) { M.makeBasis(B.basis.r, B.basis.u, B.basis.f); bb.matrix.copy(M); bb.matrixWorldNeedsUpdate = true;
         // onion skins: keep the last few drawn frames, stamped with where the spirit was

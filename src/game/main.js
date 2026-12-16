@@ -24,6 +24,7 @@ import { makeCounterUI } from './counter-ui.js';
 import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
+import { INK_LOD, configureInkLod, inkLodFrame } from '../art/ink-lod.js';
 import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
 import { makeBackCard } from './back-card.js';
 import { makeWatch, makeWatchShare } from './watch.js';
@@ -649,6 +650,8 @@ function goTown() {
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
 // frame stats for the perf budget (test/perf-budget.js); add ?perf to the URL to see them on the device
+// adaptive ink detail (art/ink-lod.js): on unless ?nolod
+const INK_LOD_ON = !/[?&]nolod\b/.test(location.search); configureInkLod(CONTENT.looks.inkLod);
 const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0, calls: 0, triangles: 0, lines: 0, points: 0, maxFrameMs: 0, recent: [] };
 const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perfHud' }) : null;
 if (perfHud) Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
@@ -661,6 +664,8 @@ function viewReadout() {
   return `zoom ${(vv?.scale ?? 1).toFixed(2)} at ${Math.round(vv?.offsetLeft ?? 0)},${Math.round(vv?.offsetTop ?? 0)}  win ${innerWidth}x${innerHeight}  page ${de.clientWidth}x${de.clientHeight}`
     + `  canvas ${c.clientWidth}x${c.clientHeight} buf ${c.width}x${c.height} 3D ${W}x${H}  fov ${cam.fov.toFixed(0)}  ${view()}`;
 }
+// ?perf: the adaptive ink detail (art/ink-lod.js): outline tracing time, busy level, spirits drawn / re-traced / reduced
+function inkReadout() { if (!INK_LOD.on) return 'ink: full detail (?nolod)'; const s = INK_LOD.stats; return `ink ${s.ms.toFixed(1)} ms  level ${s.level}  ${s.spirits} spirits  ${s.traced} traced  ${s.reduced} reduced`; }
 function perfFrame(dt, n, simMs, drawMs) {
   const r = renderer.info.render;
   perf.frames++; perf.ticks += n; perf.simMs += simMs; perf.drawMs += drawMs;
@@ -669,13 +674,14 @@ function perfFrame(dt, n, simMs, drawMs) {
   if (perf.frames > 30) perf.maxFrameMs = Math.max(perf.maxFrameMs, simMs + drawMs);
   if (perfHud && (hudT -= dt) <= 0) {
     hudT = 0.5; const avg = perf.recent.reduce((a, b) => a + b, 0) / perf.recent.length;
-    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}\n${viewReadout()}`;
+    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}\n${inkReadout()}  ${viewReadout()}`;
   }
 }
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
+  if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
   pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
@@ -770,7 +776,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, inkLod: INK_LOD, wout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
