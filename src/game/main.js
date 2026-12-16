@@ -33,6 +33,7 @@ import { icon } from './icons.js';
 import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDevToggles } from './dev.js';
+import { makePause } from './pause.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -115,6 +116,7 @@ $('bSound').addEventListener('click', () => { sound.setMuted(!sound.muted); show
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
 const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
+const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -220,6 +222,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
   if (WATCH) { if (watch?.key(e.code, !!PID)) e.preventDefault(); return; }   // a watcher's keys fly its kite or move its view (watch.js)
+  if (e.code === 'KeyP' && S.phase === 'play') { pause.toggle(); return; }
   if (S.phase === 'town') {   // in town: E / Enter / Space talks, opens a shop or boards; Q / Esc shuts the shop card
     if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); townUI.action(); }
     else if (e.code === 'KeyQ' || e.code === 'Escape') townUI.back();
@@ -667,7 +670,7 @@ let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
-  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S);
+  pollGamepad(dt); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S);
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
   if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
@@ -764,7 +767,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
-  sound, send, stepTicks, gamepad, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  sound, send, stepTicks, gamepad, pause, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)

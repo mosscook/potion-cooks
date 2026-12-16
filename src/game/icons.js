@@ -23,6 +23,7 @@ const P = {
   stir: '<path d="M4 15.5c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5-3.6-4.5-8-4.5c-2.6 0-4.6.8-5.6 2"/><polygon points="3.8,10.2 7.6,13 3.6,14.6" class="f"/><path d="M12 15.5L17.5 2.5"/>',
   pour: '<path d="M12 2.5l5.5 8.5a6.2 6.2 0 1 1-11 0z"/><path d="M9 14.5a3 3 0 0 0 2 3"/>',
   play: '<polygon points="7,4 20,12 7,20" class="f"/>',
+  pause: '<polygon points="6,4 10,4 10,20 6,20" class="f"/><polygon points="14,4 18,4 18,20 14,20" class="f"/>',
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
@@ -75,7 +76,7 @@ const P = {
   crave: '<path d="M12 2.5c3 3.2 6 6.4 6 11a6 6 0 0 1-12 0c0-2.4 1-4.2 2.6-5.6.2 2 1 3 2.2 3.4C10.5 8 11 5.5 12 2.5z"/>',
   feral: '<polygon points="12,2 14,8 20,5 16.5,10.5 22,13 16,14.5 18,21 12,17 6,21 8,14.5 2,13 7.5,10.5 4,5 10,8"/>',
   rush: '<path d="M6 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C3.2 10 4.6 8.5 6 7zM18 7c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.2 1.4-3.7 2.8-5.2zM12 3c1.4 1.5 2.8 3 2.8 5.2a2.8 2.8 0 0 1-5.6 0C9.2 6 10.6 4.5 12 3z"/><path d="M4 19h16"/>',
-  stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M9.5 8.5v7M14.5 8.5v7"/>',
+  stopped: '<polygon points="12,3 18.4,5.6 21,12 18.4,18.4 12,21 5.6,18.4 3,12 5.6,5.6"/><path d="M7.5 12h9"/>',   // a stop sign (not two bars: that's pause)
   spirit: '<path d="M12 3c2.8 3 5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9 9.2 6 12 3z"/><circle cx="12" cy="14" r="1.6" class="f"/>',
   served: '<path d="M7 9h9l-1.2 9.5H8.2z"/><path d="M16 10.5h2.6v4H15.4"/><path d="M8.5 13.5l2.5 2.5 4-4.5"/>',
   // ---- serving at the Counter (sim/orders.js): the bell, a ticket, a taster sip, a streak, a regular's rumour
