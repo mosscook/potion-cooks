@@ -5,6 +5,8 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
+- **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).
 - **Game controllers.** Play with an Xbox, PlayStation, Switch Pro or MFi controller: sticks to walk and look, buttons for every station and avatar, and a focus ring on the cards. See [Controls](controls#game-controller).
 - **The larva becomes a beetle.** With 3 evolutions, rest in a hollow: a cocoon wraps it, and out comes the beetle with its launcher and bots, kept in the save. Striders no longer come to a larva, which can't serve them. ([life stages](life-stages))
 - **Serving at the Counter.** Tap a patron to take its order: tickets on a rail over the cauldron (and on screen at Brew), **special requests** with a topping from the pantry, drag a bottle to **hand it over** (Hoppers mid-hop, shy Pillbugs, slow Inchlings), a **streak**, the **bell**, a taster sip, **regulars** who come back and tell rumours, and guests on the stools. See [Serving](serving).

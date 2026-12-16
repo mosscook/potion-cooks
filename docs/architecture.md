@@ -100,17 +100,17 @@ swapping outside, and Leave only works back at the hatch (`balance.avatar.return
 - `src/content/avatars.js` › `waiter`: movement plus `roll`, `lock`, `mace`, `bow` and `brew` numbers.
 - `src/sim/waiter.js`: `newWaiter()` and `stepWaiter(state, cfg, input, dt, { targets, groundAt })`. A nimble body
   (velocity goes straight toward the stick), double jump, roll dash / air dash / long jump, lock-on (soft target, lock,
-  cycle, strafe), a three-hit mace combo with hit tests, and the bow (nock, draw, spread that closes, holds and opens
-  again, loose, reload). Arrows are plain data in the state and hit targets in the sim; randomness comes from
+  cycle, strafe), a three-hit mace combo with hit tests, and the bow (bow mode only while the button is held; an arrow
+  waits on the string, the spread closes and stays tight, loose, reload; locked on, the shot lobs onto the locked spirit). Arrows are plain data in the state and hit targets in the sim; randomness comes from
   `state.rng`. Events out: jump, land, roll, swing, hit, nock, loose, thunk, lock, unlock, mode, empty.
 - `src/art/waiter.js`: `makeWaiter(opts, cfg)`: legs and arms all sprout from one hub under the ink spirit, a
   six-sided brew tank across the back with a quiver tube, the mace (handle line + brew orb) and the arc bow, each
   slung on the back while the other is in use, swing / roll / flip / bow poses, and the mind-eye fairy
   (`api.fairy`, a world-space group) that hovers over the locked spirit.
 - `src/game/waiter-play.js`: buttons on top of the stick pad (Mace, Roll, Lock, a Bow button on each side), the lock
-  camera, first-person archery with the triangle reticle, practice spirits and arrow / hit effects.
+  camera, first-person archery with the triangle reticle (not while locked on: then the bow shoots from behind), practice spirits and arrow / hit effects.
 - In the game, `sim.js` steps the Waiter for players outside: held buttons come in the `avatar` command (move, jump,
-  bow, aim), quick presses in `avatarTap` (jump, roll, attack, lock with an optional spirit id, cycle) so a tap is
+  bow, aim), quick presses in `avatarTap` (jump, roll, attack, lock with an optional spirit id, cycle, bomb, shot) so a tap is
   never lost between network sends. Targets are the nearby patrons; every mace or arrow hit is a white-brew hit on
   the spirit (a slam counts twice), like the launcher's white brew. The Waiter's own events go out as `av` events
   (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the

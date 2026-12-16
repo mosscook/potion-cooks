@@ -16,20 +16,27 @@ Its job is to **feed spirits directly** with white brew. Every hit from its mace
 
 The Waiter's buttons arc round the right corner:
 
-| Button | Key | Does |
-| --- | --- | --- |
-| Mace | [[J]] | A three-hit combo: right sweep, left sweep, overhead slam. The slam counts as two hits |
-| Jump | [[Space]] | Jump, and jump again in the air |
-| Roll | [[K]] | A tucked roll on the ground, a short dash in the air. Jump out of a roll for a long jump |
-| Bow | [[F]] hold | First-person archery. Hold to draw, let go to loose. There is a second Bow button on the left for left-handed archers |
-| Lock | [[L]], [[Tab]] for next | Your mind eye locks onto a spirit. You face it and strafe round it, and a little fairy hovers over it |
-| Bomb | [[B]] | Lift a big white brew bottle, hold to throw farther, let go to lob it |
+| Button | Key | Controller | Does |
+| --- | --- | --- | --- |
+| Mace | [[J]] | A | A three-hit combo: right sweep, left sweep, overhead slam. The slam counts as two hits |
+| Jump | [[Space]] | RB or RT | Jump, and jump again in the air |
+| Roll | [[K]] | B | A tucked roll on the ground, a short dash in the air. Jump out of a roll for a long jump |
+| Bow | [[F]] hold | Y hold | Locked on, a tap shoots at the spirit. Otherwise hold for first-person archery and let go to loose. There is a second Bow button on the left for left-handed archers |
+| Lock | [[L]], [[Tab]] for next | LB or LT, flick the right stick for next | Your mind eye locks onto a spirit. You face it and strafe round it, and a little fairy hovers over it |
+| Bomb | [[B]] | X | Lift a big white brew bottle, hold to throw farther, let go to lob it |
 
 Tap a spirit in the view to lock onto it.
 
+On a controller the Waiter plays like a classic 3D sword adventure: the bottom button swings, the right button is the action button (harvest a ripe plant, climb back in at the hatch, otherwise roll), the left and top buttons are the items, the left shoulder or trigger locks on, and the right shoulder or trigger jumps. The buttons are named the Xbox way; on a Nintendo controller A and B, and X and Y, swap names but stay in the same places.
+
 ## The bow
 
-Hold Bow and the view goes first person with a triangle reticle. The arrow draws while you hold; the spread starts wide, closes to a fine point at full draw, holds steady for a moment, then starts to wobble again. Let go while it's tight. Moving or jumping makes it less steady.
+The bow comes up the moment you press Bow and goes away the moment you let go: an arrow is always waiting on the string.
+
+- **Locked on** (Lock first): tap Bow and the arrow flies onto the locked spirit, straight from behind the Waiter, with no aiming. Hold a little longer for a faster, harder shot.
+- **Not locked on**: hold Bow and the view goes first person with a triangle reticle. The spread starts wide and closes to a fine point at full draw, and it stays there as long as you hold. Drag (or use the right stick) to aim, and let go to shoot. Moving or jumping makes it less steady.
+
+After a shot the next arrow takes about half a second to reload, with the mace already back in your hands.
 
 ## Bombs
 

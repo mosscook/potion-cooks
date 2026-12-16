@@ -7,7 +7,7 @@ import { padBindings, pickToward, BUTTONS, PAD_GUIDE } from '../../src/game/game
 
 const src = ['main.js', 'waiter-out.js', 'overseer-out.js', 'counter-ui.js'].map(f => readFileSync(new URL('../../src/game/' + f, import.meta.url), 'utf8')).join('\n');
 const PLACES = [{ phase: 'title' }, { phase: 'end' }, { mode: 'deck' }, { mode: 'deck', atExit: true }, ...['steer', 'counter', 'launch', 'brew', 'map', 'automate'].map(mode => ({ mode })),
-  ...['beast', 'waiter', 'overseer'].map(av => ({ mode: 'exit', av }))];
+  ...['beast', 'waiter', 'overseer'].map(av => ({ mode: 'exit', av })), { mode: 'exit', av: 'waiter', action: 'use' }];
 
 test('gamepad: every binding is a known button and a key the game handles', () => {
   for (const place of PLACES) for (const [btn, code] of Object.entries(padBindings(place))) {
@@ -23,8 +23,10 @@ test('gamepad: the bindings per place', () => {
   assert.equal(padBindings({ mode: 'launch' }).RT, 'Space');
   assert.equal(padBindings({ mode: 'counter' }).Left, 'Digit1');
   assert.equal(padBindings({ mode: 'steer' }).B, 'KeyQ');
+  // the Waiter: the remake's roles by position (weapon bottom, context action right, items left and top, target on L)
   const w = padBindings({ mode: 'exit', av: 'waiter' });
-  assert.deepEqual([w.A, w.B, w.X, w.RT, w.LT, w.Back], ['Space', 'KeyK', 'KeyJ', 'KeyF', 'KeyL', 'KeyQ']);
+  assert.deepEqual([w.A, w.B, w.X, w.Y, w.LB, w.LT, w.RB, w.RT, w.Back], ['KeyJ', 'KeyK', 'KeyB', 'KeyF', 'KeyL', 'KeyL', 'Space', 'Space', 'KeyQ']);
+  assert.equal(padBindings({ mode: 'exit', av: 'waiter', action: 'use' }).B, 'KeyE', 'by a plant or the hatch, the action button harvests or climbs in');
   assert.equal(padBindings({ mode: 'deck', atExit: true }).RB, '@avatar+1');
   assert.ok(PAD_GUIDE.length > 5);
 });

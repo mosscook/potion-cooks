@@ -46,7 +46,7 @@ export const COMMANDS = {
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
   avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
-  avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb); lock with id locks that spirit: a quick press, never lost between sends",
+  avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
@@ -59,7 +59,7 @@ const AVATAR_MAKERS = {
   waiter: (S, at) => newWaiter({ ...at, seed: 1 + pick(S, 1e6) }),
   overseer: (S, at) => newOverseer(at),
 };
-const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle', 'bomb'];
+const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle', 'bomb', 'shot'];
 
 // ---------------------------------------------------------------- setup
 // progress: the family's save (sim/progress.js): the cafe's stage and evolutions; none = a fresh cafe
@@ -707,10 +707,11 @@ function avatarTargets(S, world, av) {
 // hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); a feature's
 // hit hook takes hits on its own targets (shrubs, hives and cracks pay out energy; shadow spirits are dazzled).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
-  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false };
+  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
     if (t.act === 'bomb') { inp.bombTap = true; continue; }
+    if (t.act === 'shot') { inp.shotTap = true; continue; }
     if (t.act === 'lock' && t.id != null) { inp.lockId = t.id; continue; }
     w.held[t.act] = false; inp[t.act] = true;
   }

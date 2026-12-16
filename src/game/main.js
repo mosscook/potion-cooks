@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, nearestPlant, forages, patchAt, saveMoment, saveAfter, nearHatch } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -299,7 +299,7 @@ function fireRepeat(dt) {
 // a game controller (gamepad.js): its sticks stand in for the touch sticks while no thumb is on them, its buttons press
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
-  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden,
+  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
     menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : null }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
@@ -308,6 +308,12 @@ const gamepad = makeGamepad({
   },
   onConnect: () => ui.toast('Controller connected', '#7fe0d0'),
 });
+// outside, E harvests a ripe plant in reach or climbs back in at the hatch: the Waiter's context button does that then
+function padAction() {
+  if (me.mode !== 'exit' || !me.av) return null;
+  const pick = forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
+  return pick || nearHatch(S, world, me) ? 'use' : null;
+}
 let padSticks = false;   // the controller moved the sticks last frame (so they go back to rest when it stops)
 function pollGamepad(dt) {
   const p = gamepad.poll(dt); if (!p) return;

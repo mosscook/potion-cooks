@@ -14,8 +14,17 @@
 export const BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right'];
 const DPAD_DRINKS = { Left: 'Digit1', Up: 'Digit2', Right: 'Digit3', Down: 'Digit4' };
 
+// The Waiter follows the classic 3D adventure remake's controller roles (Moss 2026-12-16), by button position
+// (Nintendo and Xbox labels swap, positions don't): the bottom face swings the weapon, the right face is the context
+// action (harvest a plant or climb in at the hatch, else roll), the left and top faces are the item buttons
+// (bomb, bow: hold to aim and draw, let go to loose), the left shoulder and trigger lock on (tap again to let go;
+// flick the right stick to switch spirits), and the right shoulder and trigger, where the shield sits, jump (the Waiter
+// carries no shield, and its double jump needs a button of its own).
+export const WAITER_PAD = { A: 'KeyJ', B: 'KeyK', X: 'KeyB', Y: 'KeyF', LB: 'KeyL', LT: 'KeyL', RB: 'Space', RT: 'Space' };
+
 // what each button does in a place: a key code (held while the button is held), or '@growth' / '@avatar-1' / '@avatar+1'
-export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit = false } = {}) {
+// action: 'use' when E would do something outside (a ripe plant in reach, or back at the hatch)
+export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit = false, action = null } = {}) {
   if (phase !== 'play') return { A: 'Enter', Start: 'Enter' };
   const b = { Back: 'KeyQ', B: 'KeyQ', Start: '@growth' };
   if (mode === 'deck') {
@@ -23,7 +32,7 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
     if (atExit) Object.assign(b, { LB: '@avatar-1', RB: '@avatar+1' });
     return b;
   }
-  if (mode === 'exit' && av === 'waiter') return Object.assign(b, { A: 'Space', B: 'KeyK', X: 'KeyJ', Y: 'KeyE', LB: 'KeyB', RB: 'Tab', LT: 'KeyL', RT: 'KeyF' });
+  if (mode === 'exit' && av === 'waiter') return Object.assign(b, WAITER_PAD, action === 'use' ? { B: 'KeyE' } : {});
   if (mode === 'exit' && av === 'overseer') return Object.assign(b, { X: 'KeyZ', Y: 'KeyX', RB: 'KeyC', LB: 'KeyV' });
   if (mode === 'exit') return Object.assign(b, { A: 'Space', X: 'KeyE', Y: 'KeyE' });
   Object.assign(b, DPAD_DRINKS, { A: 'Space' });
@@ -35,10 +44,10 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
 // the guide's table: button -> what it does, per place
 export const PAD_GUIDE = [
   ['Left stick', 'Walk, drive, run; pan the map'], ['Right stick', 'Look, aim the launcher'],
-  ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter rolls)'], ['X', 'Enter, harvest; Counter: take an order'],
+  ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter: harvest or roll)'], ['X', 'Enter, harvest; Counter: take an order'],
   ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell'], ['LB / RB', 'On the Exit pad: pick the avatar'],
   ['Start', 'The evolution card'], ['Back', 'Leave'],
-  ['Waiter', 'A jump, B roll, X mace, Y harvest, LT lock, RT (hold) bow, RB next target, LB bomb'],
+  ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X bomb, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump'],
   ['Overseer', 'X sprinkler, Y snare, RB pour, LB salvage'],
   ['Cards', 'D-pad or left stick moves, A presses, B closes, Start plays'],
 ];

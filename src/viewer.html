@@ -827,8 +827,8 @@ const WMOVE_RANGES = [
   ['mace', 'reach', [0.5, 1.8, 0.05, 'Mace reach']], ['mace', 'lunge', [0, 6, 0.1, 'Mace lunge']], ['lock', 'range', [3, 16, 0.5, 'Lock range']],
 ];
 const WBOW_RANGES = [
-  ['nock', [0.1, 1.2, 0.01, 'Reload']], ['draw', [0.2, 1.5, 0.01, 'Draw time']], ['steady', [0, 2, 0.05, 'Steady hold']], ['decay', [0.3, 4, 0.05, 'Aim loss']],
-  ['spreadMax', [0.02, 0.25, 0.005, 'Wide spread']], ['spreadMin', [0, 0.04, 0.001, 'Tight spread']], ['spreadLoose', [0.01, 0.2, 0.005, 'Lost spread']],
+  ['nock', [0.1, 1.2, 0.01, 'Reload']], ['draw', [0.2, 1.5, 0.01, 'Draw time']],
+  ['spreadMax', [0.02, 0.25, 0.005, 'Wide spread']], ['spreadMin', [0, 0.04, 0.001, 'Tight spread']], ['lockPower', [0.2, 1, 0.05, 'Locked shot power']],
   ['speedMax', [8, 45, 0.5, 'Arrow speed']], ['gravity', [0, 25, 0.5, 'Arrow drop']], ['cost', [0, 0.3, 0.01, 'Brew per arrow']],
 ];
 function waiterPanel(el) {
