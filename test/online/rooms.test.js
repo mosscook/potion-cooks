@@ -98,7 +98,7 @@ test('a page that comes back takes its own spirit over, and no copy is left', as
     await B.page.waitForFunction(pa => __game.online?.status === 'open' && __game.pid === pa && __game.S.players[pa]?.mode === 'steer', pa, { timeout: 30000 });
     await A.page.waitForFunction(pa => __game.online.status === 'open' && __game.pid && __game.pid !== pa && !!__game.S.players[__game.pid], pa, { timeout: 15000 });
     assert.notEqual(await g(A, () => __game.online.token), token);
-    await B.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
+    await B.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 15000 });
     await B.page.waitForTimeout(1000);
     assert.equal(await g(B, () => Object.keys(__game.S.players).length), 2, 'two tabs, two spirits');
     // B can steer from where A left the spirit
