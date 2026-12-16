@@ -1,7 +1,7 @@
 ---
 summary: The touch layout on iPad, the keyboard keys, and game controllers.
 status: live
-code: src/game/ui.js, src/game/icons.js, src/game/gamepad.js, src/index.html
+code: src/game/ui.js, src/game/pause.js, src/game/icons.js, src/game/gamepad.js, src/index.html
 updated: 2026-12-16
 ---
 ## The rule of thumbs
@@ -9,6 +9,7 @@ updated: 2026-12-16
 The game has no instructions on screen. Buttons are icons, and they always sit in the same places:
 
 - **Top left**: :leave: Leave, in every station and outside. Then the Glow bar, the rack, the route track and alert chips.
+- **Top bar, middle**: :pause: Pause, set a little apart from the sound button so no thumb hits it by mistake. See [Pausing](playing-together#pausing).
 - **Top right**: the mini view, a second camera on the action.
 - **Left thumb**: the move stick, which appears wherever your thumb lands. At the Counter and Brew it becomes the drink buttons. At Launch it becomes Fire with your loads around it.
 - **Right thumb**: the look stick, which also appears wherever your thumb lands on the right half. A quick tap there still taps the world, for example to lock onto a spirit.

@@ -6,6 +6,7 @@ updated: 2026-12-16
 ## 16 December 2026
 
 - **The Lantern Glade.** Every run now begins in a safe ring of lantern mushrooms round the start: no spirit comes in, the night waits until the cafe walks out through the root gate, and a glow spring tops the Glow back up to what a run starts with. See [The Lantern Glade](the-route#the-lantern-glade).
+- **Pause for everyone.** A :pause: Pause button up in the top bar, out of the thumbs' way, pauses the family cafe on every iPad. Anyone can pause and anyone can carry on. See [Pausing](playing-together#pausing).
 - **Slower shadow spirits.** In the bramble mazes, shadows now patrol, search and chase more slowly, so a Waiter gets away and a careful walker can slip past. See [Bramble mazes](brambles).
 - **Watching.** Grandparents can follow the family cafe without playing. They start out flying a **kite** of their own over the cafe, which nothing can touch; reel it in to pick who to follow, a gentle camera (follow, above or a slow orbit), inside or outside, or a tour that moves on by itself. Add `?watch` in the same house, or send them the link from the new **eye** button, which also shows how many are watching. See [Watching the family play](watching).
 - **The Kite.** A new station: a reel by the front right wall. Float your spirit up on a string over the cafe and look around, out of everything's reach. The string reaches a bit past the cafe's light, and the kite makes only a little light of its own. See [The Kite](kite).

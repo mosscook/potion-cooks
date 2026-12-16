@@ -28,6 +28,7 @@ export { client as grow } from './grow.js';
 export { client as kite } from './kite.js';
 export { client as map } from './map.js';
 export { client as metamorph } from './metamorph.js';
+export { client as pause } from './pause.js';
 export { client as rest } from './rest.js';
 export { client as serve } from './serve.js';
 export { client as towers } from './towers.js';
