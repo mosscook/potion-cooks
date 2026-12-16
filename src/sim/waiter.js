@@ -10,14 +10,19 @@
 //        jump      jump button held            roll    roll button held (a press starts a roll / air dash)
 //        attack    mace button held (a press swings; pressing again during a swing queues the next hit of the combo)
 //        bow       bow button held: archery mode. The arrow draws while held and looses on release.
+//        bomb      bomb button held: lifts a white brew bomb overhead, throws farther the longer it is held, lobs it on
+//                  release (onto the locked target if any). bombTap: a press that may already be over (it still lifts and throws)
 //        aimYaw, aimPitch   where the bow points (world yaw like heading, pitch up +), from the first-person camera
 //        lock      lock button held (a press locks the soft target, or lets go)
 //        lockId    lock this target now (a tap on a spirit)       cycle  -1 / 1 switches the lock to the next target
-// world: targets [{ id, x, y, z, r, h }] spirits that can be hit (h = height of their middle above y, r = radius)
+// world: targets [{ id, x, y, z, r, h, nolock }] things that can be hit (h = height of their middle above y, r = radius;
+//          nolock: never picked or locked, like the energy caches)
 //        groundAt(x, z) ground height, flat 0 if left out
 // Events: jump { n, power } (n 0 = from the ground, 1+ = air jumps) | land { impact } | roll { air, dx, dz } |
 //   gait { gait } | swing { n, slam } | hit { id, by: 'mace' | 'arrow', power, x, y, z } | nock | loose { id, power, spread } |
-//   thunk { id } (arrow in the ground) | lock { id } | unlock | mode { mode } | empty (no brew to nock)
+//   thunk { id } (arrow in the ground) | lock { id } | unlock | mode { mode } | empty (no brew to nock or to bomb) |
+//   lift (a bomb goes up overhead) | lob { id, x, z (where it will land) } | boom { id, x, y, z } (then a hit with by 'bomb',
+//   hits n, for everything in the splash)
 import { clamp, lerp, angDiff } from './math.js';
 import { nextRandom } from './rng.js';
 import { speedForStick, gaitFor, speedScale, AVATAR_DT } from './avatar.js';
@@ -33,6 +38,7 @@ export function newWaiter({ x = 0, y = 0, z = 0, heading = 0, seed = 1 } = {}) {
     bow: { phase: 'idle', t: 0, draw: 0, hold: 0, spread: 0, nocked: false, linger: 0 },
     aimYaw: heading, aimPitch: 0,
     arrows: [], nextArrow: 1, brew: 1, rng: seed | 0,
+    bomb: { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }, bombs: [],
   };
 }
 
@@ -49,6 +55,7 @@ export function swingTimes(M, n) {
 export function pickTarget(s, targets, L, yaw = s.heading) {
   let best = null, bs = Infinity;
   for (const t of targets) {
+    if (t.nolock) continue;
     const dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz);
     if (d > L.range) continue;
     const a = Math.abs(angDiff(yaw, Math.atan2(dx, dz)));
@@ -64,7 +71,7 @@ export function cycleTarget(s, targets, cur, dir, L) {
   const base = Math.atan2(cur.x - s.x, cur.z - s.z);
   let best = null, ba = Infinity, far = null, fa = -Infinity;
   for (const t of targets) {
-    if (t.id === cur.id || Math.hypot(t.x - s.x, t.z - s.z) > L.range) continue;
+    if (t.nolock || t.id === cur.id || Math.hypot(t.x - s.x, t.z - s.z) > L.range) continue;
     // heading grows toward +x, which is screen left with the camera behind: right is a negative turn
     let a = -dir * angDiff(base, Math.atan2(t.x - s.x, t.z - s.z));
     if (a <= 0) a += Math.PI * 2;
@@ -90,15 +97,30 @@ export function bowSpread(s, cfg) {
   return sp + bc.moveSpread * clamp(s.speed / top, 0, 1) + (s.ground ? 0 : bc.airSpread);
 }
 
+// where a bomb thrown now would go: leaves from overhead, lands `charge` of the way from minDist to maxDist ahead, or on
+// the target tg ({ x, y, z, h }) if given. Returns the start point, velocity, landing point and flight time. Pure: the
+// client draws the arc from it.
+export function bombThrow(s, cfg, tg = null, groundAt = null) {
+  const C = cfg.bomb, K = cfg.scale ?? 1, h = s.heading;
+  const x = s.x + Math.sin(h) * 0.06 * K, y = s.y + C.height * K, z = s.z + Math.cos(h) * 0.06 * K;
+  let tx, ty, tz;
+  if (tg) { tx = tg.x; tz = tg.z; ty = tg.y + (tg.h || 0); }
+  else { const d = lerp(C.minDist, C.maxDist, clamp(s.bomb?.charge || 0, 0, 1)); tx = s.x + Math.sin(h) * d; tz = s.z + Math.cos(h) * d; ty = groundAt ? groundAt(tx, tz) : 0; }
+  const T = clamp(Math.hypot(tx - x, tz - z) * C.flightPerUnit, ...C.flight), g = C.gravity;
+  return { x, y, z, vx: (tx - x) / T, vy: (ty - y + 0.5 * g * T * T) / T, vz: (tz - z) / T, tx, ty, tz, T };
+}
+
 export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
   const ev = [], targets = world.targets || [], H = s.held, K = cfg.scale ?? 1;   // K: body size (eyes, mace reach)
   const press = k => { const v = !!input[k], p = v && !H[k]; H[k] = v; return p; };
   const jumpP = press('jump'), rollP = press('roll'), atkP = press('attack'), lockP = press('lock');
   const bowHeld = !!input.bow, bowP = bowHeld && !H.bow, bowR = !bowHeld && H.bow; H.bow = bowHeld;
   const cyc = Math.sign(+input.cycle || 0), cycP = cyc !== 0 && cyc !== H.cycle; H.cycle = cyc;
+  const bombHeld = !!input.bomb, bombP = (bombHeld && !H.bomb) || !!input.bombTap; H.bomb = bombHeld;
+  s.bomb ??= { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }; s.bombs ??= [];   // states from before bombs
   if (Number.isFinite(input.aimYaw)) s.aimYaw = wrapAngle(input.aimYaw);
   if (Number.isFinite(input.aimPitch)) s.aimPitch = clamp(input.aimPitch, -1.3, 1.3);
-  const L = cfg.lock, M = cfg.mace, bc = cfg.bow, R = cfg.roll, B = s.bow, sw = s.swing;
+  const L = cfg.lock, M = cfg.mace, bc = cfg.bow, R = cfg.roll, B = s.bow, sw = s.swing, BM = cfg.bomb, bb = s.bomb;
   const k = speedScale(cfg), top = cfg.maxSpeed * k, sp01 = clamp(s.speed / top, 0, 1), prevSpeed = s.speed;
   const byId = id => targets.find(t => t.id === id) || null;
 
@@ -125,13 +147,13 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     s.roll = R.time; s.rollT = 0; s.rollX = rx; s.rollZ = rz; s.rollAir = !s.ground;
     if (!s.ground) { s.airDashes++; s.vy = Math.max(0, s.vy) * 0.3; }
     if (!tg) s.heading = Math.atan2(rx, rz);
-    sw.n = -1; sw.queued = false;
+    sw.n = -1; sw.queued = false; bb.phase = 'none'; bb.charge = 0;   // a roll drops the bomb back into the tank (it costs nothing until thrown)
     if (s.mode === 'bow') { s.mode = 'mace'; B.draw = 0; B.hold = 0; if (B.phase === 'draw') B.phase = 'ready'; ev.push({ type: 'mode', mode: 'mace' }); }
     ev.push({ type: 'roll', air: s.rollAir, dx: rx, dz: rz });
   }
 
   // ---- bow: hold to enter archery mode and draw; release to loose; reload; linger, then back to the mace
-  if (bowHeld && s.mode !== 'bow' && s.roll <= 0) { s.mode = 'bow'; sw.n = -1; sw.queued = false; B.linger = 0; ev.push({ type: 'mode', mode: 'bow' }); }
+  if (bowHeld && s.mode !== 'bow' && s.roll <= 0) { s.mode = 'bow'; bb.phase = 'none'; bb.charge = 0; sw.n = -1; sw.queued = false; B.linger = 0; ev.push({ type: 'mode', mode: 'bow' }); }
   const startNock = () => {
     if (s.brew < bc.cost) { B.phase = 'empty'; ev.push({ type: 'empty' }); return; }
     s.brew -= bc.cost; B.phase = 'nock'; B.t = 0; B.draw = 0; B.hold = 0; ev.push({ type: 'nock' });
@@ -171,7 +193,7 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     if (s.ground) { const l = M.lunge * (n === M.combo - 1 ? 1.2 : 1); s.vx += Math.sin(s.heading) * l; s.vz += Math.cos(s.heading) * l; }
     ev.push({ type: 'swing', n, slam: n === M.combo - 1 });
   };
-  if (atkP && s.mode === 'mace' && s.roll <= 0) {
+  if (atkP && s.mode === 'mace' && s.roll <= 0 && bb.phase === 'none') {
     if (sw.n < 0) startSwing(0);
     else if (sw.n < M.combo - 1) sw.queued = true;   // buffered: the next hit starts when this one connects
   }
@@ -194,12 +216,37 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     else if (sw.t >= wu + ac + rc) { sw.n = -1; sw.queued = false; }
   }
 
+  // ---- bomb: press to lift it overhead, hold to throw farther, let go to lob (at the locked spirit if there is one)
+  if (BM) {
+    bb.cd = Math.max(0, bb.cd - dt);
+    if (bombP && bb.phase === 'none' && s.mode === 'mace' && s.roll <= 0 && bb.cd <= 0) {
+      if (s.brew < BM.cost) ev.push({ type: 'empty', bomb: true });
+      else { bb.phase = 'lift'; bb.t = 0; bb.charge = 0; bb.seen = false; bb.release = false; sw.n = -1; sw.queued = false; ev.push({ type: 'lift' }); }
+    }
+    if (bb.phase !== 'none') {
+      // let go once it has been seen held; a press that came only as a tap (its held state never arrived during the lift)
+      // throws as soon as the bomb is up
+      bb.t += dt; if (bombHeld) bb.seen = true; else if (bb.seen) bb.release = true;
+      if (bb.phase === 'lift' && bb.t >= BM.lift) { bb.phase = 'hold'; bb.t = 0; if (!bb.seen) bb.release = true; }
+      if (bb.phase === 'hold') {
+        if (!bb.release) bb.charge = Math.min(1, bb.charge + dt / BM.charge);
+        else {
+          const b = bombThrow(s, cfg, tg, world.groundAt), id = s.nextArrow++;
+          s.brew -= BM.cost; bb.phase = 'none'; bb.t = 0; bb.cd = BM.cooldown;
+          s.bombs.push({ id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, t: 0 });
+          ev.push({ type: 'lob', id, x: b.tx, z: b.tz, charge: bb.charge }); bb.charge = 0;
+        }
+      }
+    }
+  }
+
   // ---- facing: toward the stick, or the locked target (strafing), or the bow's aim
   const swinging = sw.n >= 0;
   let target = speedForStick(cfg, m);
   if (s.mode === 'bow') target *= bc.moveScale;
   else if (tg) target *= L.strafe;
   if (swinging) target *= M.moveScale;
+  if (bb.phase !== 'none') target *= BM.moveScale;
   let face = null, turn = lerp(cfg.turnSlow, cfg.turnFast, sp01) * (s.ground ? 1 : cfg.airTurn);
   if (s.mode === 'bow') { face = s.aimYaw; turn = 40; }
   else if (tg) { face = Math.atan2(tg.x - s.x, tg.z - s.z); turn = L.turn; }
@@ -278,6 +325,26 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     if (ny <= g2) { a.x = nx; a.y = g2; a.z = nz; a.stuck = true; a.t = 0; ev.push({ type: 'thunk', id: a.id }); continue; }
     a.x = nx; a.y = ny; a.z = nz;
     if (a.t > bc.life) s.arrows.splice(i, 1);
+  }
+
+  // ---- bombs: fly with gravity and burst on the first thing they touch, or the ground; everything in the splash is hit
+  for (let i = s.bombs.length - 1; i >= 0; i--) {
+    const b = s.bombs[i];
+    b.t += dt; b.vy -= BM.gravity * dt;
+    const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt;
+    let at = null;
+    if (b.t > 0.06) for (const t of targets) { const p = segHit(b.x, b.y, b.z, nx, ny, nz, t.x, t.y + (t.h || 0), t.z, (t.r || 0.3) + 0.06); if (p) { at = p; break; } }
+    const g2 = groundAt ? groundAt(nx, nz) : 0;
+    if (!at && ny <= g2) at = { x: nx, y: g2, z: nz };
+    if (at) {
+      ev.push({ type: 'boom', id: b.id, x: at.x, y: at.y, z: at.z });
+      for (const t of targets) {
+        const cy = t.y + (t.h || 0);
+        if (Math.hypot(t.x - at.x, cy - at.y, t.z - at.z) <= BM.splash + (t.r || 0.3)) ev.push({ type: 'hit', id: t.id, by: 'bomb', power: 1.5, hits: BM.hits, x: t.x, y: cy, z: t.z });
+      }
+    }
+    if (at || b.t > BM.life) { s.bombs.splice(i, 1); continue; }
+    b.x = nx; b.y = ny; b.z = nz;
   }
 
   s.brew = Math.min(cfg.brew.max, s.brew + cfg.brew.regen * dt);

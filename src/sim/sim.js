@@ -16,11 +16,12 @@ import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
+import { newCaches, stepCaches, cacheTargets, cacheIndex, cacheHit, cacheCenter } from './caches.js';
 import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIngredient } from './forage.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 4;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry)
+export const STATE_VERSION = 5;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the Waiter's energy caches and bombs
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -33,8 +34,8 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
-  avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1); lock with id locks that spirit: a quick press, never lost between sends",
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
+  avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter': the avatar you step out as (swaps it on the spot when already outside)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
@@ -45,7 +46,7 @@ const AVATAR_MAKERS = {
   beast: (S, at) => newAvatar('beast', at),
   waiter: (S, at) => newWaiter({ ...at, seed: 1 + pick(S, 1e6) }),
 };
-const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle'];
+const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle', 'bomb'];
 
 // ---------------------------------------------------------------- setup
 export function newGame(world, { seed = 1, phase = 'play' } = {}) {
@@ -59,7 +60,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
       bots: Object.fromEntries(bots.map(b => [b.id, false])), servT: 0, lobT: 0, lobAim: 0, turretYaw: 0, cling: 0, stumble: 0,
       brew: null, botBrew: null, pantry: newPantry(world),
     },
-    forage: newForage(world),
+    forage: newForage(world), caches: newCaches(world),
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
   };
@@ -164,6 +165,7 @@ export function tick(S, world, commands = [], dt = TICK) {
   stepBots(S, world, dt, ev);
   stepProjectiles(S, world, dt, ev);
   stepForage(S, world, dt);
+  stepCaches(S, dt);
   stepPlayers(S, world, dt, ev);
   if (S.cafe.brew) for (const e of brewTick(S, S.cafe.brew, world.content.balance.brew, dt)) brewEvent(S, world, e, ev);
   if (isLive(S)) {
@@ -565,7 +567,7 @@ export function applyMove(p, c) {
   if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); }
   else if (c.type === 'avatar' && p.mode === 'exit') {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
-    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
   }
 }
 
@@ -604,7 +606,8 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   }
 }
 const finite = v => Number.isFinite(+v) ? +v : 0;
-// spirits the Waiter can lock on to and energize: near ones that still want something (a flying duskwing up in the air)
+// spirits the Waiter can lock on to and energize: near ones that still want something (a flying duskwing up in the air),
+// then the energy caches near it (sim/caches.js)
 function avatarTargets(S, world, av) {
   const A = world.content.balance.avatar, R = A.reach;
   const out = [];
@@ -613,25 +616,36 @@ function avatarTargets(S, world, av) {
     const up = s.kind === 'duskwing' ? (s.alt || 0) * (patronOf(world, s)?.move?.altitude ?? 0) : 0;
     out.push({ id: s.id, x: s.x, y: s.y + up, z: s.z, r: A.targetR, h: A.targetH });
   }
-  return out;
+  return cacheTargets(S, world, av.x, av.z, R, out);   // shrubs, hives and cracks: hit like spirits, never locked
 }
 // one Waiter step: held buttons from the last 'avatar' command, plus quick presses ('avatarTap') on the first step
-// after they arrive (a held flag is cleared first so the press always counts). Mace and arrow hits are white-brew
-// hits on the spirit, like the launcher's white brew (a slam counts twice).
+// after they arrive (a held flag is cleared first so the press always counts). Mace, arrow and bomb hits are white-brew
+// hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); hits on
+// shrubs, hives and cracks pay out energy (energyHit).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
-  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null };
+  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
+    if (t.act === 'bomb') { inp.bombTap = true; continue; }
     if (t.act === 'lock' && t.id != null) { inp.lockId = t.id; continue; }
     w.held[t.act] = false; inp[t.act] = true;
   }
   for (const e of stepWaiter(w, cfg, inp, dt, { targets, groundAt })) {
     if (predict) continue;
+    if (e.type === 'hit' && cacheIndex(e.id) >= 0) { energyHit(S, world, p, cacheIndex(e.id), e.by, ev); continue; }
     if (e.type === 'hit') {
       const s = S.spirits.find(o => o.id === e.id);
-      if (s && s.state !== 'content' && s.state !== 'leave') for (let k = e.power >= 1.4 ? 2 : 1; k > 0 && s.state !== 'content'; k--) whiteHit(S, world, s, p.id, ev);
+      if (s && s.state !== 'content' && s.state !== 'leave') for (let k = e.hits ?? (e.power >= 1.4 ? 2 : 1); k > 0 && s.state !== 'content'; k--) whiteHit(S, world, s, p.id, ev);
     }
     if (AV_EVENTS.has(e.type)) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
   }
 }
-const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock']);
+const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom']);
+// the Waiter hit a shrub, hive or crack (sim/caches.js): its energy goes to the cafe's Glow and the Waiter's tank.
+// Event cache { act: 'energy' | 'rustle' | 'clank', kind, k, x, y, z, glow, pid }
+function energyHit(S, world, p, k, by, ev) {
+  const r = cacheHit(S, world, k, by, () => rand(S)); if (!r) return;
+  const c = world.caches[k], m = cacheCenter(world, k);
+  if (r.act === 'energy') { addGlow(S, r.glow); const cap = world.content.avatars.waiter.brew.max; p.av.brew = Math.min(cap, p.av.brew + r.brew); }
+  ev.push({ type: 'cache', act: r.act, kind: c.kind, k, x: m.x, y: m.y, z: m.z, glow: r.glow || 0, pid: p.id });
+}

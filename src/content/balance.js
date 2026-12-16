@@ -41,6 +41,16 @@ export const BALANCE = {
   // against the walls (the same as against rocks)
   perch: { stepUp: 0.3, edge: 0.15, pad: 0.35 },
   // foraging (Moss, 2026-12-16): plants along the route, the Beast's cargo pack, the cabin pantry. First guesses.
+  // energy the Waiter can win out on the route (Moss, 2026-12-16; sim/caches.js). Each gives `glow` to the cafe and
+  // `brew` to the Waiter's tank. shrub: leafy glowing bushes to whack with the mace (a bomb counts too); a whack pays
+  // out with `chance`, then it needs `regrow` s. hive: glowing nectar hives hanging from bent stalks, `hang` above the
+  // ground; shoot one down (an arrow, a bomb, or a mace on a double jump) and a new one grows in `regrow` s. crack:
+  // cracked plugs of rubble in big stones and the border walls; only a bomb breaks one, once per run.
+  caches: {
+    shrub: { count: 18, r: 0.42, h: 0.32, chance: 0.4, glow: 3, brew: 0.15, regrow: 25 },
+    hive: { count: 9, r: 0.32, hang: 2.1, glow: 8, brew: 0.35, regrow: 90 },
+    crack: { count: 8, r: 0.7, h: 0.45, glow: 18, brew: 0.5 },
+  },
   forage: {
     night: 420,                                      // seconds from dusk (0) to the small hours (1): ripe windows use this clock
     moonbeam: { period: 40, on: 0.45 },              // a moonlit plant is lit for this share of each period (its own phase)

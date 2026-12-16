@@ -7,7 +7,7 @@
 //   each frame while you are the Waiter outside: wout.frame(dt, { me, S, I, outside, move, look, jumpHeld, keys })
 //   wout.hide() otherwise. wout.tapAt(x, y, ...) for a tap on the 3D view (locks the spirit under it).
 //
-// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow; Space jumps (the game's own keys).
+// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow, B (hold) bomb; Space jumps (the game's own keys).
 import * as THREE from 'three';
 import { topSpeed } from '../sim/index.js';
 import { makeChaseCam, SPEED_LOOKS } from './avatar-play.js';
@@ -17,12 +17,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-// the right thumb's arc: Mace in the corner, Jump (the game's button), Roll and Bow around it, Lock above;
+// the right thumb's arc: Mace in the corner, Jump (the game's button), Roll and Bow around it, Lock above, Bomb out
+// past Roll;
 // the left Bow sits over the move stick for a left-handed archer. Leave is far away, top left.
 function placeButtons(els, W, H, at) {
   const sr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sr')) || 0, sb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb')) || 0;
   const cx = W - 16 - sr - 52, cy = H - 16 - sb - 52, ring = (deg, r) => [cx - Math.sin(deg * Math.PI / 180) * r, cy - Math.cos(deg * Math.PI / 180) * r];
-  at(els.mace, cx, cy); at(els.roll, ...ring(45, 150)); at(els.bowR, ...ring(0, 150)); at(els.lock, ...ring(22, 262));
+  at(els.mace, cx, cy); at(els.roll, ...ring(45, 150)); at(els.bowR, ...ring(0, 150)); at(els.lock, ...ring(22, 262)); at(els.bomb, ...ring(68, 262));
   at(els.bowL, 16 + 60, H * 0.42);
 }
 
@@ -36,9 +37,9 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
   const o = { chase, active: false, fpK: 0, fp: false, aimYaw: 0, aimPitch: 0, sent: null, firstPerson: true };
   const tap = (act, extra = {}) => send({ type: 'avatarTap', act, ...extra });
   // quick presses go out at once (never lost between frames); held state follows each frame
-  btns.st.onPress = k => { if (!o.active) return; if (k === 'mace') tap('attack'); else if (k === 'roll') tap('roll'); else if (k === 'lock') tap('lock'); };
+  btns.st.onPress = k => { if (!o.active) return; if (k === 'mace') tap('attack'); else if (k === 'roll') tap('roll'); else if (k === 'lock') tap('lock'); else if (k === 'bomb') tap('bomb'); };
   const keys = new Set();
-  const KEY_TAPS = { KeyJ: 'attack', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'lock' };
+  const KEY_TAPS = { KeyJ: 'attack', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'lock', KeyB: 'bomb' };
   addEventListener('keydown', e => {
     if (!o.active || e.repeat) return;
     if (KEY_TAPS[e.code]) tap(KEY_TAPS[e.code]);
@@ -93,9 +94,10 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     const m = left ? { x: lookIn.x, y: -lookIn.y } : { x: move.x, y: -move.y };
     const yaw = inBow ? o.aimYaw : chase.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
     const w = { x: fx * m.y - fz * m.x, z: fz * m.y + fx * m.x };
-    const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
+    const bombHeld = b.bomb || keys.has('KeyB');
+    const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, bomb: bombHeld, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
     const p = o.sent;
-    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))) { o.sent = held; send({ type: 'avatar', ...held }); }
+    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || p.bomb !== held.bomb || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))) { o.sent = held; send({ type: 'avatar', ...held }); }
     // locked and not aiming: flick the look stick sideways to switch spirits
     const fl = av.lock != null && !bowNow ? (lookIn.x > 0.75 ? 1 : lookIn.x < -0.75 ? -1 : 0) : 0;
     if (fl && fl !== flick) tap('cycle', { dir: fl });
@@ -144,6 +146,8 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     } else reticle.set(false);
     btns.els.lock.classList.toggle('on', av.lock != null); btns.els.lock.classList.toggle('ready', av.lock == null && av.soft != null);
     for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', av.brew < bc.cost && Bw.phase !== 'draw');
+    const bph = av.bomb?.phase || 'none';
+    btns.els.bomb.classList.toggle('on', bph !== 'none'); btns.els.bomb.classList.toggle('dim', bph === 'none' && av.brew < (cfg.bomb?.cost ?? 0));
     return true;
   };
   o.camPos = () => camera.position;
