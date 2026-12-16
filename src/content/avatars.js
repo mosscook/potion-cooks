@@ -44,8 +44,9 @@ export const AVATARS = {
     jumpBuffer: 0.12,   // seconds a jump press waits for the ground
     landSlow: 0.12,     // share of speed lost on the hardest landing
   },
-  // The Waiter: a tall stick frame for running around and energizing spirits with white brew. Units as above; it stands
-  // about 1 tall to the top of its spirit (a patron spirit is about 0.7), eyes at eyeHeight. Movement is a nimble platformer body (quick turns, air
+  // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
+  // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.
+  // Shrunk to a regular spirit's size (Moss, 2026-12-16); speeds and jump heights are not scaled. Movement is a nimble platformer body (quick turns, air
   // control, a double jump and a roll dash) rather than the Beast's heavy momentum. Combat numbers are first guesses.
   waiter: {
     name: 'Waiter',
@@ -59,7 +60,8 @@ export const AVATARS = {
     ],
     maxSpeed: 5,
     speedScale: 1,
-    eyeHeight: 0.84,    // arrows leave from here; the first-person camera sits here
+    scale: 0.55,        // body size: about a patron spirit's height (Moss, 2026-12-16; was 1)
+    eyeHeight: 0.84,    // arrows leave from here; the first-person camera sits here (body units, times scale)
     accel: 34,          // speeding up, slow...
     accelTop: 20,       // ...and near top speed
     brake: 42,          // slowing down, slow...
