@@ -51,7 +51,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow, bomb (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -675,6 +675,8 @@ export function applyMove(p, c) {
   else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
+    if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
   }
 }
 
@@ -747,7 +749,7 @@ function avatarTargets(S, world, av) {
 // hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); a feature's
 // hit hook takes hits on its own targets (shrubs, hives and cracks pay out energy; shadow spirits are dazzled).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
-  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
+  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, bombYaw: h.bombYaw ?? null, bombDist: h.bombDist ?? null, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
     if (t.act === 'bomb') { inp.bombTap = true; continue; }

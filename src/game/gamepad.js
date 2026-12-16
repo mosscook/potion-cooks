@@ -47,7 +47,7 @@ export const PAD_GUIDE = [
   ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter: harvest or roll)'], ['X', 'Enter, harvest; Counter: take an order'],
   ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell'], ['LB / RB', 'On the Exit pad: pick the avatar'],
   ['Start', 'The evolution card'], ['Back', 'Leave'],
-  ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X bomb, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump'],
+  ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump'],
   ['Overseer', 'X sprinkler, Y snare, A lure, RT glowcap, RB pour, LB salvage'],
   ['Cards', 'D-pad or left stick moves, A presses, B closes, Start plays'],
 ];

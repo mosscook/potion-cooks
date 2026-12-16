@@ -6,7 +6,7 @@ updated: 2026-12-16
 ---
 ## A waiter on foot
 
-The Waiter is a spirit-sized stick frame: legs and arms sprouting from one hub under your spirit, a six-sided brew tank on its back with a quiver tube, and a mace and a bow slung on the back. It is nimble where the Beast is heavy: quick turns, air control, a double jump and a roll.
+The Waiter is a spirit-sized stick frame: legs and arms sprouting from one hub under your spirit, a six-sided brew tank on its back with a quiver tube, and a mace and a bow slung on the back. It is nimble where the Beast is heavy: quick turns, air control, a double jump and a roll. It runs in long, smooth bounding strides, with a moment in the air between steps.
 
 Its job is to **feed spirits directly** with white brew. Every hit from its mace, arrows or bombs is a **white-brew hit**, the same as a white shot from the launcher. Each hit makes a spirit less hungry and stuns a feral one for a moment, and three hits satisfy any spirit that accepts white, which pays the cafe a small tip.
 
@@ -23,7 +23,7 @@ The Waiter's buttons arc round the right corner:
 | Roll | [[K]] | B | A tucked roll on the ground, a short dash in the air. Jump out of a roll for a long jump |
 | Bow | [[F]] hold | Y hold | Locked on, a tap shoots at the spirit. Otherwise hold for first-person archery and let go to loose. There is a second Bow button on the left for left-handed archers |
 | Lock | [[L]], [[Tab]] for next | LB or LT, flick the right stick for next | Your mind eye locks onto a spirit. You face it and strafe round it, and a little fairy hovers over it |
-| Bomb | [[B]] | X | Lift a big white brew bottle, hold to throw farther, let go to lob it |
+| Bomb | [[B]] hold, arrows aim | X hold, right stick aims | Lift a big white brew bottle, slide your thumb on the button to aim, let go to lob it |
 
 Tap a spirit in the view to lock onto it.
 
@@ -40,7 +40,9 @@ After a shot the next arrow takes about half a second to reload, with the mace a
 
 ## Bombs
 
-A bomb throws 2 to 9 away depending on how long you hold, along an arc that shows while you aim (locked on, it lands on that spirit). It bursts on the first thing it touches: **2 white hits** on every spirit nearby. It costs a big sip of the tank, but a roll drops one for free. It is the only thing that breaks a cracked stone.
+Hold Bomb and the button becomes a little aiming stick, like the bow. Slide your thumb the way you want to throw (up is away from you, sideways is left or right) and farther for a longer throw, from 2 out to 9 away. A dashed arc and a ring on the ground show where it will land, and the Waiter turns to face it. Let go to lob it. On a controller, hold X and point the right stick; on a keyboard, hold [[B]] and use the arrow keys.
+
+Without sliding, it works as before: locked on, it lands on that spirit; otherwise it throws farther the longer you hold. It bursts on the first thing it touches: **2 white hits** on every spirit nearby. It costs a big sip of the tank, but a roll drops one for free. It is the only thing that breaks a cracked stone.
 
 ## The tank
 

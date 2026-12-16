@@ -46,7 +46,8 @@ const CSS = `
 
 // ---------------------------------------------------------------- the Waiter's touch buttons
 // Mace, Roll, a Bow on each side, Bomb and Lock. A press is latched until the next read(), so a quick tap between two frames
-// still counts; a Bow button captures its thumb, and dragging it aims (aimDX/DY pile up until read).
+// still counts; a Bow button captures its thumb, and dragging it aims (aimDX/DY pile up until read); the Bomb button
+// does too (bombDX/DY: the thumb's offset from its press, an aim stick).
 // place(els, W, H) lays them out; the default is the viewer's layout around its sticks.
 export function makeWaiterButtons(host = document.body, place = null) {
   if (!document.getElementById('wp-css')) { const st = document.createElement('style'); st.id = 'wp-css'; st.textContent = CSS; document.head.append(st); }
@@ -62,7 +63,7 @@ export function makeWaiterButtons(host = document.body, place = null) {
     at(els.bowL, 200, H - 250); at(els.lock, 74, H - 262); at(els.bomb, W - 330, H - 170);
   };
   home(); addEventListener('resize', home);
-  const st = { mace: false, roll: false, lock: false, bomb: false, bow: false, bowSide: null, aimDX: 0, aimDY: 0, latch: {}, onPress: null };
+  const st = { mace: false, roll: false, lock: false, bomb: false, bombDX: 0, bombDY: 0, bow: false, bowSide: null, aimDX: 0, aimDY: 0, latch: {}, onPress: null };
   const hold = (el, key) => {
     let id = null;
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); id = e.pointerId; st[key] = true; st.latch[key] = true; el.classList.add('down'); st.onPress?.(key); });
@@ -70,6 +71,13 @@ export function makeWaiterButtons(host = document.body, place = null) {
     el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u);
   };
   hold(els.mace, 'mace'); hold(els.roll, 'roll'); hold(els.lock, 'lock'); hold(els.bomb, 'bomb');
+  // the held Bomb button is an aim stick (Moss 2026-12-16, like the bow): bombDX/DY = how far the thumb has slid from
+  // where it pressed, in px (0 when not held)
+  { let id = null, ox = 0, oy = 0; const el = els.bomb;
+    el.addEventListener('pointerdown', e => { id = e.pointerId; ox = e.clientX; oy = e.clientY; st.bombDX = st.bombDY = 0; });
+    el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; st.bombDX = e.clientX - ox; st.bombDY = e.clientY - oy; });
+    const u = e => { if (e.pointerId === id) { id = null; st.bombDX = st.bombDY = 0; } };
+    el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); }
   // bow buttons: hold for archery; the thumb drags to aim
   for (const [el, side] of [[els.bowR, 'R'], [els.bowL, 'L']]) {
     let id = null, lx = 0, ly = 0;
@@ -81,10 +89,42 @@ export function makeWaiterButtons(host = document.body, place = null) {
   return {
     els, st, home,
     // held || pressed since the last read, and the aim drag since then
-    read() { const L = st.latch; const o = { mace: st.mace || !!L.mace, roll: st.roll || !!L.roll, lock: st.lock || !!L.lock, bomb: st.bomb, bombP: !!L.bomb, pressed: { ...L }, bow: st.bow, bowSide: st.bow ? st.bowSide : null, aimDX: st.aimDX, aimDY: st.aimDY };
+    read() { const L = st.latch; const o = { mace: st.mace || !!L.mace, roll: st.roll || !!L.roll, lock: st.lock || !!L.lock, bomb: st.bomb, bombP: !!L.bomb, bombDX: st.bomb ? st.bombDX : 0, bombDY: st.bomb ? st.bombDY : 0, pressed: { ...L }, bow: st.bow, bowSide: st.bow ? st.bowSide : null, aimDX: st.aimDX, aimDY: st.aimDY };
       st.latch = {}; st.aimDX = st.aimDY = 0; return o; },
     setVisible(v) { for (const el of Object.values(els)) el.hidden = !v; },
     dispose() { for (const el of Object.values(els)) el.remove(); removeEventListener('resize', home); },
+  };
+}
+
+// ---------------------------------------------------------------- bomb aim (the held Bomb button is an aim stick)
+// Moss 2026-12-16: aim the potion toss like the bow, with the held button as the joystick. The thumb's slide from where
+// it pressed points the throw on the ground, screen up = away from the camera, and how far it slides sets the distance
+// (minDist at the edge of the dead zone, maxDist at `reach` px). A pad stick or the arrow keys do the same in stick units.
+// makeBombAim() keeps one hold's state: the camera yaw is fixed when the press starts (so the camera turning after the
+// Waiter cannot drag the aim round), and once aimed, the aim stays aimed (back in the middle = the shortest throw).
+//   const ba = makeBombAim(); each frame: const aim = ba.frame(held, camYaw, { px: { x, y } } | { stick: { x, y } }, dt)
+//   -> null (not aimed yet: the throw goes at the locked spirit or winds up with time) or { yaw, dist }
+export const BOMB_AIM = { dead: 14, reach: 120, stickDead: 0.2, keyRate: 1.4 };
+export function bombAimDir(sx, sy, camYaw) {   // screen-space direction (x right, y up) -> world yaw
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+  return Math.atan2(fx * sy - fz * sx, fz * sy + fx * sx);
+}
+export function makeBombAim(C = BOMB_AIM) {
+  const st = { held: false, base: 0, aimed: false, touch: false, yaw: 0, dist: 0, kx: 0, ky: 0 };
+  return {
+    st,
+    frame(held, camYaw, { px = null, stick = null, keys = null } = {}, dt = 0) {
+      if (!held) { st.held = false; st.aimed = st.touch = false; st.kx = st.ky = 0; return null; }
+      if (!st.held) { st.held = true; st.base = camYaw; st.aimed = st.touch = false; st.kx = st.ky = 0; }
+      let x = 0, y = 0, l = 0, k = 0;   // screen direction (y up) and share of the throw range
+      if (keys && (keys.x || keys.y)) { st.kx = Math.max(-1, Math.min(1, st.kx + keys.x * C.keyRate * dt)); st.ky = Math.max(-1, Math.min(1, st.ky - keys.y * C.keyRate * dt)); }
+      if (px && Math.hypot(px.x, px.y) > (st.touch ? 2 : C.dead)) { st.touch = true; x = px.x; y = -px.y; l = Math.hypot(x, y); k = (l - C.dead) / (C.reach - C.dead); }
+      else if (stick && Math.hypot(stick.x, stick.y) > C.stickDead) { x = stick.x; y = -stick.y; l = Math.hypot(x, y); k = (l - C.stickDead) / (1 - C.stickDead); }
+      else if (st.kx || st.ky) { x = st.kx; y = st.ky; l = Math.hypot(x, y); k = l; }
+      if (l > 0) { st.aimed = true; st.yaw = bombAimDir(x / l, y / l, st.base); st.dist = Math.max(0, Math.min(1, k)); }
+      else if (st.touch) st.dist = 0;   // the thumb back on its press point: the shortest throw, same way
+      return st.aimed ? { yaw: +st.yaw.toFixed(3), dist: +st.dist.toFixed(3) } : null;
+    },
   };
 }
 
@@ -123,7 +163,7 @@ export function makeWaiterPad(host = document.body) {
     st.latch = {};
     out.bow = b.bow || keys.has('f'); out.bowSide = b.bow ? b.bowSide : (keys.has('f') ? 'K' : null);
     out.cycle = keys.has('tab') ? 1 : 0;
-    out.aimDrag.x = b.aimDX; out.aimDrag.y = b.aimDY;
+    out.aimDrag.x = b.aimDX; out.aimDrag.y = b.aimDY; out.bombDrag = { x: b.bombDX, y: b.bombDY };
     const K = pad.keys; out.aim.x = (K.has('arrowright') ? 1 : 0) - (K.has('arrowleft') ? 1 : 0); out.aim.y = (K.has('arrowdown') ? 1 : 0) - (K.has('arrowup') ? 1 : 0);
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (gp) {
@@ -300,6 +340,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
   const spirits = makeSpirits(spiritKit); root.add(spirits.root);
   const shots = makeShots(); root.add(shots.root);
   const pad = makeWaiterPad(host), reticle = makeReticle(host);
+  const bombAim = makeBombAim();
   const K = cfg.scale ?? 1;   // framing follows the body size
   const cam = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.42, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
   cam.fov = 54;
@@ -331,10 +372,11 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     const w = { x: fx * m.y - fz * m.x, z: fz * m.y + fx * m.x };
     const lockId = play.pendingLock; play.pendingLock = null;
     // locked and not aiming: flicking the look stick sideways switches spirits
-    let cycle = P.cycle; if (!cycle && s.lock != null && !inBow && P.bowSide !== 'L') cycle = P.look.x > 0.75 ? 1 : P.look.x < -0.75 ? -1 : 0;
+    let cycle = P.cycle; if (!cycle && s.lock != null && !inBow && !P.bomb && P.bowSide !== 'L') cycle = P.look.x > 0.75 ? 1 : P.look.x < -0.75 ? -1 : 0;
     // a press seen in a frame that ran no sim step is kept for the next step, so no tap is lost
     const q = play.pend; play.pend = { jump: false, roll: false, mace: false, lock: false, bomb: false };
-    return { x: w.x, z: w.z, jump: P.jump || q.jump, roll: P.roll || q.roll, attack: P.mace || q.mace, bow: P.bow, bomb: P.bomb, bombTap: q.bomb, lock: P.lock || q.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch };
+    return { x: w.x, z: w.z, jump: P.jump || q.jump, roll: P.roll || q.roll, attack: P.mace || q.mace, bow: P.bow, bomb: P.bomb, bombTap: q.bomb, lock: P.lock || q.lock, lockId, cycle, aimYaw: play.aimYaw, aimPitch: play.aimPitch,
+      bombYaw: play.bombAim?.yaw ?? null, bombDist: play.bombAim?.dist ?? null };
   };
 
   play.frame = (dtReal, t) => {
@@ -359,6 +401,8 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
       pad.mouseLook.x = pad.mouseLook.y = 0;
     } else { play.aimYaw = cam.yaw; play.aimPitch = 0.04; }
     wasBow = bowNow;
+    // the held Bomb button is an aim stick (so are the look stick and the arrow keys while it is held)
+    play.bombAim = bombAim.frame(pad.bomb && !bowNow, cam.yaw, { px: pad.bombDrag, stick: pad.bowSide === 'L' ? null : pad.look, keys: pad.aim }, dtReal);
 
     const targets = spirits.targets(); play.lastTargets = targets;
     play.acc += dt; let n = 0;
@@ -385,7 +429,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     // ---- camera: chase behind; framing the locked spirit; first person while the bow is up
     const camDt = Math.min(0.1, dtReal);
     const cv = { x: v.x, y: v.y, z: v.z, vx: v.vx, vz: v.vz, heading: v.heading, ground: v.ground };
-    let lookIn = pad.bowSide === 'L' || c.mode === 'bow' ? { x: 0, y: 0 } : pad.look;
+    let lookIn = pad.bowSide === 'L' || c.mode === 'bow' || pad.bomb ? { x: 0, y: 0 } : pad.look;
     if (lockP) {
       const want = Math.atan2(lockP.x - v.x, lockP.z - v.z);
       // frame both: look along the line to the spirit from a little to the right, so the frame never hides it
@@ -425,7 +469,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     if ((hudAcc += dtReal) > 0.1) {
       hudAcc = 0;
       const label = c.roll > 0 ? (c.rollAir ? 'Dash' : 'Roll') : c.mode === 'bow' ? ({ nock: 'Nock', draw: B.draw >= 1 ? 'Full draw' : 'Draw', ready: 'Aim', loose: 'Loose', empty: 'No brew', idle: 'Aim' })[B.phase]
-        : c.bomb?.phase === 'lift' ? 'Lift' : c.bomb?.phase === 'hold' ? (c.bomb.charge >= 1 ? 'Far throw' : 'Wind up') : c.swing.n >= 0 ? ['Sweep', 'Sweep', 'Slam'][c.swing.n] : !c.ground ? (c.airJumps ? 'Double jump' : c.vy > 0 ? 'Jump' : 'Falling') : gaitName(c.gait);
+        : c.bomb?.phase === 'lift' ? 'Lift' : c.bomb?.phase === 'hold' ? (c.bomb.aimed ? 'Aim' : c.bomb.charge >= 1 ? 'Far throw' : 'Wind up') : c.swing.n >= 0 ? ['Sweep', 'Sweep', 'Slam'][c.swing.n] : !c.ground ? (c.airJumps ? 'Double jump' : c.vy > 0 ? 'Jump' : 'Falling') : gaitName(c.gait);
       hud.firstChild.textContent = label;
       hud.children[1].textContent = (c.lock != null ? 'Locked on' : c.soft != null ? 'Mind eye sees a spirit' : 'No spirit near') + ` · ${play.hits} hits` + (play.timeScale !== 1 ? ` · ${play.timeScale}x` : '');
       hud.querySelector('.bar i').style.width = (c.brew * 100).toFixed(0) + '%';
