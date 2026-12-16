@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, routeProgress, rackCount, nearestPlant, matchingIngredient } from '../sim/index.js';
+import { clamp, queue, nearPad, routeProgress, rackCount, nearestPlant, matchingIngredient, forages } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '';
   // the ripe plant my Beast could pick right now (ingredient index), or -1
-  const harvestable = (S, me) => me.mode === 'exit' && me.av?.kind === 'beast' ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true, me.av.y) : -1;
+  const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? nearestPlant(S, world, me.av.x, me.av.z, FOR.pickReach, true, me.av.y) : -1;
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);
@@ -119,10 +119,10 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       !C.open && !C.bots.nav && !steering && Math.abs(B.speed) < 0.2 && chip('stopped', GREY, '', false, 'Nobody steering'),
     ].filter(Boolean).join('');
     if (alerts !== lastAlerts) { $('alerts').innerHTML = alerts; lastAlerts = alerts; }
-    // ---- foraging: my Beast's pack while outside, and the pantry shelves whenever they hold something
-    const beastOut = m === 'exit' && av === 'beast', pack = me.pack || [];
-    $('packBox').hidden = !beastOut;
-    const packKey = beastOut ? pack.join(',') + '/' + FOR.pack : '';
+    // ---- foraging: my avatar's pack while outside, and the pantry shelves whenever they hold something
+    const forager = m === 'exit' && !!av && forages(world, av), pack = me.pack || [];
+    $('packBox').hidden = !forager;
+    const packKey = forager ? pack.join(',') + '/' + FOR.pack : '';
     if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: FOR.pack }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
     const pantry = C.pantry || [], pKey = m === 'title' ? '' : pantry.join(',');
     $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0);

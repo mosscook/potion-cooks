@@ -5,7 +5,8 @@
 //                     rebuilt from content on every machine like the rocks, so it is never sent.
 //   S.forage.plants   per plant, seconds until it has grown back (0 = grown). A grown plant is ripe while the night
 //                     clock is inside its ingredient's window (and, for moonlit ones, while its moonbeam is on).
-//   player.pack       ingredient indices the player's Beast carries (balance.forage.pack slots). Each full slot slows it.
+//   player.pack       ingredient indices the player's avatar carries (the Beast's panniers, the Waiter's sling under its
+//                     tank; balance.forage.pack slots). Each full slot slows it.
 //   S.cafe.pantry     count per ingredient index on the cabin shelves (balance.forage.pantry in all).
 //
 // The pack empties into the pantry when the Beast comes back to the hatch, or when its player leaves the outside.
@@ -102,9 +103,11 @@ export function stepForage(S, world, dt) {
   const P = S.forage?.plants; if (!P) return;
   for (let k = 0; k < P.length; k++) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt);
 }
-// harvest the nearest ripe plant into the player's pack (the Beast only, for now a single tap)
+// the avatars that forage (balance.forage.avatars): the Beast, and the Waiter with its sling (Moss, 2026-12-16)
+export const forages = (world, kind) => (world.content.balance.forage?.avatars || ['beast']).includes(kind);
+// harvest the nearest ripe plant into the player's pack (for now a single tap)
 export function harvest(S, world, p, ev) {
-  if (p.mode !== 'exit' || !p.av || p.av.kind !== 'beast') return;
+  if (p.mode !== 'exit' || !p.av || !forages(world, p.av.kind)) return;
   const F = world.content.balance.forage, k = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, true, p.av.y);
   p.pack ??= [];
   if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, F.pickReach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }

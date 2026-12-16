@@ -117,6 +117,9 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
   The pack holds 4 and each full slot slows the Beast 6%. It empties onto the pantry (24) at the hatch or on Leave.
 - Brewing a drink with its matching ingredient on the shelf (Emberberry, Dewdrop, Mossbulb) makes one extra drink;
   Brew's drink buttons wear that ingredient's badge. Brewor does the same. Simple drinks still brew without one.
+- The Waiter forages too (Moss, 2026-12-16; `balance.forage.avatars`): same Harvest button (on top of its button arc,
+  above the right Bow), same E key, same pack, slowdown and unloading. What it carries hangs in a sling under its
+  tank, one little bundle per item (art/waiter.js `setPack`). Swapping avatars outside keeps the pack.
 - Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).
 
 ## High places only the Beast can reach (Moss, 2026-12-16)
