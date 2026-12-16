@@ -13,7 +13,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 // the loads on an arc around Fire (Launch), centred on Fire's middle: [angle from up, radius]
 const LAUNCH_ARC = [[0, 152], [30, 152], [60, 152], [90, 152]];
 
-export function makeUI(world, { send, onStart }) {
+export function makeUI(world, { send, onStart, onSpirit = null }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
   const RACK_MAX = BAL.rack.max, BREW_COST = BAL.brew.cost;
@@ -168,9 +168,9 @@ export function makeUI(world, { send, onStart }) {
     $('card').innerHTML = won
       ? `<h1>${icon('mushroom', 'big')}</h1><div class="stats">${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('glow', Math.ceil(C.glow), 'Glow left', '#ffcf6b')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`
       : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
-    $('card').insertAdjacentHTML('beforeend', `<button class="btn go" id="bAgain" aria-label="Play again">${icon('replay')}</button>`);
+    $('card').insertAdjacentHTML('beforeend', `<div class="gorow"><button class="btn go" id="bAgain" aria-label="Play again">${icon('replay')}</button>${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}</div>`);
     $('card').querySelector('h1 .ic').style.cssText = 'width:96px;height:96px;margin:auto;filter:drop-shadow(0 0 14px currentColor)';
-    $('bAgain').addEventListener('click', onStart);
+    $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit);
     $('overlay').classList.remove('off');
   }
   const hideOverlay = () => $('overlay').classList.add('off');

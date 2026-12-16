@@ -82,3 +82,10 @@ export const STYLE_CODE_MAX = 80;
 export const isStyleCode = c => typeof c === 'string' && c.length <= STYLE_CODE_MAX && /^PC1-[0-9a-z]+$/.test(c) && decodeStyle(c) !== null;
 // ink-spirit options for a style (spread over INK_DEFAULTS and the game's look tweaks)
 export function styleInk(s) { const c = cleanStyle(s); return { ...c, legs: c.legs, dark: c.dark ? 1 : 0 }; }
+
+// a player's name, shown over their spirit to everyone else in the cafe: plain text, at most NAME_MAX characters
+export const NAME_MAX = 12;
+export function cleanName(s) {
+  if (typeof s !== 'string') return '';
+  return [...s.replace(/[\u0000-\u001f\u007f<>&"'`]/g, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
+}

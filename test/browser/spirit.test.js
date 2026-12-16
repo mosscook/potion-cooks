@@ -58,20 +58,28 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
   } finally { await close(); }
 });
 
-test('the game wears the saved spirit, and the title card opens the maker', async () => {
+test('the game opens on the maker wearing the saved spirit and name, Play goes in, others see names', async () => {
   const saved = encodeStyle({ ...STYLE_DEFAULT, hair: 'buns', color: 0xffe066 });
-  const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo', { init: `localStorage.setItem('potion-cooks.spirit', '${saved}')` });
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo', { init: `localStorage.setItem('potion-cooks.spirit', '${saved}'); localStorage.setItem('potion-cooks.name', 'Pip')` });
   try {
-    await page.waitForFunction(() => window.__game?.me?.look, null, { timeout: 20000 });
+    await page.waitForFunction(() => window.__game?.me?.look && __game.maker?.apply, null, { timeout: 20000 });
     assert.equal(await page.evaluate(() => __game.me.look), saved);
-    await page.click('#bSpirit');
-    await page.waitForFunction(() => __game.maker?.apply, null, { timeout: 20000 });
+    assert.equal(await page.inputValue('#sm [data-name]'), 'Pip');
     await page.evaluate(() => __game.maker.apply({ hair: 'braid' }));
+    await page.fill('#sm [data-name]', '  Sprout <b>  ');
     await page.click('#sm [data-a="close"]');
     const now = await page.evaluate(() => __game.myLook);
     assert.notEqual(now, saved);
-    await page.waitForFunction(c => __game.me.look === c, now, { timeout: 15000 });
+    await page.waitForFunction(c => __game.S.phase === 'play' && __game.me.look === c && __game.me.name === 'Sprout b', now, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('potion-cooks.name')), 'Sprout b');
     assert.equal(await page.evaluate(() => document.getElementById('sm')), null);
+    assert.equal(await page.isVisible('#overlay'), false);
+    // another spirit on the deck wears its name over its flame; yours has none
+    await page.evaluate(() => { const me = __game.me; __game.S.players.p2 = { ...structuredClone(me), id: 'p2', name: 'Fern', ax: me.ax + 1.2 }; });
+    await page.waitForFunction(() => __game.nameTags.length === 1 && __game.nameTags[0].pid === 'p2', null, { timeout: 10000 });
+    const tag = await page.evaluate(() => { const t = __game.nameTags[0], el = document.querySelector('#tags span:not([hidden])'); return { ...t, text: el.textContent, W: innerWidth, H: innerHeight }; });
+    assert.equal(tag.text, 'Fern'); assert.ok(tag.x > 0 && tag.x < tag.W && tag.y > 0 && tag.y < tag.H, JSON.stringify(tag));
+    await page.evaluate(() => { delete __game.S.players.p2; });
     // a new run keeps it
     await page.evaluate(() => __game.startGame());
     await page.waitForFunction(c => __game.S.phase === 'play' && __game.me.look === c, now, { timeout: 15000 });

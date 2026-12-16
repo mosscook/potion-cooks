@@ -24,6 +24,8 @@ export function inkSpirit(color, scale, seed, over = {}) {
 }
 // a player's own spirit (their spirit-maker style code, or the starter look) over the game's player look tweaks
 export function playerInk(looks, code) { return { ...looks.player.ink, ...styleInk(decodeStyle(code) || STYLE_DEFAULT) }; }
+// the world point just over an ink spirit's flame (where a name tag goes); e: an ink spirit (makeInkSpirit)
+export function overSpirit(e, out) { const B = e.body; out.set(0, (B.lift || 0) + B.bounds[3] * (B.s || 1) + 0.12, 0); return e.root.localToWorld(out); }
 export function playerSpirit(looks, code, scale, over = {}) { const o = { ...playerInk(looks, code), ...over }; const m = inkSpirit(o.color, scale, o.seed, o); m.look = code ?? null; return m; }
 // drive the ink body from the game's own movement: hand it this frame's velocity, keep its position at the holder
 export function inkStep(m, x, z, dt, t, face, cam) {
@@ -284,6 +286,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
   }
   const avatarView = pid => avViews.get(pid)?.view || null;
+  // name tags: each player's spirit that shows out here (riding the beetle, or as an avatar's head) -> [{ pid, e }]
+  const RIDES = { pilot: 'steer', gunner: 'launch', counter: 'counter' };
+  function nameSpots(S, out = []) {
+    for (const [slot, mode] of Object.entries(RIDES)) { const r = riders[slot], p = r?.g.visible && Object.values(S.players).find(q => q.mode === mode); if (p && r.k > 0.6) out.push({ pid: p.id, e: r.e }); }
+    for (const [pid, v] of avViews) if (v.art.head) out.push({ pid, e: v.art.head });
+    return out;
+  }
   const avatarArt = pid => avViews.get(pid)?.art || null;
   const spiritPos = (S, I, id, out = new THREE.Vector3()) => spiritAt(S, I, id, out);
 
@@ -417,5 +426,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     return p;
   }
-  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, get openK() { return openK; } };
+  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
 }

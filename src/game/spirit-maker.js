@@ -8,8 +8,8 @@ import { makeInkSpirit, INK_DEFAULTS, restLift, moveReach } from '../art/ink.js'
 import { HAIR_STYLES, addHair } from '../art/hair.js';
 import { newFrame, genPrims } from '../art/flames.js';
 import { postMat, polyline, circlePts, U } from '../art/assets.js';
-import { STYLE_FIELDS, STYLE_DEFAULT, HAIR_IDS, cleanStyle, encodeStyle, decodeStyle, styleInk } from '../content/spirit-style.js';
-import { savedStyleCode, saveStyleCode, keptStyles, setKeptStyles } from './spirit-store.js';
+import { STYLE_FIELDS, STYLE_DEFAULT, HAIR_IDS, NAME_MAX, cleanStyle, cleanName, encodeStyle, decodeStyle, styleInk } from '../content/spirit-style.js';
+import { savedStyleCode, saveStyleCode, keptStyles, setKeptStyles, savedName, saveName } from './spirit-store.js';
 
 // ---------------------------------------------------------------- the choices
 const PALETTE = [0xff5a4a, 0xff8a3d, 0xffb43d, 0xffe066, 0xb6f05a, 0x5ce08a, 0x7fe0d0, 0x5cc8ff, 0x5a8cff, 0x8a7bff, 0xb070ff, 0xff7ad9, 0xff4f8b, 0xf2efe6, 0xa8b4b8, 0x7a5c48];
@@ -73,8 +73,11 @@ const CSS = `
 #sm button.on{border-color:var(--teal);box-shadow:0 0 12px rgba(127,224,208,.45)}
 #sm .top{position:absolute;left:calc(16px + var(--sl));top:calc(12px + var(--st));right:calc(var(--pw) + 32px + var(--sr));display:flex;align-items:flex-start;gap:8px;pointer-events:none}
 #sm .top>*{pointer-events:auto}
-#sm .top h1{margin:0;font-size:30px;line-height:1;color:var(--glow);flex:1;pointer-events:none}
-#sm .top h1 small{display:block;font:13px/1.3 system-ui,sans-serif;color:var(--dim);margin-top:4px}
+#sm .top h1{margin:0;font-size:30px;line-height:1;color:var(--glow);pointer-events:none}
+#sm .who{flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0}
+#sm .who input{width:min(260px,100%);height:44px;font:20px "Pixelify Sans",system-ui,sans-serif;color:#e9f3f1;background:rgba(2,6,10,.8);border:2px solid var(--line);border-radius:12px;padding:0 12px;-webkit-user-select:text;user-select:text}
+#sm .who input:focus{outline:none;border-color:var(--teal)}
+#sm .who input::placeholder{color:var(--dim)}
 #sm .acts{position:absolute;left:calc(16px + var(--sl));right:calc(var(--pw) + 32px + var(--sr));bottom:calc(14px + var(--sb));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #sm .panel{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));bottom:calc(12px + var(--sb));width:var(--pw);background:var(--panel);border:2px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
 #sm .tabs{display:flex;gap:4px;padding:8px;border-bottom:2px solid var(--line);overflow-x:auto;flex:none}
@@ -113,21 +116,26 @@ const CSS = `
   #sm .toast{left:50%;bottom:calc(var(--ph) + 70px)}
 }`;
 
-// openSpiritMaker({ parent, code, onClose, closeLabel, playHref }) -> { close, el, ... }
-// code: the style to start from (default: this device's saved style). onClose(code) runs when the player taps
+// openSpiritMaker({ parent, code, name, onClose, closeLabel, playHref }) -> { close, el, ... }
+// code: the style to start from (default: this device's saved style); name: the player's name (default: saved).
+// onClose(code, name) runs when the player taps
 // the close button (closeLabel, default 'Done'); without onClose there is no close button. playHref adds a Play link.
-export function openSpiritMaker({ parent = document.body, code = savedStyleCode(), onClose = null, closeLabel = 'Done', playHref = null } = {}) {
+export function openSpiritMaker({ parent = document.body, code = savedStyleCode(), name = savedName(), onClose = null, closeLabel = 'Done', playHref = null } = {}) {
   if (!document.getElementById('sm-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'sm-css', textContent: CSS }));
   const el = document.createElement('div'); el.id = 'sm';
   el.innerHTML = `<canvas></canvas>
-  <div class="top"><h1>Spirit maker<small>Your spirit is kept on this device and the game uses it.</small></h1>
+  <div class="top"><div class="who"><h1>Spirit maker</h1><input data-name maxlength="${NAME_MAX}" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${cleanName(name)}"></div>
     <button data-a="undo" aria-label="Undo">↶ Undo</button><button data-a="random">Surprise me</button>
     ${playHref ? `<a href="${playHref}"><button>Play ▶</button></a>` : ''}${onClose ? `<button data-a="close" class="on">${closeLabel}</button>` : ''}</div>
   <div class="acts"><button data-a="hop">Hop</button><button data-a="flare">Flare</button><button data-a="bow">Bow</button><button data-a="strut">Strut</button><button data-a="turn" class="on">Turn</button><button data-a="shuffle">Shuffle licks</button></div>
   <div class="panel"><div class="tabs">${TABS.map(t => `<button data-tab="${t.id}">${t.name}</button>`).join('')}</div><div class="body"></div></div>
   <div class="toast"></div>`;
   parent.append(el);
-  const $ = s => el.querySelector(s), body = $('.body'), canvas = $('canvas');
+  const $ = s => el.querySelector(s), body = $('.body'), canvas = $('canvas'), nameIn = $('[data-name]');
+  // the name: kept on this device as it is typed; Return (iPad: Done) just puts the keyboard away
+  const nameNow = () => cleanName(nameIn.value);
+  nameIn.addEventListener('input', () => saveName(nameIn.value));
+  nameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameIn.blur(); });
 
   // ---------------------------------------------------------------- the look
   let style = decodeStyle(code) || cleanStyle(STYLE_DEFAULT), tab = 'hair', saveT = 0;
@@ -321,12 +329,12 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   }
   raf = requestAnimationFrame(frame);
   function close(fromButton = false) {
-    if (closed) return; closed = true; cancelAnimationFrame(raf); ro.disconnect(); saveStyleCode(codeNow());
+    if (closed) return; closed = true; cancelAnimationFrame(raf); ro.disconnect(); saveStyleCode(codeNow()); saveName(nameNow());
     renderer.dispose(); rt.dispose(); thumbRT.dispose(); renderer.forceContextLoss?.(); el.remove();
-    if (fromButton && onClose) onClose(codeNow());
+    if (fromButton && onClose) onClose(codeNow(), nameNow());
   }
   render();
-  const api = { el, close, get view() { return view && { top: view.top, half: view.half }; }, get style() { return style; }, get code() { return codeNow(); }, apply, wear, setTab(id) { tab = id; render(); },
+  const api = { el, close, get view() { return view && { top: view.top, half: view.half }; }, get style() { return style; }, get code() { return codeNow(); }, get name() { return nameNow(); }, apply, wear, setTab(id) { tab = id; render(); },
     turnTo(h) { baseHeading = h; turn = false; el.querySelector('[data-a="turn"]').classList.remove('on'); },
     get pendingThumbs() { return thumbQueue.length + (thumbsDirty > 0 ? 1 : 0); }, get spirit() { return spirit; } };
   return api;

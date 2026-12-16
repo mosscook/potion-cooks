@@ -2,7 +2,7 @@
 // keeps each player's look, and the hair cuts the code knows are the ones art/hair.js draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, MOVES, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
+import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, MOVES, NAME_MAX, cleanName, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
 import { HAIR_IDS as ART_HAIR, HAIR_STYLES, HAIR_DEFAULTS, addHair } from '../../src/art/hair.js';
 import { setup } from './helpers.js';
 
@@ -57,4 +57,12 @@ test('every hair cut adds parts on the spirit, inside the frame, near the head',
       assert.ok(Math.hypot(x, y - F.rB, z) < F.rB * 4.5, `${id} part ${i} stays near the head`); }
   }
   assert.equal(HAIR_DEFAULTS.hair, 'none'); assert.ok(Object.values(HAIR_STYLES).every(h => h.name && h.desc));
+});
+
+test('names are short plain text, and the room keeps them', () => {
+  assert.equal(cleanName('  Fern  the   Bold '), 'Fern the Bol');
+  assert.equal(cleanName('<script>'), 'script'); assert.equal(cleanName(42), ''); assert.equal(cleanName('🔥'.repeat(20)), '🔥'.repeat(NAME_MAX));
+  const { S, cmd } = setup({ phase: 'title' });
+  cmd('name', { name: '  Moth\n ' }); assert.equal(S.players.p1.name, 'Moth');
+  cmd('name', { name: { evil: true } }); assert.equal(S.players.p1.name, '');
 });

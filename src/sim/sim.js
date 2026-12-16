@@ -10,7 +10,7 @@
 // commands in order, then advances everything by TICK seconds and returns what happened as events, which
 // the client turns into toasts, sounds and effects. Same state + same commands = same result.
 import { clamp, lerp, angDiff, ease } from './math.js';
-import { isStyleCode } from '../content/spirit-style.js';
+import { isStyleCode, cleanName } from '../content/spirit-style.js';
 import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
@@ -35,6 +35,7 @@ export const COMMANDS = {
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter': the avatar you step out as (swaps it on the spot when already outside)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
+  name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
 };
 // avatars a player can pick at the Exit hatch, and how each is made
 const AVATAR_MAKERS = {
@@ -172,6 +173,7 @@ function applyCommand(S, world, c, ev) {
   const p = S.players[c.pid]; if (!p) return;
   if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); return; }
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
+  if (c.type === 'name') { p.name = cleanName(c.name); return; }
   if (!isLive(S)) return;
   switch (c.type) {
     case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev); } else leave(S, p.id); break;

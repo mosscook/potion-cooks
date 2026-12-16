@@ -103,11 +103,12 @@ test('a full run of messages stays small enough for home Wi-Fi', () => {
   assert.ok(max < 24000, `largest state message ${max} bytes`);
 });
 
-test("everyone sees each spirit's own look, and it lasts into the next run", () => {
+test("everyone sees each spirit's own look and name, and they last into the next run", () => {
   const room = new RoomCore(), a = conn(), b = conn(); room.join(a); room.join(b);
   const code = encodeStyle({ ...STYLE_DEFAULT, hair: 'ponytail', color: 0x5cc8ff });
-  msg(room, a, { t: 'cmd', c: [{ type: 'look', code }] }); steps(room, SEND_EVERY);
+  msg(room, a, { t: 'cmd', c: [{ type: 'look', code }, { type: 'name', name: 'Fern' }] }); steps(room, SEND_EVERY);
   assert.equal(b.last('s').S.players.p1.look, code); assert.equal(b.last('s').S.players.p2.look, undefined);
+  assert.equal(b.last('s').S.players.p1.name, 'Fern');
   msg(room, b, { t: 'start' });
-  assert.equal(a.last('s').S.players.p1.look, code);
+  assert.equal(a.last('s').S.players.p1.look, code); assert.equal(a.last('s').S.players.p1.name, 'Fern');
 });

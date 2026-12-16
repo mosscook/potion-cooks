@@ -59,5 +59,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
   }
-  return { scene, sync, cabin };
+  // name tags: the players' spirits on the deck -> [{ pid, e }]
+  function nameSpots(S, out = []) { for (const [pid, a] of avatars) if (a.holder.visible) out.push({ pid, e: a.ink.e }); return out; }
+  return { scene, sync, cabin, nameSpots };
 }

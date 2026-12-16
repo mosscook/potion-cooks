@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
 import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed } from '../sim/index.js';
-import { makeWorldView } from './world-view.js';
+import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
@@ -16,7 +16,7 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
-import { savedStyleCode } from './spirit-store.js';
+import { savedStyleCode, savedName } from './spirit-store.js';
 import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -27,9 +27,10 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
 const send = cmd => net ? net.cmd(cmd) : pending.push({ pid: PID, ...cmd });
-function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; send({ type: 'look', code: myLook }); }
-// your spirit's look (the spirit maker's style code, kept on this device); the room hears it on joining and after a change
-let myLook = savedStyleCode(), maker = null;
+function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; sendMe(); }
+// your spirit's look (the spirit maker's style code) and name, kept on this device; the room hears them on joining and after a change
+let myLook = savedStyleCode(), myName = savedName(), maker = null;
+const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); };
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
@@ -56,7 +57,7 @@ const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMain); postQu
 await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
 const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
-const ui = makeUI(world, { send, onStart: startGame });
+const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -390,11 +391,31 @@ function resize() {
   postMain.uniforms.res.value.set(rtMain.width, rtMain.height); postInset.uniforms.res.value.set(rtInset.width, rtInset.height);
 }
 addEventListener('resize', resize);
+// ---------------------------------------------------------------- name tags over the other players' spirits
+// HTML over the main view (crisp at any render scale), in each player's flame colour; your own spirit has none
+let mainCam = null;
+const tagsEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tags' })), tags = new Map(), tagV = new THREE.Vector3();
+function nameTags(dt) {
+  const m = view(), spots = [];
+  if (m !== 'title' && m !== 'end' && m !== 'brew' && mainCam) (mainCam === deckCam ? deck : mainCam === outCam ? outside : null)?.nameSpots(S, spots);
+  const seen = new Set();
+  for (const { pid, e } of spots) {
+    const p = S.players[pid]; if (pid === PID || !p?.name) continue;
+    overSpirit(e, tagV).project(mainCam); if (tagV.z > 1 || Math.abs(tagV.x) > 1.1 || Math.abs(tagV.y) > 1.1) continue;
+    let t = tags.get(pid); if (!t) { t = { el: tagsEl.appendChild(document.createElement('span')), x: null, y: null, look: undefined, name: null }; tags.set(pid, t); }
+    if (t.name !== p.name) t.el.textContent = t.name = p.name;
+    if (t.look !== p.look) { t.look = p.look; t.el.style.color = '#' + (playerInk(CONTENT.looks, p.look).color >>> 0).toString(16).padStart(6, '0'); }
+    const x = (tagV.x + 1) / 2 * W, y = (1 - tagV.y) / 2 * H, k = t.x == null || Math.hypot(x - t.x, y - t.y) > 80 ? 1 : ease(18, dt);   // smoothed: the flame boils, the tag shouldn't
+    t.x = t.x == null ? x : lerp(t.x, x, k); t.y = t.y == null ? y : lerp(t.y, y, k);
+    t.el.style.transform = `translate(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px) translate(-50%,-100%)`; t.el.hidden = false; seen.add(pid);
+  }
+  for (const [pid, t] of tags) if (!seen.has(pid)) { if (!S.players[pid]) { t.el.remove(); tags.delete(pid); } else { t.el.hidden = true; t.x = null; } }
+}
 function render(B) {
   const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter';
   const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
-  mC.aspect = W / H; mC.updateProjectionMatrix();
+  mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
   let mainTex = rtMain.texture;
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;
@@ -420,6 +441,7 @@ function render(B) {
 
 // ---------------------------------------------------------------- loop
 function startGame() {
+  if (maker?.close) { const first = makerFirst; maker.close(true); if (first) return; }   // Play from the maker goes in with its look
   if (net) { net.start(); return; }   // the room starts a run for everyone; 'roomStart' arrives with the next state
   newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
 }
@@ -470,18 +492,29 @@ function frame(now) {
   if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
   updateCameras(dt, I.beetle);
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
-  renderer.info.reset(); if (!maker) render(I.beetle);   // the spirit maker draws over everything
+  renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); }   // the spirit maker draws over everything
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
 newRun('title');
 resize(); ui.sync(S, me);
-// My spirit: the spirit maker over the title card; your new look goes to the game (and the room) when you're done
-$('bSpirit').addEventListener('click', async () => {
+// The game opens on the spirit maker: make your spirit, name it, then Play goes straight into the cafe (no title card).
+// Online, a run already going for the family just takes you in; otherwise Play starts one. The end card's spirit
+// button opens it again (Done). If the maker can't load, the old title card is still there.
+let makerFirst = false;
+async function openMaker(first) {
   if (maker) return;
-  maker = true; const { openSpiritMaker } = await import('./spirit-maker.js');
-  maker = openSpiritMaker({ code: myLook, closeLabel: 'Done ✓', onClose: code => { maker = null; myLook = code; send({ type: 'look', code }); } });
-});
+  maker = true; makerFirst = first;
+  let openSpiritMaker;
+  try { ({ openSpiritMaker } = await import('./spirit-maker.js')); } catch (err) { console.warn('spirit maker', err); maker = null; $('overlay').classList.remove('off'); return; }
+  if (first) ui.hideOverlay();
+  maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onClose: (code, name) => {
+    maker = null; makerFirst = false; myLook = code; myName = name; sendMe();
+    if (first) { if (S.phase === 'play') { ui.hideOverlay(); ui.sync(S, me); } else startGame(); }
+  } });
+}
+$('bSpirit').addEventListener('click', () => openMaker(false));
+ui.hideOverlay(); openMaker(true);
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
 
@@ -492,7 +525,7 @@ function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); net.cmd({ type: 'look', code: myLook }); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); sendMe(); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); },
     onState: m => { takeState(m.S, m.ev); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
@@ -517,7 +550,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  send, stepTicks, startGame, get pid() { return PID; }, get maker() { return maker; }, get myLook() { return myLook; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  send, stepTicks, startGame, get pid() { return PID; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },

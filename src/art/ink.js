@@ -24,8 +24,10 @@ const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 
 export const INK_DEFAULTS = { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.55, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.1, core: 0.5,
   flicker: 2.5, sway: 2, speed: 0.5, seed: 1, color: 0xff5a4a, heat: 0.7, fps: 8, glow: 0, eye: true, legs: true, legLen: 0.6, stance: 0.04, foot: 0.05, knee: 0.2,
   res: 20, chunk: 4, jitter: 0, boil: 24, passes: 3, dark: 1, view: 1, roil: 0, roilFreq: 0.5, roilSpeed: 0, climb: 0, climbSpeed: 0.1, blobs: 2, blobSize: 1.5, blobRise: 3,
-  overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 2, spring: 0.55, stretch: 2, squash: 2, jump: 2,
+  overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 1.1, spring: 0.55, stretch: 2, squash: 2, jump: 2,
   move: 'legs', ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
+// pinch-off blobs mostly travel with the spirit: they slip back this share of its speed (1 = left behind in the world)
+const TRAIL = 0.4;
 // [min, max, step, label, group]; shape sliders come from FLAME_SHAPE_RANGES in flames.js
 export const INK_RANGES = {
   res: [6, 40, 1, 'Detail', 'Ink line'], chunk: [1, 5, 1, 'Chunky', 'Ink line'], fps: [4, 60, 1, 'Frame rate', 'Ink line'], boil: [1, 24, 1, 'Boil rate', 'Ink line'],
@@ -100,9 +102,12 @@ export class InkBody {
     if (!this.ground) { this.vy -= 9 * dt; this.y += this.vy * dt; if (this.y <= 0) { impact = -this.vy; this.y = 0; this.vy = 0; this.ground = true; } }
     const ch = Math.cos(this.heading), sh = Math.sin(this.heading);
     this.lx = v.x * ch - v.y * sh; this.lz = v.x * sh + v.y * ch;
-    const K = 70 * o.spring, C = 2 * Math.sqrt(K) * 0.3;
-    const tgt = [-this.lx * 0.3 * o.drag, -this.lz * 0.3 * o.drag + this.bow * 0.35];
-    for (let i = 0; i < 2; i++) { this.dv[i] += (K * (tgt[i] - this.d[i]) - C * this.dv[i]) * dt; this.d[i] += this.dv[i] * dt; }
+    // the flame streams back as it moves (Moss 2026-12-16: calmer, so capped and better damped than before)
+    const K = 70 * o.spring, C = 2 * Math.sqrt(K) * 0.3, CD = 2 * Math.sqrt(K) * 0.5, DMAX = 0.32 * Math.min(1, o.drag);
+    const tgt = [-this.lx * 0.3 * o.drag, -this.lz * 0.3 * o.drag], tl = Math.hypot(tgt[0], tgt[1]);
+    if (tl > DMAX) { tgt[0] *= DMAX / tl; tgt[1] *= DMAX / tl; }
+    tgt[1] += this.bow * 0.35;
+    for (let i = 0; i < 2; i++) { this.dv[i] += (K * (tgt[i] - this.d[i]) - CD * this.dv[i]) * dt; this.d[i] += this.dv[i] * dt; }
     if (impact) this.sv -= impact * 2.2 * o.squash;
     const st = 1 + (this.ground ? 0 : Math.max(-0.25, Math.min(0.6, -this.vy * 0.15)) * o.stretch) + this.flare * 0.35 - this.bow * 0.1;
     this.sv += (K * (st - this.s) - C * this.sv) * dt; this.s += this.sv * dt; this.s = Math.max(0.45, Math.min(1.9, this.s));
@@ -114,14 +119,14 @@ export class InkBody {
     while (this.spawnAcc >= 1) { this.spawnAcc -= 1; this.spawnBlob(); }
     const L = this.F.L;
     for (let i = this.blobs.length - 1; i >= 0; i--) { const b = this.blobs[i]; b.life -= dt; if (b.life <= 0) { this.blobs.splice(i, 1); continue; }
-      b.y += dt * o.blobRise * 0.55 * (0.6 + b.k) * L * (1 + this.flare); b.x += -this.lx * dt + Math.sin(t * 5 + b.k * 9) * dt * 0.06; b.z += -this.lz * dt; }
+      b.y += dt * o.blobRise * 0.55 * (0.6 + b.k) * L * (1 + this.flare); b.x += -this.lx * dt * TRAIL + Math.sin(t * 5 + b.k * 9) * dt * 0.06; b.z += -this.lz * dt * TRAIL; }
   }
   spawnBlob() {
     if (this.blobs.length >= 20 || !this.groups.length) return;
     const r = this.rnd, F = this.F, P = F.P, tips = this.groups.filter(g => g.id >= 1);
     const g = tips[Math.floor(r() * tips.length)] || this.groups[0], o8 = g.end * 8, rB = F.rB;
     const x = P[o8 + 4] + (r() - 0.5) * 0.04, y = P[o8 + 5] + (g.id === 1 ? 0 : 0.02), z = P[o8 + 6] + (r() - 0.5) * 0.04;
-    const life = 0.45 + r() * 0.6; this.blobs.push({ x, y, z, r0: this.o.blobSize * rB * 0.22 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() });
+    const life = 0.35 + r() * 0.45; this.blobs.push({ x, y, z, r0: this.o.blobSize * rB * 0.22 * (0.7 + r() * 0.6) * (1 + this.flare * 0.6), life, max: life, k: r() });
   }
   // recompute the outline when the animation steps; camLocal = camera position in this spirit's shape space
   shape(t, camLocal) {

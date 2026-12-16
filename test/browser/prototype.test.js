@@ -14,12 +14,15 @@ before(async () => {
 after(async () => { await P?.close(); await browser?.close(); });
 const game = (fn, arg) => P.page.evaluate(fn, arg);
 
-test('title screen, then start a run', async () => {
+test('the spirit maker first, then Play goes straight into the cafe', async () => {
+  await P.page.waitForSelector('#sm [data-a="close"]', { timeout: 20000 });
   assert.equal(await game(() => __game.S.phase), 'title');
-  await P.page.click('#bStart');
-  await P.page.waitForTimeout(200);
-  assert.equal(await game(() => __game.S.phase), 'play');
+  assert.equal(await P.page.isVisible('#overlay'), false);   // no title card
+  await P.page.fill('#sm [data-name]', 'Fern');
+  await P.page.click('#sm [data-a="close"]');
+  await P.page.waitForFunction(() => __game.S.phase === 'play' && __game.me.name === 'Fern', null, { timeout: 5000 });
   assert.equal(await P.page.isVisible('#overlay'), false);
+  assert.equal(await P.page.$('#sm'), null);
 });
 
 test('walk to the Steer pad with the keyboard and enter it', async () => {

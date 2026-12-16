@@ -137,7 +137,9 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 .card .go{width:128px;height:128px;color:var(--glow);border:3px solid var(--glow)}
 .card .go .ic{width:42%;height:42%}
 .card .gorow{display:flex;gap:22px;align-items:center}
-#bSpirit{width:88px;height:88px;color:var(--teal);border-color:var(--teal)}
+#tags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+#tags span{position:absolute;left:0;top:0;font:18px/1 "Pixelify Sans",system-ui,sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 0 8px #000,0 0 14px currentColor;will-change:transform}
+#bSpirit,#bSpiritEnd{width:88px;height:88px;color:var(--teal);border-color:var(--teal)}
 #roomLine{display:flex;gap:8px;color:var(--teal);min-height:28px;align-items:center}
 #roomLine .ic{width:28px;height:28px;opacity:.3}#roomLine .ic.on{opacity:1}
 #roomLine.wait .ic{animation:p2 .9s infinite}
