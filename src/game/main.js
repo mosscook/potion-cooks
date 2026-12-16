@@ -399,7 +399,9 @@ function aimMapCam(B) {
 }
 let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
 function resize() {
-  W = innerWidth; H = innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
+  // size the 3D view from the canvas's own box, not the window: on iPad Safari innerWidth/innerHeight can differ from
+  // the page the canvas fills (toolbars, a pinch), and a mismatch stretches or crops the picture
+  W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   const pxScale = Math.min(1, 560 / H);
   rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
@@ -410,7 +412,7 @@ function resize() {
   Object.assign($('inset').style, { left: inset.x + 'px', top: top + 'px', width: iw + 'px', height: ih + 'px' });
   postMain.uniforms.res.value.set(rtMain.width, rtMain.height); postInset.uniforms.res.value.set(rtInset.width, rtInset.height);
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); new ResizeObserver(() => resize()).observe(canvas); window.visualViewport?.addEventListener('resize', resize);
 // ---------------------------------------------------------------- name tags over the other players' spirits
 // HTML over the main view (crisp at any render scale), in each player's flame colour; your own spirit has none
 let mainCam = null;
@@ -473,6 +475,13 @@ const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body
 if (perfHud) Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
   color: '#9ff5e6', background: 'rgba(0,0,0,.7)', border: '1px solid #2b3a40', borderRadius: '6px', zIndex: 9, pointerEvents: 'none' });
 let hudT = 0;
+// second ?perf line: what the page and the 3D view think the screen is, to chase zoom reports on the iPad
+// (page zoom and its offset, window vs page vs canvas size in CSS px, drawing buffer, camera lens, view)
+function viewReadout() {
+  const vv = window.visualViewport, de = document.documentElement, c = renderer.domElement, cam = mainCam || outCam;
+  return `zoom ${(vv?.scale ?? 1).toFixed(2)} at ${Math.round(vv?.offsetLeft ?? 0)},${Math.round(vv?.offsetTop ?? 0)}  win ${innerWidth}x${innerHeight}  page ${de.clientWidth}x${de.clientHeight}`
+    + `  canvas ${c.clientWidth}x${c.clientHeight} buf ${c.width}x${c.height} 3D ${W}x${H}  fov ${cam.fov.toFixed(0)}  ${view()}`;
+}
 function perfFrame(dt, n, simMs, drawMs) {
   const r = renderer.info.render;
   perf.frames++; perf.ticks += n; perf.simMs += simMs; perf.drawMs += drawMs;
@@ -481,7 +490,7 @@ function perfFrame(dt, n, simMs, drawMs) {
   if (perf.frames > 30) perf.maxFrameMs = Math.max(perf.maxFrameMs, simMs + drawMs);
   if (perfHud && (hudT -= dt) <= 0) {
     hudT = 0.5; const avg = perf.recent.reduce((a, b) => a + b, 0) / perf.recent.length;
-    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}`;
+    perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}\n${viewReadout()}`;
   }
 }
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
