@@ -153,6 +153,32 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* Exit as the Overseer: drop a tower (Sprinkler in the corner, Snare above it) over open ground, or pour and salvage
+   (same spots) over a tower; the look stick moves up out of their way */
+body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 150px)}
+#ovBtns .ov{position:fixed;color:var(--ov,#ffe9a8);border-color:var(--ov,#ffe9a8)}
+#ovBtns .main{right:var(--R);bottom:var(--B);width:104px;height:104px}
+#ovBtns .alt{right:calc(var(--R) + 12px);bottom:calc(var(--B) + 124px);width:80px;height:80px}
+#ovBtns .ov .ic{width:52%;height:52%}
+#ovBtns .ov.kit .n{background:var(--ov,#ffe9a8);color:#000}
+#bSnare{--ov:#d8f0e8}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
+/* swarm waves: one dot per wave of this map (filled = cleared, hollow ring = passed, blinking = coming) */
+#waveBox{color:#ffd36b}
+#waveDots{display:flex;gap:4px}
+#waveDots span{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}
+#waveDots span.done{background:currentColor;border-color:currentColor}
+#waveDots span.passed{border-color:#8ea3a6}
+#waveDots span.now{border-color:currentColor;animation:p2 .9s infinite}
+#waveBox.warn{animation:p2 .6s infinite}
+/* after a cleared wave: where the Glow came from and went, by icon */
+#ledger{position:fixed;top:calc(var(--T) + 150px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;padding:10px 14px;border-radius:14px;
+  background:rgba(5,8,10,.85);border:2px solid #ffd36b;pointer-events:none;z-index:3;animation:t 6s forwards}
+#ledger .row{display:flex;gap:10px}
+#ledger .row span{display:flex;align-items:center;gap:3px;font:600 17px "Pixelify Sans",system-ui}
+#ledger .row .ic{width:22px;height:22px}
+#ledger .in{color:#9ff5e6}#ledger .out{color:#ff9a7a}
+#ledger .net{font:600 22px "Pixelify Sans",system-ui;color:var(--glow);display:flex;align-items:center;gap:6px}
+#ledger .net .ic{width:26px;height:26px}
 /* Map: back to following the beetle after a drag, in the right corner */
 #bRecenter{position:fixed;right:var(--R);bottom:var(--B);width:88px;height:88px;color:#7fe0d0;border-color:#7fe0d0}
 #bRecenter .ic{width:52%;height:52%}
@@ -201,6 +227,7 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
   <div id="hudRow2">
     <div class="pill" id="packBox" hidden aria-label="Pack"><span data-icon="pack"></span><div id="pack"></div></div>
     <div class="pill" id="pantryBox" hidden aria-label="Pantry"><span data-icon="pantry"></span><div id="pantry"></div></div>
+    <div class="pill" id="waveBox" hidden aria-label="Waves"><span data-icon="wave"></span><div id="waveDots"></div></div>
   </div>
   <div id="alerts"></div>
 </div>
@@ -208,7 +235,14 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 <div id="stick" class="off"><div id="knobBase" class="ring idle"><i id="knob"></i></div></div>
 <div id="swivel" class="off"><div class="ring idle" id="swRing"><i id="swKnob"></i></div></div>
 <button class="btn" id="bLeave" aria-label="Leave" hidden data-icon="leave"></button>
-<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button></div>
+<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button><button class="btn" data-k="overseer" aria-label="Overseer" data-icon="overseer"></button></div>
+<div id="ovBtns" hidden role="group" aria-label="Towers">
+  <button class="btn ov main" id="bSprinkler" data-ov="build" data-kind="sprinkler" aria-label="Drop a sprinkler" data-icon="sprinkler"><span class="n"></span></button>
+  <button class="btn ov alt" id="bSnare" data-ov="build" data-kind="snare" aria-label="Drop a snare" data-icon="snare"><span class="n"></span></button>
+  <button class="btn ov main" id="bPour" data-ov="pour" aria-label="Pour brew in" data-icon="dose"><span class="n"></span></button>
+  <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
+</div>
+<div id="ledger" hidden aria-live="polite"></div>
 <div id="drinks" hidden></div>
 <button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
 <div id="botBrew" hidden></div>
@@ -229,7 +263,8 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 <div id="keysCard" hidden>
   <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
   <b>1 2 3 4</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
-  <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span><b>M</b><span>sound on · off</span>
+  <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
+  <b>Z X · C · V</b><span>sprinkler, snare · pour · salvage</span><b>M</b><span>sound on · off</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module" src="./game/main.js"></script>

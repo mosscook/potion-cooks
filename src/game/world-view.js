@@ -15,6 +15,8 @@ import { addPlantBody, makeFruit } from '../art/plants.js';
 import { addPerchBody } from '../art/perches.js';
 import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from '../art/brambles.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
+import { makeOverseer, OVERSEER_DEFAULTS } from '../art/overseer.js';
+import { makeTower, makeMists } from '../art/towers.js';
 import { makeBatch } from '../art/batch.js';
 import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn, inPatch, rayToWall, shadowAwake } from '../sim/index.js';
 import { decodeStyle, styleInk, STYLE_DEFAULT } from '../content/spirit-style.js';
@@ -315,6 +317,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const headInk = (code, base) => { const { legs, ...o } = playerInk(looks, code); return { ...base, ...o }; };
   function makeAvatarArt(kind, code) {
     const cfg = world.content.avatars[kind];
+    if (kind === 'overseer') {   // the floating seed spirit (art/overseer.js); its ring marks the ground under it
+      const ink = headInk(code, OVERSEER_DEFAULTS.spirit), art = makeOverseer({ spirit: ink }, cfg); art.setRing(ink.color);
+      scene.add(art.root);
+      return { kind, art, remove() { scene.remove(art.root); art.dispose(); } };
+    }
     if (kind === 'waiter') {   // the Waiter at the viewer's size: about a head taller than a patron
       const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: headInk(code, WAITER_DEFAULTS.spirit) }, cfg), shots = makeShots();
       scene.add(art.root, art.fairy, shots.root);
@@ -358,7 +365,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt);
-      } else { v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
+      } else if (v.kind === 'overseer') v.art.update(w, dt, t, cam, hgt(w.x, w.z));
+      else { v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
     }
   }
@@ -412,6 +420,53 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (v.sip.visible) { const a = v.sip.geometry.attributes.position; a.setXYZ(0, p.x, p.y + 0.3, p.z); a.setXYZ(1, B.x, B.y + 2.2, B.z); a.needsUpdate = true; }
   }
 
+  // ---------------------------------------------------------------- towers (sim/towers.js) and the wave beacon
+  const TW = world.content.balance.towers, towerViews = new Map(), mists = makeMists(scene), dropping = new Map();
+  const towerStats = t => { const K = TW?.kinds[t.kind] || {}; const at = a => Array.isArray(a) ? a[t.lvl - 1] : a; return { range: at(K.range), radius: at(K.radius), tank: at(K.tank) }; };
+  function towersSync(S, dt, time) {
+    const seen = new Set();
+    for (const t of S.towers || []) {
+      let v = towerViews.get(t.id);
+      if (!v) { v = makeTower(t.kind); scene.add(v.root); towerViews.set(t.id, v); }
+      const gy = hgt(t.x, t.z), d = dropping.get(t.id);
+      let y = gy; if (d) { d.t += dt; const k = Math.min(1, d.t / 0.5); y = gy + (1 - k * k * (3 - 2 * k)) * d.h; if (k >= 1) dropping.delete(t.id); }
+      v.root.position.set(t.x, y, t.z); v.update(t, dt, time, towerStats(t)); seen.add(t.id);
+    }
+    for (const [id, v] of towerViews) if (!seen.has(id)) { scene.remove(v.root); v.dispose(); towerViews.delete(id); }
+    mists.step(dt);
+  }
+  const spiritPoint = (sid, out) => { const v = views.get(sid); if (!v) return null; const g = v.h || v.g; return out.set(g.position.x, g.position.y + 0.4, g.position.z); };
+  const mistTo = new THREE.Vector3(), mistFrom = new THREE.Vector3();
+  function towerEvent(e) {
+    const v = towerViews.get(e.id);
+    if (e.pid && (e.type === 'towerBuilt' || e.type === 'towerPour' || e.type === 'towerSalvaged')) avViews.get(e.pid)?.art.reach?.();   // the balloon's claw reaches down
+    if (e.type === 'towerBuilt') { dropping.set(e.id, { t: 0, h: 2.5 }); return; }   // set down by the claw
+    if (e.type === 'towerHit') { v?.hit(); return; }
+    if (e.type === 'towerMist' && v) {
+      const tos = []; for (const sid of e.sids) { const p = spiritPoint(sid, mistTo); if (p) tos.push({ x: p.x, y: p.y, z: p.z }); }
+      if (tos.length) { v.aim(tos[0].x, tos[0].z); mistFrom.set(e.x, hgt(e.x, e.z) + 1.7, e.z); mists.add(mistFrom, tos); }
+      return;
+    }
+    if (e.type === 'towerSalvaged' || e.type === 'towerPacked' || e.type === 'towerPour') {   // a little flash where it happened
+      const h = halo(e.type === 'towerPour' ? 0xffffff : 0xffcf6b, 1.4, 0.8); h.position.set(e.x, hgt(e.x, e.z) + 0.6, e.z); scene.add(h); pops.push({ h, t: 0 });
+    }
+  }
+  // a wave on its way: a pillar of light where it gathers, from the warning until the last of it has arrived
+  const beacon = new THREE.Group(); beacon.visible = false; scene.add(beacon);
+  {
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, l = polyline([[Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4], [Math.cos(a) * 0.4, 26, Math.sin(a) * 0.4]], 0xffd36b, { o: 0.55 }); beacon.add(l); }
+    const ring = polyline(circlePts(4.5, 36), 0xffd36b, { loop: true, o: 0.7 }); ring.position.y = 0.3; beacon.add(ring); beacon.userData.ring = ring;
+    const h = halo(0xffd36b, 9, 0.35); h.position.y = 6; beacon.add(h);
+  }
+  function wavesSync(S, B, time) {
+    const X = S.waves, Wb = world.content.balance.waves, a = X?.warn ? X.warn.a : X?.active && X.active.made < X.active.queue.length ? X.active.a : null;
+    beacon.visible = a != null;
+    if (a == null) return;
+    const half = route.halfWidth, x = clamp(B.x + Math.sin(a) * Wb.dist, -half + 4, half - 4), z = clamp(B.z + Math.cos(a) * Wb.dist, 4, route.length - 4);
+    beacon.position.set(x, hgt(x, z), z); beacon.rotation.y = time * 0.3;
+    beacon.userData.ring.scale.setScalar(1 + (time * 0.8) % 1 * 0.6);
+  }
+
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
   function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
@@ -434,6 +489,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
     avatarViews(S, I, dt, time, cam);
+    towersSync(S, dt, time);
+    wavesSync(S, B, time);
     plantsSync(S, B, time);
     bramblesSync(S, I, B, dt, time, cam);
     for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
@@ -480,6 +537,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       return;
     }
     if (e.type === 'harvested') { plantPop(e); return; }
+    if (e.type.startsWith('tower') || e.type === 'towerMist') { towerEvent(e); return; }
     if (e.type === 'shadowStun' || e.type === 'sapped') { shadowViews.get(e.sid)?.e.act('flare'); return; }
     if (e.type === 'bramHeart') { const b = world.brambles[e.patch]; if (b) plantPop({ ing: -1, x: b.heart.x, y: b.heart.y + 0.4, z: b.heart.z, color: 0xffcf6b }); return; }
     const v = e.sid !== undefined ? views.get(e.sid) : null;

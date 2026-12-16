@@ -15,7 +15,14 @@ export const SOUND_EVENTS = [
   { id: "deflected", label: "Bounces off a shell" },
   { id: "refused", label: "Drink refused" },
   { id: "group", label: "A group shows up" },
-  { id: "rush", label: "Rush hour" },
+  { id: "rush", label: "Rush hour", also: ["rush","wave"] },
+  { id: "waveWarn", label: "A swarm wave is coming" },
+  { id: "waveCleared", label: "Wave cleared" },
+  { id: "towerDrop", label: "Tower dropped", also: ["towerBuilt"] },
+  { id: "towerPour", label: "Brew poured into a tower" },
+  { id: "towerUp", label: "Tower salvaged or packed", also: ["towerSalvaged","towerPacked"] },
+  { id: "towerBroken", label: "Tower broken" },
+  { id: "mist", label: "Sprinkler mists", also: ["towerMist"] },
   { id: "impatient", label: "Patron gets impatient" },
   { id: "feral", label: "Patron turns feral" },
   { id: "boss", label: "Hollow boss appears" },
@@ -39,7 +46,7 @@ export const SOUND_EVENTS = [
   { id: "sapped", label: "Sapped by a shadow" },
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
-  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","markFog","marksFull"] },
+  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","towerNo","markFog","marksFull"] },
 ];
 
 export const SOUNDS = {
@@ -79,5 +86,12 @@ export const SOUNDS = {
   sapped: {"kind":"dirge","seed":12,"mood":0.8,"dur":1.1,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":64,"notes":[12,7,3,-2],"step":0.14,"glide":-3,"detune":12,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":6,"depth":0.4}},{"type":"noise","color":"pink","filter":"lowpass","freq":900,"freqEnd":200,"q":1,"env":{"a":0.05,"hold":0.3},"level":0.12}],"verb":{"size":2.2,"mix":0.45},"crush":0},
   won: {"kind":"jingle","seed":2,"mood":0.25,"dur":1.012,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":72,"notes":[4,9,12,14],"step":0.123,"env":{"a":0.004,"hold":0.2},"level":0.45,"fm":{"ratio":3.5,"index":0.51,"decay":0.15}},{"type":"tone","wave":"sine","pitch":48,"notes":[0],"step":0.245,"env":{"a":0.01,"hold":0.3},"level":0.3}],"crush":0.54},
   lost: {"kind":"dirge","seed":5,"mood":0.8,"dur":1.371,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":63,"notes":[15,14,12,8,7],"step":0.168,"glide":-2,"detune":16,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":5.76,"depth":0.38}}],"echo":{"time":0.241,"fb":0.46,"mix":0.29},"crush":0,"wobble":{"rate":7.8,"depth":0.68}},
+  waveWarn: {"kind":"wail","seed":21,"mood":0.55,"dur":1.6,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":50,"notes":[0,0,5],"step":0.42,"detune":9,"env":{"a":0.18,"hold":0.6},"level":0.55,"vib":{"rate":4.2,"depth":0.18}},{"type":"tone","wave":"sine","pitch":38,"env":{"a":0.3,"hold":0.6},"level":0.3}],"verb":{"size":2.3,"mix":0.4},"crush":0},
+  waveCleared: {"kind":"jingle","seed":12,"mood":0.3,"dur":1.1,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":76,"notes":[0,4,7,12,16],"step":0.1,"env":{"a":0.004,"hold":0.2},"level":0.45,"fm":{"ratio":3.5,"index":0.4,"decay":0.12}},{"type":"tone","wave":"sine","pitch":52,"notes":[0,7],"step":0.2,"env":{"a":0.01,"hold":0.3},"level":0.3}],"verb":{"size":1.6,"mix":0.3},"crush":0},
+  towerDrop: {"kind":"thud","seed":15,"mood":0.4,"dur":0.42,"gain":0.9,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":40,"glide":-9,"env":{"a":0.003,"hold":0.05},"level":0.85},{"type":"noise","color":"brown","filter":"lowpass","freq":700,"freqEnd":120,"q":1,"env":{"a":0.002,"hold":0},"level":0.45,"dur":0.24}],"verb":{"size":1.4,"mix":0.2},"crush":0.2},
+  towerPour: {"kind":"bubble","seed":9,"mood":0.35,"dur":0.5,"gain":0.7,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":74,"notes":[0,2,4,5,7],"step":0.06,"glide":8,"glideEach":true,"env":{"a":0.003,"hold":0.1},"level":0.65}],"crush":0},
+  towerUp: {"kind":"blip","seed":19,"mood":0.4,"dur":0.2,"gain":0.5,"vary":0,"cooldown":0.05,"layers":[{"type":"tone","wave":"triangle","pitch":76,"notes":[0,7,12],"step":0.05,"env":{"a":0.002,"hold":0.4},"level":0.45}],"verb":{"size":1.3,"mix":0.15},"crush":0},
+  towerBroken: {"kind":"thud","seed":4,"mood":0.7,"dur":0.5,"gain":0.85,"vary":1,"layers":[{"type":"tone","wave":"sawtooth","pitch":36,"glide":-8,"env":{"a":0.003,"hold":0.05},"level":0.6},{"type":"noise","color":"brown","filter":"lowpass","freq":1200,"freqEnd":150,"q":1,"env":{"a":0.002,"hold":0},"level":0.55,"dur":0.3}],"verb":{"size":1.5,"mix":0.25},"crush":0.5},
+  mist: {"kind":"whoosh","seed":23,"mood":0.3,"dur":0.3,"gain":0.35,"vary":1,"cooldown":0.25,"layers":[{"type":"noise","color":"white","filter":"bandpass","freq":5200,"freqEnd":2400,"q":1.4,"env":{"a":0.05,"hold":0.1},"level":0.5}],"crush":0},
   nope: {"kind":"blip","dur":0.18,"gain":0.5,"vary":0,"cooldown":0.25,"layers":[{"type":"tone","wave":"square","pitch":60,"notes":[0,-6],"step":0.07,"env":{"a":0.002,"hold":0.5},"level":0.35}],"crush":0.45,"verb":{"size":0.6,"mix":0.12}},
 };

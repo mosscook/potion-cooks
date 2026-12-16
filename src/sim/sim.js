@@ -17,12 +17,15 @@ import { newAvatar, stepAvatar, AVATAR_DT, topSpeed } from './avatar.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { newForage, newPantry, stepForage, harvest, unload, packCfg, matchingIngredient } from './forage.js';
+import { newOverseer, stepOverseer } from './overseer.js';
+import { stepTowers, towerCommand, feralTower, hitTower } from './towers.js';
+import { newWaves, stepWaves, wavesOn } from './waves.js';
 import { newBrambles, stepBrambles, hedgeWalls, patchFence, stunShadow, awakeShadows } from './brambles.js';
 import { newMap, stepMap, addMark, removeMark } from './map.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
-export const STATE_VERSION = 6;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts)
+export const STATE_VERSION = 7;   // 2: crowds (groups and rush hour); 3: patron kinds; 4: foraging (plants, pack, pantry); 5: the map (fog, markers); 6: bramble mazes (shadows, hearts); 7: towers, waves, ledger
 
 // command types a player can send, with their fields
 export const COMMANDS = {
@@ -37,10 +40,11 @@ export const COMMANDS = {
   pickSpore: 'k: pick moss bulb k',
   avatar: 'x, z (world-space wish, length 0..1), jump (held); Waiter also bow (held), aimYaw, aimPitch: drive your avatar while out through the Exit hatch',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1); lock with id locks that spirit: a quick press, never lost between sends",
-  avatarKind: "kind: 'beast' | 'waiter': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
+  avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
   name: 'name: what the others see over your spirit (cleanName: plain text, 12 characters at most)',
   harvest: 'the Beast picks the nearest ripe plant within reach into its pack',
+  tower: "act: 'build' (kind: 'sprinkler' | 'snare') | 'pour' | 'salvage': the Overseer works the ground straight under it (sim/towers.js)",
   mark: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
   unmark: 'i: at the Map station, take marker i away',
 };
@@ -48,6 +52,7 @@ export const COMMANDS = {
 const AVATAR_MAKERS = {
   beast: (S, at) => newAvatar('beast', at),
   waiter: (S, at) => newWaiter({ ...at, seed: 1 + pick(S, 1e6) }),
+  overseer: (S, at) => newOverseer(at),
 };
 const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle'];
 
@@ -67,6 +72,7 @@ export function newGame(world, { seed = 1, phase = 'play' } = {}) {
     map: newMap(world),
     players: {}, spirits: [], projectiles: [],
     crowd: { groupT: BAL.crowds.group.first, rushT: BAL.crowds.rush.first, rush: null, boss: false },
+    towers: [], kit: [], waves: newWaves(world), ledger: {},
   };
   const P = RT.patrons;
   for (let i = 0; i < P.count; i++) { const z = P.firstZ + i * P.every + rand(S) * P.jitterZ, x = (rand(S) - 0.5) * P.spreadX; spawnSpirit(S, world, x, z); }
@@ -110,7 +116,7 @@ function stepCrowds(S, world, dt, ev) {
     ev.push({ type: 'group', n, want, kind });
     navCrowd(S, world, 'group', ev);
   }
-  if (!X.rush && X.rushT <= 0 && room) {
+  if (!X.rush && X.rushT <= 0 && room && !wavesOn(world)) {   // swarm waves take rush hour's place (sim/waves.js)
     const R = K.rush; X.rush = { t: 0, n: R.size[0] + pick(S, R.size[1] - R.size[0] + 1), made: 0 };
     ev.push({ type: 'rush', n: X.rush.n });
     navCrowd(S, world, 'rush', ev);
@@ -163,8 +169,9 @@ export function tick(S, world, commands = [], dt = TICK) {
   const ev = [];
   for (const c of commands) applyCommand(S, world, c, ev);
   S.tick++; S.time += dt;
-  if (isLive(S)) stepCrowds(S, world, dt, ev);
+  if (isLive(S)) { stepCrowds(S, world, dt, ev); stepWaves(S, world, dt, ev, HOOKS); }
   stepBeetle(S, world, dt, ev);
+  stepTowers(S, world, dt, ev, HOOKS);
   stepSpirits(S, world, dt, ev);
   stepBots(S, world, dt, ev);
   stepProjectiles(S, world, dt, ev);
@@ -192,6 +199,7 @@ function applyCommand(S, world, c, ev) {
     case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
     case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'harvest': harvest(S, world, p, ev); break;
+    case 'tower': towerCommand(S, world, p, c, ev, HOOKS); break;
     case 'mark': addMark(S, world, p, +c.x, +c.z, ev); break;
     case 'unmark': removeMark(S, world, p, c.i, ev); break;
     case 'drink': drinkAction(S, world, p, c.i | 0, ev); break;
@@ -251,10 +259,17 @@ function drinkAction(S, world, p, i, ev) {
   else if (p.mode === 'automate') { const bot = world.content.bots[i]; if (bot) { S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] }); } }
 }
 function takeDrink(S, i) { const k = S.cafe.rack.indexOf(i); if (k < 0) return false; S.cafe.rack.splice(k, 1); return true; }
-function addGlow(S, v) { S.cafe.glow = clamp(S.cafe.glow + v, 0, S.cafe.max); }
+// every Glow change goes through here, tallied by what it was for (S.ledger: tips, walk, bots, brew, shots, losses,
+// towers, salvage, bounty, savings); the tally goes out with each cleared wave and starts again (sim/waves.js)
+function addGlow(S, v, why = 'other') {
+  const g = S.cafe.glow; S.cafe.glow = clamp(g + v, 0, S.cafe.max);
+  if (S.ledger && S.cafe.glow !== g) S.ledger[why] = (S.ledger[why] || 0) + S.cafe.glow - g;
+}
+// what towers and waves may call back into (they live in their own files)
+const HOOKS = { addGlow, whiteHit: (...a) => whiteHit(...a), spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o), opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
 function makeContent(S, world, s, tip, how, by, ev) {
-  const want = s.want; addGlow(S, tip); S.cafe.served++;
+  const want = s.want; addGlow(S, tip, 'tips'); S.cafe.served++;
   const full = servedOne(S, world, s);
   ev.push({ type: 'served', sid: s.id, want, tip, how, by, left: s.left });
   if (full) { s.state = 'content'; s.fade = 0; return; }
@@ -279,7 +294,7 @@ function startBrew(S, world, p, i, ev) {
   if (C.botBrew) { ev.push({ type: 'cauldronBusy', pid: p.id }); return; }
   if (C.rack.length >= B.rack.max) { ev.push({ type: 'rackFull', pid: p.id }); return; }
   if (C.glow < B.brew.cost + B.brew.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
-  addGlow(S, -B.brew.cost);
+  addGlow(S, -B.brew.cost, 'brew');
   C.brew = newBrew(S, i, p.id, B.brew);
   const ing = useIngredient(S, world, i); if (ing >= 0) C.brew.ing = ing;
   ev.push({ type: 'brewStart', i, pid: p.id, ...(ing >= 0 && { ing }) });
@@ -300,7 +315,7 @@ function finishBrew(S, world, b, ev) {
 // throw drink i from the launcher at ground point (x, z); the player and Launchor share this
 function launchDrink(S, world, i, x, z, by) {
   const L = world.content.balance.launch, B = S.beetle;
-  if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow);   // the white brew costs Glow instead of a rack drink
+  if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow, 'shots');   // the white brew costs Glow instead of a rack drink
   else if (!takeDrink(S, i)) return null;
   const dx = x - B.x, dz = z - B.z, d = Math.hypot(dx, dz);
   if (d > L.range) { x = B.x + dx / d * L.range; z = B.z + dz / d * L.range; }
@@ -356,7 +371,8 @@ function stepBeetle(S, world, dt, ev) {
   B.phase += Math.abs(B.speed) * dt * 1.7;   // stride: longer, slower plodding steps (Moss 2026-12-15)
   if (live) {
     const botCost = world.content.bots.reduce((a, b) => a + (C.bots[b.id] ? b.glowPerSec : 0), 0);
-    addGlow(S, -(BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) + botCost) * dt);
+    addGlow(S, -BAL.beetle.glowPerSec * Math.abs(B.speed) / BAL.beetle.steerSpeed * (1 + sand + water * 1.2) * dt, 'walk');
+    if (botCost) addGlow(S, -botCost * dt, 'bots');
   }
 }
 // Navigator stops to open the cafe when a big line builds up (or now and then); true while it is holding
@@ -366,7 +382,7 @@ function navOpenStep(S, world, dt, ev) {
   C.navOpenCD -= dt;
   if (C.navOpen) {
     C.navOpen.t += dt;
-    const rush = C.navOpen.crowd === 'rush', busy = rush && !!S.crowd.rush;   // hold open while the rush is still arriving
+    const rush = C.navOpen.crowd === 'rush', busy = rush && (!!S.crowd.rush || !!S.waves?.active);   // hold open while the rush (or a wave) is still on
     if (C.navOpen.t > (rush ? O.rushMaxHold : O.maxHold) || (C.navOpen.t > O.minHold && !busy && line <= 1 && near <= 1) || C.glow < O.minGlow) { C.navOpen = null; C.navOpenCD = O.cooldown; ev.push({ type: 'navMoveOn' }); return false; }
     return true;
   }
@@ -404,7 +420,7 @@ function stepSpirits(S, world, dt, ev) {
         const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
         if (near && s.kind === 'duskwing' && s.alt > 0.5) {   // circles the cafe lights, drinking their Glow
           const a = s.t * 0.5 + s.seed; tx = B.x + Math.cos(a) * K.circle; tz = B.z + Math.sin(a) * K.circle; sp = csp;
-          if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt);
+          if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt, 'losses');
         } else if (near && s.kind === 'strider') {           // too tall for the window: stands off where the launcher can reach it
           const side = (s.seed % 7 - 3) * 1.2; tx = B.x + r.x * K.standOff + f.x * side; tz = B.z + r.z * K.standOff + f.z * side; sp = csp;
         } else if (near) { tx = cpx; tz = cpz; sp = csp; } else { tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; }
@@ -427,18 +443,29 @@ function stepSpirits(S, world, dt, ev) {
         }
         break; }
       case 'impatient': {
-        if (live) { addGlow(S, -SP.impatientSipPerSec * dt * (open ? SP.openSip : 1)); s.need += SP.impatientRefill * dt; }
+        if (live) { addGlow(S, -SP.impatientSipPerSec * dt * (open ? SP.openSip : 1), 'losses'); s.need += SP.impatientRefill * dt; }
         const k = ii++; tx = B.x + r.x * 0.9 + f.x * (-1.2 + k * 0.9); tz = B.z + r.z * 0.9 + f.z * (-1.2 + k * 0.9); ty = B.y + world.cafe.shellTop; sp = 12;
         if (s.need >= 100) { s.state = 'content'; s.fade = 0; ev.push({ type: 'leftFull', sid: s.id }); }
         break; }
       case 'feral': {
         C.ferals++;
+        // a tower nearer than the cafe gets chewed first (sim/towers.js)
+        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase) : null;
+        if (tw) {
+          if (!s.stun) { tx = tw.x; tz = tw.z; sp = SP.feralSpeed; }
+          if (Math.hypot(s.x - tw.x, s.z - tw.z) < SP.feralReachTower && s.hitCD <= 0) {
+            s.hitCD = SP.feralHitEvery; hitTower(S, world, tw, s, SP.feralHit * (s.kind === 'pillbug' ? K.ramHit : 1), ev); s.need += 12;
+            if (s.need >= SP.feralCalmAt) { s.state = 'crave'; ev.push({ type: 'calmed', sid: s.id }); }
+          }
+          if (s.cling) s.cling = 0;
+          break;
+        }
         if (live && dB < SP.feralChase && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
         const close = dB < SP.feralReach * 1.3;
         if (s.kind === 'inchling') { s.cling = live && close ? 1 : 0; if (s.cling) C.cling += K.clingSlow; }    // hangs on a beetle leg
         if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + world.cafe.shellTop; tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
         if (live && dB < SP.feralReach && s.hitCD <= 0) {
-          s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1); addGlow(S, -dmg); s.need += 12;
+          s.hitCD = SP.feralHitEvery; const dmg = (open ? SP.feralHitOpen : SP.feralHit) * (s.kind === 'pillbug' ? K.ramHit : 1); addGlow(S, -dmg, 'losses'); s.need += 12;
           ev.push({ type: 'feralHit', sid: s.id, dmg, braced: open, kind: s.kind });
           if (s.kind === 'pillbug' && dB > 0.01) { s.x += (s.x - B.x) / dB * K.bounce; s.z += (s.z - B.z) / dB * K.bounce; }   // rams, then bounces off
           if (s.kind === 'hollow') stomp(S, world, s, ev, false);
@@ -446,7 +473,7 @@ function stepSpirits(S, world, dt, ev) {
         }
         break; }
     }
-    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
+    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state) * (s.snared || 1), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
     s.x = clamp(s.x, -half + 2, half - 2);
     if (dt > 0) { s.wvx = (s.x - ox) / dt; s.wvz = (s.z - oz) / dt; }
     if (s.state !== 'content') s.y = lerp(s.y, ty, ease(8, dt));
@@ -475,7 +502,7 @@ function stepBots(S, world, dt, ev) {
     for (const o of S.spirits) if (brew.weights[o.state] && Math.abs(o.z - B.z) < brew.lookAhead) score[o.want] += brew.weights[o.state];
     let best = 0, bv = -1e9;
     for (let i = 0; i < 3; i++) { const v = score[i] * 2 - rackCount(S, i) * 3 + (matchingIngredient(S, world, i) >= 0 ? 1 : 0) - rand(S) * 0.5; if (v > bv) { bv = v; best = i; } }
-    addGlow(S, -BAL.brew.cost); C.botBrew = { type: best, t: 0, T: brew.time };
+    addGlow(S, -BAL.brew.cost, 'brew'); C.botBrew = { type: best, t: 0, T: brew.time };
     const ing = useIngredient(S, world, best); if (ing >= 0) C.botBrew.ing = ing;
     ev.push({ type: 'brewStart', i: best, by: 'brew', ...(ing >= 0 && { ing }) });
   }
@@ -544,7 +571,7 @@ function land(S, world, pr, ev) {
     if (s.want === pr.i) makeContent(S, world, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
     else if (s.kind === 'drifter' && world.content.drinks[pr.i]?.id === 'ember') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id, startled: true }); }
     else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by: pr.by }); }
-    else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
+    else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow, 'tips'); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
     if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== pr.i) s.curl = K.curl;   // a wrong drink makes it curl up
   }
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
@@ -607,6 +634,7 @@ function bramHooks(S, world, ev) {
 // The avatar steps at its own rate (AVATAR_DT) inside the cafe tick, slides off rocks, and is kept on a leash
 // around the cafe so nobody gets lost in the forest.
 function stepOutside(S, world, p, dt, ev, predict = false) {
+  if (p.av.kind === 'overseer') { stepOverseerOut(S, world, p, dt); return; }
   const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle;
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
@@ -636,6 +664,15 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   if (p.pack?.length && !predict) {   // back at the hatch: the pack empties onto the pantry shelves
     const h = beetleToWorld(B, ...A.out);
     if (Math.hypot(p.av.x - h.x, p.av.z - h.z) < world.content.balance.forage.unloadReach) unload(S, world, p, ev);
+  }
+}
+// the Overseer floats over everything (no rocks, no perch walls) on its own shorter leash round the cafe
+function stepOverseerOut(S, world, p, dt) {
+  const av = p.av, cfg = world.content.avatars.overseer, B = S.beetle, h = p.avIn || {};
+  for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
+    stepOverseer(av, cfg, h, dt / n, world.hgt);
+    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
+    if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
   }
 }
 const finite = v => Number.isFinite(+v) ? +v : 0;
