@@ -105,6 +105,24 @@ still make up part of every crowd.
 - `src/art/patrons.js`: `makePatron(kind)` rigs. In the game, `world-view.js` places each rig where the sim has it
   (`place`) and passes the kind's state (hop, curl, altitude); legs, wings and segments animate in the view.
 
+## Bramble mazes
+
+Dark thickets at the route's outer edges (`route.brambles`, numbers in `balance.bramble`). Each is a small maze grown
+from the world seed, with two doors on the side facing the path and a glowing bramble heart (Glow) in its deepest cell.
+
+- `src/sim/brambles.js`: `makeBrambles` builds the static mazes for `world.brambles` (cells, links, wall segments,
+  doors, heart, lairs; rocks and plants keep out). `newBrambles` / `stepBrambles` run the shadow spirits in
+  `S.brambles`: asleep until an avatar steps inside, then patrol cell to cell. They see in a cone in front
+  (`clearView`: hedges block it), feel anything right beside them, hear an avatar moving faster than a share of its top
+  speed (through hedges), chase through the maze, search where they last saw or heard you, and never leave their
+  thicket. A catch saps Glow, spills the pack and sends the player back to the deck. A white-brew hit from the Waiter
+  dazzles a shadow (`stunShadow`). Hedges stop avatars (`hedgeWalls`, also in client prediction); the beetle walks
+  round thickets (`patchFence`). Shadows use negative ids so they never clash with patrons.
+- `src/art/brambles.js`: hedges (a dark skin wound with thorny vines and a crest line), a black floor, door arches,
+  the heart, and `makeShadowSpirit` (a dark ink spirit on tendrils with an aura and a sight fan cut short by hedges,
+  coloured by mood: violet patrol, amber search, pink chase). One batch per thicket, drawn only near the beetle.
+- The chase cameras rise over the maze while your avatar is inside (`makeChaseCam({ overAt })`).
+
 ## Content
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and
