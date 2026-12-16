@@ -88,6 +88,9 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'packFull': toast('Pack full', GREY); break;
       case 'unloaded': toast(`Pantry +${e.n}`, '#e9f3f1'); break;
       case 'pantryFull': toast('Pantry full', GREY); break;
+      case 'markReached': toast(e.left ? `Marker reached · ${e.left} more` : 'Marker reached', '#ffd27a'); break;
+      case 'markFog': toast('Still in the fog', GREY); break;
+      case 'marksFull': toast('Every pin is out', GREY); break;
       case 'brewStart': if (e.ing !== undefined && (e.pid === me?.id || e.by === 'brew')) toast(`${e.by === 'brew' ? 'Brewor: ' : ''}${ING[e.ing].name} +${FOR.brewBonus}`, ING[e.ing].css); break;
     }
   }
