@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **The Waiter runs smoother and aims its bombs.** Its run has longer, smoother strides. Hold Bomb and slide your thumb to aim the throw, like the bow: the arc and landing ring follow your thumb. See [Bombs](waiter#bombs).
 - **The Lantern Glade.** Every run now begins in a safe ring of lantern mushrooms round the start: no spirit comes in, the night waits until the cafe walks out through the root gate, and a glow spring tops the Glow back up to what a run starts with. See [The Lantern Glade](the-route#the-lantern-glade).
 - **Mushroom Hollow, the town.** After a run, go into town from the end card. Everyone walks their own spirit round a little town of mushroom houses, chats with the townsfolk, and spends the family's pebbles in three shops: bigger packs, longer shelves, pantry jars, a longer wick and slow-burn oil. Board the cafe together to set off again. See [The town](town).
 - **The bots play as a team.** The Navigator follows Map markers, stops for the Foragor when the pantry runs low, rests and hides in hollows, waits for avatars outside and stops for molts. The Servor rescues the line first and steps back for a person at the Counter, the Brewor brews for the ticket rail, and the Launchor guards avatars and towers. Bots doze while the cafe rests. See [Bots](bots).
