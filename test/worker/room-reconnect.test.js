@@ -1,5 +1,5 @@
-// A page that comes back on a new socket while the room still holds its old one (Moss, 2026-12-16: "I reappeared
-// as a copy of my character and the old one was still stuck in a station with my name"): the page's TOKEN lets the
+// A page that comes back on a new socket while the room still holds its old one (seen 2026-12-16: the player
+// reappeared as a copy and the old spirit stayed stuck at a station with their name): the page's TOKEN lets the
 // room hand it its own spirit back, and a socket that goes silent is dropped instead of staying forever.
 import test from 'node:test';
 import assert from 'node:assert/strict';

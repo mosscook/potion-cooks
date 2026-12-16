@@ -58,7 +58,7 @@ export class RoomCore {
 
   // a connection arrives: give it the lowest free player id, or tell it the room is full. A TOKEN already held by
   // a connection here means the same page came back on a new socket while the room still thought the old one was
-  // open (Moss, 2026-12-16: the old spirit stayed behind at its station with their name): the new connection takes
+  // open (before, the old spirit stayed behind at its station with the player's name): the new connection takes
   // over that player where it stands, and the old socket is closed.
   join(conn, token = null) {
     if (this.closed.has(conn) || this.conns.has(conn)) return this.conns.get(conn) || null;

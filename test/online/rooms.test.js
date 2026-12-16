@@ -82,7 +82,7 @@ test('?solo plays alone without the server', async () => {
   } finally { await o.close(); }
 });
 
-// Moss, 2026-12-16: after a reconnect their spirit appeared twice, the old one stuck at a station with their name.
+// Bug seen 2026-12-16: after a reconnect a spirit appeared twice, the old one stuck at a station with its name.
 // A page's token (sessionStorage) tells the room it is the same page: here a second tab carries A's token, as a
 // reloaded tab or a reconnect the room didn't notice would, and takes A's spirit over where it stands. A, which
 // really is a different tab, hears 'replaced', makes a token of its own and comes back as a spirit of its own.
