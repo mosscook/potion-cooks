@@ -52,4 +52,4 @@ The Waiter forages too, with the same Harvest button and the same 4-slot pack. W
 
 ## Against shadows
 
-A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed just outruns a chasing shadow. See [Bramble mazes](brambles).
+A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed outruns a chasing shadow. See [Bramble mazes](brambles).

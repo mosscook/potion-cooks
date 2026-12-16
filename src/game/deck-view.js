@@ -69,5 +69,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   }
   // name tags: the players' spirits on the deck -> [{ pid, e }]
   function nameSpots(S, out = []) { for (const [pid, a] of avatars) if (a.holder.visible) out.push({ pid, e: a.ink.e }); return out; }
-  return { scene, sync, cabin, nameSpots };
+  // where a player's spirit stands in the cabin (deck coordinates), for the watchers' camera (watch.js); null while outside
+  const spotOf = pid => { const a = avatars.get(pid); return a?.holder.visible ? a.holder.position : null; };
+  return { scene, sync, cabin, nameSpots, spotOf };
 }
