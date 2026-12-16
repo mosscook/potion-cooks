@@ -1,0 +1,29 @@
+// The live 3D models the Learn guide can show (drawn by models.js, which loads three.js only when a page has one).
+// Pure data, so Node tests can check every {{model id}} a page asks for. Id -> what it shows (its alt text).
+// Add a model: a line here and a builder in MODELS in models.js (the browser test builds every id listed here).
+import { CONTENT } from '../content/index.js';
+
+const C = CONTENT;   // plants: every ingredient that grows (a gift has no plant; art/plants.js PLANT_IDS)
+export const MODEL_NAMES = {
+  beetle: 'The Cozy cafe beetle walking, with spirits at the helm, the launcher and the counter',
+  'beetle-open': 'The Cozy cafe beetle parked with its cafe open and the hatch down',
+  larva: 'The larva cafe: a soft segmented grub with a Glow sac on its tail',
+  cabin: 'Inside the beetle: every station with spirits and bots at work',
+  spirit: 'A plain ink spirit',
+  patrons: 'Every patron kind in a line',
+  ...Object.fromEntries(C.patrons.map(p => ['patron:' + p.id, `A ${p.name} patron`])),
+  bottles: 'The four potion bottles',
+  ...Object.fromEntries([...C.drinks, C.white].map(d => ['bottle:' + d.id, `A bottle of ${d.name}`])),
+  ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, `The ${b.name}, a stone golem bot`])),
+  ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, `A ripe ${g.name} plant`])),
+  caches: 'The three energy caches: a glowing shrub, a hanging hive and a cracked stone',
+  beast: 'The Beast avatar with its cargo pack',
+  waiter: 'The Waiter avatar with its mace and brew tank',
+  overseer: 'The Overseer hot air balloon',
+  'tower:sprinkler': 'A Sprinkler tower',
+  'tower:snare': 'A Snare tower',
+  shadow: 'A shadow spirit on patrol',
+  'bramble-heart': 'A bramble heart in its thorny cradle',
+  logo: 'The Potion Cooks logo',
+};
+export const MODEL_IDS = Object.keys(MODEL_NAMES);

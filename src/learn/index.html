@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060708">
+<meta name="color-scheme" content="dark">
+<title>Potion Cooks Learn</title>
+<meta name="description" content="The guidebook to Potion Cooks: tiny forest night spirits run a walking beetle cafe.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060708'/%3E%3Cpath d='M13 6h6v6l6 7v6l-4 4H11l-4-4v-6l6-7z' fill='none' stroke='%239ff5e6' stroke-width='2'/%3E%3Ccircle cx='16' cy='22' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./learn.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the article</a>
+<header class="top">
+  <button id="menu" class="icon-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="brand" href="./" aria-label="Potion Cooks Learn, home">
+    <svg class="emblem" viewBox="0 0 32 32" aria-hidden="true"><path class="flask" d="M12.5 5h7v6.5l6.5 7.5v6l-4 4h-12l-4-4v-6l6.5-7.5z"/><path class="drink" d="M8.6 19.5h14.8"/><path class="flame" d="M16 3c2.6 2.8 3.4 4.6 3.4 6.6a3.4 3.4 0 0 1-6.8 0c0-1.4.6-2.5 1.4-3.4.3 1.2.8 1.8 1.5 2C15.4 7 15.5 5 16 3z"/><circle class="orb" cx="16" cy="9.8" r="1.4"/></svg>
+    <span class="word"><b class="potion">Potion</b> <b class="cooks">Cooks</b></span><span class="learn">Learn</span>
+  </a>
+  <button id="find" class="search-btn" type="button" aria-label="Search the guide">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5l6 2.5 2.5 6-2.5 6-6 2.5-6-2.5-2.5-6 2.5-6z" transform="scale(.82) translate(1 1)"/><path d="M15.5 15.5L21 21"/></svg><span>Search</span><kbd>/</kbd>
+  </button>
+  <a class="play" href="/play/" aria-label="Play Potion Cooks"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="7,4 20,12 7,20"/></svg><span>Play</span></a>
+</header>
+<div id="scrim"></div>
+<nav id="nav" aria-label="Guide sections"></nav>
+<main id="main" tabindex="-1" aria-busy="true">
+  <noscript><article class="doc"><div class="prose"><h1>Potion Cooks Learn</h1><p>This guide needs JavaScript. Its pages are plain Markdown in the game's source: <a href="https://github.com/mosscook/potion-cooks/tree/main/src/learn/pages">src/learn/pages</a>.</p></div></article></noscript>
+</main>
+<div id="search" class="search" hidden role="dialog" aria-modal="true" aria-label="Search the guide">
+  <div class="search-box">
+    <div class="search-row">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5l6 2.5 2.5 6-2.5 6-6 2.5-6-2.5-2.5-6 2.5-6z" transform="scale(.82) translate(1 1)"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="q" type="search" placeholder="Search the guide" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-controls="results">
+      <button id="closeSearch" type="button" class="text-btn">Close</button>
+    </div>
+    <ul id="results" aria-live="polite"></ul>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
+<script type="module" src="./learn.js"></script>
+</body>
+</html>

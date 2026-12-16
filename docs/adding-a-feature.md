@@ -15,6 +15,7 @@ its own files and plugs into the game through small registries, instead of editi
 | Sim tests | `test/sim/glowworms.test.js` | |
 | Browser tests | `test/browser/glowworms.test.js` | |
 | Docs | a section in `docs/architecture.md`, or `docs/glowworms.md` | |
+| Player guide (potioncooks.com/learn) | `src/learn/pages/glowworms.md` or a section in an existing article, plus a line in `src/learn/pages/whats-new.md` | `src/learn/toc.js` |
 
 Each registry line goes in sorted order by file name, so two features added at once land on different lines.
 

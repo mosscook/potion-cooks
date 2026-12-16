@@ -1,0 +1,49 @@
+---
+summary: The brew nook, the three brewing mini games, the rack, and what ingredients add.
+status: live
+code: src/sim/brew.js, src/game/nook-view.js, src/content/balance.js, src/content/drinks.js
+updated: 2026-12-16
+---
+## The drinks
+
+The cafe brews three drinks, and the launcher has a fourth, basic one:
+
+{{drinks}}
+
+## Brewing a batch
+
+At :brew: Brew the screen becomes the brew nook, a little kitchen scene with the outside in the corner.
+
+1. Tap a drink under your left thumb (or a jar on the shelf). It costs **6 Glow**.
+2. Play its mini game with the corner button. You get **three tries**, shown above the button.
+3. The batch goes onto the rack.
+
+How many drinks a batch makes depends on how many good actions you landed:
+
+| Good actions | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| Drinks | 1 | 2 | 2 | 3 |
+
+You can't brew when the rack is full, or while Brewor is using the cauldron.
+
+## The three games
+
+- **Ember: Stir.** A ladle sweeps round the pot. Tap as it passes the glowing arc on the rim. The ladle speeds up and the arc narrows each time.
+- **Dew: Pour.** Hold to tip a leaf of dew into the pot, and let go while the level is between the rings.
+- **Moss: Pick.** Bulbs grow round the rim. Tap each one while it is ripe, before it wilts.
+
+> [!kids] Practice makes three
+> All three games are about timing. Watch one round before you tap.
+
+## The rack
+
+Finished drinks wait on the rack until they're served or launched. A grown beetle's rack holds **18**; a larva's holds 8. The **Shelves** evolution adds 4.
+
+## Ingredients make more
+
+If the pantry has the drink's own ingredient (Emberberry for Ember, Dewdrop for Dew, Mossbulb for Moss), the batch makes **one extra drink** and uses it up. The drink buttons wear the ingredient's badge when that will happen. Brewing with an ingredient also earns [Growth](growth). Simple drinks still brew without one.
+
+Ingredients are foraged outside. See [Foraging](foraging).
+
+> [!plan] Recipes
+> The other ingredients each have a trait (warm, calm, hearty, bright, fizz, thick, sharp, glimmer). Later, recipes will mix them into stronger drinks, with an extra brewing step per ingredient and quality stars. See the [Roadmap](roadmap).

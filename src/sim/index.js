@@ -6,6 +6,7 @@ export * from './brambles.js';
 export * from './brew.js';
 export * from './caches.js';
 export * from './forage.js';
+export * from './foragor.js';
 export * from './growth.js';
 export * from './linger.js';
 export * from './map.js';
