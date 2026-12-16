@@ -37,6 +37,28 @@ for (const [name, file, ready] of PAGES) {
   }
 }
 
+// Safari (pretended here by defining GestureEvent): two thumbs on two controls must not pinch the page, so
+// multi-touch moves are cancelled; one finger still drags. Chromium keeps them (the Beast test covers that).
+test('on Safari, two-finger touch moves are cancelled on every page', async () => {
+  for (const [, file, ready] of PAGES) {
+    const { page, errors, close } = await openPage(browser, 'src', file, { init: () => { window.GestureEvent = class extends UIEvent {}; } });
+    try {
+      await page.waitForFunction(ready, null, { timeout: 20000 });
+      const got = await page.evaluate(() => {
+        const move = n => {
+          const touches = Array.from({ length: n }, (_, i) => new Touch({ identifier: i, target: document.body, clientX: 100 + 300 * i, clientY: 300 }));
+          const e = new TouchEvent('touchmove', { touches, bubbles: true, cancelable: true });
+          document.body.dispatchEvent(e);
+          return e.defaultPrevented;
+        };
+        return { two: move(2), one: move(1), unzoom: typeof window.__unzoom === 'function' && window.__unzoom() === false };
+      });
+      assert.deepEqual(got, { two: true, one: false, unzoom: true }, file);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  }
+});
+
 // potioncooks.com/ is the diorama in landing mode (the Worker marks the page; ?landing does the same locally)
 test('diorama landing mode shows no options', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'diorama.html?landing');
