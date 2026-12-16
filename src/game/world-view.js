@@ -257,10 +257,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       let v = avViews.get(p.id);
       if (v && (p.mode !== 'exit' || !p.av || p.av.kind !== v.kind)) { v.remove(); avViews.delete(p.id); v = null; }
       if (p.mode !== 'exit' || !p.av) continue;
-      if (!v) { v = { ...makeAvatarArt(p.av.kind), prev: structuredClone(p.av), cur: structuredClone(p.av), tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
-      if (v.tick !== S.tick) { v.prev = v.cur; v.cur = structuredClone(p.av); v.tick = S.tick;
+      if (!v) { v = { ...makeAvatarArt(p.av.kind), prev: structuredClone(p.av), cur: structuredClone(p.av), tick: p._tick ?? S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
+      const tk = p._tick ?? S.tick;   // online, our own predicted player steps on its own clock (predict.js)
+      if (v.tick !== tk) { v.prev = v.cur; v.cur = structuredClone(p.av); v.tick = tk;
         if (v.kind === 'beast') { if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) }); } }
-      const a = clamp(alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
+      const a = clamp(p._alpha ?? alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
       if (v.kind === 'waiter') Object.assign(w, C);
       for (const k of AVK) w[k] = P[k] + (C[k] - P[k]) * a;
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;

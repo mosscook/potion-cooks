@@ -16,6 +16,7 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
+import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -25,16 +26,24 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
-const send = cmd => net ? net.cmd(cmd) : pending.push({ pid: PID, ...cmd });
+const send = cmd => { if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
 function newRun(phase) { S = newGame(world, { seed: seed++, phase }); me = addPlayer(S, world, PID); pending = []; prev = null; }
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
 let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, lastRoomLine = '';
-function takeState(next, events) {
-  prev = S ? snapshot() : null; S = next; netAt = performance.now();
+const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
+let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
+function takeState(next, events, ack) {
+  prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
+  pred.reconcile(S, PID, ack?.[PID]); usePredicted();
   me = S.players[PID] || me;
   if (events?.length) onEvents(events);
+}
+// draw our own player from the prediction: it steps on its own 30 Hz clock (the avatar view reads _tick and _alpha)
+function usePredicted() {
+  const p = pred.mine; if (!p || !S.players[PID]) return;
+  p._tick = pred.tick; p._alpha = pred.alpha; S.players[PID] = me = p;
 }
 let prev = null;   // last tick's positions, for drawing between ticks
 
@@ -257,7 +266,7 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
     if (e.type === 'won' || e.type === 'lost') { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
-    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); }
+    if (e.type === 'roomStart') { aim = null; ui.hideOverlay(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; sentAv = { x: 0, z: 0, jump: false }; }
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
   }
@@ -444,7 +453,7 @@ function frame(now) {
   U.time.value = now / 1000;
   sendStick(); sendAvatar();
   let n = 0; const t0 = performance.now();
-  if (net) net.flush(now);
+  if (net) { net.flush(now); pred.advance(S, dt); usePredicted(); }
   else {
     acc += dt;
     while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
@@ -482,8 +491,8 @@ function setupRoom() {
   if (!ROOM) return;
   $('roomLine').hidden = false;
   net = connectRoom(ROOM, {
-    onHello: m => { PID = m.pid; netHz = m.hz; S = null; takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
-    onState: m => { takeState(m.S, m.ev); roomLine(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; S = null; pred.reset(m.S.players[m.pid]); takeState(m.S); if (S.phase === 'play') ui.hideOverlay(); ui.sync(S, me); roomLine(); },
+    onState: m => { takeState(m.S, m.ev, m.ack); roomLine(); },
     onStatus: st => {
       netStatus = st; roomLine();
       if (st === 'full') ui.toast('This cafe is full', '#c08aff');
@@ -507,7 +516,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
+  send, stepTicks, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // screen point (CSS px) of the ground at beetle-local (lx, lz) in the launch heading, for tests that tap the world
   get lastTap() { return lastTap; }, get launched() { return launchedN; }, get aim() { return aim && { x: aim.x, z: aim.z }; },
