@@ -1,5 +1,6 @@
-// The spirit maker: a simple, touch-first character customiser for the player's own ink spirit. Pick a hair cut,
-// a flame shape, colours and moves from big picture tiles, fine-tune with a few sliders, and copy the style
+// The spirit maker: a simple, touch-first character customiser for the player's own ink spirit. Pick a base look
+// (the flame's silhouette, art/flame-forms.js), a hair cut, how the fire moves, colours and moves from big picture
+// tiles, fine-tune with a few sliders, and copy the style
 // code to save or share a look (paste one to wear it). The look is kept on this device and the game uses it.
 // openSpiritMaker() builds the whole thing (its own canvas and renderer) inside `parent`; src/spirit.html opens it
 // full page, and the game opens it over the title card. Styles are content/spirit-style.js data.
@@ -7,22 +8,20 @@ import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS, restLift, moveReach } from '../art/ink.js';
 import { HAIR_STYLES, addHair } from '../art/hair.js';
 import { newFrame, genPrims } from '../art/flames.js';
+import { FLAME_FORMS, FORM_IDS, genForm } from '../art/flame-forms.js';
 import { postMat, polyline, circlePts, U } from '../art/assets.js';
 import { STYLE_FIELDS, STYLE_DEFAULT, HAIR_IDS, NAME_MAX, cleanStyle, cleanName, encodeStyle, decodeStyle, styleInk } from '../content/spirit-style.js';
 import { savedStyleCode, saveStyleCode, keptStyles, setKeptStyles, savedName, saveName } from './spirit-store.js';
 
 // ---------------------------------------------------------------- the choices
 const PALETTE = [0xff5a4a, 0xff8a3d, 0xffb43d, 0xffe066, 0xb6f05a, 0x5ce08a, 0x7fe0d0, 0x5cc8ff, 0x5a8cff, 0x8a7bff, 0xb070ff, 0xff7ad9, 0xff4f8b, 0xf2efe6, 0xa8b4b8, 0x7a5c48];
-const BODIES = [
-  { id: 'squat', name: 'Squat', patch: { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 2, lickSize: 0.55, around: 1 } },
-  { id: 'round', name: 'Round', patch: { height: 0.3, width: 1.45, taper: 2.2, lean: 0, hook: 0.3, licks: 0, lickSize: 0.4, around: 0 } },
-  { id: 'drop', name: 'Drop', patch: { height: 0.85, width: 1, taper: 1.1, lean: 0.25, hook: 0.35, licks: 0, lickSize: 0.5, around: 0 } },
-  { id: 'twin', name: 'Twin', patch: { height: 1, width: 1, taper: 1.1, lean: 0.15, hook: 0.25, licks: 2, lickSize: 0.5, around: 0 } },
-  { id: 'blaze', name: 'Blaze', patch: { height: 1.15, width: 1.05, taper: 1, lean: 0.2, hook: 0.35, licks: 4, lickSize: 0.55, around: 0.15 } },
-  { id: 'swoosh', name: 'Swoosh', patch: { height: 1.2, width: 0.9, taper: 1.3, lean: 0.95, hook: 0.9, licks: 1, lickSize: 0.75, around: 0 } },
-  { id: 'ring', name: 'Ring', patch: { height: 0.9, width: 1.05, taper: 1, lean: 0, hook: 0.1, licks: 5, lickSize: 0.45, around: 1 } },
-  { id: 'candle', name: 'Candle', patch: { height: 1.6, width: 0.75, taper: 0.8, lean: 0.05, hook: 0.6, licks: 0, lickSize: 0.4, around: 0 } },
-  { id: 'bonfire', name: 'Bonfire', patch: { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.55, around: 1 } },
+// how the fire moves: from a still, clean outline to a wild one
+const FIRES = [
+  { id: 'still', name: 'Still', patch: { flicker: 0.25, sway: 0.25, crackle: 0, licks: 0, blobs: 0 } },
+  { id: 'calm', name: 'Calm', patch: { flicker: 0.6, sway: 0.6, crackle: 0.5, licks: 1, lickSize: 0.4, blobs: 0.3 } },
+  { id: 'lively', name: 'Lively', patch: { flicker: 1, sway: 1, crackle: 1, licks: 2, lickSize: 0.5, blobs: 0.6 } },
+  { id: 'crackling', name: 'Crackling', patch: { flicker: 1.2, sway: 0.8, crackle: 1.8, licks: 3, lickSize: 0.45, blobs: 1 } },
+  { id: 'wild', name: 'Wild', patch: { flicker: 2, sway: 1.6, crackle: 1.4, licks: 5, lickSize: 0.7, blobs: 1.6 } },
 ];
 const LEGS = [
   { id: 'long', name: 'Long legs', patch: { legs: true, move: 'legs', legLen: 0.6, stance: 0.04, knee: 0.2 } },
@@ -38,11 +37,13 @@ const LEGS = [
   { id: 'float', name: 'Float', patch: { legs: false } },
 ];
 const LABELS = { hairLen: 'Length', hairSize: 'Thickness', hairDroop: 'Floaty · Heavy', hairSide: 'Side', hairSwing: 'Bounce',
-  height: 'Tall', width: 'Wide', lean: 'Lean', hook: 'Tip curl', licks: 'Side licks', lickSize: 'Lick size', goo: 'Gooey',
+  height: 'Tall', width: 'Wide', side: 'Side size', spread: 'Spread', lean: 'Lean', hook: 'Tip curl', taper: 'Pointy',
+  flicker: 'Flicker', sway: 'Sway', crackle: 'Crackle', licks: 'Climbing licks', lickSize: 'Lick size', blobs: 'Sparks',
   heat: 'Hot middle', core: 'Inner flame', glow: 'Glow', legLen: 'Leg length · height', stance: 'Stance · width', knee: 'Knees' };
 const TABS = [
+  { id: 'look', name: 'Look', title: 'Base look', tiles: FORM_IDS.map(id => ({ id, name: FLAME_FORMS[id].name, patch: { form: id } })), sliders: ['height', 'width', 'side', 'spread', 'lean', 'hook', 'taper'], az: 0, head: true },
   { id: 'hair', name: 'Hair', tiles: HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, patch: { hair: id } })), sliders: ['hairLen', 'hairSize', 'hairDroop', 'hairSide', 'hairSwing'], az: 1.05, head: true, hairColor: true },
-  { id: 'flame', name: 'Flame', tiles: BODIES, sliders: ['height', 'width', 'lean', 'hook', 'licks', 'lickSize', 'goo'], az: 0.5, head: true },
+  { id: 'fire', name: 'Fire', title: 'How it burns', tiles: FIRES, sliders: ['flicker', 'sway', 'crackle', 'licks', 'lickSize', 'blobs'], az: 0, head: true },
   { id: 'colour', name: 'Colour', swatches: true, sliders: ['heat', 'core', 'glow'] },
   { id: 'legs', name: 'Moves', tiles: LEGS, sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
   { id: 'save', name: 'Save' },
@@ -127,7 +128,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   nameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameIn.blur(); });
 
   // ---------------------------------------------------------------- the look
-  let style = decodeStyle(code) || cleanStyle(STYLE_DEFAULT), tab = 'hair', saveT = 0;
+  let style = decodeStyle(code) || cleanStyle(STYLE_DEFAULT), tab = 'look', saveT = 0;
   const history = [];
   const codeNow = () => encodeStyle(style);
   function apply(patch, { record = true } = {}) {
@@ -182,7 +183,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     thumbQueue.length = 0;
     if (T.id === 'save') return renderSave();
     let html = '';
-    if (T.tiles) html += `<h3>${T.id === 'hair' ? 'Hair cut' : T.name}</h3><div class="tiles">${T.tiles.map(o => `<button class="tile" data-tile="${o.id}"><img alt=""><span>${o.name}</span></button>`).join('')}</div>`;
+    if (T.tiles) html += `<h3>${T.id === 'hair' ? 'Hair cut' : T.title || T.name}</h3><div class="tiles">${T.tiles.map(o => `<button class="tile" data-tile="${o.id}"><img alt=""><span>${o.name}</span></button>`).join('')}</div>`;
     if (T.swatches) html += `<h3>Flame colour</h3><div class="sw" data-sw="color">${PALETTE.map(c => `<button style="background:${hex(c)}" data-c="${c}" aria-label="${hex(c)}"></button>`).join('')}</div>`;
     if (T.swatches || T.hairColor) html += `<h3>Hair colour</h3><div class="sw" data-sw="hairColor"><button class="same" data-c="-1">Same as flame</button>${PALETTE.map(c => `<button style="background:${hex(c)}" data-c="${c}" aria-label="${hex(c)}"></button>`).join('')}</div>`;
     if (T.sliders) html += `<h3>Fine tune</h3>${T.sliders.map(sliderRow).join('')}`;
@@ -257,8 +258,9 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   }
   function surprise() {
     const pick = a => a[Math.floor(Math.random() * a.length)], r = (a, b) => a + Math.random() * (b - a);
-    const col = pick(PALETTE), hair = Math.random() < 0.85 ? pick(HAIR_IDS.slice(1)) : 'none';
-    return { ...pick(BODIES).patch, ...pick(LEGS).patch, hair, color: col,
+    const col = pick(PALETTE), hair = Math.random() < 0.3 ? pick(HAIR_IDS.slice(1)) : 'none';   // mostly bare: the base look is the silhouette
+    return { form: pick(FORM_IDS), height: r(0.7, 1.4), width: r(0.85, 1.2), side: r(0.8, 1.25), spread: r(0.85, 1.2), lean: Math.random() < 0.7 ? 0 : r(-0.5, 0.5), hook: Math.random() < 0.6 ? 0 : r(-0.7, 0.7), taper: r(0.8, 1.3),
+      ...pick(FIRES.slice(1)).patch, ...pick(LEGS).patch, hair, color: col,
       hairColor: Math.random() < 0.4 ? pick(PALETTE.filter(c => c !== col)) : -1, hairLen: r(0.7, 1.5), hairSize: r(0.8, 1.3), hairSide: Math.random() < 0.6 ? 0 : r(-1, 1),
       hairDroop: r(0.5, 1), seed: 1 + Math.floor(Math.random() * 36), heat: r(0.4, 0.9) };
   }
@@ -281,7 +283,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   // how tall and wide the spirit stands at rest: its flame and hair parts, still and unflared, up on its legs
   const restF = newFrame(80);
   function restSize() {
-    const o = { ...INK_DEFAULTS, ...styleInk(style), flicker: 0, sway: 0 }, F = addHair(o, 0, genPrims(o, 0, restF)), P = F.P, lift = restLift(o); let top = 0, half = 0;
+    const o = { ...INK_DEFAULTS, ...styleInk(style), flicker: 0, sway: 0, licks: 0 }, F = addHair(o, 0, o.form ? genForm(o, 0, restF) : genPrims(o, 0, restF)), P = F.P, lift = restLift(o); let top = 0, half = 0;
     for (let i = 0; i < F.n; i++) for (const q of [0, 4]) { const o = i * 8 + q, r = P[o + 3]; top = Math.max(top, P[o + 1] + r); half = Math.max(half, Math.hypot(P[o], P[o + 2]) + r); }
     return { top: Math.max(1.2, lift + top), half: Math.max(0.3, half, moveReach(o) * 0.75) };
   }

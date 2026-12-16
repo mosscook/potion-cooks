@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Base looks for your spirit.** The spirit maker opens on eleven clear flame shapes, from Drop, Tulip and Crown to Bun, Ears and Cloud, with sharp tips and round buns that hold still while the edge crackles. A new **Fire** tab sets how it burns, from Still to Wild. Looks saved before keep their colours, hair and moves and take the Drop shape. See [Base looks](spirit-maker#base-looks).
 - **Plan your evolutions.** The evolution card opens any time now, not only when the Growth bar is full: the whole tree, with what the cafe has, what it could take next, and what each locked node needs. Open it from the Growth bar, the end card or town. See [Looking ahead](growth#looking-ahead).
 - **The Lantern Glade.** Every run now begins in a safe ring of lantern mushrooms round the start: no spirit comes in, the night waits until the cafe walks out through the root gate, and a glow spring tops the Glow back up to what a run starts with. See [The Lantern Glade](the-route#the-lantern-glade).
 - **Mushroom Hollow, the town.** After a run, go into town from the end card. Everyone walks their own spirit round a little town of mushroom houses, chats with the townsfolk, and spends the family's pebbles in three shops: bigger packs, longer shelves, pantry jars, a longer wick and slow-burn oil. Board the cafe together to set off again. See [The town](town).

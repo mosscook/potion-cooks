@@ -25,6 +25,8 @@ A **tilt-shift** blur at the top and bottom of the view makes the world look lik
 
 Spirits are **boiling ink**: a flame drawn as a living outline that roils, licks up the sides and pinches off little blobs, always the true silhouette from any angle. Feral spirits flicker faster and turn purple.
 
+Player spirits wear a **base look**: a clear silhouette made of a few parts (round balls and sharp-tipped petals) joined with hard corners. Their outline is built straight from those parts, so tips and notches hold still and only the fire moves: the tips sway, a crackle slides up the edge, small licks climb the sides and sparks leave the tips. See [Make your spirit](spirit-maker#base-looks).
+
 ## The cafe and friends
 
 - The **cafe beetle** is a squat dung beetle: shovel head, domed shell, spindly legs, and a cosy cafe built into it.

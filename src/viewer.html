@@ -213,6 +213,8 @@ import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
 import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from './art/brambles.js';
 import { HAIR_STYLES, HAIR_IDS } from './art/hair.js';
+import { FLAME_FORMS, FORM_IDS } from './art/flame-forms.js';
+import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 import { makeBrambles, rayToWall } from './sim/brambles.js';
 import { newAvatar } from './sim/avatar.js';
 import { newOverseer } from './sim/overseer.js';
@@ -413,7 +415,11 @@ function inkFollow(m, e, x, z, dt, t) {
 const turnTo = (e, h, dt, k = 6) => { const B = e.body; B.heading += Math.atan2(Math.sin(h - B.heading), Math.cos(h - B.heading)) * Math.min(1, dt * k); };
 function seatRider(seat, k, seed, list) { const e = makeInkSpirit({ ...inkPreset('moss'), seed, legs: false }), h = new THREE.Group(); h.scale.setScalar(k); h.add(e.root); seat.add(h); list.push(e); }
 
-// ---- hair cuts (art/hair.js), on the game's ink spirit
+// ---- base looks (art/flame-forms.js): the player spirit's silhouettes, as the spirit maker builds them
+V.form = 'drop';
+const PLAYER_INK = { ...INK_DEFAULTS, ...styleInk(STYLE_DEFAULT) };
+const FORM_VARIANTS = FORM_IDS.map(id => ({ id, name: FLAME_FORMS[id].name, desc: FLAME_FORMS[id].desc + ' One of the base looks in the spirit maker.' }));
+// ---- hair cuts (art/hair.js), on the player's ink spirit
 V.hcut = 'ponytail';
 const HAIR_VARIANTS = HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, desc: HAIR_STYLES[id].desc + ' One of the hair cuts in the spirit maker; your spirit wears it in the game.' }));
 
@@ -697,10 +703,15 @@ const ASSETS = [
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]),
       button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare'))),
       button('Startle', () => liveInks.forEach(e => e.act('startle'))), button('Bow', () => liveInks.forEach(e => e.act('bow')))] },
+  { id: 'forms', group: 'Spirits', name: 'Base looks', fn: "makeInkSpirit({ form })", zoom: 0.62, ref: false,
+    desc: 'The player spirit\'s base looks: a few clear parts (balls and sharp-tipped petals) outlined exactly and joined with hard corners, so the silhouette holds still while the edge crackles.',
+    variants: FORM_VARIANTS, vkey: 'form',
+    build() { liveInks = []; if (V.lineup) return row(FORM_IDS.map((id, i) => inkModel({ ...PLAYER_INK, form: id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, form: V.form }); },
+    ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare')))] },
   { id: 'hair', group: 'Spirits', name: 'Hair cuts', fn: "makeInkSpirit({ hair })", zoom: 0.62, ref: false,
     desc: 'Hair cuts for ink spirits: extra flame parts on the crown that join the body\'s outline in one silhouette and stream behind as it runs.',
     variants: HAIR_VARIANTS, vkey: 'hcut',
-    build() { liveInks = []; const base = { ...inkPreset('moss'), hairColor: -1 }; if (V.lineup) return row(HAIR_IDS.map((id, i) => inkModel({ ...base, hair: id, seed: 3 + i })), 1.9); return inkModel({ ...base, hair: V.hcut }); },
+    build() { liveInks = []; const base = { ...PLAYER_INK, hairColor: -1 }; if (V.lineup) return row(HAIR_IDS.map((id, i) => inkModel({ ...base, hair: id, seed: 3 + i })), 1.9); return inkModel({ ...base, hair: V.hcut }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
   { id: 'shadow', group: 'Spirits', name: 'Shadow spirit', fn: 'makeShadowSpirit(seed, k)', zoom: 0.8,
     desc: 'The shadow spirits that sleep under the bramble mazes and rise when an avatar steps in.', variants: SHADOW_VARIANTS, vkey: 'smood',

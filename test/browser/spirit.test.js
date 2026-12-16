@@ -13,7 +13,20 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
   const { page, errors, close } = await openPage(browser, 'src', 'spirit.html');
   try {
     await page.waitForFunction(() => window.__maker, null, { timeout: 20000 });
+    // it opens on the base looks: their picture tiles get drawn, and picking one changes the flame's silhouette
+    await page.waitForFunction(() => document.querySelectorAll('#sm .tile img[src^="data:image"]').length >= 11, null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => __maker.style.form), STYLE_DEFAULT.form);
+    await page.click('#sm [data-tile="crown"]');
+    assert.equal(await page.evaluate(() => __maker.style.form), 'crown');
+    // the spirit is built from the look's parts and outlined by the edge tracer: three sharp tips, a dark fill
+    await page.waitForFunction(() => { const B = __maker.spirit.body; return B.F.form && B.F.emit.length === 3 && B.loops.length > 0 && B.loops.every(l => !l.closed) && B.tris.length > 0; }, null, { timeout: 15000 });
+    // the Fire tab's presets set how it burns
+    await page.click('#sm .tabs [data-tab="fire"]'); await page.click('#sm [data-tile="still"]');
+    assert.deepEqual(await page.evaluate(() => [__maker.style.crackle, __maker.style.licks, __maker.style.blobs]), [0, 0, 0]);
+    await page.click('#sm [data-a="undo"]'); await page.click('#sm [data-a="undo"]');
+    assert.equal(await page.evaluate(() => __maker.code), encodeStyle(STYLE_DEFAULT));
     // the hair tab's picture tiles get drawn
+    await page.click('#sm .tabs [data-tab="hair"]');
     await page.waitForFunction(() => document.querySelectorAll('#sm .tile img[src^="data:image"]').length >= 14, null, { timeout: 30000 });
     await page.click('#sm [data-tile="ponytail"]');
     assert.equal(await page.evaluate(() => __maker.style.hair), 'ponytail');
