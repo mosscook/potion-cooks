@@ -87,7 +87,19 @@ async function show(scrollTo) {
   const target = (scrollTo ?? hash) && document.getElementById(scrollTo ?? hash);
   if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
+  models(main);
   prefetch(next?.slug);
+}
+
+// live 3D models: three.js and the game's art load only once a page has a model box (models.js); a page without
+// any still frees the last page's models
+let modelsMod = null;
+function models(root) {
+  if (!root.querySelector('.model[data-model]') && !modelsMod) return;
+  (modelsMod ||= import('./models.js')).then(m => m.mountModels(root)).catch(err => {
+    console.warn('Learn: 3D models unavailable', err);
+    root.querySelectorAll('.model[data-model]').forEach(el => el.classList.add('off'));
+  });
 }
 
 function notFound(slug) {
@@ -191,5 +203,5 @@ function boot() {
   show();
 }
 
-window.__learn = { show, search: q => buildIndex().then(() => search(q).map(h => h.p.slug)), link, PATH_MODE };
+window.__learn = { show, models: () => modelsMod, search: q => buildIndex().then(() => search(q).map(h => h.p.slug)), link, PATH_MODE };
 boot();

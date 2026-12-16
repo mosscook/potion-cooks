@@ -14,6 +14,8 @@ Every job in the cafe is a **station**: a glowing pad on the cabin floor.
 
 Only **one player** can work a station at a time, except Exit and Map, which take any number.
 
+{{model cabin Every station inside the cabin, with spirits and bots at work.}}
+
 {{stations}}
 
 ## Locked stations

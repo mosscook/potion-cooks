@@ -23,9 +23,13 @@ It is **slow**, with a **small sac** and **short shelves**, and it has **no laun
 
 Spirits notice a larva a little less than a beetle (85% as far).
 
+{{model larva The larva cafe crawling, its pilot spirit riding in the head and the Glow sac lifted on its tail.}}
+
 ## The beetle
 
 The full Cozy cafe beetle, with the launcher on its back, the bot dock, a 150 Glow sac and an 18-bottle rack. It can take tier 2 evolutions.
+
+{{model beetle The grown beetle, with the launcher on its back.}}
 
 ## Moving between stages
 

@@ -10,7 +10,7 @@ The Waiter is a spirit-sized stick frame: legs and arms sprouting from one hub u
 
 Its job is to **feed spirits directly** with white brew. Every hit from its mace, arrows or bombs is a **white-brew hit**, the same as a white shot from the launcher. Each hit makes a spirit less hungry and stuns a feral one for a moment, and three hits satisfy any spirit that accepts white, which pays the cafe a small tip.
 
-![The Waiter from behind, mace raised, between two spirits](img/waiter.jpg "The Waiter in the asset viewer: its white brew mace orb glows over its shoulder.")
+{{model waiter The Waiter: a tall stick frame with the white brew tank on its back and the mace. Its mind eye floats beside it.}}
 
 ## Buttons
 

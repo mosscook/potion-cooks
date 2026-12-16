@@ -9,6 +9,7 @@ import { SECTIONS, PAGES } from '../../src/learn/toc.js';
 import { parsePage, renderMarkdown, inline } from '../../src/learn/md.js';
 import { BLOCKS, renderBlock } from '../../src/learn/data.js';
 import { ICON_NAMES, icon } from '../../src/game/icons.js';
+import { MODEL_NAMES } from '../../src/learn/model-list.js';
 import { learnPage } from '../../worker/routes.js';
 
 const LEARN = fileURLToPath(new URL('../../src/learn/', import.meta.url));
@@ -74,9 +75,21 @@ test('every page renders, with known blocks and icons, links to real articles an
 
 test('every data block renders', () => {
   for (const name of Object.keys(BLOCKS)) {
-    const html = renderBlock(name, '', { sections: SECTIONS, link: s => '/learn/' + s });
-    assert.ok(html.length > 100 && !html.includes('undefined') && !html.includes('NaN'), name);
+    const html = renderBlock(name, name === 'model' ? 'beetle A caption' : '', { sections: SECTIONS, link: s => '/learn/' + s });
+    assert.ok(html.length > 100 && !html.includes('undefined') && !html.includes('NaN') && !html.includes('block-missing'), name);
   }
+});
+
+test('model boxes name known models, and pages use them', async () => {
+  assert.match(renderBlock('model', 'nope', {}), /block-missing/);
+  const used = new Set();
+  for (const f of await readdir(join(LEARN, 'pages'))) {
+    const text = await readFile(join(LEARN, 'pages', f), 'utf8');
+    for (const m of text.matchAll(/^\{\{model (\S+)/gm)) { assert.ok(MODEL_NAMES[m[1]], `${f}: unknown model ${m[1]}`); used.add(m[1]); }
+  }
+  for (const name of ['drinks', 'bots', 'patrons', 'ingredients', 'towers'])
+    for (const m of renderBlock(name, '', {}).matchAll(/data-model="([^"]+)"/g)) { assert.ok(MODEL_NAMES[m[1]], `${name}: unknown model ${m[1]}`); used.add(m[1]); }
+  assert.ok(used.size >= 30, `only ${used.size} models in use`);
 });
 
 test('the renderer escapes HTML and handles links, keys and code', () => {

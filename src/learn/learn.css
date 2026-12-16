@@ -156,6 +156,20 @@ h3 { position: relative; }
 .muted { color: var(--muted); } .small { font-size: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 4px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c); border-radius: 999px; font-size: 14px; white-space: nowrap; line-height: 1.5; }
 .chip .i { color: inherit !important; margin: 0 !important; }
+/* live 3D models (models.js): black boxes drawn at the game's low resolution and scaled up with crisp pixels.
+   Sideways drags turn them; vertical swipes still scroll the page. */
+.model { position: relative; background: #000; overflow: hidden; aspect-ratio: 16 / 10; max-height: 70vh; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+.model canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; transition: opacity .4s; }
+.model.ready canvas { opacity: 1; }
+.model::after { content: '3D'; position: absolute; right: 8px; bottom: 7px; font: 600 10px/1 var(--mono, ui-monospace, monospace); letter-spacing: .12em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 3px 5px; pointer-events: none; opacity: .8; }
+.model:active { cursor: grabbing; }
+.model.off { display: none; }
+.prose .model-fig .model { border-block: 1px solid var(--line); }
+@media (min-width: 720px) { .prose .model-fig .model { border: 1px solid var(--line); border-radius: 8px; } }
+.card.has-model { padding-top: 0; }
+.card .model.mini { margin: 0 -14px 10px; aspect-ratio: 4 / 3; border-bottom: 1px solid var(--line); border-radius: 3px 3px 0 0; }
+.card.wide .model.mini { aspect-ratio: 16 / 9; max-height: 300px; }
+@media (prefers-reduced-motion: reduce) { .model canvas { transition: none; } }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 .card { background: var(--bg2); border: 1px solid var(--line); border-top: 2px solid var(--c); border-radius: 4px 4px 10px 10px; padding: 12px 14px 4px; min-width: 0; }
 .card.wide { grid-column: 1 / -1; }

@@ -36,5 +36,7 @@ Spirits are **boiling ink**: a flame drawn as a living outline that roils, licks
 
 The **Potion Cooks** logo is a 3D wireframe emblem, a spirit popping out of a potion flask with a wooden spoon crossed behind, over chunky low-poly capitals: amber **POTION**, mint **COOKS**. It sits on the landing page at [potioncooks.com](/).
 
+{{model logo The logo in 3D. Its letters bob and the whole logo sways so its depth shows.}}
+
 > [!build] Built from parts
 > Models are built from settings and presets, with named sockets (horn, back, flank...) for accessories and upgrades later. The workshop pages let you tune a look and copy its settings. See [Workshop pages](workshop).

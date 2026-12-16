@@ -5,6 +5,7 @@ import { CONTENT } from '../content/index.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import { icon } from '../game/icons.js';
 import { esc } from './md.js';
+import { MODEL_NAMES } from './model-list.js';
 
 const C = CONTENT, B = C.balance;
 const DRINK = Object.fromEntries([...C.drinks, C.white].map(d => [d.id, d]));
@@ -16,7 +17,9 @@ const chip = (id, text) => { const d = DRINK[id]; return d ? `<span class="chip"
 const ic = (name, color) => `<span class="i"${color ? ` style="color:${color}"` : ''}>${icon(name)}</span>`;
 const table = (head, rows, cls = '') => `<div class="table ${cls}"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const facts = list => `<dl class="facts">${list.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-const card = (title, iconName, color, body, cls = '') => `<article class="card ${cls}" style="--c:${color || 'var(--ink)'}"><header>${iconName ? ic(iconName) : ''}<h4>${title}</h4></header>${body}</article>`;
+const card = (title, iconName, color, body, cls = '', m = '') => `<article class="card ${cls}${m ? ' has-model' : ''}" style="--c:${color || 'var(--ink)'}">${m ? model(m, 'mini') : ''}<header>${iconName ? ic(iconName) : ''}<h4>${title}</h4></header>${body}</article>`;
+// a live 3D model box (models.js draws it once it nears the screen); in a card it sits at the top
+export const model = (id, cls = '') => MODEL_NAMES[id] ? `<div class="model ${cls}" data-model="${esc(id)}" role="img" aria-label="${esc(MODEL_NAMES[id])}"><canvas></canvas></div>` : '';
 const grid = cards => `<div class="cards">${cards.join('')}</div>`;
 const hex = v => '#' + v.toString(16).padStart(6, '0');
 
@@ -25,6 +28,13 @@ const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet
 const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
 export const BLOCKS = {
+  // a live 3D model on its own: {{model id Caption}} (ids in model-list.js)
+  model(args) {
+    const [, id, caption] = (args || '').match(/^(\S+)\s*(.*)$/) || [];
+    if (!MODEL_NAMES[id]) return `<div class="block-missing">Unknown model: ${esc(id || '')}</div>`;
+    return `<figure class="model-fig">${model(id)}${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+  },
+
   // the guide's home: one card per section with its articles
   sections(_, ctx) {
     return `<div class="sections">${ctx.sections.filter(s => s.pages.length).map(s => `<section class="section-card"><a class="section-head" href="${ctx.link(s.pages[0][0])}">${ic(s.icon)}<span><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></span></a><ul>${s.pages.map(([slug, title, i]) => `<li><a href="${ctx.link(slug)}">${ic(i)}${esc(title)}</a></li>`).join('')}</ul></section>`).join('')}</div>`;
@@ -32,8 +42,8 @@ export const BLOCKS = {
 
   drinks() {
     const games = { stir: ['stir', 'Stir: tap as the ladle passes the glowing arc'], pour: ['pour', 'Pour: hold to tip, let go between the rings'], pick: ['moss', 'Pick: tap the bulbs while they are ripe'] };
-    return grid([...C.drinks.map(d => card(d.name, d.id, d.css, `<p>${games[d.game][1]}.</p>`)),
-      card(C.white.name, 'white', C.white.css, `<p>The launcher's basic brew: always loaded, no brewing, ${B.launch.white.glow} Glow a shot. ${B.launch.white.hits} white hits satisfy any spirit that accepts it.</p>`)]);
+    return grid([...C.drinks.map(d => card(d.name, d.id, d.css, `<p>${games[d.game][1]}.</p>`, '', 'bottle:' + d.id)),
+      card(C.white.name, 'white', C.white.css, `<p>The launcher's basic brew: always loaded, no brewing, ${B.launch.white.glow} Glow a shot. ${B.launch.white.hits} white hits satisfy any spirit that accepts it.</p>`, '', 'bottle:' + C.white.id)]);
   },
 
   stations() {
@@ -44,17 +54,17 @@ export const BLOCKS = {
 
   bots() {
     return grid(C.bots.map(b => card(b.name, C.stations.find(s => s.id === b.station)?.id || 'automate', b.css,
-      `<p>${esc(b.desc)}.</p>${facts([['Works', esc(cap(b.station))], ['Costs', `${n(b.glowPerSec, 2)} Glow a second while on`]])}`)));
+      `<p>${esc(b.desc)}.</p>${facts([['Works', esc(cap(b.station))], ['Costs', `${n(b.glowPerSec, 2)} Glow a second while on`]])}`, '', 'golem:' + b.id)));
   },
 
   patrons() {
-    const plain = card('Plain spirit', 'spirit', '#ff8a3d', `<p>The everyday ink spirit. It wants one drink, waits ${B.spirits.patience} s in line, and turns feral if nobody serves it.</p>${facts([['Tier', 'Common'], ['Likes', 'Any drink']])}`);
+    const plain = card('Plain spirit', 'spirit', '#ff8a3d', `<p>The everyday ink spirit. It wants one drink, waits ${B.spirits.patience} s in line, and turns feral if nobody serves it.</p>${facts([['Tier', 'Common'], ['Likes', 'Any drink']])}`, '', 'spirit');
     return grid([plain, ...C.patrons.map(p => {
       const tastes = Object.entries(p.tastes).sort((a, b) => b[1] - a[1]);
       const fav = tastes[0][0];
       return card(esc(p.name), 'spirit', DRINK[fav]?.css, `<p class="tier ${p.tier}">${TIER[p.tier]}${p.augment ? ' · wears a ' + esc(p.augment) : ''}</p><p>${esc(p.blurb)}</p>
         ${facts([['Favourite', chip(fav)], ['Refuses', tastes.filter(t => !t[1]).map(t => chip(t[0])).join(' ') || 'nothing'], ['Drinks to fill', p.servings], ['Patience', sec(p.patience)], ['Comes in', p.group[0] === p.group[1] ? 'alone' : `groups of ${p.group[0]} to ${p.group[1]}`]])}
-        <ul>${p.tactics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`, 'wide');
+        <ul>${p.tactics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`, 'wide', 'patron:' + p.id);
     })]);
   },
 
@@ -66,7 +76,7 @@ export const BLOCKS = {
         ['Grows', HABITAT[g.habitat]], ['Ripe', ripe], g.regrow ? ['Grows back', sec(g.regrow)] : null, g.count ? ['On the route', g.count] : null,
         ['Brews into', g.drink ? chip(g.drink, `one extra ${DRINK[g.drink].name}`) : '<span class="muted">an add-in (recipes later)</span>'],
         ['Trait', esc(g.trait)],
-      ]));
+      ]), '', 'plant:' + g.id);
     })) + `<p class="muted small">A night lasts ${Math.round(night / 60)} minutes of play (${night} s) from dusk to the small hours.</p>`;
   },
 
@@ -101,9 +111,9 @@ export const BLOCKS = {
     const T = B.towers, S = T.kinds.sprinkler, N = T.kinds.snare;
     return grid([
       card('Sprinkler', 'sprinkler', '#f2efe6', `<p>A little stone golem with a spout. It mists white brew at the nearest spirits that want something: each mist is a white-brew hit.</p>` +
-        table(['Level', 'Range', 'Mist every', 'Spirits at once', 'Tank', 'Health'], [0, 1, 2].map(k => [k + 1, S.range[k], sec(S.every[k]), S.targets[k], S.tank[k], S.hp[k]])) + facts([['Build', `${S.cost} Glow`]]), 'wide'),
+        table(['Level', 'Range', 'Mist every', 'Spirits at once', 'Tank', 'Health'], [0, 1, 2].map(k => [k + 1, S.range[k], sec(S.every[k]), S.targets[k], S.tank[k], S.hp[k]])) + facts([['Build', `${S.cost} Glow`]]), 'wide', 'tower:sprinkler'),
       card('Snare', 'snare', '#9ff5e6', `<p>A spittlebug's foam patch. Spirits wading through it slow right down.</p>` +
-        table(['Level', 'Radius', 'Speed inside', 'Health'], [0, 1, 2].map(k => [k + 1, N.radius[k], pct(N.slow[k]), N.hp[k]])) + facts([['Build', `${N.cost} Glow`]]), 'wide'),
+        table(['Level', 'Radius', 'Speed inside', 'Health'], [0, 1, 2].map(k => [k + 1, N.radius[k], pct(N.slow[k]), N.hp[k]])) + facts([['Build', `${N.cost} Glow`]]), 'wide', 'tower:snare'),
     ]) + facts([['Pour', `${T.pour.glow} Glow: repairs ${T.pour.repair}, else refills, else counts toward the next level`], ['Pours to level up', `${T.ups[0]} to level 2, ${T.ups[1]} more to level 3`], ['Salvage', `gives back ${pct(T.salvage)} of what went in`], ['At most', `${T.max} towers down at once`], ['Packing up', `towers ${T.packDist} behind the cafe fold into the kit and drop again for free`]]);
   },
 

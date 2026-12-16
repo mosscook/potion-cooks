@@ -10,6 +10,8 @@ The Overseer is a hot air balloon. Your spirit rides in a thimble carriage, and 
 
 It **glides**: slow to start, drifting to a stop. It floats about 6.5 above the ground, ignores rocks and walls, and **nothing can hit it**. It stays within 34 of the cafe, because its work is around the stopped cafe. The camera looks down on it from above; the look stick turns and tips the view. A ring on the ground marks the spot under it.
 
+{{model overseer The Overseer balloon. Its spirit's flame lifts the orb; the claw hangs under the thimble.}}
+
 ![The Overseer balloon over its towers](img/overseer.jpg "The Overseer balloon looking down over a sprinkler and the cafe. The corner button pours brew into the tower below.")
 
 ## Towers

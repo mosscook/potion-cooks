@@ -21,6 +21,8 @@ Under each thicket sleep **shadow spirits**: dark ink spirits on tendrils, with 
 
 Their colour tells you their mood: **violet** on patrol, **amber** searching, **pink** chasing.
 
+{{model shadow A shadow spirit on patrol, its purple eye watching.}}
+
 {{brambles}}
 
 ## Getting caught
@@ -35,6 +37,8 @@ A shadow that catches you **saps Glow** from the cafe, **spills your pack**, and
 - The **Beast** easily outruns them, but loudly.
 
 The heart in the middle gives the cafe a good chunk of Glow, and grows back after a couple of minutes.
+
+{{model bramble-heart A bramble heart: a glowing seed of Glow in a cradle of thorny ribs.}}
 
 > [!kids] Spooky on purpose
 > Shadow spirits are meant to be a little scary, like a game of hide and seek in the dark. They can't hurt your spirit. They just take some Glow and send you home.

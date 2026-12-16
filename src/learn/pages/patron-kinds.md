@@ -14,7 +14,7 @@ Patrons come in **kinds**, each with its own body, way of moving, tastes and tac
 
 Tougher kinds start appearing further along the route, and in later swarm waves.
 
-![All the patron kinds in a line](img/patrons.jpg "Left to right: Drifter, Hopper, Strider, Inchling, Pillbug knight, Duskwing rider and Old Hollow, each outlined in its favourite drink's colour.")
+{{model patrons Left to right: Drifter, Hopper, Strider, Inchling, Pillbug knight, Duskwing rider and Old Hollow, each outlined in its favourite drink's colour.}}
 
 ## Every kind
 

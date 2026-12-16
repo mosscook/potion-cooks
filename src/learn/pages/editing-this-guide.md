@@ -15,6 +15,7 @@ This guide has **no build step**. It lives in the game's repository next to the 
 | `src/learn/data.js` | **Data blocks**: tables and cards drawn from the game's own content files |
 | `src/learn/md.js` | The small Markdown renderer |
 | `src/learn/learn.js`, `learn.css`, `index.html` | The reader: navigation, search, layout |
+| `src/learn/models.js`, `model-list.js` | **Live 3D models**: the game's own model builders, drawn in boxes you can turn |
 | `src/learn/img/` | Screenshots, as small JPEGs |
 
 The site serves `potioncooks.com/learn/<slug>` as the guide's one page, which fetches and renders `pages/<slug>.md`. A change merged to `main` is live as soon as it deploys.
@@ -50,6 +51,7 @@ updated: 2026-12-16
 - Keys: `[[E]]`.
 - Callouts: a quote that starts with `[!tip]`, `[!note]`, `[!kids]`, `[!plan]`, `[!warn]` or `[!build]`, optionally followed by a title.
 - Images on their own line: `![alt text](img/name.jpg "Caption")`.
+- A live 3D model on its own line: `{{model beetle Caption}}`. Prefer a model to a screenshot of the asset viewer; keep screenshots for moments of play.
 - Tables, lists, code blocks and `---` rules work as usual.
 
 ## Data blocks
@@ -75,6 +77,7 @@ Never copy a number from the game's content into an article if a data block show
 | `{{avatars}}` | The three avatars compared |
 | `{{keys}}` | Keyboard keys |
 | `{{sections}}` | The home page's section cards |
+| `{{model id Caption}}` | A live 3D model you can turn (ids in `src/learn/model-list.js`) |
 
 New blocks go in `BLOCKS` in `src/learn/data.js`.
 

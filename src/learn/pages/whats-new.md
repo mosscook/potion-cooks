@@ -5,7 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
-- **This guide.** Potion Cooks Learn opens at potioncooks.com/learn.
+- **This guide.** Potion Cooks Learn opens at potioncooks.com/learn, with live 3D models of the cafe, patrons, potions, plants, bots, avatars and towers that you can turn with a finger.
 - **The larva cafe.** A new family's cafe starts as a slow little larva, without the launcher or bots. **Rest** at Steer to refill Glow, and **hollows** on the path to refill fully, unseen. ([#41](https://github.com/mosscook/potion-cooks/pull/41))
 - **The cafe grows.** Growth, molts, the evolution tree, pebbles, and the family save kept on the server. ([#40](https://github.com/mosscook/potion-cooks/pull/40))
 - **Behind the scenes:** features now plug into the game from their own files, so parallel work doesn't collide, and the tests run faster. ([#37](https://github.com/mosscook/potion-cooks/pull/37), [#38](https://github.com/mosscook/potion-cooks/pull/38), [#39](https://github.com/mosscook/potion-cooks/pull/39))

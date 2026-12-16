@@ -8,7 +8,7 @@ updated: 2026-12-16
 
 The cafe is a **beetle**: a squat, chibi dung beetle with a domed shell, a flat collar and spindly legs. It has no eyes. Spirits in Potion Cooks see with their glowing **mind eye**, and the beetle is steered by one.
 
-![The Cozy cafe beetle parked in serving mode](img/beetle.jpg "The Cozy beetle with its cafe open: the launcher and its seat on top, the Glow sac at the back, the awning out over the counter window.")
+{{model beetle-open The Cozy beetle with its cafe open: legs tucked, the launcher and its seat on top, the Glow sac at the back and the hatch down. Drag sideways to turn it; tap to stop the spin.}}
 
 Every part of the body is a job:
 
@@ -30,6 +30,8 @@ The beetle has two moods:
 - **Walking**: legs going, the window shut. Spirits notice it from farther away and are less patient.
 - **Open**: when it has stood still for a couple of seconds it opens up. Its legs tuck in, an awning rolls out over the window, string lights come on between two lantern posts, an Open sign and three stools come out. See [The Counter and cafe mode](counter).
 
+{{model beetle Walking: the pilot spirit rides in the head, the gunner on the launcher, and the Glow sac sloshes with each step.}}
+
 ## The cabin inside
 
 Inside is a cosy round cabin about seven wide and ten long, with a little alcove at the back.
@@ -42,6 +44,8 @@ Inside is a cosy round cabin about seven wide and ten long, with a little alcove
 - **Map** plan table on the rug in the middle.
 - **Exit** hatch with the avatar suits on stands.
 - The **Glow tank** in the back alcove fills and drains with the real meter.
+
+{{model cabin The cabin with spirits and bots at their stations. The Exit hatch opens and shuts now and then.}}
 
 Plus a rug, a hammock, a bookshelf, potted mushrooms and a sleeping pill bug. The whole cabin is drawn in just a few draw calls so it runs smoothly on an iPad.
 

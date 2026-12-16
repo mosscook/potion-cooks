@@ -69,3 +69,30 @@ test('learn: opened somewhere other than /learn/, links use #/slug', async () =>
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
+
+test('learn: every 3D model builds and draws, and leaves with its page', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'learn/cafe-beetle', phone);
+  try {
+    // an article with models shows them once they near the screen
+    await page.waitForSelector('#main .model.ready', { timeout: 20000 });
+    // every model in the catalogue, in small boxes all on screen at once
+    const ids = await page.evaluate(async () => {
+      const { MODEL_IDS } = await import('/learn/model-list.js'), { mountModels } = await import('/learn/models.js');
+      const box = document.createElement('div'); box.id = 'all';
+      box.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;flex-wrap:wrap;gap:2px;background:#000';
+      box.innerHTML = MODEL_IDS.map(id => `<div class="model" data-model="${id}" style="width:60px;height:40px;aspect-ratio:auto"><canvas></canvas></div>`).join('');
+      document.body.append(box); mountModels(box); return MODEL_IDS;
+    });
+    await page.waitForFunction(n => document.querySelectorAll('#all .model.ready, #all .model.off').length === n, ids.length, { timeout: 30000 });
+    assert.deepEqual(await page.$$eval('#all .model.off', els => els.map(e => e.dataset.model)), [], 'models that failed to build');
+    // each one has drawn something brighter than the black floor
+    await page.waitForTimeout(500);
+    const dark = await page.$$eval('#all .model canvas', cs => cs.filter(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let hi = 0; for (let i = 0; i < d.length; i += 4) hi = Math.max(hi, d[i], d[i + 1], d[i + 2]); return hi < 60; }).map(c => c.parentElement.dataset.model));
+    assert.deepEqual(dark, [], 'models that drew nothing');
+    // leaving the page frees its models
+    await page.evaluate(() => { document.getElementById('all').remove(); history.pushState(null, '', '/learn/glow'); return window.__learn.show(); });
+    const left = await page.evaluate(async () => (await import('/learn/models.js')).modelStats());
+    assert.equal(left.boxes, 0);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

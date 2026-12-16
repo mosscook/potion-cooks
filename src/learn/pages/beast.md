@@ -8,6 +8,8 @@ updated: 2026-12-16
 
 The Beast is a wolf-cat made of lines, about one unit tall at the shoulder, with your spirit riding as its head. It is heavy: it takes a moment to get going, carries its momentum, and swings wide on fast turns.
 
+{{model beast The Beast with its cargo pack carrying three ingredients.}}
+
 ## Moving
 
 The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, **trot**, **lope** and **gallop**. A gallop takes about a second to build. The right stick looks around.

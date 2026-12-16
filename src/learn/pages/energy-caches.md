@@ -8,6 +8,8 @@ updated: 2026-12-16
 
 The forest is full of stored-up light. The **Waiter** can win it back in two ways at once: **Glow** for the cafe, and **white brew** for its own tank. Little motes stream from the cache into the tank when one opens.
 
+{{model caches Left to right: a glowing shrub, a nectar hive hanging from its stalk, and a cracked stone.}}
+
 {{caches}}
 
 ## Glowing shrubs
