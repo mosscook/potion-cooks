@@ -31,7 +31,7 @@ export function makeNookView({ drinks, looks }) {
   const jars = drinks.map((d, i) => {
     const j = new THREE.Group(); j.position.set(-1.9 + i * 1.9, 3.47, -4.6);
     const body = makeBottle(d.id); body.scale.setScalar(2.1); body.rotation.y = 0.5 - i * 0.5; j.add(body);
-    const h = halo(d.color, 2.2, 0.35); h.position.y = 0.5; j.add(h);
+    const h = halo(d.color, 2.2, 0.35); h.position.y = 0.4; j.add(h);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.5; hit.userData.jar = i; j.add(hit);
     g.add(j); return { g: j, h, hit };
   });
