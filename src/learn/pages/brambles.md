@@ -33,7 +33,7 @@ A shadow that catches you **saps Glow** from the cafe, **spills your pack**, and
 
 - **Walk**, don't run. Shadows hear fast movement.
 - Watch their sight fans, which stop at hedges. Slip past behind them.
-- The **Waiter** can dazzle a shadow with any white-brew hit, and can just outrun a chase.
+- The **Waiter** can dazzle a shadow with any white-brew hit, and outruns a chase.
 - The **Beast** easily outruns them, but loudly.
 
 The heart in the middle gives the cafe a good chunk of Glow, and grows back after a couple of minutes.

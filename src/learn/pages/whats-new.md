@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Slower shadow spirits.** In the bramble mazes, shadows now patrol, search and chase more slowly, so a Waiter gets away and a careful walker can slip past. See [Bramble mazes](brambles).
 - **Watching.** Grandparents can follow the family cafe without playing. They start out flying a **kite** of their own over the cafe, which nothing can touch; reel it in to pick who to follow, a gentle camera (follow, above or a slow orbit), inside or outside, or a tour that moves on by itself. Add `?watch` in the same house, or send them the link from the new **eye** button, which also shows how many are watching. See [Watching the family play](watching).
 - **The Kite.** A new station: a reel by the front right wall. Float your spirit up on a string over the cafe and look around, out of everything's reach. The string reaches a bit past the cafe's light, and the kite makes only a little light of its own. See [The Kite](kite).
 - **Bosses.** **Thornback**, a bramble centipede, coils round the cafe and wants a drink for every segment; the **Lantern Matriarch** circles the lights with her Duskwing riders and wants Dew glimmering with Starmoth dust. A rumour says what each boss wants before it comes, and a content boss pays Glow, pebbles, Growth and an ingredient. Old Hollow pays a boss reward too. See [Bosses](bosses).
