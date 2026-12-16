@@ -30,6 +30,17 @@ const P = {
   mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   pin: '<path d="M12 22c-4-5-6.5-8.4-6.5-12a6.5 6.5 0 0 1 13 0c0 3.6-2.5 7-6.5 12z"/><polygon points="12,6.5 14.5,9.5 12,12.5 9.5,9.5" class="f"/>',
   center: '<polygon points="12,6 15.5,9 16,15 12,18.5 8,15 8.5,9"/><path d="M12 2v3M12 19v3M2 12h4M18 12h4"/>',
+  // ---- watching (spectators, watch.js): pick who to follow, how the camera follows, inside or out; share the watch link
+  watch: '<path d="M2 12l5-5.5h10L22 12l-5 5.5H7z"/><polygon points="12,8.5 15,12 12,15.5 9,12" class="f"/>',
+  prev: '<path d="M15 3.5L6.5 12l8.5 8.5"/>',
+  next: '<path d="M9 3.5l8.5 8.5L9 20.5"/>',
+  follow: '<polygon points="16,3 20,7 16,11 12,7" class="f"/><path d="M3 21c2-6 5-10 9-12.5" stroke-dasharray="2 2"/>',
+  above: '<path d="M3 17l9-4 9 4-9 4z"/><path d="M12 2v8.5M8.5 7L12 10.5 15.5 7"/>',
+  orbit: '<polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/><path d="M5 8.5c-3.5 3.5 0 8.5 7 8.5s10.5-5 7-8.5"/><polygon points="17,5.5 21,7.5 17.5,10.5" class="f"/>',
+  inside: '<path d="M3 21V10l9-7 9 7v11z"/><polygon points="12,12 14.5,14.5 12,17 9.5,14.5" class="f"/>',
+  outside: '<polygon points="6,3 10,12 2,12"/><path d="M6 12v4"/><polygon points="18,6 22,14 14,14"/><path d="M18 14v3M2 21h20"/><polygon points="12,15 14,17 12,19 10,17" class="f"/>',
+  tour: '<path d="M4 12a8 8 0 0 1 14-5.3"/><polygon points="19.5,2.5 20,8 14.6,7.4" class="f"/><path d="M20 12a8 8 0 0 1-14 5.3"/><polygon points="4.5,21.5 4,16 9.4,16.6" class="f"/>',
+  share: '<path d="M8 9H5v12h14V9h-3"/><path d="M12 15V2.5M8 6.5l4-4 4 4"/>',
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
