@@ -102,7 +102,7 @@ function makeEmblem() {
   const col = new THREE.Color(), cA = new THREE.Color(), cB = new THREE.Color();
   const tick = t => {
     // drink colour: hold each drink, then blend to the next
-    const k = (t / 3.2) % DRINKS.length, i = Math.floor(k), f = THREE.MathUtils.smoothstep(k - i, 0.7, 1);
+    const n = DRINKS.length, k = ((t / 3.2) % n + n) % n || 0, i = Math.floor(k) % n, f = THREE.MathUtils.smoothstep(k - i, 0.7, 1);
     col.copy(cA.setHex(DRINKS[i].color)).lerp(cB.setHex(DRINKS[(i + 1) % DRINKS.length].color), f);
     liqMat.color.copy(col); liqLines.userData.lines.material.color.copy(col); halo.material.color.copy(col);
     for (const b of bubbles) { const p = (t * 0.45 + b.userData.ph) % 1; b.position.set(b.userData.x + Math.sin(t * 3 + b.userData.ph * 9) * 0.03, 0.08 + p * (FILL_Y - 0.1), 0.05); b.scale.setScalar(0.6 + p * 0.6); }
@@ -141,14 +141,16 @@ export function makeLogo(opts = {}) {
   const baseScale = new Map(parts.map(p => [p, p.scale.x]));
   // pop in one part after another with a little overshoot
   const pop = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
-  let t0 = null;
+  let t0 = null, lastT = 0;
   const tick = (t, dt = 0) => {
     if (t0 === null) t0 = t;
-    const lt = t - t0;
+    lastT = t; const lt = t - t0;
     parts.forEach((p, i) => { const k = O.intro ? pop((lt - 0.15 - i * 0.07) / 0.45) : 1; p.scale.setScalar(baseScale.get(p) * Math.max(k, 1e-3)); p.visible = k > 0.001; });
     letters.forEach((p, i) => { p.position.y = Math.sin(t * 2.2 - i * 0.55) * 0.045 * O.bounce; p.rotation.z = Math.sin(t * 1.4 + i * 1.7) * 0.035 * O.bounce; });
     if (em) em.tick(t);
     root.rotation.y = Math.sin(t * 0.45) * 0.2 * O.sway; root.rotation.x = (Math.sin(t * 0.31) * 0.05 - 0.04) * O.sway;
   };
-  return { root, tick, restart: () => { t0 = null; }, width, height, opts: O };
+  const introEnd = 0.15 + parts.length * 0.07 + 0.45;
+  return { root, tick, restart: () => { t0 = null; }, width, height, opts: O,
+    get settled() { return t0 !== null && lastT - t0 >= introEnd; } };
 }

@@ -81,8 +81,8 @@ test('diorama landing shows the logo and a Play link to /play', async () => {
   for (const [w, h, layout] of [[1180, 820, 'row'], [820, 1180, 'stack']]) {
     const { page, errors, close } = await openPage(browser, 'src', 'diorama.html?landing', { width: w, height: h });
     try {
-      await page.waitForFunction(() => !!window.__dio, null, { timeout: 20000 });
-      await page.waitForTimeout(2500);   // let the letters pop in
+      // let every letter pop in (slow CI runners draw few frames, so wait on the logo, not the clock)
+      await page.waitForFunction(() => window.__dio?.LOGO?.logo.settled, null, { timeout: 20000 });
       const got = await page.evaluate(() => {
         const { LOGO, renderer } = window.__dio, rt = LOGO.rt, px = new Uint8Array(rt.width * rt.height * 4);
         renderer.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, px);
