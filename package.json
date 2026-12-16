@@ -11,6 +11,7 @@
     "test:all": "npm test && npm run test:browser && npm run test:online",
     "perf": "node --test test/sim/perf.test.js && node --test --test-concurrency=1 --test-name-pattern=\"perf budget|budgeted\" test/browser/prototype.test.js",
     "build": "node scripts/build-artifacts.mjs",
+    "icons": "node scripts/make-icons.mjs",
     "dev": "wrangler dev",
     "test:online": "node --test --test-concurrency=1 \"test/online/*.test.js\""
   },
