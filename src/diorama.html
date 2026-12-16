@@ -18,21 +18,32 @@ if (new URLSearchParams(location.search).has('landing')) document.documentElemen
 if (document.documentElement.hasAttribute('data-landing')) document.title = 'Potion Cooks';
 </script>
 <script>
-// iPad Safari ignores user-scalable=no, so block page pinch-zoom by hand. Double-tap zoom is off via touch-action.
-// Pointer events (sticks, camera pinch) still run.
+// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
 (() => {
-  const stop = e => e.preventDefault();
+  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
+  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
+  const stop = e => { if (!zoomed()) e.preventDefault(); };
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
-  // Safari: two thumbs on two different controls (stick + look stick) can still pinch the page, so cancel
-  // multi-touch moves too. Only where GestureEvent exists: Chromium honours touch-action, and cancelling
-  // there drops the second pointer.
-  if (window.GestureEvent) document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
-  // Safari keeps a pinch zoom across reloads; snap any zoom back to 1 by re-applying the viewport.
-  const vp = document.querySelector('meta[name=viewport]'), base = vp.content, vv = window.visualViewport;
+  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
+    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
+    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
+    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
+    // cancelled touchend also drops the click that buttons listen for.
+    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
+      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
+    let lastEnd = -1e9;
+    document.addEventListener('touchend', e => {
+      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
+      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
+    }, { passive: false });
+  }
+  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
+  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
   const unzoom = window.__unzoom = () => {
-    if (!vv || vv.scale <= 1.01) return false;
+    if (!zoomed()) return false;
     vp.content = base + ',minimum-scale=1';
-    requestAnimationFrame(() => { vp.content = base; });
+    setTimeout(() => { vp.content = base; }, 300);
     return true;
   };
   vv?.addEventListener('resize', unzoom);

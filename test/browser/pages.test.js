@@ -40,7 +40,7 @@ for (const [name, file, ready] of PAGES) {
 
 // Safari (pretended here by defining GestureEvent): two thumbs on two controls must not pinch the page, so
 // multi-touch moves are cancelled; one finger still drags. Chromium keeps them (the Beast test covers that).
-test('on Safari, two-finger touch moves are cancelled on every page', async () => {
+test('on Safari, two-finger moves and double taps on controls are cancelled on every page', async () => {
   for (const [, file, ready] of PAGES) {
     const { page, errors, close } = await openPage(browser, 'src', file, { init: () => { window.GestureEvent = class extends UIEvent {}; } });
     try {
@@ -55,6 +55,20 @@ test('on Safari, two-finger touch moves are cancelled on every page', async () =
         return { two: move(2), one: move(1), unzoom: typeof window.__unzoom === 'function' && window.__unzoom() === false };
       });
       assert.deepEqual(got, { two: true, one: false, unzoom: true }, file);
+      // Safari double-tap zooms on touch-action: none controls (the Waiter's stick and buttons): the second tap's
+      // touchend is cancelled there and clicked by hand; other elements (touch-action: manipulation) are left alone
+      const taps = await page.evaluate(async () => {
+        const mk = css => { const d = document.body.appendChild(document.createElement('div')); d.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;' + css;
+          const inner = d.appendChild(document.createElement('span')); d.clicks = 0; d.addEventListener('click', () => d.clicks++); return [d, inner]; };
+        const tap = el => { const t = new Touch({ identifier: 9, target: el, clientX: 10, clientY: 10 });
+          const e = new TouchEvent('touchend', { touches: [], changedTouches: [t], bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+        const [plain, plainIn] = mk(''), [ctl, ctlIn] = mk('touch-action:none');
+        const r = { plain: [tap(plainIn), tap(plainIn)] };
+        await new Promise(res => setTimeout(res, 600));
+        r.control = [tap(ctlIn), tap(ctlIn)]; r.clicks = ctl.clicks;
+        plain.remove(); ctl.remove(); return r;
+      });
+      assert.deepEqual(taps, { plain: [false, false], control: [false, true], clicks: 1 }, file);
       assert.deepEqual(errors, []);
     } finally { await close(); }
   }
