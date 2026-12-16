@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<script>
+// iPad Safari ignores user-scalable=no, so block page pinch-zoom by hand (same guard as the other pages).
+(() => {
+  const stop = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+  if (window.GestureEvent) document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  const vp = document.querySelector('meta[name=viewport]'), base = vp.content, vv = window.visualViewport;
+  const unzoom = window.__unzoom = () => {
+    if (!vv || vv.scale <= 1.01) return false;
+    vp.content = base + ',minimum-scale=1';
+    requestAnimationFrame(() => { vp.content = base; });
+    return true;
+  };
+  vv?.addEventListener('resize', unzoom);
+  addEventListener('pageshow', unzoom);
+  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
+})();
+</script>
+<title>Spirit cafe sound generator</title>
+<meta name="claude:search" content="A sound effect generator for the Spirit Cafe game: tap a kind such as chime, bubble, whoosh, murmur, wail or moan to roll a new whimsical or eerie sound, then mutate, tweak and keep the ones you like. Every sound is synthesized live in the browser from a small recipe, drawn as a glowing waveform beside a pulsing spirit orb on black. A game sounds tab auditions the sound for each game event and swaps in new ones. Like sfxr or bfxr, made for iPad touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+:root{color-scheme:dark;--ink:#e9f3f1;--dim:#8ea3a6;--line:#2b3a40;--panel:#070c0e;--glow:#ffcf6b;--teal:#7fe0d0;--eerie:#b49cff;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,button,.pix{font-family:"Pixelify Sans",system-ui,sans-serif}
+button{font-size:16px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button.on{border-color:var(--teal);box-shadow:0 0 12px rgba(127,224,208,.45)}
+button:disabled{opacity:.4}
+#app{position:fixed;inset:0;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;overflow-y:auto;touch-action:pan-y}
+header{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:34px;line-height:1.05;margin:0;color:var(--glow);font-weight:600}
+header p{margin:0;color:var(--dim);font-size:14px}
+#left{display:flex;flex-direction:column;gap:10px;min-height:0}
+#scope{position:relative;flex:1;min-height:260px;border:2px solid var(--line);border-radius:16px;overflow:hidden;background:#000}
+#scope canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#scope .tag{position:absolute;left:14px;top:10px;font-size:22px;color:var(--ink)}
+#scope .tag small{display:block;font:13px system-ui,sans-serif;color:var(--dim)}
+#scope .tap{position:absolute;right:14px;bottom:10px;font-size:13px;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#play{font-size:22px;min-width:120px;border-color:var(--glow);color:var(--glow)}
+.mood{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--dim);background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:4px 12px}
+.mood b{font-weight:400;font-family:"Pixelify Sans",sans-serif;font-size:17px}
+.mood b:first-child{color:var(--glow)}.mood b:last-child{color:var(--eerie)}
+input[type=range]{width:100%;accent-color:var(--teal);height:36px;touch-action:none}
+#right{display:flex;flex-direction:column;gap:10px;min-height:0}
+#kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#kinds button{min-height:62px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:4px 10px;text-align:left;font-size:18px;line-height:1.1}
+#kinds button small{font:12px system-ui,sans-serif;color:var(--dim)}
+#tabs{display:flex;gap:6px}
+#tabs button{flex:1}
+#panel{flex:1;min-height:200px;overflow-y:auto;touch-action:pan-y;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px}
+.row{display:grid;grid-template-columns:78px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.row output{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid #11191c}
+.item:last-child{border:0}
+.item .nm{font-size:15px}
+.item .nm[data-edit]{cursor:pointer}
+.item .nm small{display:block;font-size:12px;color:var(--dim)}
+.item .nm.mod{color:var(--glow)}
+.item button{min-height:40px;font-size:14px;padding:0 10px}
+.note{font-size:13px;color:var(--dim);margin:6px 0}
+textarea{width:100%;height:120px;background:#000;color:var(--teal);border:2px solid var(--line);border-radius:10px;font:12px/1.35 ui-monospace,Menlo,monospace;padding:8px;user-select:text;-webkit-user-select:text;touch-action:pan-y}
+#toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--panel);border:2px solid var(--teal);border-radius:10px;padding:6px 12px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .3s}
+@media (max-width:820px){#app{display:flex;flex-direction:column}#left,#right{flex:none}#scope{flex:none;height:42vh}#panel{flex:none;min-height:320px}#kinds{grid-template-columns:repeat(3,minmax(0,1fr))}h1{font-size:28px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Spirit cafe sound generator</h1><p>Tap a kind to roll a sound. Every one is synthesized live from a tiny recipe.</p></header>
+  <section id="left">
+    <div id="scope"><canvas id="wave"></canvas><div class="tag pix" id="tag">Tap a kind<small>to roll your first sound</small></div><div class="tap">Tap here to play · Space</div></div>
+    <div class="bar">
+      <button id="play">Play</button>
+      <button id="again" title="N">New roll</button>
+      <button id="nudge" title="M">Nudge</button>
+      <button id="shake">Shake up</button>
+      <button id="undo" title="Z" aria-label="Undo">Undo</button>
+      <button id="redo" aria-label="Redo">Redo</button>
+      <button id="keep">Keep</button>
+    </div>
+    <label class="mood"><b>Whimsical</b><input type="range" id="mood" min="0" max="1" step="0.01" value="0.5" aria-label="Mood, whimsical to eerie"><b>Eerie</b></label>
+  </section>
+  <section id="right">
+    <div id="kinds"></div>
+    <div id="tabs"><button data-tab="tweak" class="on">Tweak</button><button data-tab="kept">Kept</button><button data-tab="game">Game sounds</button></div>
+    <div id="panel"></div>
+  </section>
+</div>
+<div id="toast"></div>
+<script type="module">
+import { render, renderOffline, length, validate, reshape } from './audio/sfx.js';
+import { KINDS, KIND_IDS, generate, mutate } from './audio/sfx-gen.js';
+import { SOUNDS, SOUND_EVENTS } from './content/sounds.js';
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem('sfxgen.' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sfxgen.' + k, JSON.stringify(v)); } catch {} } };
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// ---------------------------------------------------------------- state
+const S = {
+  base: null,                 // recipe before tweaks
+  tw: { pitch: 0, rate: 1 },  // relative tweaks (pitch in semitones, rate = length)
+  hist: [], at: -1,
+  kind: store.get('kind', 'chime'), mood: store.get('mood', 0.5),
+  kept: store.get('kept', []), bank: store.get('bank', {}),
+  tab: 'tweak', wave: null, seed: 1,
+};
+const cur = () => S.base && (S.tw.pitch || S.tw.rate !== 1 ? reshape(S.base, S.tw) : S.base);
+const bankRecipe = id => S.bank[id] || SOUNDS[id];
+
+// ---------------------------------------------------------------- audio
+let ctx = null, bus = null, an = null, last = null, startAt = 0, playLen = 0;
+function audio() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast('No Web Audio in this browser'); return null; }
+  ctx = new AC(); bus = ctx.createGain(); an = ctx.createAnalyser(); an.fftSize = 512;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 4;
+  bus.connect(comp); comp.connect(an); an.connect(ctx.destination);
+  return ctx;
+}
+function play(r = cur()) {
+  if (!r) return;
+  const c = audio(); if (!c) return;
+  if (c.state !== 'running') c.resume().catch(() => {});
+  if (last) { try { last.out.disconnect(); } catch {} }
+  last = render(c, r, bus, c.currentTime);
+  startAt = c.currentTime; playLen = length(r);
+}
+
+// ---------------------------------------------------------------- history
+function set(r, { keepTweaks = false, push = true, sound = true } = {}) {
+  S.base = r; if (!keepTweaks) S.tw = { pitch: 0, rate: 1 };
+  if (push) { S.hist = S.hist.slice(0, S.at + 1); S.hist.push({ base: clone(r), tw: { ...S.tw } }); if (S.hist.length > 80) S.hist.shift(); S.at = S.hist.length - 1; }
+  refresh(); if (sound) play();
+}
+function commitTweaks() {   // fold relative tweaks into the recipe so history and copy see one recipe
+  if (!S.base) return;
+  const r = cur(); S.tw = { pitch: 0, rate: 1 }; set(r, { sound: false });
+}
+function go(d) {
+  const i = S.at + d; if (i < 0 || i >= S.hist.length) return;
+  S.at = i; S.base = clone(S.hist[i].base); S.tw = { ...S.hist[i].tw }; refresh(); play();
+}
+
+function roll(kind = S.kind) {
+  S.kind = kind; store.set('kind', kind);
+  S.seed = (Math.random() * 1e6) | 0;
+  set(generate(kind, S.seed, S.mood));
+}
+
+// ---------------------------------------------------------------- drawing
+const cv = $('wave'), g = cv.getContext('2d');
+let W = 0, H = 0;
+function size() { const r = cv.getBoundingClientRect(); W = Math.max(160, Math.round(r.width / 2)); H = Math.max(100, Math.round(r.height / 2)); cv.width = W; cv.height = H; }
+async function analyse() {
+  const r = cur(); if (!r) { S.wave = null; return; }
+  const want = r; const data = await renderOffline(r, 11025);
+  if (want !== cur()) return;
+  const cols = 400, per = Math.max(1, Math.floor(data.length / cols)), mm = [];
+  let peak = 0;
+  for (let c = 0; c < cols; c++) { let lo = 0, hi = 0; for (let i = c * per; i < Math.min(data.length, (c + 1) * per); i++) { const v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; } mm.push([lo, hi]); peak = Math.max(peak, hi, -lo); }
+  S.wave = { mm, peak, len: data.length / 11025 };
+}
+let orb = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  if (!W) size();
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  // level from the analyser drives the mind-eye orb
+  let lvl = 0;
+  if (an && ctx && ctx.currentTime - startAt < playLen + 0.1) { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); for (const v of b) lvl = Math.max(lvl, Math.abs(v)); }
+  orb += (lvl - orb) * 0.35;
+  const eerie = S.mood, ox = Math.round(W * 0.12), oy = Math.round(H * 0.55), R = Math.round(Math.min(W, H) * (0.06 + orb * 0.05));
+  const hue = `rgba(${Math.round(255 - eerie * 75)},${Math.round(207 - eerie * 51)},${Math.round(107 + eerie * 148)},`;
+  for (let k = 4; k >= 1; k--) { g.beginPath(); g.arc(ox, oy, R * (1 + k * (0.5 + orb)), 0, 7); g.fillStyle = hue + (0.05 + orb * 0.06) / k + ')'; g.fill(); }
+  g.beginPath(); g.arc(ox, oy, R, 0, 7); g.fillStyle = '#fff'; g.fill();
+  // flame wisp above the orb
+  g.strokeStyle = hue + '0.9)'; g.lineWidth = 1; g.beginPath();
+  const t = performance.now() / 1000;
+  for (let i = 0; i <= 12; i++) { const y = oy - R - i * R * 0.35 * (1 + orb), x = ox + Math.sin(t * 3 + i * 0.6) * i * 0.6 * (0.6 + orb * 3); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  // waveform: min/max columns, scaled so quiet sounds still show, with a playhead
+  const x0 = Math.round(W * 0.24), x1 = W - 10, mid = Math.round(H * 0.55), amp = H * 0.36;
+  g.strokeStyle = '#13262a'; g.beginPath(); g.moveTo(x0, mid + 0.5); g.lineTo(x1, mid + 0.5); g.stroke();
+  if (S.wave) {
+    const { mm, peak, len } = S.wave, k = 1 / Math.max(0.25, peak), n = mm.length;
+    const head = ctx && ctx.currentTime - startAt < playLen ? (ctx.currentTime - startAt) / len : -1;
+    for (let c = 0; c < n; c++) {
+      const x = x0 + Math.floor(c / n * (x1 - x0)), [lo, hi] = mm[c], past = head >= 0 && c / n <= head;
+      g.fillStyle = past ? '#ffcf6b' : (c % 2 ? '#5fc6b6' : '#7fe0d0');
+      g.fillRect(x, Math.round(mid - hi * k * amp), 1, Math.max(1, Math.round((hi - lo) * k * amp)));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- UI
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = 0; }, 1600); }
+function describe(r) {
+  return r.layers.map(L => L.type === 'noise' ? `${L.color} noise` : L.type === 'voice' ? `${L.wave} voice` : `${L.wave}${L.fm ? ' bell' : ''}`).join(' + ')
+    + (r.echo ? ' · echo' : '') + (r.verb ? ' · reverb' : '') + (r.crush ? ' · grit' : '') + (r.wobble ? ' · wobble' : '');
+}
+function refresh() {
+  const r = cur();
+  if (r) { const K = KINDS[r.kind]; $('tag').innerHTML = `${esc(K ? K.label : 'Sound')} <span style="color:var(--dim)">#${esc(r.seed ?? '')}</span><small>${esc(describe(r))} · ${length(r).toFixed(2)} s</small>`; }
+  for (const b of document.querySelectorAll('#kinds button')) b.classList.toggle('on', b.dataset.kind === S.kind);
+  $('undo').disabled = S.at <= 0; $('redo').disabled = S.at >= S.hist.length - 1;
+  for (const id of ['again', 'nudge', 'shake', 'keep', 'play']) $(id).disabled = !r;
+  panel(); analyse();
+}
+
+$('kinds').innerHTML = KIND_IDS.map(k => `<button data-kind="${k}">${esc(KINDS[k].label)}<small>${esc(KINDS[k].hint)}</small></button>`).join('');
+$('kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) roll(b.dataset.kind); });
+$('play').onclick = () => play();
+$('scope').addEventListener('pointerdown', () => play());
+$('again').onclick = () => roll();
+$('nudge').onclick = () => set(mutate(cur(), 0.25, (Math.random() * 1e6) | 0));
+$('shake').onclick = () => set(mutate(cur(), 0.8, (Math.random() * 1e6) | 0));
+$('undo').onclick = () => go(-1); $('redo').onclick = () => go(1);
+$('keep').onclick = () => {
+  const r = clone(cur()), K = KINDS[r.kind];
+  S.kept.unshift({ name: `${K ? K.label : 'Sound'} ${r.seed ?? ''}`.trim(), r }); store.set('kept', S.kept);
+  toast('Kept'); if (S.tab === 'kept') panel();
+};
+$('mood').value = S.mood;
+$('mood').addEventListener('input', e => { S.mood = +e.target.value; store.set('mood', S.mood); });
+$('mood').addEventListener('change', () => { if (S.base && S.base.seed != null && KINDS[S.base.kind]) set(generate(S.base.kind, S.base.seed, S.mood)); });
+document.addEventListener('click', e => { const b = e.target.closest('#tabs button'); if (!b) return; S.tab = b.dataset.tab; for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b); panel(); });
+addEventListener('keydown', e => {
+  if (e.target.closest('textarea,input[type=text]')) return;
+  if (e.code === 'Space') { e.preventDefault(); play(); }
+  else if (e.key === 'n') roll(); else if (e.key === 'm' && S.base) $('nudge').onclick();
+  else if (e.key === 'z' && !e.shiftKey) go(-1); else if (e.key === 'Z' || e.key === 'y') go(1);
+});
+addEventListener('resize', size);
+
+// ---- the panel: Tweak / Kept / Game sounds
+const SLIDERS = [
+  ['pitch', 'Pitch', -12, 12, 1, r => S.tw.pitch, v => { S.tw.pitch = v; }, v => (v > 0 ? '+' : '') + v],
+  ['rate', 'Length', 0.5, 2, 0.05, r => S.tw.rate, v => { S.tw.rate = v; }, v => '×' + v.toFixed(2)],
+  ['gain', 'Volume', 0.1, 1.2, 0.05, r => r.gain ?? 0.8, v => { S.base.gain = v; }, v => v.toFixed(2)],
+  ['echo', 'Echo', 0, 0.7, 0.01, r => r.echo?.mix ?? 0, v => { if (v > 0) S.base.echo = { time: 0.18, fb: 0.35, ...S.base.echo, mix: v }; else delete S.base.echo; }, v => v.toFixed(2)],
+  ['verb', 'Reverb', 0, 0.8, 0.01, r => r.verb?.mix ?? 0, v => { if (v > 0) S.base.verb = { size: 1.6, ...S.base.verb, mix: v }; else delete S.base.verb; }, v => v.toFixed(2)],
+  ['size', 'Space', 0.3, 4, 0.1, r => r.verb?.size ?? 1.6, v => { S.base.verb = { mix: 0.25, ...S.base.verb, size: v }; }, v => v.toFixed(1) + ' s'],
+  ['crush', 'Grit', 0, 0.9, 0.01, r => r.crush ?? 0, v => { S.base.crush = v; }, v => v.toFixed(2)],
+  ['wob', 'Wobble', 0, 1, 0.01, r => r.wobble?.depth ?? 0, v => { if (v > 0) S.base.wobble = { rate: 7, ...S.base.wobble, depth: v }; else delete S.base.wobble; }, v => v.toFixed(2)],
+  ['wrate', 'Wobble rate', 0.5, 20, 0.5, r => r.wobble?.rate ?? 7, v => { S.base.wobble = { depth: 0.4, ...S.base.wobble, rate: v }; }, v => v.toFixed(1)],
+];
+function panel() {
+  const P = $('panel'), r = cur();
+  P.onclick = null;
+  if (S.tab === 'tweak') {
+    if (!r) { P.innerHTML = '<p class="note">Roll a sound first: tap a kind above.</p>'; return; }
+    P.innerHTML = SLIDERS.map(([id, label, lo, hi, st, get, , fmt]) => `<label class="row">${label}<input type="range" data-s="${id}" min="${lo}" max="${hi}" step="${st}" value="${get(S.base)}"><output>${esc(fmt(+get(S.base)))}</output></label>`).join('')
+      + `<p class="note">The recipe, to copy or edit by hand:</p><textarea id="json" spellcheck="false" aria-label="Recipe JSON">${esc(JSON.stringify(r))}</textarea>
+      <div class="bar" style="margin-top:6px"><button id="apply">Apply edits</button><button id="copy">Copy recipe</button></div>`;
+    for (const inp of P.querySelectorAll('input[data-s]')) {
+      const s = SLIDERS.find(x => x[0] === inp.dataset.s);
+      inp.addEventListener('input', () => { s[6](+inp.value); inp.nextElementSibling.textContent = s[7](+inp.value); $('json').value = JSON.stringify(cur()); });
+      inp.addEventListener('change', () => { S.hist = S.hist.slice(0, S.at + 1); S.hist.push({ base: clone(S.base), tw: { ...S.tw } }); S.at = S.hist.length - 1; play(); analyse(); $('undo').disabled = false; $('redo').disabled = true; });
+    }
+    $('apply').onclick = () => {
+      let rr; try { rr = JSON.parse($('json').value); } catch { toast('That is not valid JSON'); return; }
+      const bad = validate(rr); if (bad.length) { toast('Problem: ' + bad[0]); return; }
+      set(rr);
+    };
+    $('copy').onclick = () => copy(JSON.stringify(cur()), $('json'));
+  } else if (S.tab === 'kept') {
+    P.innerHTML = S.kept.length ? S.kept.map((k, i) => `<div class="item"><span class="nm">${esc(k.name)}<small>${esc(describe(k.r))}</small></span><button data-load="${i}">Load</button><button data-del="${i}" aria-label="Remove ${esc(k.name)}">Remove</button></div>`).join('')
+      + `<div class="bar" style="margin-top:8px"><button id="copyKept">Copy all kept</button></div>`
+      : '<p class="note">Sounds you Keep land here. They stay in this browser only.</p>';
+    P.onclick = e => {
+      const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+      if (l) { const k = S.kept[+l.dataset.load]; S.kind = k.r.kind || S.kind; set(clone(k.r)); }
+      if (d) { S.kept.splice(+d.dataset.del, 1); store.set('kept', S.kept); panel(); }
+      if (e.target.id === 'copyKept') copy(JSON.stringify(S.kept, null, 1));
+    };
+  } else {
+    const mods = Object.keys(S.bank).length;
+    P.innerHTML = `<p class="note">The sound the game plays for each event. Play one, tap its name to edit it, or put the sound you are editing in its place.</p>`
+      + SOUND_EVENTS.map(ev => `<div class="item"><span class="nm${S.bank[ev.id] ? ' mod' : ''}" data-edit="${esc(ev.id)}" role="button" tabindex="0">${esc(ev.label)}<small>${esc(ev.id)} · ${esc(KINDS[bankRecipe(ev.id).kind]?.label || '')}${S.bank[ev.id] ? ' · changed' : ''}</small></span><button data-hear="${esc(ev.id)}">Play</button><button data-use="${esc(ev.id)}" ${r ? '' : 'disabled'}>${S.bank[ev.id] ? 'Reset' : 'Use mine'}</button></div>`).join('')
+      + `<div class="bar" style="margin-top:8px"><button id="copyBank" ${mods ? '' : 'disabled'}>Copy ${mods} change${mods === 1 ? '' : 's'}</button></div>
+      <p class="note">Changes stay in this browser. Copy them and paste them to Claude to put them in the game.</p>`;
+    P.onclick = e => {
+      const h = e.target.closest('[data-hear]'), u = e.target.closest('[data-use]');
+      if (h) play(bankRecipe(h.dataset.hear));
+      const ed = e.target.closest('[data-edit]');
+      if (ed) { const rr = bankRecipe(ed.dataset.edit); S.kind = rr.kind || S.kind; set(clone(rr)); }
+      if (u) { const id = u.dataset.use; if (S.bank[id]) delete S.bank[id]; else { S.bank[id] = clone(cur()); toast(`Now the sound for "${SOUND_EVENTS.find(x => x.id === id).label}"`); } store.set('bank', S.bank); panel(); }
+      if (e.target.id === 'copyBank') copy(JSON.stringify(S.bank, null, 1));
+    };
+  }
+}
+async function copy(text, field) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { if (field) { field.focus(); field.select(); } toast('Copy blocked here: select the text and copy it'); }
+}
+
+size(); refresh(); frame();
+// open mid-use: a first sound is ready to play (the browser plays nothing until the first tap)
+S.seed = 7; set(generate(S.kind in KINDS ? S.kind : 'chime', 7, S.mood), { sound: false });
+window.__sfx = { S, cur, play, roll, set, analyse, renderOffline, SOUNDS, generate, mutate, panel };
+}
+</script>
+</body>
+</html>

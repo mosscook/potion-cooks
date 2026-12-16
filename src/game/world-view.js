@@ -11,7 +11,10 @@ import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeShots } from './waiter-play.js';
 import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
-import { lerp, clamp, ease, fwd, right, topSpeed } from '../sim/index.js';
+import { addPlantBody, makeFruit } from '../art/plants.js';
+import { makeCargoPack } from '../art/cargo-pack.js';
+import { makeBatch } from '../art/batch.js';
+import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn } from '../sim/index.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
 export function inkSpirit(color, scale, seed, over = {}) {
@@ -111,6 +114,32 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     scene.add(polyline(string, 0x6a5a48));
     const sign = label(route.town.name, 0xffcf6b); sign.material.depthTest = true; sign.scale.multiplyScalar(2.6); sign.position.set(0, hgt(0, TOWN_Z) + 6, TOWN_Z + 2); scene.add(sign);
   }
+  // ---------------------------------------------------------------- ingredient plants (sim/forage.js)
+  // stems and blades never change: one batch for the whole route. The fruit ripens, is picked and grows back: one
+  // small object per plant, drawn only near the beetle.
+  const ING = world.content.ingredients || [], fruits = [];
+  {
+    const PB = makeBatch();
+    world.plants.forEach(p => addPlantBody(PB, ING[p.g].id, { p: [p.x, p.y, p.z], r: [0, p.rot, 0] }));
+    const bodies = PB.build(); bodies.name = 'plantBodies'; scene.add(bodies);
+    for (const p of world.plants) { const f = makeFruit(ING[p.g].id, ING[p.g].color); f.root.position.set(p.x, p.y, p.z); f.root.rotation.y = p.rot; f.root.visible = false; scene.add(f.root); fruits.push(f); }
+  }
+  const PLANT_NEAR = 48;
+  function plantsSync(S, B, time) {
+    const left = S.forage?.plants;
+    world.plants.forEach((p, k) => {
+      const f = fruits[k], near = Math.abs(p.z - B.z) < PLANT_NEAR && Math.abs(p.x - B.x) < PLANT_NEAR;
+      f.root.visible = near; if (!near) return;
+      const g = ING[p.g], t = left ? left[k] : 0;
+      f.set({ grown: grown(S, k), ripe: ripe(S, world, k), growth: g.regrow ? 1 - t / g.regrow : 1, beam: g.moonlit && beamOn(S, world, k) }, time);
+    });
+  }
+  const pops = [];   // a little flash where a plant was picked
+  function plantPop(e) {
+    const g = ING[e.ing]; if (!g) return;
+    const h = halo(g.color, 0.6, 0.9); h.position.set(e.x, e.y + 0.4, e.z); scene.add(h); pops.push({ h, t: 0 });
+  }
+
   // drifting motes
   const motes = (() => {
     const n = 260, p = new Float32Array(n * 3);
@@ -242,7 +271,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       return { kind, art, shots, remove() { scene.remove(art.root, art.fairy, shots.root); art.dispose?.(); shots.dispose(); } };
     }
     const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: playerInk() } }, cfg, { groundAt: world.hgt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
-    return { kind, art, remove() { scene.remove(art.root); art.dispose?.(); } };
+    const pack = makeCargoPack(BEAST_DEFAULTS.height * (looks.beast?.scale ?? 1), world.content.balance.forage?.pack ?? 4); art.root.add(pack.root);   // its cargo pack (sim/forage.js)
+    return { kind, art, pack, remove() { scene.remove(art.root); art.dispose?.(); pack.dispose(); } };
   }
   // where a spirit the Waiter watches or holds is drawn: its middle, up in the air for a flying duskwing
   const spiritAt = (S, I, id, out) => {
@@ -272,7 +302,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt);
-      } else v.art.update(w, dt, t, cam, v.events);
+      } else { v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
     }
   }
@@ -341,6 +371,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
     avatarViews(S, I, dt, time, cam);
+    plantsSync(S, B, time);
+    for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
     if (!launching) reticle.visible = arc.visible = false;
     // spirits
     const seen = new Set();
@@ -383,6 +415,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power);
       return;
     }
+    if (e.type === 'harvested') { plantPop(e); return; }
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }

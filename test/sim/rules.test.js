@@ -277,7 +277,7 @@ test('Exit: pick the Waiter, swap avatars outside, and energize a spirit with th
   assert.equal(p.av.kind, 'waiter', 'the pick is remembered');
   // a plain spirit right in front: lock on with a tap, then three quick mace taps
   const s = plainSpirit(S); s.state = 'crave'; s.need = 10; s.whiteHits = 0;
-  const put = () => { s.x = p.av.x + Math.sin(p.av.heading) * 0.9; s.z = p.av.z + Math.cos(p.av.heading) * 0.9; s.vx = s.vz = 0; };
+  const put = () => { s.x = p.av.x + Math.sin(p.av.heading) * 0.6; s.z = p.av.z + Math.cos(p.av.heading) * 0.6; s.vx = s.vz = 0; };
   put(); run(2); put();
   cmd('avatarTap', { act: 'lock' }); put();
   assert.equal(p.av.lock, s.id, 'a Lock tap locks the spirit in front');
@@ -292,7 +292,7 @@ test('Exit: pick the Waiter, swap avatars outside, and energize a spirit with th
   cmd('avatarTap', { act: 'lock' });   // let go of the first one
   const yaw = p.av.heading + 0.5, put2 = () => { s2.x = p.av.x + Math.sin(yaw) * 4; s2.z = p.av.z + Math.cos(yaw) * 4; s2.y = world.hgt(s2.x, s2.z); };
   put2();
-  const dy = (s2.y + world.content.balance.avatar.targetH) - (p.av.y + world.content.avatars.waiter.eyeHeight);
+  const dy = (s2.y + world.content.balance.avatar.targetH) - (p.av.y + world.content.avatars.waiter.eyeHeight * world.content.avatars.waiter.scale);
   const aim = { aimYaw: yaw, aimPitch: Math.atan2(dy, 4) + 0.015 };
   cmd('avatar', { x: 0, z: 0, bow: true, ...aim });
   for (let i = 0; i < secs(1.3); i++) { run(1); put2(); }

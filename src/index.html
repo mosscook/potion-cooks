@@ -57,6 +57,8 @@ h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 /* ---- top bar: Leave in the corner, the HUD beside it, the mini view top right */
 #bLeave{position:fixed;left:var(--L);top:var(--T);width:56px;height:56px;color:var(--dim);border-color:var(--line);z-index:4}
 #bLeave .ic{width:46%;height:46%}
+#bSound{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
+#bSound span{display:block;width:46%;height:46%}#bSound .ic{width:100%;height:100%}#bSound .off,#bSound.muted .on{display:none}#bSound.muted .off{display:block}#bSound.muted{color:#e07a7a}
 #hud{position:fixed;top:var(--T);left:calc(var(--L) + 70px);display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:flex-start}
 #hudRow{display:flex;gap:10px;align-items:stretch}
 .pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 12px;height:56px}
@@ -74,6 +76,15 @@ h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 #route .track i{position:absolute;inset:0 auto 0 0;background:currentColor;box-shadow:0 0 8px currentColor}
 #route .track b{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:var(--ink);transform:rotate(90deg)}
 #route>.ic:last-child{color:#c49bff}
+/* foraging: the Beast's pack and the cabin pantry, a second HUD row */
+#hudRow2{display:flex;gap:10px;align-items:stretch}
+#hudRow2 .pill{height:44px;padding:4px 10px;gap:6px}
+#packBox{color:var(--avatar)}
+#pack{display:flex;gap:4px}
+#pack span{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+#pantry{display:flex;gap:8px;align-items:center}
+#pantry span{display:flex;align-items:center;gap:2px;font:600 15px "Pixelify Sans",system-ui;color:var(--ink)}
+#pantry span .ic{width:24px;height:24px;color:var(--c)}
 #alerts{display:flex;flex-wrap:wrap;gap:6px;max-width:min(460px,44vw)}
 #alerts span{display:flex;align-items:center;gap:4px;height:36px;padding:0 10px 0 7px;border-radius:18px;border:1.5px solid currentColor;background:rgba(0,0,0,.55);font:600 15px "Pixelify Sans",system-ui}
 #alerts span .ic{width:24px;height:24px}
@@ -100,6 +111,13 @@ body[data-av=waiter] #swivel{right:calc(var(--R) + 250px);bottom:calc(var(--B) +
 @keyframes p{50%{box-shadow:0 0 20px currentColor}}
 #bJump{position:fixed;right:var(--R);bottom:var(--B);width:104px;height:104px;color:var(--avatar);border-color:var(--avatar)}
 body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
+/* Exit as the Beast: harvest the ripe plant in reach, above Jump, wearing its ingredient */
+#bHarvest{position:fixed;right:calc(var(--R) + 8px);bottom:calc(var(--B) + 124px);width:88px;height:88px;color:var(--c);border-color:var(--c);animation:p 1.1s infinite}
+#bHarvest .ic{width:56%;height:56%}
+#bHarvest.full{animation:none;opacity:.5}
+/* Brew: a drink whose matching ingredient is on the pantry shelf brews a bigger batch */
+.drink .ing{position:absolute;left:-6px;bottom:-6px;width:32px;height:32px;padding:3px;border-radius:50%;background:#000;border:2px solid var(--ic);color:var(--ic)}
+.drink .ing:empty{display:none}
 #drinks{position:fixed;left:var(--L);bottom:var(--B);display:flex;gap:14px;align-items:flex-end;pointer-events:none}
 #drinks .drink{pointer-events:auto}
 .drink{width:84px;height:84px;color:var(--c);border-color:var(--c)}
@@ -159,6 +177,11 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
   <div id="hudRow">
     <div class="pill" id="glowBox" aria-label="Glow"><span data-icon="glow"></span><div class="col"><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div><b id="glowNum">100</b></div>
     <div class="pill" id="route"><div class="track"><i id="routeBar"></i><b id="routeMark" data-icon="beetle"></b></div><span data-icon="mushroom"></span></div>
+    <button class="btn" id="bSound" aria-label="Sound" aria-pressed="true"><span class="on" data-icon="sound"></span><span class="off" data-icon="mute"></span></button>
+  </div>
+  <div id="hudRow2">
+    <div class="pill" id="packBox" hidden aria-label="Pack"><span data-icon="pack"></span><div id="pack"></div></div>
+    <div class="pill" id="pantryBox" hidden aria-label="Pantry"><span data-icon="pantry"></span><div id="pantry"></div></div>
   </div>
   <div id="alerts"></div>
 </div>
@@ -174,6 +197,7 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 <div id="dots" hidden></div>
 <button class="btn" id="bStir" aria-label="Stir" hidden></button>
 <button class="btn" id="bJump" aria-label="Jump" hidden data-icon="jump"></button>
+<button class="btn" id="bHarvest" aria-label="Harvest" hidden></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <div id="overlay"><div class="card" id="card">
   <h1>Spirit Cafe</h1>
@@ -182,9 +206,9 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 </div></div>
 <button class="btn" id="bKeys" aria-label="Keyboard keys" data-icon="keys"></button>
 <div id="keysCard" hidden>
-  <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter · leave</span><b>Arrows · mouse</b><span>look</span>
+  <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
   <b>1 2 3 4</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
-  <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
+  <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span><b>M</b><span>sound on · off</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module" src="./game/main.js"></script>
