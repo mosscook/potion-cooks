@@ -22,6 +22,11 @@ test('into town after a win: talk, shop, buy, board and set off', async () => {
     await page.waitForFunction(() => __game.S.phase === 'town' && document.body.dataset.m === 'town' && __game.me.tw, null, { timeout: 15000 });
     assert.equal(await page.$eval('#pebbleN', e => e.textContent), String(await page.evaluate(() => __game.S.prog.pebbles)));
     assert.ok(await page.$eval('#hud', e => e.hidden), 'the run HUD is put away');
+    // the evolution tree is there to look over between runs too
+    await page.click('#bTownEvo');
+    await page.waitForSelector('#evoCard:not([hidden]) [data-evo="stride"]', { timeout: 15000 });
+    await page.click('#bEvoClose');
+    assert.ok(await page.$eval('#evoCard', e => e.hidden));
     // walk (the stick, held) toward the weaver's stall, then stand right at it
     const stall = await page.evaluate(async () => { const { townSpots } = await import('/sim/index.js'); const s = townSpots(__game.world).shops.weaver.stall; return [s.x + Math.sin(s.h) * 1.5, s.z + Math.cos(s.h) * 1.5]; });
     const z0 = await page.evaluate(() => __game.me.tw.z);

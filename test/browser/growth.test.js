@@ -20,7 +20,7 @@ test('Growth: the bar fills, the card picks Bigger sac, the cafe molts and the s
     await page.waitForFunction(() => document.querySelector('#growBox').classList.contains('ready'), null, { timeout: 15000 });
     await page.click('#growBox');
     await page.waitForSelector('#evoCard:not([hidden]) [data-evo="bigsac"]', { timeout: 15000 });
-    const ids = await page.$$eval('#evoList [data-evo]', bs => bs.map(b => b.dataset.evo).sort());
+    const ids = await page.$$eval('#evoList [data-evo].pick', bs => bs.map(b => b.dataset.evo).sort());
     assert.deepEqual(ids, ['bigsac', 'brewor', 'foragor', 'navigator', 'servor', 'shelves', 'stride', 'thick']);
     await page.click('[data-evo="bigsac"]');
     await page.waitForFunction(() => __game.S.grow.next === 'bigsac', null, { timeout: 15000 });
@@ -32,6 +32,49 @@ test('Growth: the bar fills, the card picks Bigger sac, the cafe molts and the s
     assert.equal(await page.evaluate(() => __game.S.cafe.max), 175);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')));
     assert.deepEqual(saved.evo, ['bigsac'], 'solo keeps the save in this browser');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('the evolution card shows the whole tree any time, to plan ahead: from the Growth bar and the end card', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
+  try {
+    await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'larva', evo: ['stride'], pebbles: 5 })));
+    await page.reload();
+    await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+    await page.click('#sm [data-a="close"]');
+    await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
+    await page.waitForSelector('#growBox:not([hidden])', { timeout: 10000 });
+    assert.ok(!(await page.$eval('#growBox', el => el.classList.contains('ready'))), 'the bar is not full');
+    await page.click('#growBox');
+    await page.waitForSelector('#evoCard:not([hidden]) [data-evo]', { timeout: 15000 });
+    const states = await page.$$eval('#evoList [data-evo]', bs => Object.fromEntries(bs.map(b => [b.dataset.evo, b.dataset.state])));
+    const all = await page.evaluate(() => __game.CONTENT.evolutions.map(e => e.id));
+    assert.deepEqual(Object.keys(states).sort(), [...all].sort(), 'every node of the tree is on the card');
+    assert.equal(states.stride, 'own');
+    assert.equal(states.bigsac, 'open', 'a tier 1 the larva can take next');
+    assert.equal(states.surefoot, 'stage', 'tier 2 waits for the beetle');
+    assert.equal(states.burrow, 'soon');
+    assert.ok(!Object.values(states).includes('pick'), 'nothing to pick before the bar is full');
+    // tapping a node only shows what it does and needs: nothing is picked
+    await page.click('[data-evo="surefoot"]');
+    await page.waitForFunction(() => document.querySelector('#evoInfo').textContent.includes('Sure-footed'), null, { timeout: 5000 });
+    assert.ok((await page.$eval('#evoInfo', el => el.textContent)).includes('Needs the Beetle'));
+    await page.click('[data-evo="bigsac"]');
+    await page.waitForFunction(() => /more Growth/.test(document.querySelector('#evoInfo').textContent), null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => __game.S.grow.next), null, 'nothing picked');
+    assert.ok(!(await page.$eval('#evoCard', el => el.hidden)), 'the card stays open');
+    // when the bar fills, the open nodes turn pickable, with the card already open
+    await page.evaluate(() => { __game.S.grow.pts = 70; });   // the 2nd molt's cost
+    await page.waitForSelector('[data-evo="bigsac"].pick', { timeout: 15000 });
+    await page.click('#bEvoClose');
+    assert.ok(await page.$eval('#evoCard', el => el.hidden));
+    // after the run: the end card's grow button
+    await page.evaluate(() => { const S = __game.S; S.cafe.glow = 40; S.beetle.z = __game.world.route.town.z + 1; });
+    await page.waitForFunction(() => __game.S.phase === 'won', null, { timeout: 15000 });
+    await page.waitForSelector('#bEvoEnd:not([hidden])', { timeout: 15000 });
+    await page.click('#bEvoEnd');
+    await page.waitForSelector('#evoCard:not([hidden]) [data-evo="stride"].own', { timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
