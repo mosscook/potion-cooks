@@ -39,7 +39,7 @@ test('each feature content file is merged into BALANCE under its key', () => {
 });
 
 test('registry and index lists are one line per entry, sorted, and cover every sim module', async () => {
-  for (const file of ['src/sim/features.js', 'src/content/features.js', 'src/sim/index.js']) {
+  for (const file of ['src/sim/features.js', 'src/content/features.js', 'src/sim/index.js', 'src/game/features/index.js']) {
     const lines = (await readFile(file, 'utf8')).split('\n').filter(l => l.startsWith('export '));
     const froms = lines.map(l => l.match(/from '(.+)'/)[1]);
     assert.deepEqual(froms, [...froms].sort(), `${file}: keep the lines sorted by file name`);
@@ -55,4 +55,12 @@ test('only sim.js imports the feature list, and no sim module imports sim.js (no
     if (f !== 'index.js') assert.ok(!/from '\.\/sim\.js'/.test(src), `${f} imports sim.js: use the api a feature is given instead`);
     if (f !== 'sim.js') assert.ok(!/from '\.\/features\.js'/.test(src), `${f} imports features.js`);
   }
+});
+
+test('every client feature file is listed in game/features/index.js under its own id', async () => {
+  const index = await readFile('src/game/features/index.js', 'utf8');
+  const listed = [...index.matchAll(/^export \{ client as (\w+) \} from '\.\/(.+)\.js'/gm)].map(m => [m[1], m[2]]);
+  const files = (await readdir('src/game/features')).filter(f => f.endsWith('.js') && f !== 'index.js').map(f => f.slice(0, -3)).sort();
+  assert.deepEqual(listed.map(([, f]) => f), files, 'each file in src/game/features/ has a line in its index');
+  for (const [id, f] of listed) assert.match(await readFile(`src/game/features/${f}.js`, 'utf8'), new RegExp(`id: '${id}'`), `${f}.js's client id is ${id}`);
 });

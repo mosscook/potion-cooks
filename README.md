@@ -20,4 +20,5 @@ wireframe on black with a tilt-shift miniature look.
   - Every other path is a plain file from `src/`, e.g. `/diorama` (with its style panels) and `/viewer`.
 
 How it fits together, including online play: [docs/architecture.md](docs/architecture.md).
+Adding a feature without stepping on other work: [docs/adding-a-feature.md](docs/adding-a-feature.md).
 Model and look notes: [src/README.md](src/README.md).

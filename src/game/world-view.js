@@ -11,15 +11,12 @@ import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeShots } from './waiter-play.js';
 import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
-import { addPlantBody, makeFruit } from '../art/plants.js';
 import { addPerchBody } from '../art/perches.js';
-import { addCacheBody, makeCacheBit } from '../art/caches.js';
-import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from '../art/brambles.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeOverseer, OVERSEER_DEFAULTS } from '../art/overseer.js';
-import { makeTower, makeMists } from '../art/towers.js';
 import { makeBatch } from '../art/batch.js';
-import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn, inPatch, rayToWall, shadowAwake } from '../sim/index.js';
+import { lerp, clamp, ease, fwd, right, topSpeed, inPatch } from '../sim/index.js';
+import * as CLIENT_FEATURES from './features/index.js';
 import { decodeStyle, styleInk, STYLE_DEFAULT } from '../content/spirit-style.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
@@ -129,111 +126,12 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // ---------------------------------------------------------------- high places (sim/perches.js): one batch
   if (world.perches?.length) { const PB = makeBatch(); for (const o of world.perches) addPerchBody(PB, o); const g = PB.build(); g.name = 'perches'; scene.add(g); }
-  // ---------------------------------------------------------------- bramble mazes (sim/brambles.js): one batch, a heart each
-  const hearts = [], thickets = new THREE.Group(); thickets.name = 'brambles'; scene.add(thickets);
-  if (world.brambles?.length) {
-    // one batch per thicket (two draw calls each), shown only while the beetle is near it
-    for (const b of world.brambles) { const BB = makeBatch(); addBrambleBody(BB, b, hgt); thickets.add(BB.build()); }
-    for (const b of world.brambles) { const h = makeBrambleHeart(); h.root.position.set(b.heart.x, b.heart.y, b.heart.z); scene.add(h.root); hearts.push(h); }
-  }
-  // shadow spirits: made when they first rise, drawn only while up (and near the beetle)
-  const shadowViews = new Map(), BK = world.content.balance.bramble;
-  function bramblesSync(S, I, B, dt, time, cam) {
-    if (!world.brambles?.length) return;
-    if (!S.brambles) { world.brambles.forEach((b, i) => { hearts[i].root.visible = thickets.children[i].visible = Math.abs(b.z - B.z) < 95; }); return; }
-    const seen = new Set();
-    world.brambles.forEach((b, i) => {
-      const P = S.brambles[i], near = Math.abs(b.z - B.z) < 95;
-      hearts[i].root.visible = thickets.children[i].visible = near; if (near) hearts[i].set(P.heart <= 0, time, dt);
-      for (const sh of P.shadows) {
-        if (sh.st === 'hidden' || !near) continue;
-        let v = shadowViews.get(sh.id);
-        if (!v) { v = makeShadowSpirit(1 + ((-sh.id * 37) % 97), looks.patrons.scale * 1.2); scene.add(v.g, v.fan); v.k = 0; shadowViews.set(sh.id, v); }   // a touch bigger than a patron
-        seen.add(sh.id);
-        const q = I.pos('h', sh), K = sh.st === 'rise' ? clamp(sh.t / BK.rise, 0, 1) : sh.st === 'sink' ? 1 - clamp(sh.t / BK.sink, 0, 1) : 1;
-        v.rise(K); v.set(sh.st); v.g.position.set(q.x, q.y, q.z);
-        // its body faces where it looks (the sim's heading), smoothly
-        v.e.body.heading += Math.atan2(Math.sin(sh.h - v.e.body.heading), Math.cos(sh.h - v.e.body.heading)) * Math.min(1, dt * 10);
-        inkStep(v, q.x, q.z, dt, time + sh.id, undefined, cam);
-        const up = shadowAwake(sh) && sh.st !== 'stun';
-        v.fanAt(q.x, q.z, sh.h, BK.sight.half, a => rayToWall(b, q.x, q.z, Math.sin(a), Math.cos(a), BK.sight.range), hgt, up);
-        if (sh.st === 'stun') v.flame.rotation.y += dt * 6; else v.flame.rotation.y = 0;
-      }
-    });
-    for (const [id, v] of shadowViews) if (!seen.has(id)) { scene.remove(v.g, v.fan); v.dispose(); shadowViews.delete(id); }
-  }
-
-  // ---------------------------------------------------------------- ingredient plants (sim/forage.js)
-  // stems and blades never change: one batch for the whole route. The fruit ripens, is picked and grows back: one
-  // small object per plant, drawn only near the beetle.
-  const ING = world.content.ingredients || [], fruits = [];
-  {
-    const PB = makeBatch();
-    world.plants.forEach(p => addPlantBody(PB, ING[p.g].id, { p: [p.x, p.y, p.z], r: [0, p.rot, 0] }));
-    const bodies = PB.build(); bodies.name = 'plantBodies'; scene.add(bodies);
-    for (const p of world.plants) { const f = makeFruit(ING[p.g].id, ING[p.g].color); f.root.position.set(p.x, p.y, p.z); f.root.rotation.y = p.rot; f.root.visible = false; scene.add(f.root); fruits.push(f); }
-  }
-  // ---------------------------------------------------------------- the Waiter's energy (sim/caches.js)
-  // shrub stems and leaves and the hive stalks never change: one batch. The glowing part of each is a small object,
-  // drawn only near the beetle.
-  const CB = world.content.balance.caches || {}, HANG = CB.hive?.hang ?? 2.5, cacheBits = [];
-  if (world.caches?.length) {
-    const PB = makeBatch(); for (const c of world.caches) addCacheBody(PB, c, HANG);
-    const g = PB.build(); g.name = 'cacheBodies'; scene.add(g);
-    for (const c of world.caches) { const b = makeCacheBit(c, HANG); b.root.position.set(c.x, c.y, c.z); b.root.visible = false; scene.add(b.root); cacheBits.push(b); }
-  }
-  function cachesSync(S, B, time, dt) {
-    const T = S.caches;
-    world.caches?.forEach((c, k) => {
-      const b = cacheBits[k], near = Math.abs(c.z - B.z) < PLANT_NEAR && Math.abs(c.x - B.x) < PLANT_NEAR;
-      b.root.visible = near; if (!near) return;
-      const t = T ? T[k] ?? 0 : 0, full = CB[c.kind]?.regrow || 1;
-      b.set({ ready: t === 0, growth: t > 0 ? 1 - t / full : 0 }, time, dt);
-    });
-  }
-  // energy won: warm motes stream from the cache into the Waiter's tank
-  const EN_CAP = 160, enP = new Float32Array(EN_CAP * 3), enGeo = new THREE.BufferGeometry(), enList = [];
-  enGeo.setAttribute('position', new THREE.BufferAttribute(enP, 3).setUsage(THREE.DynamicDrawUsage));
-  const enPts = new THREE.Points(enGeo, new THREE.PointsMaterial({ color: 0xffe9a8, size: 4, sizeAttenuation: false, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-  enPts.frustumCulled = false; scene.add(enPts);
-  const enTo = new THREE.Vector3();
-  function energyBurst(e) {
-    const n = { shrub: 7, hive: 12, crack: 18 }[e.kind] || 8;
-    for (let i = 0; i < n && enList.length < EN_CAP; i++) {
-      const a = Math.random() * Math.PI * 2, up = 1 + Math.random() * 2.5;
-      enList.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 2.2, vy: up, vz: Math.sin(a) * 2.2, t: -i * 0.03, pid: e.pid });
-    }
-  }
-  function energySync(dt) {
-    let n = 0;
-    for (let i = enList.length - 1; i >= 0; i--) {
-      const m = enList[i]; m.t += dt; if (m.t < 0) continue;
-      const v = avViews.get(m.pid)?.view;
-      if (v) enTo.set(v.x, v.y + 0.45, v.z); else enTo.set(m.x, m.y + 3, m.z);
-      // flung out, then pulled home harder and harder
-      const k = Math.min(1, m.t * 1.6), dx = enTo.x - m.x, dy = enTo.y - m.y, dz = enTo.z - m.z, d = Math.hypot(dx, dy, dz) || 1;
-      m.vx += (dx / d * 30 * k - m.vx * 3 * k) * dt; m.vy += (dy / d * 30 * k - m.vy * 3 * k) * dt; m.vz += (dz / d * 30 * k - m.vz * 3 * k) * dt;
-      m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
-      if (d < 0.2 || m.t > 2) { enList.splice(i, 1); continue; }
-    }
-    for (const m of enList) { if (m.t < 0 || n >= EN_CAP) continue; enP[n * 3] = m.x; enP[n * 3 + 1] = m.y; enP[n * 3 + 2] = m.z; n++; }
-    enGeo.attributes.position.needsUpdate = true; enGeo.setDrawRange(0, n); enPts.visible = n > 0;
-  }
-  const PLANT_NEAR = 48;
-  function plantsSync(S, B, time) {
-    const left = S.forage?.plants;
-    world.plants.forEach((p, k) => {
-      const f = fruits[k], near = Math.abs(p.z - B.z) < PLANT_NEAR && Math.abs(p.x - B.x) < PLANT_NEAR;
-      f.root.visible = near; if (!near) return;
-      const g = ING[p.g], t = left ? left[k] : 0;
-      f.set({ grown: grown(S, k), ripe: ripe(S, world, k), growth: g.regrow ? 1 - t / g.regrow : 1, beam: g.moonlit && beamOn(S, world, k) }, time);
-    });
-  }
-  const pops = [];   // a little flash where a plant was picked
-  function plantPop(e) {
-    const g = ING[e.ing] || (e.color != null && { color: e.color }); if (!g) return;
-    const h = halo(g.color, 0.6, 0.9); h.position.set(e.x, e.y + 0.4, e.z); scene.add(h); pops.push({ h, t: 0 });
-  }
+  // ---------------------------------------------------------------- each feature's part of the view (game/features/)
+  // Made here, once: features draw their own things and react to their own events (see game/features/index.js).
+  const pops = [];   // a little flash where something happened (a plant picked, a tower salvaged)
+  const pop = (color, x, y, z, size = 0.6, op = 0.9) => { const h = halo(color, size, op); h.position.set(x, y, z); scene.add(h); pops.push({ h, t: 0 }); };
+  const ING = world.content.ingredients || [];   // ingredient colours (a pack's load)
+  const layers = [];   // filled once the avatar views below exist (features reach them through the ctx)
 
   // drifting motes
   const motes = (() => {
@@ -382,10 +280,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // where a spirit the Waiter watches or holds is drawn: its middle, up in the air for a flying duskwing
   const spiritAt = (S, I, id, out) => {
-    if (id != null && id < 0) {   // a shadow spirit in the brambles
-      for (const P of S.brambles || []) for (const sh of P.shadows) if (sh.id === id) { const q = I ? I.pos('h', sh) : sh; return out.set(q.x, q.y + AVB.targetH, q.z); }
-      return null;
-    }
+    for (const l of layers) { const r = l.spiritAt?.(S, I, id, out); if (r !== undefined) return r; }   // a feature's own target (e.g. a shadow spirit)
     const s = id == null ? null : S.spirits.find(o => o.id === id); if (!s) return null;
     const p = I ? I.pos('s', s) : s, up = s.kind === 'duskwing' ? (s.alt || 0) * (world.patrons.duskwing?.move?.altitude ?? 0) : 0;
     return out.set(p.x, p.y + AVB.targetH + up, p.z);
@@ -469,52 +364,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (v.sip.visible) { const a = v.sip.geometry.attributes.position; a.setXYZ(0, p.x, p.y + 0.3, p.z); a.setXYZ(1, B.x, B.y + 2.2, B.z); a.needsUpdate = true; }
   }
 
-  // ---------------------------------------------------------------- towers (sim/towers.js) and the wave beacon
-  const TW = world.content.balance.towers, towerViews = new Map(), mists = makeMists(scene), dropping = new Map();
-  const towerStats = t => { const K = TW?.kinds[t.kind] || {}; const at = a => Array.isArray(a) ? a[t.lvl - 1] : a; return { range: at(K.range), radius: at(K.radius), tank: at(K.tank) }; };
-  function towersSync(S, dt, time) {
-    const seen = new Set();
-    for (const t of S.towers || []) {
-      let v = towerViews.get(t.id);
-      if (!v) { v = makeTower(t.kind); scene.add(v.root); towerViews.set(t.id, v); }
-      const gy = hgt(t.x, t.z), d = dropping.get(t.id);
-      let y = gy; if (d) { d.t += dt; const k = Math.min(1, d.t / 0.5); y = gy + (1 - k * k * (3 - 2 * k)) * d.h; if (k >= 1) dropping.delete(t.id); }
-      v.root.position.set(t.x, y, t.z); v.update(t, dt, time, towerStats(t)); seen.add(t.id);
-    }
-    for (const [id, v] of towerViews) if (!seen.has(id)) { scene.remove(v.root); v.dispose(); towerViews.delete(id); }
-    mists.step(dt);
-  }
+  // where a patron spirit is drawn (a tower mists at it)
   const spiritPoint = (sid, out) => { const v = views.get(sid); if (!v) return null; const g = v.h || v.g; return out.set(g.position.x, g.position.y + 0.4, g.position.z); };
-  const mistTo = new THREE.Vector3(), mistFrom = new THREE.Vector3();
-  function towerEvent(e) {
-    const v = towerViews.get(e.id);
-    if (e.pid && (e.type === 'towerBuilt' || e.type === 'towerPour' || e.type === 'towerSalvaged')) avViews.get(e.pid)?.art.reach?.();   // the balloon's claw reaches down
-    if (e.type === 'towerBuilt') { dropping.set(e.id, { t: 0, h: 2.5 }); return; }   // set down by the claw
-    if (e.type === 'towerHit') { v?.hit(); return; }
-    if (e.type === 'towerMist' && v) {
-      const tos = []; for (const sid of e.sids) { const p = spiritPoint(sid, mistTo); if (p) tos.push({ x: p.x, y: p.y, z: p.z }); }
-      if (tos.length) { v.aim(tos[0].x, tos[0].z); mistFrom.set(e.x, hgt(e.x, e.z) + 1.7, e.z); mists.add(mistFrom, tos); }
-      return;
-    }
-    if (e.type === 'towerSalvaged' || e.type === 'towerPacked' || e.type === 'towerPour') {   // a little flash where it happened
-      const h = halo(e.type === 'towerPour' ? 0xffffff : 0xffcf6b, 1.4, 0.8); h.position.set(e.x, hgt(e.x, e.z) + 0.6, e.z); scene.add(h); pops.push({ h, t: 0 });
-    }
-  }
-  // a wave on its way: a pillar of light where it gathers, from the warning until the last of it has arrived
-  const beacon = new THREE.Group(); beacon.visible = false; scene.add(beacon);
-  {
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, l = polyline([[Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4], [Math.cos(a) * 0.4, 26, Math.sin(a) * 0.4]], 0xffd36b, { o: 0.55 }); beacon.add(l); }
-    const ring = polyline(circlePts(4.5, 36), 0xffd36b, { loop: true, o: 0.7 }); ring.position.y = 0.3; beacon.add(ring); beacon.userData.ring = ring;
-    const h = halo(0xffd36b, 9, 0.35); h.position.y = 6; beacon.add(h);
-  }
-  function wavesSync(S, B, time) {
-    const X = S.waves, Wb = world.content.balance.waves, a = X?.warn ? X.warn.a : X?.active && X.active.made < X.active.queue.length ? X.active.a : null;
-    beacon.visible = a != null;
-    if (a == null) return;
-    const half = route.halfWidth, x = clamp(B.x + Math.sin(a) * Wb.dist, -half + 4, half - 4), z = clamp(B.z + Math.cos(a) * Wb.dist, 4, route.length - 4);
-    beacon.position.set(x, hgt(x, z), z); beacon.rotation.y = time * 0.3;
-    beacon.userData.ring.scale.setScalar(1 + (time * 0.8) % 1 * 0.6);
-  }
+  const ctx = { scene, world, hgt, looks, near: 48, inkStep, pop, avatarView, avatarArt, spiritPoint };
+  for (const f of Object.values(CLIENT_FEATURES)) if (f.view) layers.push(f.view(ctx));
 
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
@@ -538,11 +391,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
     avatarViews(S, I, dt, time, cam);
-    towersSync(S, dt, time);
-    wavesSync(S, B, time);
-    plantsSync(S, B, time);
-    cachesSync(S, B, time, dt); energySync(dt);
-    bramblesSync(S, I, B, dt, time, cam);
+    for (const l of layers) l.sync?.(S, I, dt, time, cam);
     for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
     if (!launching) reticle.visible = arc.visible = false;
     // spirits
@@ -587,11 +436,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       if (e.act === 'boom') a.shots.boom(e.x, e.y, e.z, world.content.avatars.waiter.bomb?.splash ?? 1.6);
       return;
     }
-    if (e.type === 'harvested') { plantPop(e); return; }
-    if (e.type === 'cache') { cacheBits[e.k]?.hit(e.act); if (e.act === 'energy') energyBurst(e); return; }
-    if (e.type.startsWith('tower') || e.type === 'towerMist') { towerEvent(e); return; }
-    if (e.type === 'shadowStun' || e.type === 'sapped') { shadowViews.get(e.sid)?.e.act('flare'); return; }
-    if (e.type === 'bramHeart') { const b = world.brambles[e.patch]; if (b) plantPop({ ing: -1, x: b.heart.x, y: b.heart.y + 0.4, z: b.heart.z, color: 0xffcf6b }); return; }
+    for (const l of layers) if (l.onEvent?.(e)) return;
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }

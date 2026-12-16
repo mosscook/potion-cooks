@@ -6,6 +6,7 @@
 //   top left: Leave, well away from the action buttons; top right: the mini view
 import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
+import * as CLIENT_FEATURES from './features/index.js';
 
 const $ = id => document.getElementById(id);
 const GREY = '#8ea3a6';
@@ -59,16 +60,16 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);
     while (box.children.length > 3) box.lastChild.remove(); setTimeout(() => d.remove(), 2200);
   }
+  // each feature's own toasts (game/features/), by event type, and what they may use
+  const TOASTS = Object.fromEntries(Object.values(CLIENT_FEATURES).flatMap(f => Object.entries(f.toasts || {})));
+  const TOAST_UI = { toast, GREY, WHITE, DRINKS, ING, BAL };
   // sim events -> short toasts (what happened, never what to do). Events that carry a pid only show to that player.
   function onEvent(e, me) {
     if (e.pid && me && e.pid !== me.id && !['brewStep', 'brewed'].includes(e.type)) return;
+    if (Object.hasOwn(TOASTS, e.type)) { TOASTS[e.type](e, me, TOAST_UI); return; }
     const d = e.i !== undefined ? (DRINKS[e.i] || WHITE) : null;
     switch (e.type) {
       case 'cafeOpen': toast('Cafe open', '#ffc070'); break;
-      case 'sapped': toast(`Sapped −${e.glow}${e.lost ? ` · pack spilled` : ''}`, '#c08aff'); break;
-      case 'bramHeart': toast(`Bramble heart +${e.glow}`, '#ffcf6b'); break;
-      case 'shadowSpot': toast('Spotted!', '#ff3d7f'); break;
-      case 'shadowStun': if (e.by === me?.id) toast('Dazzled', WHITE.css); break;
       case 'cafeClosed': toast('Cafe closed', GREY); break;
       case 'navStop': toast(e.crowd === 'rush' ? 'Navigator opened up for the rush' : 'Navigator opened the cafe', '#7fe0d0'); break;
       case 'group': toast(`A group of ${e.n} ${e.kind && e.kind !== 'spirit' ? (PATRON(e.kind)?.plural || PATRON(e.kind)?.name + 's') : 'spirits'}`, DRINKS[e.want].css); break;
@@ -103,23 +104,10 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       case 'wrongDrink': toast('Wrong drink', GREY); break;
       case 'notTheirs': toast('Not theirs', GREY); break;
       case 'miss': toast(e.by === 'lob' ? 'Launchor missed' : 'Missed', GREY); break;
-      case 'harvested': toast(`+1 ${ING[e.ing].name}`, ING[e.ing].css); break;
-      case 'notRipe': toast(`${ING[e.ing].name}: not ripe`, GREY); break;
-      case 'packFull': toast('Pack full', GREY); break;
-      case 'unloaded': toast(`Pantry +${e.n}`, '#e9f3f1'); break;
-      case 'pantryFull': toast('Pantry full', GREY); break;
       case 'waveWarn': toast(`Wave ${e.n} ${SIDE[e.side] || ''}`, '#ffd36b'); break;
       case 'wave': toast(`Wave ${e.n}! ${e.count} spirits`, '#ffd36b'); break;
       case 'waveCleared': waveResult[e.n] = 'done'; toast(`Wave ${e.n} cleared +${e.bounty + e.savings}`, '#ffd36b'); showLedger(e); break;
       case 'wavePassed': waveResult[e.n] = 'passed'; toast(`Wave ${e.n} passed`, GREY); break;
-      case 'towerBuilt': if (e.pid === me?.id) toast(e.kit ? `${e.kind === 'snare' ? 'Snare' : 'Sprinkler'} ${'◆'.repeat(e.lvl)}` : `−${TW.kinds[e.kind].cost}`, '#ffe9a8'); break;
-      case 'towerPour': if (e.pid === me?.id) toast(e.what === 'up' ? `Level ${e.lvl}!` : e.what === 'repair' ? 'Repaired' : e.what === 'refill' ? 'Refilled' : `${'◆'.repeat(e.xp)}${'◇'.repeat(TW.ups[e.lvl - 1] - e.xp)}`, '#ffffff'); break;
-      case 'towerSalvaged': if (e.pid === me?.id) toast(`+${e.back}`, '#ffcf6b'); break;
-      case 'towerBroken': toast(`${e.kind === 'snare' ? 'Snare' : 'Sprinkler'} broken`, '#c08aff'); break;
-      case 'towerNo': toast({ glow: 'Low Glow', spot: 'Not here', max: 'No more towers', full: 'Full', none: '' }[e.why] || '', e.why === 'glow' ? '#ff7a7a' : GREY); break;
-      case 'markReached': toast(e.left ? `Marker reached · ${e.left} more` : 'Marker reached', '#ffd27a'); break;
-      case 'markFog': toast('Still in the fog', GREY); break;
-      case 'marksFull': toast('Every pin is out', GREY); break;
       case 'brewStart': if (e.ing !== undefined && (e.pid === me?.id || e.by === 'brew')) toast(`${e.by === 'brew' ? 'Brewor: ' : ''}${ING[e.ing].name} +${FOR.brewBonus}`, ING[e.ing].css); break;
     }
   }
