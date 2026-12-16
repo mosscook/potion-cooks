@@ -127,6 +127,7 @@ import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
 import { makeWaiterPlay } from './game/waiter-play.js';
 import { AVATARS } from './content/avatars.js';
 import { LOOKS } from './content/looks.js';
+import { makeLogo, LOGO_LAYOUTS } from './art/logo.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
 const $ = id => document.getElementById(id);
@@ -165,6 +166,18 @@ function spiritLook(m, want, state) {
 const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
   bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: innerWidth > 820 };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
+// ---------------------------------------------------------------- Potion Cooks logo (art/logo.js)
+V.logoLayout = 'row'; V.logoSway = true; V.logoIntro = 0;
+const LOGO_VARIANTS = [
+  { id: 'row', name: LOGO_LAYOUTS.row, desc: 'The landing layout: POTION, the emblem, COOKS in one line. Letters pop in one by one, then bob; the whole logo sways so its depth shows.' },
+  { id: 'stack', name: LOGO_LAYOUTS.stack, desc: 'The emblem above the title, for tall screens (the landing switches to this in portrait).' },
+  { id: 'emblem', name: LOGO_LAYOUTS.emblem, desc: 'The emblem alone: a spirit popping out of a potion flask, its white mind eye showing, a wooden spoon crossed behind. The drink drifts through Ember, Dew and Moss.' },
+  { id: 'title', name: LOGO_LAYOUTS.title, desc: 'The title lettering alone: chunky low-poly capitals with octagon curves, black fills and glowing edges.' },
+];
+function logoModel(layout) {
+  const l = makeLogo({ layout, sway: V.logoSway ? 1 : 0 }), w = new THREE.Group(); w.add(l.root); w.position.y = l.height / 2 + 0.4;
+  w.userData.tick = (t, dt) => l.tick(t, dt); w.userData.logo = l; return w;
+}
 // ---------------------------------------------------------------- mobile cafe builder state
 V.cafe = { ...CAFE_DEFAULTS, critters: [] }; V.mags = 0; V.cform = 'beetle'; V.lineBy = 'form'; V.nozzleId = 'squirt'; V.critterId = 'moth';
 const CO = CAFE_OPTIONS, keysOf = k => Object.keys(CO[k]);
@@ -390,6 +403,11 @@ const ASSETS = [
   { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
   { id: 'bottle', group: 'Cafe', name: 'Potion bottles', fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
     build() { const B = BOTTLE_KINDS.map(k => { const b = makeBottle(k); b.scale.setScalar(3); return b; }); const g = new THREE.Group(); B.forEach((b, i) => { b.position.set((i % 2 - 0.5) * 2.2, 0, (Math.floor(i / 2) - 0.5) * 2.2); g.add(b); }); g.userData.tick = t => B.forEach((b, i) => { b.rotation.y = t * 0.6 + i; }); return g; } },
+  { id: 'logo', group: 'Brand', name: 'Logo', fn: "makeLogo({ layout })", ref: false, zoom: 0.8,
+    desc: 'The Potion Cooks logo for the landing page.', variants: LOGO_VARIANTS, vkey: 'logoLayout',
+    build() { return V.lineup ? (() => { const items = LOGO_VARIANTS.map(v => logoModel(v.id)), g = new THREE.Group(); let y = 0;
+      items.forEach(m => { const h = m.userData.logo.height; m.position.y = y + h / 2; y += h + 1.2; g.add(m); }); g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick(t, dt)); return g; })() : logoModel(V.logoLayout); },
+    ctl: () => [toggle('Sway', 'logoSway'), button('Replay intro', () => rebuild())] },
   { id: 'drink', group: 'Effects', name: 'Launched drink', fn: 'makeProjectile(color, kind)', desc: 'A drink lobbed by the launcher: its bottle tumbling in a glow.',
     build() { const g = makeProjectile(DRINKS[V.want].color, DRINKS[V.want].id); g.position.y = 1.5; g.userData.tick = (t) => { g.rotation.x = t * 6; }; return g; }, ctl: () => [chips('Drink', DRINKS.map(d => d.name), 'want')] },
 ];
