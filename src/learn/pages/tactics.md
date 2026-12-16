@@ -22,6 +22,7 @@ updated: 2026-12-16
 - **Serve sippers.** A spirit on the shell drains Glow every second until it's full or served.
 - **Watch for Hoppers.** They jump to the front of the line. Have Ember ready.
 - **Old Hollow** wants five drinks, mostly Moss. Brew Moss before it arrives.
+- **Listen for rumours.** Each boss is rumoured before it comes, with what it wants. Forage its ingredient and brew ahead. See [Bosses](bosses).
 
 ## Ferals
 

@@ -31,9 +31,11 @@ export const PATRON_LOOKS = {
   pillbug:  { ink: { height: 0.4, width: 0.9, lean: 0.4, hook: 0.8, licks: 2, lickSize: 0.45, blobs: 0.6 }, frame: 0x9fb3c8 },
   duskwing: { ink: { height: 0.5, width: 0.85, lean: -0.5, hook: -0.5, licks: 3, lickSize: 0.45, blobs: 0.6 }, frame: 0xe8d8b0 },
   hollow:   { ink: { height: 1.1, width: 1.1, licks: 5, lickSize: 0.6, around: 1, blobs: 2, blobSize: 1.2 }, frame: 0xb08a5a, moss: 0x8be36b },
+  thornback: { ink: { height: 0.55, width: 1, licks: 5, lickSize: 0.55, around: 1, blobs: 0.8 }, frame: 0x7a6a44, thorn: 0xff5a8a, warm: 0xffd98a },
+  matriarch: { ink: { height: 0.5, width: 0.85, lean: -0.5, hook: -0.5, licks: 3, lickSize: 0.45, blobs: 0.6 }, frame: 0xf0e2bc, lantern: 0xffc45a, size: 2.4 },
 };
 // the signature move's button label in the viewer
-export const PATRON_MOVES = { drifter: 'Drift up', hopper: 'Pounce', strider: 'Stand tall', inchling: 'Rear up', pillbug: 'Curl and roll', duskwing: 'Dive', hollow: 'Stomp' };
+export const PATRON_MOVES = { drifter: 'Drift up', hopper: 'Pounce', strider: 'Stand tall', inchling: 'Rear up', pillbug: 'Curl and roll', duskwing: 'Dive', hollow: 'Stomp', thornback: 'Rear up', matriarch: 'Dive' };
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -370,6 +372,108 @@ const RIGS = {
         // stomp shock rings
         for (let i = waves.length - 1; i >= 0; i--) { waves[i] += dt / 0.9; const w = waves[i]; if (w >= 1) { waves.splice(i, 1); continue; }
           ring(rl, S.pos.x, S.pos.z, 0.6 + w * 2.8, fc, 1 - w, 24); if (w > 0.15) ring(rl, S.pos.x, S.pos.z, 0.6 + (w - 0.15) * 2.8, fc, (1 - w) * 0.5, 24); }
+      },
+    };
+  },
+  // Thornback (a boss): a giant centipede of bramble segments. The head wears a crown of thorns and snapping
+  // pincers; every segment is a flame in a collar of thorns on two pairs of legs, strung on a thorny vine. In the
+  // game the sim places every segment (place(..., { segs: [{ x, z, y, col, ok, trim }] }), root space); on its own
+  // the segments trail the head. A served segment's thorns fold down and its flame warms.
+  thornback(c) {
+    const { S, root, body, bl, rl, frame, look, def } = c, N = def.move.segments || 6, GAP = 1.05;
+    const thorn = new THREE.Color(look.thorn), warm = new THREE.Color(look.warm), FALLBACK = [DRINK_COLORS.ember, DRINK_COLORS.dew, DRINK_COLORS.moss];
+    const head = c.mk({}, 1);
+    const segs = Array.from({ length: N }, (_, i) => {
+      const g = new THREE.Group(); root.add(g);
+      const sp = c.mk({ color: FALLBACK[i % 3] }, 0.72, g);
+      return { g, sp, x: S.pos.x - Math.sin(S.heading) * GAP * (i + 1), z: S.pos.z - Math.cos(S.heading) * GAP * (i + 1), y: 0, ok: false, trim: false, col: FALLBACK[i % 3], ph: i * 1.3, nx: 0, nz: 1 };
+    });
+    const A = new V3(), B = new V3(), C = new V3(), P = new V3(), Q = new V3();
+    let walk = 0, rear = 0;
+    const setCol = (s, hex) => { if (s.shown === hex) return; s.shown = hex; s.sp.base.color = hex; if (S.mood !== 'feral') s.sp.e.set({ color: hex }); };
+    // a leg from (x, y, z) out along the side normal (nx, nz), knee up, foot on the ground, swinging by phase ph
+    const leg = (x, y, z, nx, nz, fx, fz, side, ph, len, k = 1) => {
+      const sw = Math.sin(ph) * 0.22 * len, up = Math.max(0, Math.cos(ph)) * 0.12;
+      A.set(x + nx * side * 0.2 * len, y, z + nz * side * 0.2 * len);
+      C.set(x + nx * side * 0.95 * len + fx * sw, up, z + nz * side * 0.95 * len + fz * sw);
+      B.set((A.x + C.x) / 2 + nx * side * 0.05, y + 0.32 * len, (A.z + C.z) / 2 + nz * side * 0.05);
+      rl.seg(A, B, frame, k); rl.seg(B, C, frame, k * 0.85);
+    };
+    return {
+      act() { if (rear <= 0) rear = 1.4; },
+      tick(t, dt) {
+        c.steer(dt, 2, 2);
+        const ext = S.ext && S.o.segs;
+        if (ext) S.o.segs.forEach((o, i) => { const s = segs[i]; if (!s) return; s.x = o.x; s.z = o.z; s.y = o.y || 0; s.ok = !!o.ok; s.trim = !!o.trim; if (o.col !== undefined) s.col = o.col; });
+        else { let px = S.pos.x, pz = S.pos.z; for (const s of segs) { const dx = s.x - px, dz = s.z - pz, d = Math.hypot(dx, dz) || 1; if (d > GAP) { s.x = px + dx / d * GAP; s.z = pz + dz / d * GAP; } px = s.x; pz = s.z; } }
+        walk += dt * (2 + S.speed * 5);
+        let lift = 0; if (rear > 0) { rear = Math.max(0, rear - dt); lift = Math.sin(Math.PI * (1 - rear / 1.4)) * 0.5; }
+        const bob = Math.sin(walk * 2) * 0.03;
+        body.position.set(S.pos.x, 0.62 + lift + bob, S.pos.z); body.rotation.set(-lift * 0.5, S.heading, 0);
+        head.g.position.set(0, 0.2, 0.02);
+        // head: collar, crown of thorns, pincers and antennae (body space)
+        for (let j = 0; j < 7; j++) {
+          const a = j / 7 * TAU, b = (j + 1) / 7 * TAU;
+          A.set(Math.sin(a) * 0.42, 0.05, Math.cos(a) * 0.42); B.set(Math.sin(b) * 0.42, 0.05, Math.cos(b) * 0.42); bl.seg(A, B, frame);
+          A.set(Math.sin(a) * 0.34, 0.42, Math.cos(a) * 0.34); B.set(Math.sin(a) * 0.52, 0.86 + 0.06 * Math.sin(t * 3 + j), Math.cos(a) * 0.52); bl.seg(A, B, thorn);
+          C.set(Math.sin(a + 0.45) * 0.36, 0.48, Math.cos(a + 0.45) * 0.36); bl.seg(B, C, thorn, 0.6);
+        }
+        const snap = 0.18 + 0.12 * Math.max(0, Math.sin(t * 4.5));
+        for (const sx of [1, -1]) {
+          A.set(sx * 0.16, -0.05, 0.36); B.set(sx * (0.16 + snap), -0.1, 0.62); C.set(sx * 0.06, -0.12, 0.82); bl.seg(A, B, frame); bl.seg(B, C, frame);
+          A.set(sx * 0.12, 0.35, 0.3); B.set(sx * 0.38, 0.85, 0.62 + 0.05 * Math.sin(t * 2 + sx)); C.set(sx * 0.62, 1.05, 0.55 + 0.08 * Math.sin(t * 2.6 + sx)); bl.seg(A, B, frame, 0.8); bl.seg(B, C, frame, 0.6);
+        }
+        // head legs (root space)
+        const hx = Math.sin(S.heading), hz = Math.cos(S.heading);
+        for (const sd of [1, -1]) leg(S.pos.x, 0.42, S.pos.z, hz, -hx, hx, hz, sd, walk + (sd > 0 ? 0 : Math.PI), 1.05);
+        // the vine and the segments
+        let px = S.pos.x, py = 0.5 + lift * 0.6, pz = S.pos.z;
+        segs.forEach((s, i) => {
+          const y = 0.5 + s.y, dx = px - s.x, dz = pz - s.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d, nx = fz, nz = -fx;
+          s.nx = nx; s.nz = nz;
+          // the vine sags between parts, with a thorn on its back
+          P.set(px, py, pz); Q.set((px + s.x) / 2, Math.min(py, y) - 0.08 - Math.min(0.35, d * 0.04), (pz + s.z) / 2); A.set(s.x, y, s.z);
+          rl.seg(P, Q, frame, 0.85); rl.seg(Q, A, frame, 0.85); B.set(Q.x + nx * 0.05, Q.y + 0.3, Q.z + nz * 0.05); rl.seg(Q, B, thorn, 0.7);
+          // collar: a heptagon round the flame, thorns out and up (folded down once served, fewer when trimmed)
+          const col = s.ok ? warm : frame;
+          for (let j = 0; j < 7; j++) { const a = j / 7 * TAU, b = (j + 1) / 7 * TAU;
+            A.set(s.x + Math.sin(a) * 0.34, y, s.z + Math.cos(a) * 0.34); B.set(s.x + Math.sin(b) * 0.34, y, s.z + Math.cos(b) * 0.34); rl.seg(A, B, col, 0.9);
+            if (s.trim && j % 2) continue;
+            const up = s.ok ? -0.12 : 0.42 + 0.05 * Math.sin(t * 2.5 + j + i), out = s.ok ? 0.46 : 0.5;
+            B.set(s.x + Math.sin(a) * out, y + up, s.z + Math.cos(a) * out); rl.seg(A, B, s.ok ? warm : thorn, s.ok ? 0.5 : 1); }
+          for (const sd of [1, -1]) for (const o of [0.18, -0.18]) leg(s.x + fx * o, y - 0.05, s.z + fz * o, nx, nz, fx, fz, sd, walk + s.ph + (o > 0 ? 0 : Math.PI) + (sd > 0 ? 0 : Math.PI / 2), 0.85, 0.85);
+          s.g.position.set(s.x, y + 0.02, s.z);
+          setCol(s, s.ok ? look.warm : s.col);
+          ring(rl, s.x, s.z, 0.55, SHADOW, 1, 10);
+          px = s.x; py = y; pz = s.z;
+        });
+        ring(rl, S.pos.x, S.pos.z, 0.7, SHADOW, 1, 12);
+      },
+    };
+  },
+
+  // Lantern Matriarch (a boss): a huge moth (the Duskwing's frame, much bigger) with her spirit riding high on her
+  // back and a lantern hive hanging under her body, a warm flame glowing in its cells
+  matriarch(c) {
+    const { body, bl, look } = c, base = RIGS.duskwing(c), lamp = new THREE.Color(look.lantern);
+    body.scale.setScalar(look.size || 2.4);
+    const glow = c.mk({ color: look.lantern, height: 0.5, width: 0.9, licks: 3 }, 0.3);
+    const A = new V3(), B = new V3(), top = Array.from({ length: 6 }, () => new V3()), mid = Array.from({ length: 6 }, () => new V3()), bot = Array.from({ length: 6 }, () => new V3());
+    return {
+      act: () => base.act(),
+      tick(t, dt) {
+        base.tick(t, dt);
+        // the hive hangs from the thorax on a short thread and swings a little
+        const sw = Math.sin(t * 1.7) * 0.05;
+        A.set(0, -0.08, 0.05); B.set(sw, -0.26, 0.05); bl.seg(A, B, lamp, 0.7);
+        for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + 0.3;
+          top[j].set(sw + Math.cos(a) * 0.1, -0.28, 0.05 + Math.sin(a) * 0.1);
+          mid[j].set(sw * 1.3 + Math.cos(a) * 0.19, -0.46, 0.05 + Math.sin(a) * 0.19);
+          bot[j].set(sw * 1.6 + Math.cos(a) * 0.12, -0.66, 0.05 + Math.sin(a) * 0.12); }
+        bl.poly(top, lamp, true, 0.9); bl.poly(mid, lamp, true); bl.poly(bot, lamp, true, 0.9);
+        for (let j = 0; j < 6; j++) { bl.seg(top[j], mid[j], lamp, 0.8); bl.seg(mid[j], bot[j], lamp, 0.8); bl.seg(top[j], mid[(j + 1) % 6], lamp, 0.35); }
+        A.set(sw * 1.7, -0.76, 0.05); for (let j = 0; j < 6; j += 2) bl.seg(bot[j], A, lamp, 0.6);
+        glow.g.position.set(sw * 1.3, -0.56, 0.05);
       },
     };
   },
