@@ -20,6 +20,7 @@ import { packCfg, matchingIngredient } from './forage.js';
 import { newOverseer, stepOverseer } from './overseer.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
+import { stepWalker, inTown } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked } from './growth.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
@@ -203,8 +204,10 @@ function applyCommand(S, world, c, ev) {
   if (c.type === 'stick') { applyMove(p, c); return; }
   if (c.type === 'look') { if (isStyleCode(c.code)) p.look = c.code; return; }   // any time, even on the title card
   if (c.type === 'name') { p.name = cleanName(c.name); return; }
+  if (Object.hasOwn(FEATURE_COMMANDS, c.type)) {   // a feature's command: during a run, or in the other phases it names (town)
+    const fc = FEATURE_COMMANDS[c.type]; if (isLive(S) || fc.phases?.includes(S.phase)) fc.run(S, world, p, c, ev, API); return;
+  }
   if (!isLive(S)) return;
-  if (Object.hasOwn(FEATURE_COMMANDS, c.type)) { FEATURE_COMMANDS[c.type].run(S, world, p, c, ev, API); return; }
   switch (c.type) {
     case 'use': if (p.mode === 'deck') { const st = nearPad(world, p); if (st) enter(S, world, p, st.id, ev, c.kind); } else if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'enter': if (canLeave(S, world, p, ev)) enter(S, world, p, c.station, ev, c.kind); break;
@@ -629,6 +632,7 @@ function stepPlayers(S, world, dt, ev = []) {
 export function stepPlayer(S, world, p, dt, ev = [], predict = false) {
   const D = world.content.balance.deck;
   p.fireCD = Math.max(0, p.fireCD - dt);
+  if (inTown(S)) { stepWalker(S, world, p, dt); return; }   // walking round the town between runs (sim/town.js)
   if (!isLive(S)) return;
   if (p.mode === 'deck') {
     p.ax += -p.stick.x * D.walkSpeed * dt; p.az += -p.stick.y * D.walkSpeed * dt;

@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, nearestPlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, nextCost, growthReady, evoChoices, runPebbles, stationLocked, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -15,7 +15,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 // the loads on an arc around Fire (Launch), centred on Fire's middle: [angle from up, radius]
 const LAUNCH_ARC = [[0, 152], [30, 152], [60, 152], [90, 152]];
 
-export function makeUI(world, { send, onStart, onSpirit = null }) {
+export function makeUI(world, { send, onStart, onSpirit = null, onTown = null }) {
   const { drinks: DRINKS, white: WHITE, whiteAmmo: WHITE_I, stations: STATIONS, bots: BOTS, balance: BAL, route: RT } = world.content;
   const PATRON = id => (world.content.patrons || []).find(p => p.id === id);
   const ING = world.content.ingredients || [], FOR = BAL.forage;
@@ -122,12 +122,12 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
   }
 
   function sync(S, me) {
-    const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : 'end', play = m !== 'title' && m !== 'end';
+    const C = S.cafe, B = S.beetle, m = S.phase === 'play' ? me.mode : S.phase === 'title' ? 'title' : S.phase === 'town' ? 'town' : 'end', play = m !== 'title' && m !== 'end' && m !== 'town';
     const av = m === 'exit' ? (me.av?.kind ?? me.avKind ?? BAL.avatar.kind) : '';
     if (document.body.dataset.m !== m) document.body.dataset.m = m;
     if ((document.body.dataset.av || '') !== av) document.body.dataset.av = av;
     // ---- HUD
-    $('hud').hidden = m === 'title';
+    $('hud').hidden = m === 'title' || m === 'town';   // the town has its own (game/town-ui.js)
     $('glowNum').textContent = Math.ceil(C.glow); $('glowBar').style.width = (C.glow / C.max * 100) + '%';
     $('glowBox').classList.toggle('low', C.glow < BAL.glow.low);
     const rack = Array.from({ length: C.stats?.rack ?? BAL.rack.max }, (_, i) => { const d = DRINKS[C.rack[i]]; return `<span style="${d ? `background:${d.css};border-color:${d.css}` : ''}"></span>`; }).join('');
@@ -151,19 +151,19 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     // ---- foraging: my avatar's pack while outside, and the pantry shelves whenever they hold something
     const forager = m === 'exit' && !!av && forages(world, av), pack = me.pack || [];
     $('packBox').hidden = !forager;
-    const packKey = forager ? pack.join(',') + '/' + FOR.pack : '';
-    if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: FOR.pack }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
+    const packN = packSize(S, world), packKey = forager ? pack.join(',') + '/' + packN : '';
+    if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: packN }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
     const pantry = C.pantry || [], pKey = m === 'title' ? '' : pantry.join(',');
     $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0);
     if (pKey !== lastPantry) { $('pantry').innerHTML = pantry.map((n, k) => n ? `<span style="--c:${ING[k].css}" aria-label="${ING[k].name} ${n}">${icon(ING[k].id)}${n}</span>` : '').join(''); lastPantry = pKey; }
     const hk = play ? harvestable(S, me) : -1, hb = $('bHarvest'), hg = hk >= 0 ? ING[world.plants[hk].g] : null;
     hb.hidden = !hg;
-    const hKey = hg ? hg.id + (pack.length >= FOR.pack ? '/full' : '') : '';
-    if (hKey !== lastHarvest) { hb.innerHTML = hg ? icon(hg.id) : ''; if (hg) { hb.style.setProperty('--c', hg.css); hb.setAttribute('aria-label', `Harvest ${hg.name}`); } hb.classList.toggle('full', pack.length >= FOR.pack); lastHarvest = hKey; }
+    const hKey = hg ? hg.id + (pack.length >= packN ? '/full' : '') : '';
+    if (hKey !== lastHarvest) { hb.innerHTML = hg ? icon(hg.id) : ''; if (hg) { hb.style.setProperty('--c', hg.css); hb.setAttribute('aria-label', `Harvest ${hg.name}`); } hb.classList.toggle('full', pack.length >= packN); lastHarvest = hKey; }
     // ---- controls
     $('bLeave').hidden = !play || m === 'deck';
     $('bLeave').disabled = m === 'exit' && !nearHatch(S, world, me);   // outside, you climb back in only at the hatch
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit'));
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'town'));
     $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
@@ -285,9 +285,11 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
       : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
     // what lasts: pebbles banked from this run, and the molts it made
     if (S.prog) $('card').insertAdjacentHTML('beforeend', `<div class="stats">${stat('pebble', `+${runPebbles(S, world, won)}<small>${S.prog.pebbles + runPebbles(S, world, won)}</small>`, 'Pebbles', '#d9c9a8')}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
-    $('card').insertAdjacentHTML('beforeend', `<div class="gorow"><button class="btn go" id="bAgain" aria-label="Play again">${icon('replay')}</button>${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}</div>`);
+    // into town (sim/town.js): the main button after a win, beside Play again after a loss
+    const town = onTown ? `<button class="btn${won ? ' go' : ''}" id="bTown" aria-label="Into town">${icon('mushroom')}</button>` : '';
+    $('card').insertAdjacentHTML('beforeend', `<div class="gorow">${won ? town : ''}<button class="btn${won && onTown ? '' : ' go'}" id="bAgain" aria-label="Play again">${icon('replay')}</button>${won ? '' : town}${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}</div>`);
     $('card').querySelector('h1 .ic').style.cssText = 'width:96px;height:96px;margin:auto;filter:drop-shadow(0 0 14px currentColor)';
-    $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit);
+    $('bAgain').addEventListener('click', onStart); $('bSpiritEnd')?.addEventListener('click', onSpirit); $('bTown')?.addEventListener('click', onTown);
     $('overlay').classList.remove('off');
   }
   const hideOverlay = () => $('overlay').classList.add('off');

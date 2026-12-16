@@ -1,0 +1,52 @@
+// Mushroom Hollow in the game (src/game/town-view.js, town-ui.js; rules in src/sim/town.js): from the end card into
+// town, walk up to a shop, talk to its keeper, buy an upgrade (kept in this browser's save), and board the cafe to
+// set off on the next run with it.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBrowser, openPage } from './harness.mjs';
+
+let browser;
+before(async () => { browser = await openBrowser(); });
+after(() => browser?.close());
+
+test('into town after a win: talk, shop, buy, board and set off', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820, stage: null,
+    init: () => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'beetle', pebbles: 40 })); } });
+  try {
+    await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+    await page.click('#sm [data-a="close"]');
+    await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
+    await page.evaluate(() => { __game.S.beetle.z = __game.world.route.town.z + 1; });   // reach town
+    await page.waitForSelector('#overlay:not(.off) #bTown.go', { timeout: 15000 });
+    await page.click('#bTown');
+    await page.waitForFunction(() => __game.S.phase === 'town' && document.body.dataset.m === 'town' && __game.me.tw, null, { timeout: 15000 });
+    assert.equal(await page.$eval('#pebbleN', e => e.textContent), String(await page.evaluate(() => __game.S.prog.pebbles)));
+    assert.ok(await page.$eval('#hud', e => e.hidden), 'the run HUD is put away');
+    // walk (the stick, held) toward the weaver's stall, then stand right at it
+    const stall = await page.evaluate(async () => { const { townSpots } = await import('/sim/index.js'); const s = townSpots(__game.world).shops.weaver.stall; return [s.x + Math.sin(s.h) * 1.5, s.z + Math.cos(s.h) * 1.5]; });
+    const z0 = await page.evaluate(() => __game.me.tw.z);
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(z => __game.me.tw.z > z + 1, z0, { timeout: 15000 });
+    await page.keyboard.up('KeyW');
+    await page.evaluate(([x, z]) => Object.assign(__game.me.tw, { x, z }), stall);
+    await page.waitForSelector('#bTownAct:not([hidden])', { timeout: 15000 });
+    await page.click('#bTownAct');
+    await page.waitForFunction(() => __game.townUI.bubble?.npc === 'loop' && !document.querySelector('#talkBubble').hidden, null, { timeout: 15000 });
+    await page.waitForSelector('#shopCard:not([hidden]) [data-item="pack"]:not([disabled])', { timeout: 15000 });
+    const before = await page.evaluate(() => __game.S.prog.pebbles);
+    await page.click('#shopCard [data-item="pack"]');
+    await page.waitForFunction(b => __game.S.prog.pebbles < b && __game.S.prog.town?.pack === 1, before, { timeout: 15000 });
+    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')));
+    assert.equal(save.town.pack, 1); assert.equal(save.pebbles, await page.evaluate(() => __game.S.prog.pebbles));
+    // the close button shuts the card; walking off would too
+    await page.click('#bShopClose'); assert.ok(await page.$eval('#shopCard', e => e.hidden));
+    // board at the hatch: alone, that sets off at once, with the bigger pack
+    await page.evaluate(() => { const [x, z] = __game.world.content.balance.town.gate.board; Object.assign(__game.me.tw, { x, z }); });
+    await page.waitForFunction(() => document.querySelector('#bTownAct').getAttribute('aria-label') === 'Board the cafe', null, { timeout: 15000 });
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => __game.S.cafe.stats.pack), await page.evaluate(() => __game.CONTENT.balance.forage.pack + 2));
+    assert.ok(await page.$eval('#townUI', e => getComputedStyle(e).display === 'none'));
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

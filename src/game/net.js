@@ -61,6 +61,7 @@ export function connectRoom(code, { onHello, onState, onStatus }) {
     // the number the next message will carry (commands queued now go out in it)
     get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
+    town: () => raw({ t: 'town' }),
     close: () => { done = true; clearInterval(pinger); ws?.close(); },
     get token() { return token; },
   };

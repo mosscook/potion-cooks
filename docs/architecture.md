@@ -191,6 +191,31 @@ many runs; the family's save keeps what lasts.
   there; never on a perch top or in a thicket), picks it and brings it to the pantry, for a little Glow a trip. It
   hurries home when the cafe walks on. Drawn by `game/features/foragor.js` (`art/foragor.js`).
 
+## The town
+
+Mushroom Hollow (Moss 2026-12-16: "a little rpg town with shops and npcs for the players to individually run around
+in"). Between runs the family can go into town from the end card. The town is a game of its own phase:
+`newGame(world, { phase: 'town', progress: save })`, made from the family's save like a run.
+
+- `src/content/town.js` (`balance.town`): the layout (well, trees, pond, garden, houses, the gate where the cafe parks),
+  the shops (keeper, items, levels with a price in pebbles and an `fx` on the cafe's numbers) and the townsfolk (a
+  patron rig kind, where they stand or the route they walk, their lines).
+- `src/sim/town.js` (feature `town`): `S.town` (the townsfolk's places, who they are talking to) and each player's
+  `tw` (their spirit in town). Walking is the ordinary `stick` command: `stepPlayer` calls `stepWalker` in town, so
+  online prediction works there as on the deck. Commands `talk`, `buy`, `board` run only in town (a feature command
+  may list other phases it runs in: `phases: ['town']`). Everyone aboard gives `setOff`: the client (solo) or the room
+  (online) starts the next run. A purchase is a save moment (`bought`): `saveAfter` keeps the pebbles left and
+  `save.town` (levels by item id); `cafeStats` adds every owned level's `fx` (`upgradeFx`), so a run started from
+  that save has the bigger pack (`packSize`), shelf, pantry, sac or cheaper walk.
+- `src/art/town.js`: the houses, stalls (goods out on the counter), square, well, lamps, trees, pond, garden, fence
+  and gate, one batch for everything that never moves.
+- `src/game/town-view.js`: its own scene and a fixed three-quarter camera that follows your spirit; players' spirits,
+  townsfolk (patron rigs placed where the sim has them), the parked cafe in the family's life stage.
+  `src/game/town-ui.js`: the board button (top left, where Leave sits elsewhere), pebbles, who is aboard, the action
+  button (talk, shop, board), talk bubbles and the shop card. `main.js` draws the town instead of the forest and
+  cabin while `S.phase === 'town'`.
+- Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
+
 ## Content
 
 `src/content` is plain data: numbers, ids, colours, text. The sim takes content as an argument, so tests (and

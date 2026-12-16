@@ -103,7 +103,7 @@ export function makeGamepad({ context, special = {}, onConnect = null, nav = glo
     const i = pickToward(box(focus), list.map(box), dx, dy); if (i >= 0) setFocus(list[i]);
   }
   // the card's main button gets the ring first: Play / Done in the spirit maker, Start on the title card
-  const primary = root => root.querySelector('[data-a="close"], #bStart, #bAgain') || targets(root)[0] || null;
+  const primary = root => root.querySelector('[data-a="close"], .go, #bStart, #bAgain') || targets(root)[0] || null;
   function menuStep(dt, root, gp, down) {
     if (root !== menuWas) { setFocus(null); menuWas = root; }
     if (focus && !root.contains(focus)) setFocus(null);
@@ -120,7 +120,7 @@ export function makeGamepad({ context, special = {}, onConnect = null, nav = glo
     }
     rep.dir = dir;
     if (down.has('A') && !fresh && focus && root.contains(focus)) focus.click();
-    const close = root.querySelector('#bEvoClose');
+    const close = root.querySelector('#bEvoClose, [data-close]');
     if (down.has('Start')) (close || primary(root))?.click();
     if (down.has('B')) close?.click();
   }

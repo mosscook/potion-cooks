@@ -18,6 +18,8 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeOverseerOut } from './overseer-out.js';
 import { makeCounterUI } from './counter-ui.js';
+import { makeTownView } from './town-view.js';
+import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
@@ -79,7 +81,13 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
 const mapView = makeMapView(world, opts), nav = makeNavMarker(world, outside.scene, $('navPin'));   // the Map station's chart, and its next marker out in the forest
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
-const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false) });
+const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false), onTown: goTown });
+// Mushroom Hollow between runs (sim/town.js): its own scene, a camera that follows your spirit, and its own buttons and cards
+const townView = makeTownView(world, opts), townV = new THREE.Vector3();
+const townUI = makeTownUI(world, { send, toast: ui.toast, project: id => {
+  const p = townView.npcHead(id, townV); if (!p) return null; p.project(townView.cam);
+  return p.z < 1 ? { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H } : null;
+} });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
@@ -191,7 +199,12 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
-  if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
+  if (S.phase === 'town') {   // in town: E / Enter / Space talks, opens a shop or boards; Q / Esc shuts the shop card
+    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); townUI.action(); }
+    else if (e.code === 'KeyQ' || e.code === 'Escape') townUI.back();
+    return;
+  }
+  if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') { const go = document.querySelector('#overlay:not(.off) .go'); if (go && S.phase !== 'title') go.click(); else startGame(); } return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && nearestPlant(S, world, me.av.x, me.av.z, CONTENT.balance.forage.pickReach, true, me.av.y) >= 0;
   if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
@@ -302,7 +315,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : null }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -332,9 +345,12 @@ let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
   if (!net) { const why = saveMoment(evs); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep
+  let setOff = false;
   for (const e of evs) {
     changed = true;
-    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID);
+    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me);
+    if (e.type === 'setOff' && !net) setOff = true;   // everyone boarded in town: the next run (online the room starts it)
+    if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
     sound.onEvent(e, PID);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'launched' && e.by === PID) launchedN++;
@@ -347,12 +363,13 @@ function onEvents(evs) {
     if (e.type === 'joined' && e.pid !== PID) ui.toast(`A spirit joined · ${e.players}`, '#7fe0d0');
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
   }
+  if (setOff) { startGame(); return; }
   if (changed) ui.sync(S, me);
 }
 
 // ---------------------------------------------------------------- cameras + render
 const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'title'];
-const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : 'end';
+const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : S.phase === 'town' ? 'town' : 'end';
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
 const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
 const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winRig);
@@ -490,7 +507,7 @@ let mainCam = null;
 const tagsEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tags' })), tags = new Map(), tagV = new THREE.Vector3();
 function nameTags(dt) {
   const m = view(), spots = [];
-  if (m !== 'title' && m !== 'end' && m !== 'brew' && mainCam) (mainCam === deckCam ? deck : mainCam === outCam ? outside : null)?.nameSpots(S, spots);
+  if (m !== 'title' && m !== 'end' && m !== 'brew' && mainCam) (mainCam === deckCam ? deck : mainCam === outCam ? outside : mainCam === townView.cam ? townView : null)?.nameSpots(S, spots);
   const seen = new Set();
   for (const { pid, e } of spots) {
     const p = S.players[pid]; if (pid === PID || !p?.name) continue;
@@ -525,8 +542,17 @@ function aimMinimap(B) {
   pin.style.transform = `translate(${(inset.w / 2 + px * s).toFixed(0)}px,${(inset.h / 2 - py * s).toFixed(0)}px) translate(-50%,-50%)`;
   pin.style.setProperty('--a', `${Math.atan2(px, py).toFixed(3)}rad`);
 }
+// the town: one view, no mini view, tilt-shift on (main.js draws it while the game is in phase 'town')
+function renderTown() {
+  mainCam = townView.cam; $('cafePin').hidden = true; $('inset').style.display = 'none';
+  renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(townView.scene, townView.cam);
+  renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H);
+  postMain.uniforms.tDiffuse.value = rtMain.texture; postMain.uniforms.focus.value = 0.47; postMain.uniforms.tilt.value = 1;
+  postQuad.material = postMain; renderer.render(postScene, postCam);
+}
 function render(B) {
-  const m = view(), outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
+  const m = view(); if (m === 'town') { renderTown(); return; }
+  const outMain = OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = m === 'exit' && !!me.av;
   const [mS, mC, iS, iC] = m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
@@ -567,6 +593,11 @@ function startGame() {
   if (maker?.close) { const first = makerFirst; maker.close(true); if (first) return; }   // Play from the maker goes in with its look
   if (net) { net.start(); return; }   // the room starts a run for everyone; 'roomStart' arrives with the next state
   newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
+}
+// into town from the end card (sim/town.js): online the room takes everyone in ('roomTown' arrives with the next state)
+function goTown() {
+  if (net) { net.town(); return; }
+  newRun('town'); aim = null; ui.hideOverlay(); townView.reset(); ui.sync(S, me);
 }
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
@@ -617,8 +648,9 @@ function frame(now) {
     : m === 'launch' ? angDiff(S.beetle.h, me.launchYaw) : S.cafe.lobAim > 0 ? S.cafe.turretYaw : null;
   const turretPitch = aim ? lerp(0.25, 1.0, clamp(aimD / CONTENT.balance.launch.range, 0, 1)) : m === 'launch' ? 0.6 : null;
   const ammoColor = m === 'launch' ? (CONTENT.drinks[me.ammo] || CONTENT.white).color : undefined;
-  outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' });
-  deck.sync(S, dt, deckCam);
+  if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
+  else { outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
+  townUI.frame(S, me, dt, W, H);
   if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
   if (m === 'exit' && me.av) mapView.sync(S, I, dt, W / H, me);   // the minimap draws the same chart, marks and fog
   if (m === 'map') {
@@ -689,7 +721,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, wout, oout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  sound, send, stepTicks, gamepad, counterUI, startGame, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  sound, send, stepTicks, gamepad, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

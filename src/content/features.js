@@ -11,4 +11,5 @@ export { METAMORPH as metamorph } from './metamorph.js';
 export { REST as rest } from './rest.js';
 export { ORDERS as orders, REGULARS as regulars, LINGER as linger } from './serve.js';
 export { TOWERS as towers } from './towers.js';
+export { TOWN as town } from './town.js';
 export { WAVES as waves } from './waves.js';

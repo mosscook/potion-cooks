@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **Mushroom Hollow, the town.** After a run, go into town from the end card. Everyone walks their own spirit round a little town of mushroom houses, chats with the townsfolk, and spends the family's pebbles in three shops: bigger packs, longer shelves, pantry jars, a longer wick and slow-burn oil. Board the cafe together to set off again. See [The town](town).
 - **Find your way back.** Out as an avatar, the corner view is a minimap of the forest round you, with a beetle pin on its edge pointing to the cafe. And the dark outside is lighter: you see about twice as far. See [The minimap](avatars#the-minimap).
 - **Quicker archery.** The Waiter's bow comes up and goes away at once. Locked on, a tap of Bow shoots straight at the locked spirit, and at full draw the aim stays steady. See [The bow](waiter#the-bow).
 - **The Waiter on a controller** plays like a classic 3D sword adventure: swing on A, action and roll on B, bow and bomb on Y and X, lock on with the left shoulder, jump with the right. See [The Waiter](waiter#buttons).

@@ -17,12 +17,14 @@
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 
+import { upgradeFx } from './town.js';
+
 const node = (world, id) => world.content.evolutions?.find(e => e.id === id) || null;
 
 export function newGrowth() { return { pts: 0, next: null, molt: null, still: 0, found: [] }; }
 export function newProgress(world, save = null) {
   const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : grownStage(world);
-  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.regs && { regs: { ...save.regs } }) };
+  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.regs && { regs: { ...save.regs } }), ...(save?.town && { town: { ...save.town } }) };
 }
 // a new family's first stage (the larva: content/evolutions.js STAGES start), and the full-grown one a run without a
 // save plays (tests and tools: today's Cozy beetle, the highest tier)
@@ -46,15 +48,20 @@ export function canEvolve(world, prog, id) {
 }
 export const evoChoices = (world, prog) => (world.content.evolutions || []).filter(e => canEvolve(world, prog, e.id)).map(e => e.id);
 
-// the cafe's numbers: balance.js, then the stage's own, then each evolution's fx (x for rates, + for sizes)
-const TIMES = ['steer', 'walk', 'terrain', 'hit', 'notice', 'bots'], PLUS = ['glowMax', 'rack', 'pantry', 'brewExtra'];
+// the cafe's numbers: balance.js, then the stage's own, then each evolution's fx (x for rates, + for sizes), then the
+// town upgrades the family bought (sim/town.js upgradeFx; the same rule; pack: the avatars' pack slots)
+const TIMES = ['steer', 'walk', 'terrain', 'hit', 'notice', 'bots'], PLUS = ['glowMax', 'rack', 'pantry', 'brewExtra', 'pack'];
 export function cafeStats(world, prog) {
   const B = world.content.balance, st = world.content.stages?.[prog?.stage] || {};
-  const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1 };
+  const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1, pack: B.forage?.pack ?? 4 };
   for (const k of [...TIMES, ...PLUS]) if (typeof st[k] === 'number') out[k] = st[k];
   out.locked = [...(st.locked || [])]; if (typeof st.shellTop === 'number') out.shellTop = st.shellTop;
   for (const id of prog?.evo || []) {
     const fx = node(world, id)?.fx || {};
+    for (const k of TIMES) if (typeof fx[k] === 'number') out[k] *= fx[k];
+    for (const k of PLUS) if (typeof fx[k] === 'number') out[k] += fx[k];
+  }
+  for (const fx of upgradeFx(world, prog)) {
     for (const k of TIMES) if (typeof fx[k] === 'number') out[k] *= fx[k];
     for (const k of PLUS) if (typeof fx[k] === 'number') out[k] += fx[k];
   }
