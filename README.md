@@ -15,7 +15,7 @@ wireframe on black with a tilt-shift miniature look.
 - **Publish the artifacts**: `npm run build`, then publish each `dist/<name>/` folder.
 - **Site icons**: `npm run icons` renders the favicon, home-screen and web app icons as pixel art traced from the
   logo emblem (`scripts/make-icons.mjs`, needs Playwright) into `src/`; `src/site.webmanifest` lists them. Re-run it when the emblem changes.
-- **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. `worker/routes.js` routes the site:
+- **Cloudflare**: `wrangler.jsonc` serves `src/` from the `potion-cooks` Worker on potioncooks.com. Workers Builds deploys `main` on every push and builds a preview for each pull request. Each preview has its own Room Durable Object namespace, so `.github/workflows/previews.yml` deletes a preview when its pull request closes (and sweeps daily with `scripts/prune-previews.mjs`); it needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. `worker/routes.js` routes the site:
   - `/` is the diorama in landing mode: no panels, the Moss 01 look, slow orbit. Locally: `diorama.html?landing`.
   - `/play/` is the game (`src/index.html`); `/play` redirects there. It plays online: every iPad on the same Wi-Fi
     that opens it joins the same cafe, up to 5 players. `?solo` plays alone, `?room=CODE` joins a named room.
