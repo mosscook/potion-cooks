@@ -7,6 +7,8 @@ import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMush
 import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
+import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
+import { makeShots } from './waiter-play.js';
 import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
 import { lerp, clamp, ease, fwd, right, topSpeed } from '../sim/index.js';
@@ -229,23 +231,53 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
 
   // ---------------------------------------------------------------- avatars: players out through the Exit hatch
-  // drawn between the last two sim ticks; the player's own spirit rides as the Beast's head
+  // drawn between the last two sim ticks; the player's own spirit rides as the Beast's head, or as the Waiter's
   const avViews = new Map(), AVK = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'yawRate', 'accel'];
-  function avatarViews(S, alpha, dt, t, cam) {
+  const AVB = world.content.balance.avatar, playerInk = () => looks.player.ink.color ?? INK_DEFAULTS.color;
+  function makeAvatarArt(kind) {
+    const cfg = world.content.avatars[kind];
+    if (kind === 'waiter') {   // the Waiter at the viewer's size: about a head taller than a patron
+      const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: { ...WAITER_DEFAULTS.spirit, color: playerInk() } }, cfg), shots = makeShots();
+      scene.add(art.root, art.fairy, shots.root);
+      return { kind, art, shots, remove() { scene.remove(art.root, art.fairy, shots.root); art.dispose?.(); shots.dispose(); } };
+    }
+    const art = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: playerInk() } }, cfg, { groundAt: world.hgt }); scene.add(art.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
+    return { kind, art, remove() { scene.remove(art.root); art.dispose?.(); } };
+  }
+  // where a spirit the Waiter watches or holds is drawn: its middle, up in the air for a flying duskwing
+  const spiritAt = (S, I, id, out) => {
+    const s = id == null ? null : S.spirits.find(o => o.id === id); if (!s) return null;
+    const p = I ? I.pos('s', s) : s, up = s.kind === 'duskwing' ? (s.alt || 0) * (world.patrons.duskwing?.move?.altitude ?? 0) : 0;
+    return out.set(p.x, p.y + AVB.targetH + up, p.z);
+  };
+  const softV = new THREE.Vector3(), lockV = new THREE.Vector3(), arrowsView = [];
+  function avatarViews(S, I, dt, t, cam) {
+    const alpha = I?.alpha ?? 1;
     for (const p of Object.values(S.players)) {
       let v = avViews.get(p.id);
-      if (p.mode !== 'exit' || !p.av) { if (v) { scene.remove(v.beast.root); v.beast.dispose?.(); avViews.delete(p.id); } continue; }
-      if (!v) { const beast = makeBeast({ ...BEAST_DEFAULTS, ...looks.beast, spirit: { ...BEAST_DEFAULTS.spirit, color: looks.player.ink.color ?? INK_DEFAULTS.color } }, world.content.avatars[p.av.kind], { groundAt: world.hgt }); scene.add(beast.root);   // Moss's Beast defaults, at the game's size (LOOKS.beast)
-        v = { beast, prev: { ...p.av }, cur: { ...p.av }, tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
-      if (v.tick !== S.tick) { v.prev = v.cur; v.cur = { ...p.av }; v.tick = S.tick;
-        if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) }); }
+      if (v && (p.mode !== 'exit' || !p.av || p.av.kind !== v.kind)) { v.remove(); avViews.delete(p.id); v = null; }
+      if (p.mode !== 'exit' || !p.av) continue;
+      if (!v) { v = { ...makeAvatarArt(p.av.kind), prev: structuredClone(p.av), cur: structuredClone(p.av), tick: S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
+      if (v.tick !== S.tick) { v.prev = v.cur; v.cur = structuredClone(p.av); v.tick = S.tick;
+        if (v.kind === 'beast') { if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) }); } }
       const a = clamp(alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
+      if (v.kind === 'waiter') Object.assign(w, C);
       for (const k of AVK) w[k] = P[k] + (C[k] - P[k]) * a;
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
-      v.beast.update(w, dt, t, cam, v.events); v.events.length = 0;
+      if (v.kind === 'waiter') {
+        const soft = C.lock == null ? spiritAt(S, I, C.soft, softV) : null, lock = spiritAt(S, I, C.lock, lockV);
+        v.art.update(w, dt, t, cam, v.events, { soft, lock });
+        // arrows between ticks too
+        const before = new Map(P.arrows.map(r => [r.id, r])); arrowsView.length = 0;
+        for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
+        v.shots.sync(arrowsView, dt);
+      } else v.art.update(w, dt, t, cam, v.events);
+      v.events.length = 0;
     }
   }
   const avatarView = pid => avViews.get(pid)?.view || null;
+  const avatarArt = pid => avViews.get(pid)?.art || null;
+  const spiritPos = (S, I, id, out = new THREE.Vector3()) => spiritAt(S, I, id, out);
 
   // ---------------------------------------------------------------- drinks in flight, splashes, launcher aim
   const shots = new Map(), splashes = [];
@@ -303,7 +335,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       beetle.tick(time, dt);
     } else beetle.turret.rotation.y = turretYaw ?? Math.sin(time * 0.4) * 0.4;
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
-    avatarViews(S, I.alpha ?? 1, dt, time, cam);
+    avatarViews(S, I, dt, time, cam);
     if (!launching) reticle.visible = false;
     // spirits
     const seen = new Set();
@@ -341,7 +373,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // effects for sim events
   function onEvent(e) {
+    if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
+      const a = avViews.get(e.pid); if (!a || a.kind !== 'waiter') return;
+      a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power);
+      return;
+    }
     const v = e.sid !== undefined ? views.get(e.sid) : null;
+    if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
     else if (e.type === 'served' && v) { if (v.patron) v.patron.act('flare'); else { v.e.act('flare'); v.e.jump(0.8); } }
     else if (e.type === 'feral' && v) (v.patron || v.e).act('startle');
@@ -355,5 +393,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     reticle.position.set(p.x, hgt(p.x, p.z) + 0.25, p.z); reticle.visible = true;
     return p;
   }
-  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, get openK() { return openK; } };
+  return { scene, beetle, awning, terrainFill, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, get openK() { return openK; } };
 }

@@ -8,5 +8,5 @@ export const DECK_STATIONS = [
   { id: 'brew', name: 'Brew', x: 4.0, z: -1.4, color: 0xc49bff, hint: 'Pick a drink. Each one brews with its own little game.' },
   { id: 'automate', name: 'Automate', x: -3.4, z: -5.0, color: 0x9fb4ff, hint: 'Bots work stations for you, but cost Glow to run.' },
   // the hatch: step out as your avatar (the Beast) and roam outside; Leave brings you back in. Any number of players.
-  { id: 'exit', name: 'Exit', x: 3.6, z: -5.6, color: 0x9fb4ff, multi: true, hint: 'Run outside as the Beast: left stick runs, right stick looks, Jump leaps. Leave to come back in.' },
+  { id: 'exit', name: 'Exit', x: 3.6, z: -5.6, color: 0x9fb4ff, multi: true, hint: 'Run outside as the Beast or the Waiter (pick above). Left stick runs, right stick looks. The Waiter energizes spirits with its mace and bow.' },
 ];

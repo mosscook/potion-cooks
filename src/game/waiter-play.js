@@ -42,44 +42,62 @@ const CSS = `
 .wp-flash{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 55%,rgba(255,255,255,.18));opacity:0;transition:opacity .25s}
 `;
 
-// ---------------------------------------------------------------- touch buttons on top of the stick pad
-export function makeWaiterPad(host = document.body) {
-  const pad = makePad(host);
-  pad.keySpeed = 1;   // WASD runs; 1-5 still pick a slower pace
+// ---------------------------------------------------------------- the Waiter's touch buttons
+// Mace, Roll, a Bow on each side and Lock. A press is latched until the next read(), so a quick tap between two frames
+// still counts; a Bow button captures its thumb, and dragging it aims (aimDX/DY pile up until read).
+// place(els, W, H) lays them out; the default is the viewer's layout around its sticks.
+export function makeWaiterButtons(host = document.body, place = null) {
   if (!document.getElementById('wp-css')) { const st = document.createElement('style'); st.id = 'wp-css'; st.textContent = CSS; document.head.append(st); }
   const btn = (cls, label, size) => { const b = document.createElement('div'); b.className = 'wp-btn ' + cls; b.innerHTML = (ICONS[cls] || '') + `<span>${label}</span>`;
     b.style.width = b.style.height = size + 'px'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', label); host.append(b); return b; };
   const els = { mace: btn('mace', 'Mace', 108), roll: btn('roll', 'Roll', 80), bowR: btn('bow', 'Bow', 86), bowL: btn('bow', 'Bow', 86), lock: btn('lock', 'Lock', 84) };
-  const sticks = host.querySelectorAll('.ap-stick');
+  els.bowR.classList.add('right'); els.bowL.classList.add('left');
   const at = (el, cx, cy) => { const s = parseFloat(el.style.width); el.style.left = (cx - s / 2) + 'px'; el.style.top = (cy - s / 2) + 'px'; };
   const home = () => {
     const W = innerWidth, H = innerHeight;
+    if (place) { place(els, W, H, at); return; }
     at(els.mace, W - 222, H - 84); at(els.roll, W - 72, H - 250); at(els.bowR, W - 200, H - 250);
     at(els.bowL, 200, H - 250); at(els.lock, 74, H - 262);
   };
   home(); addEventListener('resize', home);
-  // the idle look ring would sit under the Mace button: hide it until a thumb lands
-  if (sticks[1]) sticks[1].classList.add('wp-look');
-  const idleCss = document.createElement('style'); idleCss.textContent = '.ap-stick.wp-look.idle{opacity:0}'; document.head.append(idleCss);
-
-  // a press is latched until the next read, so a quick tap between two frames still counts
-  const st = { mace: false, roll: false, lock: false, bow: false, bowSide: null, aimDX: 0, aimDY: 0, taps: [], latch: {} };
+  const st = { mace: false, roll: false, lock: false, bow: false, bowSide: null, aimDX: 0, aimDY: 0, latch: {}, onPress: null };
   const hold = (el, key) => {
     let id = null;
-    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); id = e.pointerId; st[key] = true; st.latch[key] = true; el.classList.add('down'); pad.source = 'touch'; });
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); id = e.pointerId; st[key] = true; st.latch[key] = true; el.classList.add('down'); st.onPress?.(key); });
     const u = e => { if (e.pointerId === id) { id = null; st[key] = false; el.classList.remove('down'); } };
     el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u);
   };
   hold(els.mace, 'mace'); hold(els.roll, 'roll'); hold(els.lock, 'lock');
-  host.querySelector('.ap-jump')?.addEventListener('pointerdown', () => { st.latch.jump = true; });
   // bow buttons: hold for archery; the thumb drags to aim
   for (const [el, side] of [[els.bowR, 'R'], [els.bowL, 'L']]) {
     let id = null, lx = 0, ly = 0;
-    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (st.bow) return; el.setPointerCapture(e.pointerId); id = e.pointerId; lx = e.clientX; ly = e.clientY; st.bow = true; st.bowSide = side; el.classList.add('down'); pad.source = 'touch'; });
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (st.bow) return; el.setPointerCapture(e.pointerId); id = e.pointerId; lx = e.clientX; ly = e.clientY; st.bow = true; st.bowSide = side; el.classList.add('down'); st.onPress?.('bow'); });
     el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; st.aimDX += e.clientX - lx; st.aimDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; });
     const u = e => { if (e.pointerId === id) { id = null; st.bow = false; st.bowSide = null; el.classList.remove('down'); } };
     el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u);
   }
+  return {
+    els, st, home,
+    // held || pressed since the last read, and the aim drag since then
+    read() { const L = st.latch; const o = { mace: st.mace || !!L.mace, roll: st.roll || !!L.roll, lock: st.lock || !!L.lock, pressed: { ...L }, bow: st.bow, bowSide: st.bow ? st.bowSide : null, aimDX: st.aimDX, aimDY: st.aimDY };
+      st.latch = {}; st.aimDX = st.aimDY = 0; return o; },
+    setVisible(v) { for (const el of Object.values(els)) el.hidden = !v; },
+    dispose() { for (const el of Object.values(els)) el.remove(); removeEventListener('resize', home); },
+  };
+}
+
+// ---------------------------------------------------------------- touch buttons on top of the stick pad (the viewer)
+export function makeWaiterPad(host = document.body) {
+  const pad = makePad(host);
+  pad.keySpeed = 1;   // WASD runs; 1-5 still pick a slower pace
+  const B = makeWaiterButtons(host), els = B.els;
+  B.st.onPress = () => { pad.source = 'touch'; };
+  const sticks = host.querySelectorAll('.ap-stick');
+  // the idle look ring would sit under the Mace button: hide it until a thumb lands
+  if (sticks[1]) sticks[1].classList.add('wp-look');
+  const idleCss = document.createElement('style'); idleCss.textContent = '.ap-stick.wp-look.idle{opacity:0}'; document.head.append(idleCss);
+  const st = { taps: [], latch: {} };
+  host.querySelector('.ap-jump')?.addEventListener('pointerdown', () => { st.latch.jump = true; });
   // quick taps on the open screen (not a stick drag) can pick a spirit to lock
   const downs = new Map();
   const pd = e => { if (e.target.classList?.contains('ap-layer')) downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); };
@@ -97,12 +115,12 @@ export function makeWaiterPad(host = document.body) {
   out.read = () => {
     pad.read();
     out.move = pad.move; out.look = pad.look; out.jump = pad.jump || !!st.latch.jump;
-    const L = st.latch, kh = k => keys.has(k) || !!L['key:' + k];
-    out.mace = st.mace || !!L.mace || kh('e'); out.roll = st.roll || !!L.roll || kh('k') || kh('shift'); out.lock = st.lock || !!L.lock || kh('q') || kh('z');
+    const L = st.latch, kh = k => keys.has(k) || !!L['key:' + k], b = B.read();
+    out.mace = b.mace || kh('e'); out.roll = b.roll || kh('k') || kh('shift'); out.lock = b.lock || kh('q') || kh('z');
     st.latch = {};
-    out.bow = st.bow || keys.has('f'); out.bowSide = st.bow ? st.bowSide : (keys.has('f') ? 'K' : null);
+    out.bow = b.bow || keys.has('f'); out.bowSide = b.bow ? b.bowSide : (keys.has('f') ? 'K' : null);
     out.cycle = keys.has('tab') ? 1 : 0;
-    out.aimDrag.x = st.aimDX; out.aimDrag.y = st.aimDY; st.aimDX = st.aimDY = 0;
+    out.aimDrag.x = b.aimDX; out.aimDrag.y = b.aimDY;
     const K = pad.keys; out.aim.x = (K.has('arrowright') ? 1 : 0) - (K.has('arrowleft') ? 1 : 0); out.aim.y = (K.has('arrowdown') ? 1 : 0) - (K.has('arrowup') ? 1 : 0);
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (gp) {
@@ -115,16 +133,16 @@ export function makeWaiterPad(host = document.body) {
     return out;
   };
   out.taps = () => st.taps.splice(0);
-  out.setVisible = v => { pad.setVisible(v); for (const el of Object.values(els)) el.hidden = !v; };
+  out.setVisible = v => { pad.setVisible(v); B.setVisible(v); };
   out.dispose = () => {
-    pad.dispose(); for (const el of Object.values(els)) el.remove(); idleCss.remove();
-    removeEventListener('resize', home); removeEventListener('pointerdown', pd, true); removeEventListener('pointerup', pu, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+    pad.dispose(); B.dispose(); idleCss.remove();
+    removeEventListener('pointerdown', pd, true); removeEventListener('pointerup', pu, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
   };
   return out;
 }
 
 // ---------------------------------------------------------------- triangle reticle (first-person archery)
-function makeReticle(host) {
+export function makeReticle(host) {
   const el = document.createElement('div'); el.className = 'wp-reticle';
   el.innerHTML = '<svg viewBox="-150 -150 300 300"><g class="tri"></g><circle class="dot" r="1.6" fill="#fff"/><circle class="nock" r="14" fill="none" stroke-width="2.5" stroke-dasharray="0 100" transform="rotate(-90)"/></svg>';
   host.append(el);
@@ -212,7 +230,7 @@ function makeSpirits({ makeInkSpirit, INK_DEFAULTS, scale = 0.75 }, n = 7) {
 }
 
 // ---------------------------------------------------------------- arrows in flight and white bursts on a hit
-function makeShots() {
+export function makeShots() {
   const root = new THREE.Group(), arrows = new Map();
   const cap = 600, g = new THREE.BufferGeometry(), P = new Float32Array(cap * 3), C = new Float32Array(cap * 3);
   g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 3).setUsage(THREE.DynamicDrawUsage));

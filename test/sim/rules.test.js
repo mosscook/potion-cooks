@@ -257,6 +257,51 @@ test('Exit: the leash keeps an avatar near the cafe', () => {
   assert.ok(d <= world.content.balance.avatar.leash + 0.01, `stays within the leash (${d.toFixed(1)})`);
 });
 
+test('Exit: pick the Waiter, swap avatars outside, and energize a spirit with the mace and the bow', () => {
+  const { S, run, cmd, secs, world } = setup({ players: ['p1', 'p2'] });
+  cmd('avatarKind', { kind: 'nope' });
+  assert.equal(S.players.p1.avKind, undefined, 'unknown kinds are ignored');
+  cmd('avatarKind', { kind: 'waiter' });
+  cmd('enter', { station: 'exit' });
+  const p = S.players.p1;
+  assert.equal(p.av.kind, 'waiter', 'steps out as the picked avatar');
+  cmd('enter', { station: 'exit' }, 'p2');
+  assert.equal(S.players.p2.av.kind, 'beast', 'the choice is per player');
+  // swapping outside keeps the spot
+  const at = { x: p.av.x, z: p.av.z };
+  const ev = cmd('avatarKind', { kind: 'beast' });
+  assert.ok(ev.some(e => e.type === 'avatarKind' && e.pid === 'p1'));
+  assert.equal(p.av.kind, 'beast'); assert.ok(Math.hypot(p.av.x - at.x, p.av.z - at.z) < 0.5);
+  cmd('avatarKind', { kind: 'waiter' });
+  cmd('leave'); cmd('enter', { station: 'exit' });
+  assert.equal(p.av.kind, 'waiter', 'the pick is remembered');
+  // a plain spirit right in front: lock on with a tap, then three quick mace taps
+  const s = plainSpirit(S); s.state = 'crave'; s.need = 10; s.whiteHits = 0;
+  const put = () => { s.x = p.av.x + Math.sin(p.av.heading) * 0.9; s.z = p.av.z + Math.cos(p.av.heading) * 0.9; s.vx = s.vz = 0; };
+  put(); run(2); put();
+  cmd('avatarTap', { act: 'lock' }); put();
+  assert.equal(p.av.lock, s.id, 'a Lock tap locks the spirit in front');
+  let hits = [];
+  for (let i = 0; i < 3; i++) { hits.push(...cmd('avatarTap', { act: 'attack' }).filter(e => e.type === 'whiteHit' || e.type === 'served')); put(); hits.push(...run(secs(0.12)).filter(e => e.type === 'whiteHit' || e.type === 'served')); put(); }
+  hits.push(...run(secs(1.2)).filter(e => e.type === 'whiteHit' || e.type === 'served'));
+  assert.ok(s.whiteHits >= 2 || s.state === 'content', `the mace energizes it (${s.whiteHits} hits, ${s.state})`);
+  assert.ok(hits.length >= 1 && hits.every(e => e.by === 'p1'));
+  assert.equal(JSON.parse(JSON.stringify(S)).players.p1.av.kind, 'waiter', 'Waiter state is plain data');
+  // archery: hold the bow aimed at a second spirit a few steps away, let go, and the arrow lands a white hit
+  const s2 = plainSpirit(S, o => !o.decor && o !== s); Object.assign(s2, { state: 'crave', need: 10, whiteHits: 0, vx: 0, vz: 0 });
+  cmd('avatarTap', { act: 'lock' });   // let go of the first one
+  const yaw = p.av.heading + 0.5, put2 = () => { s2.x = p.av.x + Math.sin(yaw) * 4; s2.z = p.av.z + Math.cos(yaw) * 4; s2.y = world.hgt(s2.x, s2.z); };
+  put2();
+  const dy = (s2.y + world.content.balance.avatar.targetH) - (p.av.y + world.content.avatars.waiter.eyeHeight);
+  const aim = { aimYaw: yaw, aimPitch: Math.atan2(dy, 4) + 0.015 };
+  cmd('avatar', { x: 0, z: 0, bow: true, ...aim });
+  for (let i = 0; i < secs(1.3); i++) { run(1); put2(); }
+  const before = s2.whiteHits;
+  cmd('avatar', { x: 0, z: 0, bow: false, ...aim });
+  for (let i = 0; i < secs(0.8); i++) { run(1); put2(); }
+  assert.ok(s2.whiteHits > before || s2.state === 'content', 'an arrow energizes the far spirit');
+});
+
 test('groups turn up together, already craving, mostly wanting one drink', () => {
   const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1, sameWant: 1 }, rush: { first: 9999 } } } } });
   const ev = g.run(g.secs(1.2)).find(e => e.type === 'group');

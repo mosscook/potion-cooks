@@ -13,6 +13,7 @@ import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
+import { makeWaiterOut } from './waiter-out.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { onlinePossible, roomFromUrl, connectRoom } from './net.js';
 
@@ -52,6 +53,7 @@ await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]
 const outside = makeWorldView(world, opts), deck = makeDeckView(world, opts), nook = makeNookView(opts);
 const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE.PerspectiveCamera(50, 1, 0.3, 200);
 const ui = makeUI(world, { send, onStart: startGame });
+const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 
 // ---------------------------------------------------------------- interpolation between ticks
 function snapshot() {
@@ -100,12 +102,12 @@ const endSwivel = e => { if (e.pointerId !== swivel.id) return; swivel.id = null
 swEl.addEventListener('pointerup', endSwivel); swEl.addEventListener('pointercancel', endSwivel);
 // Exit: the avatar runs with the move stick (relative to the chase camera), the swivel stick looks, Jump leaps
 const jumpBtn = { down: false };
-$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; });
+$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.down = true; wout.jumpPressed(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(ev, () => { jumpBtn.down = false; });
 const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
-  if (me.mode !== 'exit' || !chase) return;
+  if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter') return;   // the Waiter sends its own (waiter-out.js)
   const v = inputVec(), w = chase.wish({ x: v.x, y: -v.y }), jump = jumpBtn.down || keys.has('Space');
   if (Math.abs(w.x - sentAv.x) > 0.01 || Math.abs(w.z - sentAv.z) > 0.01 || jump !== sentAv.jump) { sentAv = { x: w.x, z: w.z, jump }; send({ type: 'avatar', ...sentAv }); }
 }
@@ -171,6 +173,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (me.mode === 'steer' && e.pointerType === 'mouse' && !lockedHere()) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
+  if (me.mode === 'exit') { wout.tapAt(e.clientX, e.clientY, S, lastI, outside); return; }
   if (me.mode !== 'launch') return; const p = groundAt(e); lastTap.ground = !!p; if (p) { aimAt(p); send({ type: 'fire', x: p.x, z: p.z }); }
 });
 canvas.addEventListener('pointermove', e => {
@@ -226,7 +229,17 @@ function updateCameras(dt, B) {
   else if (m === 'counter') { off = null; fov = 58; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
-  if (m === 'exit') {   // third person behind your avatar (the Beast's chase camera from the viewer)
+  if (m === 'exit' && me.av?.kind === 'waiter') {   // the Waiter runs its own camera: chase, lock-on framing, first-person bow
+    chase = null;
+    const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    if (wout.frame(dt, { me, S, I: lastI, outside, move: inputVec(), look: { x: swivel.x + (me.av.mode === 'bow' ? 0 : arrows * 0.7), y: swivel.y }, jumpHeld: jumpBtn.down || keys.has('Space') })) {
+      camPos.copy(outCam.position); camLook.copy(wout.focus());
+      outCam.aspect = W / H; outCam.updateProjectionMatrix();
+      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      updateDeckCam(m, k); return;
+    }
+  } else wout.hide();
+  if (m === 'exit' && me.av?.kind !== 'waiter') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
       if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt });   // the viewer's framing, for the half-size Beast (LOOKS.beast)
@@ -330,7 +343,7 @@ function render(B) {
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
-  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postQuad.material = postMain; renderer.render(postScene, postCam);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 : 0.5; postMain.uniforms.tilt.value = wout.fp ? 0 : 1; /* no tilt-shift blur looking down the bow */ postQuad.material = postMain; renderer.render(postScene, postCam);
   if (m !== 'title') {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
@@ -365,7 +378,7 @@ function perfFrame(dt, n, simMs, drawMs) {
     perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}`;
   }
 }
-let acc = 0, last = performance.now(), uiT = 0;
+let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
@@ -379,7 +392,7 @@ function frame(now) {
   }
   const t1 = performance.now();
   // online, draw between the last two states from the room
-  const alpha = net ? clamp((performance.now() - netAt) * netHz / 1000, 0, 1) : acc / TICK, I = interp(alpha), m = view();
+  const alpha = net ? clamp((performance.now() - netAt) * netHz / 1000, 0, 1) : acc / TICK, I = interp(alpha), m = view(); lastI = I;
   shake = Math.max(0, shake - dt);
   if (m !== 'launch') aim = null;
   // launcher swivel base + nozzle follow the player: the aim point when there is one, else the launch view's heading
@@ -432,7 +445,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, world, CONTENT, renderer, perf, wout, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   send, stepTicks, startGame, get pid() { return PID; }, get online() { return net ? { room: ROOM, status: netStatus } : null; },

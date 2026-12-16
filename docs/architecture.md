@@ -54,8 +54,9 @@ Avatars are suits a player spirit inhabits outside the cafe. The first is the **
 - `src/game/avatar-play.js`: touch sticks (move left, look and jump right), keys and gamepad, the chase camera, an
   endless test field, and the fixed-step loop with interpolation. The viewer's Avatars › Beast page uses it.
 
-The second is the **Waiter**, a tall stick frame that energizes spirits with white brew (viewer Avatars › Waiter;
-not in the game yet).
+The second is the **Waiter**, a tall stick frame that energizes spirits with white brew (viewer Avatars › Waiter, and
+in the game through the Exit hatch). Each player picks Beast or Waiter (`avatarKind`, kept as `player.avKind`); the
+picker shows while outside and swaps the avatar on the spot.
 
 - `src/content/avatars.js` › `waiter`: movement plus `roll`, `lock`, `mace`, `bow` and `brew` numbers.
 - `src/sim/waiter.js`: `newWaiter()` and `stepWaiter(state, cfg, input, dt, { targets, groundAt })`. A nimble body
@@ -69,6 +70,12 @@ not in the game yet).
   (`api.fairy`, a world-space group) that hovers over the locked spirit.
 - `src/game/waiter-play.js`: buttons on top of the stick pad (Mace, Roll, Lock, a Bow button on each side), the lock
   camera, first-person archery with the triangle reticle, practice spirits and arrow / hit effects.
+- In the game, `sim.js` steps the Waiter for players outside: held buttons come in the `avatar` command (move, jump,
+  bow, aim), quick presses in `avatarTap` (jump, roll, attack, lock with an optional spirit id, cycle) so a tap is
+  never lost between network sends. Targets are the nearby patrons; every mace or arrow hit is a white-brew hit on
+  the spirit (a slam counts twice), like the launcher's white brew. The Waiter's own events go out as `av` events
+  (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the
+  game's sticks, aim, tap-a-spirit-to-lock, and the chase / lock / first-person camera.
 
 ## Patrons
 
