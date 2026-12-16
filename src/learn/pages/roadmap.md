@@ -14,8 +14,7 @@ The family's plan for growing the cafe, roughly in order:
 
 1. **Sappers**: creepy spirits that move only while unseen, sap Glow and steal from the pack and pantry, carrying it to their dens, where you can always get it back.
 2. **Towns**: places between maps where pebbles buy upgrades, with upgrade trees. Some upgrades need a town; some can happen on the road.
-3. **The Molting grove**: in a town, a larva becomes a beetle (with enough evolutions and pebbles).
-4. **Tier 3 evolutions**: Burrow, Night feeding, Spines, and more.
+3. **Tier 3 evolutions**: Burrow, Night feeding, Spines, and more.
 
 ## The wider design
 

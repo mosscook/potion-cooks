@@ -32,7 +32,7 @@ export const PATRONS = [
     move: { kind: 'stilts', speed: 0.7 }, temper: 'aloof',
     tastes: { moss: 3, dew: 2, ember: 1, white: 0 }, servings: 1, patience: 30, group: [1, 2],
     tactics: ['Keeps its distance from crowds and steps right over the queue.', 'Too tall for the serving window: only the launcher can reach it.', 'A snob: it refuses the basic White brew.'],
-    sim: { weight: 2, from: 0.05, pace: 0.9, standOff: 8 } },
+    sim: { weight: 2, from: 0.05, pace: 0.9, standOff: 8, needs: 'launch' } },   // needs: a station it can only be served from; it stays away while that station is locked (a larva has no launcher)
   { id: 'inchling', name: 'Inchling', tier: 'common',
     blurb: 'Four little flames in a row that move like an inchworm: the arch rolls from tail to head. Only the head has a mind eye.',
     move: { kind: 'inch', speed: 0.35, segments: 4 }, temper: 'stubborn',

@@ -5,6 +5,7 @@ updated: 2026-12-16
 ---
 ## 16 December 2026
 
+- **The larva becomes a beetle.** With 3 evolutions, rest in a hollow: a cocoon wraps it, and out comes the beetle with its launcher and bots, kept in the save. Striders no longer come to a larva, which can't serve them. ([life stages](life-stages))
 - **This guide.** Potion Cooks Learn opens at potioncooks.com/learn, with live 3D models of the cafe, patrons, potions, plants, bots, avatars and towers that you can turn with a finger.
 - **The larva cafe.** A new family's cafe starts as a slow little larva, without the launcher or bots. **Rest** at Steer to refill Glow, and **hollows** on the path to refill fully, unseen. ([#41](https://github.com/mosscook/potion-cooks/pull/41))
 - **The cafe grows.** Growth, molts, the evolution tree, pebbles, and the family save kept on the server. ([#40](https://github.com/mosscook/potion-cooks/pull/40))

@@ -16,9 +16,11 @@ export const PLAIN = 'spirit';
 export const patronOf = (world, s) => world.patrons[s.kind] || null;
 const simOf = (world, s) => world.patrons[s.kind]?.sim || null;
 
-// a weighted kind for a new spirit at route progress prog (0..1). Kinds with weight 0 (the boss) never come this way.
+// a weighted kind for a new spirit at route progress prog (0..1). Kinds with weight 0 (the boss) never come this way,
+// nor kinds the cafe can't serve yet (sim.needs: a station that is locked, e.g. a Strider needs the launcher a larva lacks).
 export function pickKind(S, world, prog) {
-  const list = world.content.patrons.filter(p => p.sim && p.sim.weight > 0 && prog >= (p.sim.from || 0)), wp = world.content.balance.spirits.plainWeight;
+  const locked = S.cafe?.stats?.locked || [];
+  const list = world.content.patrons.filter(p => p.sim && p.sim.weight > 0 && prog >= (p.sim.from || 0) && !locked.includes(p.sim.needs)), wp = world.content.balance.spirits.plainWeight;
   let r = rand(S) * (wp + list.reduce((a, p) => a + p.sim.weight, 0)) - wp;
   if (r < 0) return PLAIN;
   for (const p of list) if ((r -= p.sim.weight) < 0) return p.id;

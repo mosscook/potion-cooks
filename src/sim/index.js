@@ -10,6 +10,7 @@ export * from './foragor.js';
 export * from './growth.js';
 export * from './map.js';
 export * from './math.js';
+export * from './metamorph.js';
 export * from './overseer.js';
 export * from './patrons.js';
 export * from './perches.js';

@@ -29,9 +29,9 @@ The save remembers:
 - its **pebbles**,
 - how many runs it has **played**, **won** and **lost**.
 
-It is updated after every molt and at the end of every run.
+It is updated after every molt, when a larva becomes a beetle, and at the end of every run.
 
 **Where it lives:** playing online, the save belongs to your family's cafe and is kept on the server, so it's the same whichever iPad you use. Playing solo, it is kept on that iPad.
 
 > [!plan] Spending pebbles
-> Pebbles are for **towns**, which aren't built yet: bigger cargo packs, upgrade trees, and the Molting grove where a larva becomes a beetle. Until then, they pile up. See the [Roadmap](roadmap).
+> Pebbles are for **towns**, which aren't built yet: bigger cargo packs and upgrade trees. Until then, they pile up. See the [Roadmap](roadmap).
