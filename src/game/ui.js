@@ -14,6 +14,8 @@ export function makeUI(world, { send, onStart }) {
   drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) => `<button class="drink" data-i="${i}" style="color:${d.css};border-color:${d.css}">${d.name}<small></small></button>`).join('');
   drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
   $('bUse').addEventListener('click', () => send({ type: 'use' }));
+  // the avatar you go out as (Exit): picked here, kept in the sim so everyone in the cafe sees it
+  $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'avatarKind', kind: b.dataset.k }); });
   $('bStart').addEventListener('click', onStart);
   panel.addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b) send({ type: 'drink', i: +b.dataset.bot }); });
   $('route').querySelector('.lbl span').textContent = `To ${RT.town.name}`;
@@ -112,6 +114,8 @@ export function makeUI(world, { send, onStart }) {
     $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter'));
     $('swivel').querySelector('.tip').textContent = m === 'launch' ? 'Aim and look' : 'Look around';
     $('bJump').hidden = m !== 'exit';
+    $('avPick').hidden = m !== 'exit';
+    if (m === 'exit') { const k = me.av?.kind ?? me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
     $('bStir').hidden = !(m === 'brew' && myBrew && myBrew.type !== 2);
     if (myBrew) $('bStir').textContent = myBrew.type === 1 ? 'Hold to pour' : BREW_GAMES[myBrew.type].verb;
     // panel

@@ -4,7 +4,7 @@ How the code is split (full write-up in `docs/architecture.md`):
 
 - `content/`: game data. Drinks, stations, bots, balance numbers, the route, beetle presets and which looks the game uses. Plain data only; change numbers here, not in code.
 - `sim/`: the game rules. Fixed 30 Hz tick over a plain JSON-safe state, seeded random, commands in, events out. No three.js, no DOM, so a server can run it as is.
-- `game/`: the prototype client. `main.js` (loop, input, cameras, render), `world-view.js`, `deck-view.js`, `nook-view.js` (draw from state) and `ui.js` (HUD, toasts).
+- `game/`: the prototype client. `main.js` (loop, input, cameras, render), `world-view.js`, `deck-view.js`, `nook-view.js` (draw from state) and `ui.js` (HUD, toasts); `waiter-out.js` (the Waiter outside: buttons, aim, camera), with `avatar-play.js` and `waiter-play.js` shared with the viewer.
 - `art/`: every 3D model builder. `assets.js` (beetle, spirits, bots, deck, rocks, mushrooms, grass, log, lantern, projectile, shared helpers, post shader), `cafe-beetle.js` (the game's Cozy beetle), `cabin.js` (the cabin inside it), `batch.js` (merges static decor into a few draw calls), `golems.js` (the stone slab golem bots), `beast.js`, `waiter.js` (the Waiter avatar), `cafe.js`, `flamehead.js`, `flames.js`, `ink.js`. The notes below describe these.
 - `index.html` (prototype), `viewer.html` (asset viewer), `diorama.html` (style tests): the three pages published as artifacts. `npm run build` writes each to `dist/<name>/` with only the files it imports; publish that folder.
 

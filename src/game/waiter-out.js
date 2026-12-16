@@ -1,0 +1,150 @@
+// The Waiter in the game: out through the Exit hatch with the mace, the bow and the mind-eye lock-on.
+// The sim runs the Waiter (sim/waiter.js through sim.js, so it works the same online); this turns the game's sticks,
+// the Waiter's buttons and keys into 'avatar' (held) and 'avatarTap' (quick press) commands, and runs the camera:
+// chase behind, framing a locked spirit, first person while the bow is up.
+//
+//   const wout = makeWaiterOut({ world, send, camera: outCam });
+//   each frame while you are the Waiter outside: wout.frame(dt, { me, S, I, outside, move, look, jumpHeld, keys })
+//   wout.hide() otherwise. wout.tapAt(x, y, ...) for a tap on the 3D view (locks the spirit under it).
+//
+// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow; Space jumps (the game's own keys).
+import * as THREE from 'three';
+import { topSpeed } from '../sim/index.js';
+import { makeChaseCam, SPEED_LOOKS } from './avatar-play.js';
+import { makeWaiterButtons, makeReticle } from './waiter-play.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const damp = (k, dt) => 1 - Math.exp(-k * dt);
+const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// around the game's own controls: the move stick on the left, the look stick, Jump and Leave on the right
+function placeButtons(els, W, H, at) {
+  const top = H * 0.38;   // the move stick fills the bottom 62% of the left side
+  at(els.lock, 70, top - 58); at(els.bowL, 176, top - 40);
+  at(els.mace, W - 292, H - 112); at(els.roll, W - 300, H - 232); at(els.bowR, W - 262, H - 334);
+}
+
+export function makeWaiterOut({ world, send, camera, host = document.body }) {
+  const cfg = world.content.avatars.waiter;
+  const btns = makeWaiterButtons(host, placeButtons), reticle = makeReticle(host);
+  btns.setVisible(false); reticle.set(false);
+  const chase = makeChaseCam(camera, { height: 0.78, dist: 5, pitch: 0.3, groundAt: world.hgt, speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
+  chase.fov = 54;
+  const o = { chase, active: false, fpK: 0, fp: false, aimYaw: 0, aimPitch: 0, sent: null, firstPerson: true };
+  const tap = (act, extra = {}) => send({ type: 'avatarTap', act, ...extra });
+  // quick presses go out at once (never lost between frames); held state follows each frame
+  btns.st.onPress = k => { if (!o.active) return; if (k === 'mace') tap('attack'); else if (k === 'roll') tap('roll'); else if (k === 'lock') tap('lock'); };
+  const keys = new Set();
+  const KEY_TAPS = { KeyJ: 'attack', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'lock' };
+  addEventListener('keydown', e => {
+    if (!o.active || e.repeat) return;
+    if (KEY_TAPS[e.code]) tap(KEY_TAPS[e.code]);
+    else if (e.code === 'Tab') { e.preventDefault(); tap('cycle', { dir: e.shiftKey ? -1 : 1 }); }
+    else if (e.code === 'Space') tap('jump');
+    keys.add(e.code);
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  o.jumpPressed = () => { if (o.active) tap('jump'); };
+
+  const eye = new THREE.Vector3(), tPos = new THREE.Vector3(), lockP = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), look = new THREE.Vector3(), proj = new THREE.Vector3();
+  let wasBow = false, flick = 0;
+
+  o.hide = () => { if (!o.active) return; o.active = false; btns.setVisible(false); reticle.set(false); o.fpK = 0; o.fp = false; chase.inited = false; o.sent = null; wasBow = false; };
+
+  // a tap on the 3D view: lock the spirit nearest it on screen (within 70 px of its middle)
+  o.tapAt = (x, y, S, I, outside) => {
+    if (!o.active) return false;
+    let best = null, bd = 70;
+    for (const s of S.spirits) {
+      if (s.decor || s.state === 'content' || s.state === 'leave') continue;
+      if (!outside.spiritPos(S, I, s.id, proj)) continue; proj.project(camera); if (proj.z > 1) continue;
+      const d = Math.hypot((proj.x * 0.5 + 0.5) * innerWidth - x, (0.5 - proj.y * 0.5) * innerHeight - y);
+      if (d < bd) { bd = d; best = s.id; }
+    }
+    if (best != null) tap('lock', { id: best });
+    return best != null;
+  };
+
+  // move: the move stick (x right, y down, as main's inputVec); look: the look stick; both -1..1
+  o.frame = (dt, { me, S, I, outside, move, look: lookIn, jumpHeld }) => {
+    const av = me.av, v = outside.avatarView(me.id), art = outside.avatarArt(me.id);
+    if (!av || av.kind !== 'waiter' || !v || !art) { o.hide(); return false; }
+    if (!o.active) { o.active = true; btns.setVisible(true); btns.home(); }
+    const b = btns.read(), bowHeld = b.bow || keys.has('KeyF'), left = b.bowSide === 'L', inBow = av.mode === 'bow';
+    // aim: follows the camera until the bow comes up; raising it while locked aims straight at that spirit
+    const bowNow = inBow || bowHeld;
+    if (bowNow && !wasBow) {
+      if (av.lock != null && outside.spiritPos(S, I, av.lock, tPos)) { art.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z, d = Math.hypot(dx, dz); o.aimYaw = Math.atan2(dx, dz); o.aimPitch = Math.atan2(dy, d) + 0.02 * d / 6; }
+      else { o.aimYaw = chase.yaw; o.aimPitch = 0.04; }
+    }
+    if (bowNow) {
+      o.aimYaw -= b.aimDX * 0.0045; o.aimPitch = clamp(o.aimPitch - b.aimDY * 0.0045, -1.1, 1.1);
+      const ax = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ay = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+      o.aimYaw -= ax * 1.8 * dt; o.aimPitch = clamp(o.aimPitch - ay * 1.4 * dt, -1.1, 1.1);
+      if (!left) { o.aimYaw -= Math.sign(lookIn.x) * Math.abs(lookIn.x) ** 1.6 * 2.2 * dt; o.aimPitch = clamp(o.aimPitch - Math.sign(lookIn.y) * Math.abs(lookIn.y) ** 1.6 * 1.4 * dt, -1.1, 1.1); }
+    } else { o.aimYaw = chase.yaw; o.aimPitch = 0.04; }
+    wasBow = bowNow;
+
+    // movement: with the left Bow button held, the right-hand stick moves (left-handed archery)
+    const m = left ? { x: lookIn.x, y: -lookIn.y } : { x: move.x, y: -move.y };
+    const yaw = inBow ? o.aimYaw : chase.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const w = { x: fx * m.y - fz * m.x, z: fz * m.y + fx * m.x };
+    const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
+    const p = o.sent;
+    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))) { o.sent = held; send({ type: 'avatar', ...held }); }
+    // locked and not aiming: flick the look stick sideways to switch spirits
+    const fl = av.lock != null && !bowNow ? (lookIn.x > 0.75 ? 1 : lookIn.x < -0.75 ? -1 : 0) : 0;
+    if (fl && fl !== flick) tap('cycle', { dir: fl });
+    flick = fl;
+
+    // ---- camera: chase behind; framing the locked spirit; first person while the bow is up
+    const cv = { x: v.x, y: v.y, z: v.z, vx: v.vx, vz: v.vz, heading: v.heading, ground: v.ground };
+    let lk = bowNow || left ? { x: 0, y: 0 } : lookIn;
+    const locked = av.lock != null && outside.spiritPos(S, I, av.lock, lockP);
+    if (locked) {
+      const want = Math.atan2(lockP.x - v.x, lockP.z - v.z);
+      chase.yaw += angDiff(chase.yaw, want) * damp(5, dt);
+      // look along the line to the spirit from a little to the right, so the frame never hides it
+      cv.x += (lockP.x - v.x) * 0.3 - Math.cos(chase.yaw) * 0.55; cv.z += (lockP.z - v.z) * 0.3 + Math.sin(chase.yaw) * 0.55; cv.vx = cv.vz = 0;
+      lk = { x: 0, y: bowNow ? 0 : lookIn.y };
+    }
+    const fresh = !chase.inited;
+    chase.update(dt, cv, lk, { x: 0, y: 0 }, topSpeed(cfg));
+    if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
+      const Bt = S.beetle, d = s => { const y = v.heading + s; return Math.hypot(v.x - Math.sin(y) * 4 - Bt.x, v.z - Math.cos(y) * 4 - Bt.z); };
+      chase.yaw = v.heading + (d(1.0) > d(-1.0) ? 1.0 : -1.0);
+    }
+    const fpWant = o.firstPerson && inBow ? 1 : 0;
+    o.fpK += (fpWant - o.fpK) * damp(fpWant ? 14 : 10, dt);
+    if (o.fpK > 0.002) {
+      chasePos.copy(camera.position); chaseQ.copy(camera.quaternion);
+      art.eye(eye);
+      look.set(Math.sin(o.aimYaw) * Math.cos(o.aimPitch), Math.sin(o.aimPitch), Math.cos(o.aimYaw) * Math.cos(o.aimPitch)).add(eye);
+      camera.position.copy(eye); camera.lookAt(look); fpQ.copy(camera.quaternion);
+      const k = o.fpK * o.fpK * (3 - 2 * o.fpK);
+      camera.position.lerpVectors(chasePos, eye, k); camera.quaternion.slerpQuaternions(chaseQ, fpQ, k);
+      const fov = chase.fov + (64 - chase.fov) * k; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    }
+    o.fp = o.fpK > 0.5;
+    art.setFirstPerson(o.fpK > 0.55);
+
+    // ---- reticle + button states
+    const Bw = av.bow, bc = cfg.bow;
+    if (o.fpK > 0.6) {
+      const f = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), sp = Bw.phase === 'draw' ? Bw.spread : bc.spreadMax, r = Math.max(10, Math.tan(sp) / f * innerHeight / 2);
+      let state = 'draw', k = 0;
+      if (Bw.phase === 'nock') { state = 'nock'; k = clamp(Bw.t / bc.nock, 0, 1); }
+      else if (Bw.phase === 'empty') state = 'empty';
+      else if (Bw.phase === 'draw' && Bw.draw >= 1) { if (Bw.hold <= bc.steady) state = 'steady'; else { state = 'decay'; k = clamp((Bw.hold - bc.steady) / bc.decay, 0, 1); } }
+      reticle.set(true, r, state, k);
+    } else reticle.set(false);
+    btns.els.lock.classList.toggle('on', av.lock != null); btns.els.lock.classList.toggle('ready', av.lock == null && av.soft != null);
+    for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', av.brew < bc.cost && Bw.phase !== 'draw');
+    return true;
+  };
+  o.camPos = () => camera.position;
+  o.focus = () => chase.focus;
+  o.buttons = btns;
+  return o;
+}

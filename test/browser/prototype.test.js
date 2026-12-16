@@ -121,6 +121,35 @@ test('Exit: run outside as the Beast, then come back in', async () => {
   assert.deepEqual(P.errors, []);
 });
 
+test('Exit: pick the Waiter, swing the mace, shoot the bow in first person, then swap back to the Beast', async () => {
+  const wait = (fn, label, arg = null) => P.page.waitForFunction(fn, arg, { timeout: 15000 }).catch(async e => assert.fail(`${label}: ${e.message} ${JSON.stringify(await game(() => ({ mode: __game.me.mode, av: __game.me.av && { kind: __game.me.av.kind, mode: __game.me.av.mode, bow: __game.me.av.bow, swing: __game.me.av.swing } })))}`));
+  const press = async (sel, hold) => { const r = await game(s => { const e = document.querySelector(s).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; }, sel);
+    await P.page.mouse.move(r.x, r.y); await P.page.mouse.down(); if (hold) await wait(hold, sel); else await P.page.waitForTimeout(60); await P.page.mouse.up(); };
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('exit'); });
+  await wait(() => __game.me.mode === 'exit' && !!__game.me.av && !document.getElementById('avPick').hidden, 'picker shows outside');
+  await P.page.click('#avPick [data-k="waiter"]');
+  await wait(() => __game.me.av?.kind === 'waiter' && __game.wout.active, 'steps out as the Waiter');
+  assert.equal(await P.page.isVisible('.wp-btn.mace'), true, 'the Waiter buttons show');
+  assert.equal(await game(() => document.querySelector('#avPick .sel').dataset.k), 'waiter');
+  await P.page.waitForFunction(() => { let n = 0; __game.outside.scene.traverse(o => { if (o.name === 'beast') n++; }); return n === 0; }, null, { timeout: 3000 });
+  // a quick tap on Mace swings (the press goes to the sim at once)
+  await press('.wp-btn.mace');
+  await wait(() => __game.me.av.swing.n >= 0 || __game.me.av.swing.t > 0, 'Mace swings');
+  // hold the right Bow: first person, the arrow draws; let go and it flies
+  await press('.wp-btn.bow.right', () => __game.me.av.mode === 'bow' && __game.wout.fp && __game.me.av.bow.draw >= 1);
+  await wait(() => __game.me.av.arrows.length > 0, 'letting go shoots');
+  await wait(() => __game.me.av.mode === 'mace' && !__game.wout.fp, 'back to the mace');
+  // the pick is kept: leave and come back as the Waiter, then swap to the Beast on the spot
+  await game(() => { __game.send({ type: 'leave' }); __game.enterStation('exit'); });
+  await wait(() => __game.me.mode === 'exit' && __game.me.av?.kind === 'waiter', 'comes back out as the Waiter');
+  await P.page.click('#avPick [data-k="beast"]');
+  await wait(() => __game.me.av?.kind === 'beast' && !__game.wout.active, 'swaps to the Beast');
+  assert.equal(await P.page.isVisible('.wp-btn.mace'), false, 'the Waiter buttons hide');
+  await game(() => __game.send({ type: 'leave' }));
+  await wait(() => __game.me.mode === 'deck', 'back in');
+  assert.deepEqual(P.errors, []);
+});
+
 test('the look stick turns and tilts the view; at Launch only the turn moves the launcher', async () => {
   // drag the right-hand look stick from its centre by (dx, dy) and hold until `done` is true in the page
   const drag = async (dx, dy, done, arg = null) => {

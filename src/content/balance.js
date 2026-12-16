@@ -11,7 +11,7 @@ export const BALANCE = {
   },
   cafe: { openAfter: 2.5, openAfterAtCounter: 0.3 }, // still seconds before the beetle opens for service
   deck: { walkSpeed: 6.5, padRadius: 1.5, rx: 6.2, rz: 9.2, start: [0, -2] },   // roomier cabin (Moss, 2026-12-15)
-  avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60 },   // Exit: where the avatar steps out (beetle-local x, y, z) and how far it may roam
+  avatar: { kind: 'beast', out: [3.2, 0, -1.5], leash: 60, reach: 14, targetR: 0.3, targetH: 0.42 },   // kind: the default avatar (players pick Beast or Waiter at the Exit); reach: how far the Waiter looks for spirits; targetR/H: a patron's hit sphere (radius, height of its middle). Exit: out = where the avatar steps out (beetle-local x, y, z), leash = how far it may roam
   spirits: {
     need: [55, 100], drain: [0.9, 1.8], craveBelow: 45,
     wanderSpeed: 0.8, activeAhead: 60,
