@@ -4,7 +4,7 @@
 // also: more sim event types that play the same sound. The game plays them in game/sound.js.
 export const SOUND_EVENTS = [
   { id: "served", label: "Drink served" },
-  { id: "calmed", label: "Feral spirit calmed" },
+  { id: "calmed", label: "Feral spirit calmed", also: ["calmed","bramHeart"] },
   { id: "brewStart", label: "Start brewing" },
   { id: "brewStep", label: "Brewing game: good move" },
   { id: "brewed", label: "Drink brewed" },
@@ -34,6 +34,9 @@ export const SOUND_EVENTS = [
   { id: "loose", label: "Loose an arrow" },
   { id: "thunk", label: "Arrow sticks" },
   { id: "empty", label: "Brew tank empty" },
+  { id: "shadowRise", label: "Shadows rise in the brambles" },
+  { id: "shadowSpot", label: "A shadow spots you" },
+  { id: "sapped", label: "Sapped by a shadow" },
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
   { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy"] },
@@ -71,6 +74,9 @@ export const SOUNDS = {
   loose: {"kind":"whoosh","seed":17,"mood":0.5,"dur":0.352,"gain":0.7,"vary":1,"layers":[{"type":"noise","color":"pink","filter":"bandpass","freq":5235.113,"freqEnd":405.998,"q":3.8,"env":{"a":0.109,"hold":0.1},"level":0.7},{"type":"tone","wave":"sine","pitch":62,"glide":-13.6,"env":{"a":0.106,"hold":0.2},"level":0.2,"vib":{"rate":6.56,"depth":0.09}}],"crush":0.37},
   thunk: {"kind":"thud","seed":11,"mood":0.4,"dur":0.44,"gain":0.95,"vary":1,"layers":[{"type":"tone","wave":"sine","pitch":33,"glide":-8.2,"env":{"a":0.003,"hold":0.05},"level":0.9},{"type":"noise","color":"brown","filter":"lowpass","freq":524.638,"freqEnd":154.909,"q":1,"env":{"a":0.002,"hold":0},"level":0.58,"dur":0.264}],"verb":{"size":1.16,"mix":0.18},"crush":0},
   empty: {"kind":"dirge","seed":8,"mood":0.6,"dur":1.44,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":69,"notes":[12,11,7,6,2],"step":0.145,"detune":11,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":5.77,"depth":0.4}}],"verb":{"size":2.12,"mix":0.43},"echo":{"time":0.276,"fb":0.31,"mix":0.36},"crush":0,"wobble":{"rate":3.01,"depth":0.27}},
+  shadowRise: {"kind":"moan","seed":14,"mood":0.9,"dur":1.4,"gain":0.6,"vary":1.5,"layers":[{"type":"voice","wave":"sawtooth","pitch":34,"notes":[0,1,-2],"step":0.45,"glide":-3,"vowels":"ou","env":{"a":0.5,"hold":0.5},"level":0.6,"vib":{"rate":3.4,"depth":0.3}},{"type":"noise","color":"brown","filter":"lowpass","freq":420,"freqEnd":120,"q":1,"env":{"a":0.6,"hold":0.3},"level":0.25}],"verb":{"size":2.6,"mix":0.55},"crush":0},
+  shadowSpot: {"kind":"wail","seed":5,"mood":0.8,"dur":0.6,"gain":0.6,"vary":1,"layers":[{"type":"tone","wave":"sawtooth","pitch":70,"notes":[0,6],"step":0.08,"glide":5,"detune":14,"env":{"a":0.01,"hold":0.3},"level":0.45,"vib":{"rate":9,"depth":0.4}},{"type":"noise","color":"pink","filter":"bandpass","freq":1800,"freqEnd":900,"q":3,"env":{"a":0.01,"hold":0.2},"level":0.15,"dur":0.3}],"verb":{"size":1.8,"mix":0.4},"crush":0.2},
+  sapped: {"kind":"dirge","seed":12,"mood":0.8,"dur":1.1,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":64,"notes":[12,7,3,-2],"step":0.14,"glide":-3,"detune":12,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":6,"depth":0.4}},{"type":"noise","color":"pink","filter":"lowpass","freq":900,"freqEnd":200,"q":1,"env":{"a":0.05,"hold":0.3},"level":0.12}],"verb":{"size":2.2,"mix":0.45},"crush":0},
   won: {"kind":"jingle","seed":2,"mood":0.25,"dur":1.012,"gain":0.6,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":72,"notes":[4,9,12,14],"step":0.123,"env":{"a":0.004,"hold":0.2},"level":0.45,"fm":{"ratio":3.5,"index":0.51,"decay":0.15}},{"type":"tone","wave":"sine","pitch":48,"notes":[0],"step":0.245,"env":{"a":0.01,"hold":0.3},"level":0.3}],"crush":0.54},
   lost: {"kind":"dirge","seed":5,"mood":0.8,"dur":1.371,"gain":0.65,"vary":0,"layers":[{"type":"tone","wave":"triangle","pitch":63,"notes":[15,14,12,8,7],"step":0.168,"glide":-2,"detune":16,"env":{"a":0.01,"hold":0.4},"level":0.4,"vib":{"rate":5.76,"depth":0.38}}],"echo":{"time":0.241,"fb":0.46,"mix":0.29},"crush":0,"wobble":{"rate":7.8,"depth":0.68}},
   nope: {"kind":"blip","dur":0.18,"gain":0.5,"vary":0,"cooldown":0.25,"layers":[{"type":"tone","wave":"square","pitch":60,"notes":[0,-6],"step":0.07,"env":{"a":0.002,"hold":0.5},"level":0.35}],"crush":0.45,"verb":{"size":0.6,"mix":0.12}},

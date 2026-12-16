@@ -19,12 +19,12 @@ const frac = v => v - Math.floor(v);
 // ---------------------------------------------------------------- where plants grow (world building)
 // T = terrain functions, rocks = every rock from world.js ({ x, z, r, collide }). Uses its own generator so the
 // client's decor (world.decorRandom) keeps its exact sequence.
-export function placePlants(content, T, rocks, perches = []) {
+export function placePlants(content, T, rocks, perches = [], brambles = []) {
   const route = content.route, ING = content.ingredients || [], rnd = makeRandom((route.worldSeed | 0) * 7919 + 101), R = (a, b) => a + (b - a) * rnd();
   const inner = rocks.filter(o => o.collide && Math.abs(o.x) < 30), border = rocks.filter(o => o.collide && Math.abs(o.x) >= 30);
   const z0 = 22, z1 = route.town.z - 14, cz = route.creek.z, CR = route.creek, LG = route.log, SD = route.sand;
   const plants = [];
-  const clearOf = (x, z, pad) => !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad);
+  const clearOf = (x, z, pad) => !brambles.some(b => x > b.x0 - pad - 1 && x < b.x1 + pad + 1 && z > b.z0 - pad - 1 && z < b.z1 + pad + 1) && !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad);
   const tops = perches.filter(o => o.beastOnly && o.peak);   // the tops of the climbs only the Beast can make
   const ok = (x, z, pad = 0.6) => Math.abs(x) < 26.5 && z > z0 && z < z1 && T.creekBand(z) < 0.2 && !T.onLog(x, z) && clearOf(x, z, pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 2.4);

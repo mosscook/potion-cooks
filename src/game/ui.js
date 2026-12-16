@@ -50,6 +50,10 @@ export function makeUI(world, { send, onStart, onSpirit = null }) {
     const d = e.i !== undefined ? (DRINKS[e.i] || WHITE) : null;
     switch (e.type) {
       case 'cafeOpen': toast('Cafe open', '#ffc070'); break;
+      case 'sapped': toast(`Sapped −${e.glow}${e.lost ? ` · pack spilled` : ''}`, '#c08aff'); break;
+      case 'bramHeart': toast(`Bramble heart +${e.glow}`, '#ffcf6b'); break;
+      case 'shadowSpot': toast('Spotted!', '#ff3d7f'); break;
+      case 'shadowStun': if (e.by === me?.id) toast('Dazzled', WHITE.css); break;
       case 'cafeClosed': toast('Cafe closed', GREY); break;
       case 'navStop': toast(e.crowd === 'rush' ? 'Navigator opened up for the rush' : 'Navigator opened the cafe', '#7fe0d0'); break;
       case 'group': toast(`A group of ${e.n} ${e.kind && e.kind !== 'spirit' ? (PATRON(e.kind)?.plural || PATRON(e.kind)?.name + 's') : 'spirits'}`, DRINKS[e.want].css); break;

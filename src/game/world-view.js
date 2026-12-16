@@ -13,9 +13,10 @@ import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
 import { addPlantBody, makeFruit } from '../art/plants.js';
 import { addPerchBody } from '../art/perches.js';
+import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from '../art/brambles.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeBatch } from '../art/batch.js';
-import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn } from '../sim/index.js';
+import { lerp, clamp, ease, fwd, right, topSpeed, ripe, grown, beamOn, inPatch, rayToWall, shadowAwake } from '../sim/index.js';
 import { decodeStyle, styleInk, STYLE_DEFAULT } from '../content/spirit-style.js';
 
 // an ink spirit in a holder: g = world position (ground point), flame = scaled holder, e = the ink spirit
@@ -98,7 +99,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // grass
   {
     const A = { pos: [], aT: [], aP: [], aH: [] }, solid = world.colliders;
-    const blade = (x, z, height, w) => pushBlade(A, x, hgt(x, z), z, height, w, rnd);
+    const junk = { pos: [], aT: [], aP: [], aH: [] }, thicket = (x, z) => (world.brambles || []).some(b => inPatch(b, x, z, 1));
+    const blade = (x, z, height, w) => pushBlade(thicket(x, z) ? junk : A, x, hgt(x, z), z, height, w, rnd);   // none in the thickets (same draws either way)
     for (let c = 0; c < 110; c++) {
       let cx, cz, tries = 0;
       do { cx = rnd() < 0.62 ? (rnd() < 0.5 ? -1 : 1) * R(15, 33) : R(-26, 26); cz = R(-20, 440); tries++; }
@@ -113,7 +115,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     for (let i = 0; i < 16; i++) {
       const side = i % 2 ? 1 : -1, x = side * R(18, 28), z = R(20, 390);
       if (Math.abs(z - CZ) < 10) continue;
-      const m = makeMushroom(R(0.8, 1.6), [0x6fa8ff, 0x9ff5e6, 0xc49bff][i % 3]); m.position.set(x, hgt(x, z), z); m.rotation.y = R(0, 6); scene.add(m);
+      const m = makeMushroom(R(0.8, 1.6), [0x6fa8ff, 0x9ff5e6, 0xc49bff][i % 3]); m.position.set(x, hgt(x, z), z);
+      if ((world.brambles || []).some(b => inPatch(b, x, z, 1))) { R(0, 6); continue; }   // not in a thicket (the same draws either way) m.rotation.y = R(0, 6); scene.add(m);
     }
     for (const [x, z] of route.town.houses) { const m = makeMushroom(R(2.4, 3.2), [0xff9f6b, 0xc49bff, 0x6fa8ff][Math.floor(R(0, 3))], true); m.position.set(x, hgt(x, z), z); m.lookAt(0, m.position.y, TOWN_Z + 18); scene.add(m); }
     for (let x = -24; x <= 24; x += 4) { const lan = makeLantern(); lan.position.set(x, hgt(x, TOWN_Z), TOWN_Z); scene.add(lan); }
@@ -123,6 +126,40 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // ---------------------------------------------------------------- high places (sim/perches.js): one batch
   if (world.perches?.length) { const PB = makeBatch(); for (const o of world.perches) addPerchBody(PB, o); const g = PB.build(); g.name = 'perches'; scene.add(g); }
+  // ---------------------------------------------------------------- bramble mazes (sim/brambles.js): one batch, a heart each
+  const hearts = [], thickets = new THREE.Group(); thickets.name = 'brambles'; scene.add(thickets);
+  if (world.brambles?.length) {
+    // one batch per thicket (two draw calls each), shown only while the beetle is near it
+    for (const b of world.brambles) { const BB = makeBatch(); addBrambleBody(BB, b, hgt); thickets.add(BB.build()); }
+    for (const b of world.brambles) { const h = makeBrambleHeart(); h.root.position.set(b.heart.x, b.heart.y, b.heart.z); scene.add(h.root); hearts.push(h); }
+  }
+  // shadow spirits: made when they first rise, drawn only while up (and near the beetle)
+  const shadowViews = new Map(), BK = world.content.balance.bramble;
+  function bramblesSync(S, I, B, dt, time, cam) {
+    if (!world.brambles?.length) return;
+    if (!S.brambles) { world.brambles.forEach((b, i) => { hearts[i].root.visible = thickets.children[i].visible = Math.abs(b.z - B.z) < 95; }); return; }
+    const seen = new Set();
+    world.brambles.forEach((b, i) => {
+      const P = S.brambles[i], near = Math.abs(b.z - B.z) < 95;
+      hearts[i].root.visible = thickets.children[i].visible = near; if (near) hearts[i].set(P.heart <= 0, time, dt);
+      for (const sh of P.shadows) {
+        if (sh.st === 'hidden' || !near) continue;
+        let v = shadowViews.get(sh.id);
+        if (!v) { v = makeShadowSpirit(1 + ((-sh.id * 37) % 97), looks.patrons.scale * 1.2); scene.add(v.g, v.fan); v.k = 0; shadowViews.set(sh.id, v); }   // a touch bigger than a patron
+        seen.add(sh.id);
+        const q = I.pos('h', sh), K = sh.st === 'rise' ? clamp(sh.t / BK.rise, 0, 1) : sh.st === 'sink' ? 1 - clamp(sh.t / BK.sink, 0, 1) : 1;
+        v.rise(K); v.set(sh.st); v.g.position.set(q.x, q.y, q.z);
+        // its body faces where it looks (the sim's heading), smoothly
+        v.e.body.heading += Math.atan2(Math.sin(sh.h - v.e.body.heading), Math.cos(sh.h - v.e.body.heading)) * Math.min(1, dt * 10);
+        inkStep(v, q.x, q.z, dt, time + sh.id, undefined, cam);
+        const up = shadowAwake(sh) && sh.st !== 'stun';
+        v.fanAt(q.x, q.z, sh.h, BK.sight.half, a => rayToWall(b, q.x, q.z, Math.sin(a), Math.cos(a), BK.sight.range), hgt, up);
+        if (sh.st === 'stun') v.flame.rotation.y += dt * 6; else v.flame.rotation.y = 0;
+      }
+    });
+    for (const [id, v] of shadowViews) if (!seen.has(id)) { scene.remove(v.g, v.fan); v.dispose(); shadowViews.delete(id); }
+  }
+
   // ---------------------------------------------------------------- ingredient plants (sim/forage.js)
   // stems and blades never change: one batch for the whole route. The fruit ripens, is picked and grows back: one
   // small object per plant, drawn only near the beetle.
@@ -145,7 +182,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   const pops = [];   // a little flash where a plant was picked
   function plantPop(e) {
-    const g = ING[e.ing]; if (!g) return;
+    const g = ING[e.ing] || (e.color != null && { color: e.color }); if (!g) return;
     const h = halo(g.color, 0.6, 0.9); h.position.set(e.x, e.y + 0.4, e.z); scene.add(h); pops.push({ h, t: 0 });
   }
 
@@ -291,6 +328,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // where a spirit the Waiter watches or holds is drawn: its middle, up in the air for a flying duskwing
   const spiritAt = (S, I, id, out) => {
+    if (id != null && id < 0) {   // a shadow spirit in the brambles
+      for (const P of S.brambles || []) for (const sh of P.shadows) if (sh.id === id) { const q = I ? I.pos('h', sh) : sh; return out.set(q.x, q.y + AVB.targetH, q.z); }
+      return null;
+    }
     const s = id == null ? null : S.spirits.find(o => o.id === id); if (!s) return null;
     const p = I ? I.pos('s', s) : s, up = s.kind === 'duskwing' ? (s.alt || 0) * (world.patrons.duskwing?.move?.altitude ?? 0) : 0;
     return out.set(p.x, p.y + AVB.targetH + up, p.z);
@@ -394,6 +435,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     rangeRing.visible = launching; if (launching) rangeRing.position.set(B.x, B.y + 0.3, B.z);
     avatarViews(S, I, dt, time, cam);
     plantsSync(S, B, time);
+    bramblesSync(S, I, B, dt, time, cam);
     for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
     if (!launching) reticle.visible = arc.visible = false;
     // spirits
@@ -438,6 +480,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       return;
     }
     if (e.type === 'harvested') { plantPop(e); return; }
+    if (e.type === 'shadowStun' || e.type === 'sapped') { shadowViews.get(e.sid)?.e.act('flare'); return; }
+    if (e.type === 'bramHeart') { const b = world.brambles[e.patch]; if (b) plantPop({ ing: -1, x: b.heart.x, y: b.heart.y + 0.4, z: b.heart.z, color: 0xffcf6b }); return; }
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
