@@ -3,8 +3,10 @@
 // ticking, and Cloudflare can unload it. The game is kept while it stays loaded, so a player who drops
 // and reconnects quickly comes back to the same run. The family's save (sim/progress.js) is kept in the object's
 // storage under 'save': read before the first player joins, written whenever a run changes it.
+// Each socket carries the page's TOKEN (?me= on the WebSocket URL) as its attachment, so a page that reconnects takes
+// its own spirit back instead of leaving a copy behind (worker/room-core.js join).
 import { DurableObject } from 'cloudflare:workers';
-import { RoomCore } from './room-core.js';
+import { RoomCore, tokenOk } from './room-core.js';
 import { TICK } from '../src/sim/index.js';
 
 const TICK_MS = TICK * 1000;
@@ -16,19 +18,21 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => { try { this.core.useSave(await ctx.storage.get('save')); } catch { /* a fresh save */ } });
     this.timer = null; this.last = 0; this.acc = 0;
     // sockets that outlived an unload rejoin as new players
-    for (const ws of ctx.getWebSockets()) this.core.join(ws);
+    for (const ws of ctx.getWebSockets()) this.core.join(ws, tokenOf(ws));
     this.run();
   }
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    if (!this.core.join(server)) server.close(4000, 'room full');
+    const token = new URL(request.url).searchParams.get('me');
+    if (tokenOk(token)) server.serializeAttachment({ token });
+    if (!this.core.join(server, tokenOk(token) ? token : null)) server.close(4000, 'room full');
     this.run();
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, message) {
-    if (!this.core.pidOf(ws)) this.core.join(ws);
+    if (!this.core.pidOf(ws) && !this.core.join(ws, tokenOf(ws))) return;   // closed by the room, or full
     this.core.message(ws, typeof message === 'string' ? message : '');
   }
   webSocketClose(ws) { this.drop(ws); }
@@ -43,7 +47,10 @@ export class Room extends DurableObject {
         const now = Date.now(); this.acc += now - this.last; this.last = now;
         let n = 0; while (this.acc >= TICK_MS && n < 5) { this.core.step(); this.acc -= TICK_MS; n++; }
         if (n === 5) this.acc = 0;
+        if (!this.core.size) this.run();   // the room dropped its last silent socket itself
       }, TICK_MS);
     } else if (!this.core.size && this.timer) { clearInterval(this.timer); this.timer = null; this.core.broadcast(); }
   }
 }
+
+function tokenOf(ws) { try { return ws.deserializeAttachment()?.token ?? null; } catch { return null; } }

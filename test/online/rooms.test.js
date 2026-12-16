@@ -81,3 +81,29 @@ test('?solo plays alone without the server', async () => {
     assert.deepEqual(o.errors, []);
   } finally { await o.close(); }
 });
+
+// Bug seen 2026-12-16: after a reconnect a spirit appeared twice, the old one stuck at a station with its name.
+// A page's token (sessionStorage) tells the room it is the same page: here a second tab carries A's token, as a
+// reloaded tab or a reconnect the room didn't notice would, and takes A's spirit over where it stands. A, which
+// really is a different tab, hears 'replaced', makes a token of its own and comes back as a spirit of its own.
+test('a page that comes back takes its own spirit over, and no copy is left', async () => {
+  const A = await ipad(); let B = null;
+  try {
+    await g(A, () => __game.startGame());
+    await g(A, () => __game.enterStation('steer'));
+    await A.page.waitForFunction(() => __game.me.mode === 'steer', null, { timeout: 5000 });
+    const [pa, token] = await g(A, () => [__game.pid, __game.online.token]);
+    assert.match(token, /^[0-9a-f]{32}$/);
+    B = await openUrl(browser, `http://127.0.0.1:${PORT}/play/`, { init: `sessionStorage.setItem('potion-cooks.room-me', ${JSON.stringify(token)})` });
+    await B.page.waitForFunction(pa => __game.online?.status === 'open' && __game.pid === pa && __game.S.players[pa]?.mode === 'steer', pa, { timeout: 30000 });
+    await A.page.waitForFunction(pa => __game.online.status === 'open' && __game.pid && __game.pid !== pa && !!__game.S.players[__game.pid], pa, { timeout: 15000 });
+    assert.notEqual(await g(A, () => __game.online.token), token);
+    await B.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
+    await B.page.waitForTimeout(1000);
+    assert.equal(await g(B, () => Object.keys(__game.S.players).length), 2, 'two tabs, two spirits');
+    // B can steer from where A left the spirit
+    const z = await g(B, () => { __game.send({ type: 'stick', x: 0, y: -1 }); return __game.S.beetle.z; });
+    await B.page.waitForFunction(z => __game.S.beetle.z > z + 1, z, { timeout: 8000 });
+    assert.deepEqual([...A.errors, ...B.errors], []);
+  } finally { await A.close(); await B?.close(); }
+});

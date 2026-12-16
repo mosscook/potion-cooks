@@ -11,21 +11,41 @@ export function roomFromUrl() {
   return c && /^[A-Za-z0-9]{4,8}$/.test(c) ? c.toUpperCase() : 'here';
 }
 
+// This page's own id in the room, kept for the tab's life (reloads too). The room knows a page that comes back on a
+// new socket by it, and hands it its own spirit back instead of keeping the old one as a copy (worker/room-core.js).
+const TOKEN_KEY = 'potion-cooks.room-me';
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+function pageToken(fresh = false) {
+  let t = null;
+  try { t = fresh ? null : sessionStorage.getItem(TOKEN_KEY); } catch { /* storage blocked */ }
+  if (!t || !/^[A-Za-z0-9_-]{8,40}$/.test(t)) { t = newToken(); try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* kept in memory */ } }
+  return t;
+}
+export const PING_MS = 5000;   // the room drops a page it hasn't heard from in 30 s (worker/room-core.js SILENT_TICKS)
+
 // connect to room `code`; calls onHello({ pid, S, hz }), onState({ S, ev }), onStatus('open' | 'reconnecting' | 'full')
 export function connectRoom(code, { onHello, onState, onStatus }) {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}/ws`;
-  let ws = null, queue = [], lastFlush = 0, tries = 0, done = false, seq = 0;
+  let token = pageToken();
+  const url = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}/ws?me=${token}`;
+  let ws = null, queue = [], lastFlush = 0, tries = 0, done = false, seq = 0, pings = 0;
   function open() {
-    ws = new WebSocket(url);
-    ws.onopen = () => { tries = 0; onStatus('open'); };
-    ws.onmessage = e => {
+    const sock = ws = new WebSocket(url());
+    sock.onopen = () => { tries = 0; onStatus('open'); };
+    sock.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'hello') onHello(m); else if (m.t === 's') onState(m); else if (m.t === 'full') { done = true; onStatus('full'); }
     };
-    ws.onclose = () => { if (done) return; onStatus('reconnecting'); setTimeout(open, Math.min(5000, 400 * 2 ** tries++)); };
+    sock.onclose = e => {
+      if (done || sock !== ws) return;
+      // another tab with a copy of this one's token took our spirit: be a spirit of our own
+      if (e.code === 4001) { token = pageToken(true); setTimeout(open, 0); return; }
+      onStatus('reconnecting'); setTimeout(open, Math.min(5000, 400 * 2 ** tries++));
+    };
   }
   open();
   const raw = m => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+  // keep the room hearing from us while nothing else is sent (standing at a station, the title card)
+  const pinger = setInterval(() => { if (done) return clearInterval(pinger); raw({ t: 'ping', n: ++pings }); }, PING_MS);
   return {
     code,
     // queue a command; held movement (stick, avatar) keeps only its latest value until the next send
@@ -41,6 +61,7 @@ export function connectRoom(code, { onHello, onState, onStatus }) {
     // the number the next message will carry (commands queued now go out in it)
     get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
-    close: () => { done = true; ws?.close(); },
+    close: () => { done = true; clearInterval(pinger); ws?.close(); },
+    get token() { return token; },
   };
 }

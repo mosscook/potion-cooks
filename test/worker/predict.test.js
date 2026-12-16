@@ -56,7 +56,7 @@ function play({ lagMs, jitterMs = 0, script }) {
     if (S && pred.mine) pred.advance(S, FRAME / 1000);
   }
   W.run(script.end + 2000); for (let i = 0; i < 60; i++) W.room.step(); W.run(script.end + 5000);
-  pred.advance(S, 0);
+  pred.advance(S, 0); net.close();   // stops its ping timer
   return { pred, room: W.room, pid, drifts };
 }
 
