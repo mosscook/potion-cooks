@@ -47,7 +47,7 @@ its rules, its slice of the state and its glue in its own file and **registers**
   fields are documented at the top of `src/sim/features.js`). `init` makes `S[id]`; `step` runs in the tick at
   `order` among the core steps (crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70);
   `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.kit`);
-  `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `avatarStepped`, `targets`, `hit`,
+  `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `airMoved` (the Overseer), `avatarStepped`, `targets`, `hit`,
   `leftOutside`, `freeze`...) reach into the core steps where a feature needs to. A feature calls back into the core through the
   `api` it is given (`addGlow`, `leave`, `whiteHit`, `spawn`, `opened`...), never by importing `sim.js`.
 - `src/sim/features.js` lists the features, one line each, sorted by file name.
@@ -58,7 +58,8 @@ its rules, its slice of the state and its glue in its own file and **registers**
 - **Client side**: `src/game/features/<feature>.js` exports `client = { id, toasts, positions, view }` and has one
   sorted line in `src/game/features/index.js`. `toasts` maps sim event types to toasts (`ui.js` calls them);
   `positions` adds things `main.js` interpolates between ticks; `view(ctx)` makes the feature's part of the forest
-  view once and returns `{ sync, onEvent, spiritAt }` (`world-view.js` calls them). The fields and the ctx are
+  view once and returns `{ sync, onEvent, spiritAt }` (`world-view.js` calls them); `chart({ scene, world, over })`
+  adds marks to the Map chart and the minimap and returns `{ sync(S, time) }` (`map-view.js`). The fields and the ctx are
   documented at the top of `src/game/features/index.js`. Brambles, caches, forage, the map, towers and waves are
   set up this way.
 - `test/sim/features.test.js` checks the registries. Give a feature its own test files

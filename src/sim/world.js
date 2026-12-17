@@ -8,6 +8,7 @@ import { placePlants } from './forage.js';
 import { placeCaches } from './caches.js';
 import { makePerches, standAt } from './perches.js';
 import { makeBrambles, inPatch } from './brambles.js';
+import { placeTraps } from './traps.js';
 
 export function makeWorld(content) {
   const route = content.route, T = makeTerrain(route), perches = makePerches(route, T, content.balance.forage?.high);
@@ -36,10 +37,11 @@ export function makeWorld(content) {
   const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
   const plants = placePlants(content, T, rocks, perches, brambles);   // ingredient plants (sim/forage.js), from their own generator
   const caches = placeCaches(content, T, rocks, perches, plants, brambles);   // the Waiter's energy: shrubs, hives, cracks (sim/caches.js)
+  const traps = placeTraps(content, T, rocks, perches, plants, brambles, caches);   // boobytraps, one kind per avatar (sim/traps.js)
   const P = content.balance.perch || { stepUp: 0.3, edge: 0.15, pad: 0.35 };
   // the surface something at height y stands on at (x, z): the ground, or a perch top it is up on
   const surfaceAt = (x, z, y) => standAt(perches, T, P, x, z, y);
-  return { content, route, ...T, rocks, colliders, rockColliders, perches, brambles, surfaceAt, bot, patrons, plants, caches, decorRandom: rnd, cafe: cafeGeometry(content) };
+  return { content, route, ...T, rocks, colliders, rockColliders, perches, brambles, surfaceAt, bot, patrons, plants, caches, traps, decorRandom: rnd, cafe: cafeGeometry(content) };
 }
 
 // numbers the sim needs from the cafe's body shape (no three.js): where sipping spirits stand on the shell,

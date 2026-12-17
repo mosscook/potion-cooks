@@ -1,6 +1,8 @@
 // Swarm waves (sim/waves.js), in the client: the swarm nests along the route, and a pillar of light where a wave is
 // about to hatch, from the warning until the last of it is out. (Wave toasts, the wave readout and the Glow ledger
-// are in ui.js; the nests on the Map chart in map-view.js.)
+// are in ui.js.) On the Map chart and minimap (chart below), nests show as thorny violet rings where the ground has been
+// scouted: the next wave's nest pulses with its wave number, a hatched one is a faint grey ring, and a nest whose wave
+// is warned shows through the fog.
 //
 // A nest is a low dark mound ringed with thorny stalks that curl in over it (art/nest.js). Every nest is drawn the
 // same until it matters:
@@ -12,11 +14,11 @@
 //   - spent (hatched): the stalks splay out grey, the mound dark.
 // Nobody lives in a nest: the pods are paint, not spirits, so a map full of nests costs a few draw calls and no state.
 import * as THREE from 'three';
-import { halo, polyline, circlePts } from '../../art/assets.js';
+import { halo, polyline, circlePts, label } from '../../art/assets.js';
 import { nestModel, podModel } from '../../art/nest.js';
 import { clamp, nestsOf } from '../../sim/index.js';
 
-const GOLD = '#ffd36b', VIOLET = 0xb48cff, VIOLET_CSS = '#c9a6ff';
+const GOLD = '#ffd36b', VIOLET = 0xb48cff, VIOLET_CSS = '#c9a6ff', NEST_SPENT = 0x4a4652, WARN = 0xffd36b, TAU = Math.PI * 2;
 // how far a nest is still drawn from the beetle (beyond the paper haze it is all one colour anyway)
 const SHOW = 120;
 
@@ -25,6 +27,36 @@ export const client = {
   toasts: {
     nestRipe: (e, me, ui) => ui.toast(`Wave ${e.n} waits in its nest`, VIOLET_CSS),
     nestPoked: (e, me, ui) => ui.toast(e.pid && me && e.pid === me.id ? `You woke wave ${e.n}!` : `Wave ${e.n} woken`, GOLD),
+  },
+  // the nests on the Map chart: under the fog (drawn before it, renderOrder 3), so only scouted ones show; a warned one
+  // goes over it (only the parts take a renderOrder: a group's renderOrder sorts its whole subtree after the fog)
+  chart({ scene, world }) {
+    const marks = nestsOf(world).map(o => {
+      const g = new THREE.Group(), r = 2.2, n = 7, ring = [];
+      for (let k = 0; k < n * 2; k++) { const a = k / (n * 2) * TAU, rr = k % 2 ? r : r * 1.55; ring.push([o.x + Math.sin(a) * rr, 0, o.z + Math.cos(a) * rr]); }
+      const line = polyline(ring, VIOLET, { loop: true }); g.add(line);
+      const glow = halo(VIOLET, 9, 0); glow.position.set(o.x, 0, o.z); g.add(glow);
+      g.traverse(c => { if (c.material) { c.material.depthTest = false; c.material.transparent = true; } if (c !== g) c.renderOrder = 3; });
+      g.position.y = 1.5; scene.add(g);
+      return { g, line, glow, o, num: null, n: 0, order: 3 };
+    });
+    return {
+      sync(S, t) {
+        const X = S.waves; if (!X) { marks.forEach(m => { m.g.visible = false; }); return; }
+        for (const m of marks) {
+          const i = m.o.i, spent = !!X.spent?.[i], next = i === X.next && X.armed && !spent, warned = next && !!X.warn, n = next ? X.n + 1 : 0;
+          m.g.visible = true;
+          m.line.material.color.setHex(spent ? NEST_SPENT : warned ? WARN : VIOLET);
+          m.glow.material.opacity = next ? 0.25 + 0.2 * Math.sin(t * (X.ripe > 0 || warned ? 7 : 3)) : 0;
+          if (n !== m.n) {   // the wave number beside the next nest
+            if (m.num) { m.g.remove(m.num); m.num = null; }
+            if (n) { m.num = label(String(n), VIOLET); m.num.scale.multiplyScalar(3.4); m.num.position.set(m.o.x + 4.2, 0, m.o.z); m.num.material.depthTest = false; m.num.renderOrder = 3; m.g.add(m.num); }
+            m.n = n;
+          }
+          const order = warned ? 8 : 3; if (order !== m.order) { m.order = order; m.g.traverse(c => { c.renderOrder = c === m.g && !warned ? 0 : order; }); }
+        }
+      },
+    };
   },
   view({ scene, world, hgt }) {
     const route = world.route, W = world.content.balance.waves, nests = nestsOf(world), drinks = world.content.drinks;
