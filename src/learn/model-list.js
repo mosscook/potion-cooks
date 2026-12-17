@@ -18,6 +18,7 @@ export const MODEL_NAMES = {
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, `The ${b.name}, a stone golem bot`])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, `A ripe ${g.name} plant`])),
   caches: 'The three energy caches: a glowing shrub, a hanging hive and a cracked stone',
+  traps: 'The three boobytraps: a Tangleroot in the leaf litter, a Tripsilk thread between two twigs and a spiky Burrshot pod',
   beast: 'The Beast avatar with its cargo pack',
   waiter: 'The Waiter avatar with its mace and brew tank',
   overseer: 'The Overseer hot air balloon',

@@ -2,7 +2,7 @@
 summary: The Overseer balloon and the towers it drops to hold off swarm waves.
 status: live
 code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/towers.js, src/content/sky.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## A little hot air balloon
 
@@ -51,3 +51,7 @@ High over the route, treasures drift on the breeze, far above anything that walk
 
 > [!plan] More towers
 > The plan has more structures for the Overseer to drop: barricades, webs, a calm carpet, a lookout, a runner, and sprinklers that use rack drinks instead of white. See the [Roadmap](roadmap).
+
+## Traps
+
+The Overseer never sees a **Burrshot** coming, so drift off if the ground below starts to swell: the Beast smashes it. In return, only the Overseer can clear a **Tripsilk** thread, the trap laid for the Waiter: hover over it to wind it up. From up high it also spots traps from farther away than anyone on foot. See [Boobytraps](traps).

@@ -35,7 +35,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 // is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
@@ -731,6 +731,7 @@ function stepOverseerOut(S, world, p, dt) {
   const av = p.av, cfg = levelCfg(S, world, p, world.content.avatars.overseer), B = S.beetle, h = p.avIn || {};
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     stepOverseer(av, cfg, h, dt / n, world.hgt);
+    for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
   }

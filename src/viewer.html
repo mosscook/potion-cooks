@@ -197,6 +197,8 @@ import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
 import { makeWaiterPlay } from './game/waiter-play.js';
 import { addCacheBody, makeCacheBit } from './art/caches.js';
+import { makeTrap, makeBurrs, TRAP_LOOK } from './art/traps.js';
+import { badgeTexture } from './game/features/traps.js';
 import { makeBatch } from './art/batch.js';
 import { BALANCE } from './content/balance.js';
 import { AVATARS } from './content/avatars.js';
@@ -817,6 +819,28 @@ const ASSETS = [
       V.energyG = g; return g;
     },
     ctl: () => [button('Whack the shrub', () => V.energyG?.userData.hit(0)), button('Shoot the hive', () => V.energyG?.userData.hit(1)), button('Bomb the crack', () => V.energyG?.userData.hit(2))] },
+  { id: 'traps', group: 'Forest', name: 'Boobytraps', fn: 'makeTrap(t, kind) · makeBurrs()',
+    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the Overseer hovers over it to wind it up), a Burrshot fires burrs up at the Overseer (the Beast smashes it with its tail). The badge over each shows who clears it.',
+    build() {
+      const TK = BALANCE.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
+      const list = [{ kind: 'tangleroot', x: -2.8, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.8, y: 0, z: 0, rot: 0 }];
+      const traps = list.map(t => { const m = makeTrap(t, TK.kinds[t.kind]); m.root.position.set(t.x, 0, t.z); g.add(m.root);
+        const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(TK.kinds[t.kind].clearedBy, TRAP_LOOK[t.kind].color), transparent: true, depthWrite: false })); b.scale.setScalar(0.62); b.position.set(t.x, 1.25, t.z); g.add(b);
+        return { t, m, b, st: { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null } }; });
+      const burrs = makeBurrs(); burrs.visible = false; g.add(burrs);
+      let last = 0; const D = V.trapDemo ||= { mode: 'set', t: 0 };
+      g.userData.tick = time => { const dt = Math.min(0.1, Math.max(0, time - last)); last = time; D.t += dt;
+        for (const q of traps) {
+          const st = q.st, t = q.t; st.gone = D.mode === 'clear'; st.armed = D.mode === 'set' || D.mode === 'aim'; st.rearm = D.mode === 'sprung' ? Math.min(1, D.t / 4) : 1;
+          st.held = D.mode === 'sprung' && D.t < 2 ? { x: t.x + (t.kind === 'tripsilk' ? 0.1 : 0), y: t.kind === 'burrshot' ? 2.2 : 0, z: t.z } : null;
+          st.w = D.mode === 'aim' ? (D.t % 2) / 2 : 0; st.lift = D.mode === 'aim' && t.kind === 'tripsilk' ? { x: t.x, y: 3.5, z: t.z } : null;
+          q.m.set(st, time, dt); q.b.visible = !st.gone; q.b.position.y = 1.25 + Math.sin(time * 1.6) * 0.08;
+        }
+        burrs.visible = D.mode === 'sprung' && D.t < 2; burrs.position.set(2.8, 2.2, 0); burrs.scale.setScalar(0.6);
+      };
+      return g;
+    },
+    ctl: () => [button('Set', () => { V.trapDemo = { mode: 'set', t: 0 }; }), button('Take aim (swell, wind)', () => { V.trapDemo = { mode: 'aim', t: 0 }; }), button('Spring, then set again', () => { V.trapDemo = { mode: 'sprung', t: 0 }; }), button('Clear', () => { V.trapDemo = { mode: 'clear', t: 0 }; })] },
   { id: 'mushroom', group: 'Forest', name: 'Mushroom', fn: 'makeMushroom(size, capColor, house)', desc: 'A glowing low-poly mushroom. With a window it becomes a house in Mushroom Hollow.',
     build() { return makeMushroom(V.mush, V.house ? 0xff9f6b : 0x6fa8ff, V.house); },
     ctl: () => [slider('Size', 'mush', 0.6, 3.2, 0.1), toggle('House', 'house')] },

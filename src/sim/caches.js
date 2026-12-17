@@ -84,7 +84,7 @@ export function cacheTargets(S, world, x, z, reach, out = []) {
   return out;
 }
 export const cacheIndex = id => typeof id === 'string' && id[0] === 'c' ? +id.slice(1) : -1;
-// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'tail', the Beast's tail ball) does; roll() gives 0..1 (the sim's own generator).
+// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'squirt' | 'tail', the Beast's tail ball) does; roll() gives 0..1 (the sim's own generator).
 // Changes S.caches and returns { act: 'energy', glow, brew } | { act: 'rustle' } (a shrub with nothing for you this
 // time) | { act: 'clank' } (a crack wants a bomb) | null (nothing there)
 export function cacheHit(S, world, k, by, roll) {
@@ -92,7 +92,7 @@ export function cacheHit(S, world, k, by, roll) {
   if (!C || !T || T[k] < 0) return null;
   const pay = regrow => { T[k] = regrow; return { act: 'energy', glow: C.glow, brew: C.brew }; };
   if (c.kind === 'shrub') {
-    if (by === 'arrow' || T[k] > 0 || roll() >= C.chance) return { act: 'rustle' };
+    if (by === 'arrow' || by === 'squirt' || T[k] > 0 || roll() >= C.chance) return { act: 'rustle' };   // a whack shakes it; an arrow or a squirt (the bulb squeezer) only rustles it
     return pay(C.regrow);
   }
   if (c.kind === 'hive') return T[k] > 0 ? null : pay(C.regrow);

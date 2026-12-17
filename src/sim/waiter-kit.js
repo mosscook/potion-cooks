@@ -52,7 +52,7 @@ export function kitHit(S, world, e, p, ev, api) {
 }
 
 export const feature = {
-  id: 'waiterKit', version: 1, order: 59, live: true,
+  id: 'waiterKit', version: 1, order: 59.5, live: true,
   step(S) {
     for (const p of Object.values(S.players)) if (p.av?.kind === 'waiter') { const k = kitOf(p); p.av.potion = k.potion; p.av.gear = k.gear; }
   },
