@@ -2,7 +2,7 @@
 summary: The Waiter avatar: feeding spirits white brew with a mace, a bow and bombs, and winning energy from the forest.
 status: live
 code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## A waiter on foot
 
@@ -59,3 +59,7 @@ Friendly travellers camp beside the path, and the Waiter is the one they talk to
 ## Against shadows
 
 A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed outruns a chasing shadow. See [Bramble mazes](brambles).
+
+## Traps
+
+The Waiter never sees a **Tripsilk** thread coming (jump it if someone calls it out): the Overseer winds it up. In return, the Waiter's mace, arrows and bombs are the only things that chop a **Tangleroot**, the trap laid for the Beast. See [Boobytraps](traps).
