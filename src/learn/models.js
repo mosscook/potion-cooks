@@ -18,6 +18,7 @@ import { makeInkSpirit, INK_DEFAULTS, inkPreset } from '../art/ink.js';
 import { makePatron } from '../art/patrons.js';
 import { makePlant } from '../art/plants.js';
 import { addCacheBody, makeCacheBit } from '../art/caches.js';
+import { makeTrap } from '../art/traps.js';
 import { makeBatch } from '../art/batch.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
@@ -112,6 +113,13 @@ function caches() {
   const bits = list.map(c => { const b = makeCacheBit(c, H); b.root.position.set(c.x, c.y, c.z); g.add(b.root); return b; });
   return { obj: g, view: { theta: 0.25, phi: 1.2 }, tick(t, dt) { bits.forEach(b => b.set({ ready: true, growth: 1 }, t, dt)); } };
 }
+function traps() {
+  const TK = B.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
+  const list = [{ kind: 'tangleroot', x: -2.4, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.4, y: 0, z: 0, rot: 0 }];
+  const ms = list.map(t => { const m = makeTrap(t, TK.kinds[t.kind]); m.root.position.set(t.x, 0, t.z); g.add(m.root); return m; });
+  const st = { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null };
+  return { obj: g, view: { theta: 0.25, phi: 1.15 }, tick(t, dt) { st.w = Math.max(0, Math.sin(t * 1.3)) * 0.8; ms.forEach((m, i) => m.set({ ...st, w: i === 2 ? st.w : 0 }, t, dt)); } };
+}
 function beast(ctx) {
   const cfg = C.avatars.beast, art = makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast }, cfg, { groundAt: () => 0 }), s = newAvatar('beast', { x: 0, z: 0 });
   s.ground = true;
@@ -182,7 +190,7 @@ export const MODELS = {
   ...Object.fromEntries(BOTTLE_KINDS.map(k => ['bottle:' + k, () => bottle(k)])),
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, () => golem(b.id)])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, () => plant(g.id)])),
-  caches, beast, waiter, overseer, kite,
+  caches, traps, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),

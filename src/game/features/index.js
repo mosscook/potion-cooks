@@ -9,6 +9,7 @@
 //                                                                        // with someone else's pid never get here
 //     positions(S, put) { put('h', shadow); },     // things to interpolate between ticks: put(kind letter, { id, x, y, z })
 //                                                 // (main.js); views read them back with I.pos(kind, obj)
+//     chart({ scene, world, over }) { return { sync(S, time) }; },   // marks on the Map chart and minimap (map-view.js)
 //     view(ctx) { return { sync, onEvent, spiritAt }; },   // its part of the forest view (world-view.js), made once:
 //       sync(S, I, dt, time, cam)                  every frame (I.beetle = the interpolated beetle)
 //       onEvent(e)                                 a sim event: return true if it was yours (no one else sees it then)
@@ -36,4 +37,5 @@ export { client as serve } from './serve.js';
 export { client as sky } from './sky.js';
 export { client as towers } from './towers.js';
 export { client as tracks } from './tracks.js';
+export { client as traps } from './traps.js';
 export { client as waves } from './waves.js';

@@ -21,4 +21,5 @@ export { SWIM as swim } from './swim.js';
 export { TOWERS as towers } from './towers.js';
 export { TOWN as town } from './town.js';
 export { TRACKS as tracks } from './tracks.js';
+export { TRAPS as traps } from './traps.js';
 export { WAVES as waves } from './waves.js';
