@@ -116,6 +116,13 @@ swapping outside, and Leave only works back at the hatch (`balance.avatar.return
   the spirit (a slam counts twice), like the launcher's white brew. The Waiter's own events go out as `av` events
   (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the
   game's sticks, aim, tap-a-spirit-to-lock, and the chase / lock / first-person camera.
+- Vines and water wrap the Waiter's own step in `sim.js` (`waiterStep`): `climbBefore` (`src/sim/climb.js`) grabs a
+  vine patch (`world.perches[i].vine`, put on every Beast-only perch by `addVines`), climbs, shimmies, kicks off or
+  starts the pull over the lip (the scripted `av.climb`, like the Beast's scramble); while it clings the Waiter steps
+  with its sticks and weapons let go, then is pinned back on the wall. `swimBefore` (`src/sim/swim.js`) hands the step
+  the creek's speed (wade, paddle, or the crawl from the `swim` level stat) and a floor at the surface where the water
+  is deep, and keeps the weapons down while it swims. State: `av.cling`, `av.regrab`, `av.swim`, `av.waterY`.
+  Numbers: `balance.climb`, `balance.swim`. Art poses in `src/art/waiter.js` (climb, mantle, paddle, crawl, ripples).
 
 The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it at an altitude over the ground (no
 collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at

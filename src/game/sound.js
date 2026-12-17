@@ -89,6 +89,7 @@ export function makeSound({ bank = SOUNDS } = {}) {
       say(S.players[who].look, { ...sp, src: who === myPid ? null : (S && L ? sourceOf({ type: 'x', pid: who }, S, myPid) : null) });
     if (e.type === 'av') {
       if (!mine && !AV_SHARED.has(e.act)) return;
+      if (e.act === 'splash') { sfx.play(AMBIENT_SOUNDS.stepWater, { vol: Math.min(1, 0.6 + (e.impact || 0) / 12) }); return; }   // into deep water (sim/swim.js)
       if (!ROUTE[e.act]) return;
       let vol = e.act === 'land' ? Math.min(1, 0.35 + (e.impact || 0) / 18) : e.act === 'loose' ? 0.6 + 0.4 * (e.power || 0) : 1;
       // near the brambles your rolls and hard landings ring out: that is what the shadows hear
