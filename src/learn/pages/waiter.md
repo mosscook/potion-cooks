@@ -52,6 +52,10 @@ The white brew tank on the Waiter's back refills slowly by itself. Arrows cost a
 
 The Waiter forages too, with the same Harvest button and the same 4-slot pack. What it carries hangs in a sling under its tank. See [Foraging](foraging).
 
+## Travellers
+
+Friendly travellers camp beside the path, and the Waiter is the one they talk to: walk up and they speak. They ask for lost trinkets or swap one for another, and pay in Glow, pebbles and trinkets. See [Travellers and trinkets](quests).
+
 ## Against shadows
 
 A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed outruns a chasing shadow. See [Bramble mazes](brambles).

@@ -42,6 +42,7 @@ export const SECTIONS = [
     ['brambles', 'Bramble mazes', 'feral'],
     ['energy-caches', 'Shrubs, hives and cracked stones', 'glow'],
     ['tracks', 'Tracks and buried stashes', 'treasure'],
+    ['quests', 'Travellers and trinkets', 'talk'],
   ] },
   { id: 'patrons', title: 'Patrons', icon: 'spirit', blurb: 'The forest spirits you serve: how they behave, every kind, swarm waves.', pages: [
     ['patrons', 'How patrons behave', 'crave'],

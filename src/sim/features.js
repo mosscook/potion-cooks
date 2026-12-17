@@ -58,6 +58,7 @@ export { feature as map } from './map.js';
 export { feature as metamorph } from './metamorph.js';
 export { feature as orders } from './orders.js';
 export { feature as pause } from './pause.js';
+export { feature as quests } from './quests.js';
 export { feature as regulars } from './regulars.js';
 export { feature as rest } from './rest.js';
 export { feature as sky } from './sky.js';
