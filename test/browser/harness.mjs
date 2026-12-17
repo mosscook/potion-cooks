@@ -48,6 +48,8 @@ export async function openUrl(browser, url, { width = 1180, height = 820, init, 
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(url);
+  // 60 s, not playwright's 30: on CI's software-rendered GPU a page that loads beside another page already running
+  // the game can take over 30 s to finish loading (the online watch test opens its fourth page that way)
+  await page.goto(url, { timeout: 60000 });
   return { page, errors, close: () => ctx.close() };
 }
