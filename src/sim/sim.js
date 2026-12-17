@@ -55,7 +55,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb, squeeze (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -311,6 +311,7 @@ const notice = (S, world) => HOOKS.notice.reduce((k, f) => k * f.notice(S, world
 const shellTop = (S, world) => stats(S, world).shellTop ?? world.cafe.shellTop;
 // what features may call back into (sim/features.js lists them and documents this)
 const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHit(...a), isLive, beetleToWorld, workerAt, queue,
+  drinkHit: (...a) => drinkHit(...a), takeDrink: (...a) => takeDrink(...a),   // a drink splashes a spirit; take one off the rack
   spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
   opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };               // the Navigator opens up for a rush
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
@@ -624,24 +625,30 @@ function snatch(S, world, s, p, ev) {
   else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); ev.push({ type: 'notTheirs', sid: s.id, by: p.by }); }
 }
 function land(S, world, pr, ev) {
-  const L = world.content.balance.launch, T = world.content.balance.tips, bot = pr.by === 'lob';
+  const L = world.content.balance.launch, bot = pr.by === 'lob';
   ev.push({ type: 'splash', x: pr.tx, y: world.hgt(pr.tx, pr.tz), z: pr.tz, i: pr.i });
   let hitAny = false;
   for (const s of S.spirits) {
     if (s.decor || s.state === 'content' || s.state === 'leave' || flying(s)) continue;   // a flying duskwing is out of reach (and guests lingering on the stools are content)
     if (Math.hypot(s.x - pr.tx, s.z - pr.tz) > L.splash) continue;
     hitAny = true;
-    const K = patronOf(world, s)?.sim;
-    if (s.kind === 'pillbug' && s.curl > 0 && s.state !== 'feral') { ev.push({ type: 'deflected', sid: s.id, by: pr.by }); continue; }   // bounces off the shell
-    if (pr.i === world.content.whiteAmmo) { whiteHit(S, world, s, pr.by, ev); continue; }
-    if (s.want === pr.i) makeContent(S, world, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', pr.by, ev);
-    else if (s.kind === 'drifter' && world.content.drinks[pr.i]?.id === 'ember') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id, startled: true }); }
-    else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by: pr.by }); }
-    else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow, 'tips'); ev.push({ type: 'notTheirs', sid: s.id, by: pr.by }); }
-    if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== pr.i) s.curl = K.curl;   // a wrong drink makes it curl up
+    drinkHit(S, world, s, pr.i, pr.by, ev);
   }
   for (const f of HOOKS.landed) if (f.landed(S, world, pr, ev, API)) hitAny = true;   // a feature's own targets (a boss: sim/bosses.js)
   if (!hitAny) ev.push({ type: 'miss', by: pr.by, bot });
+}
+
+// drink i splashes spirit s (a launched drink landing, or a Waiter's coloured hit, sim/waiter-kit.js): its own drink
+// makes it content, white is a white hit, a wrong one raises its need (stuns a feral); a curled pillbug shrugs it off
+function drinkHit(S, world, s, i, by, ev) {
+  const L = world.content.balance.launch, T = world.content.balance.tips, K = patronOf(world, s)?.sim;
+  if (s.kind === 'pillbug' && s.curl > 0 && s.state !== 'feral') { ev.push({ type: 'deflected', sid: s.id, by }); return; }   // bounces off the shell
+  if (i === world.content.whiteAmmo) { whiteHit(S, world, s, by, ev); return; }
+  if (s.want === i) makeContent(S, world, s, s.state === 'feral' ? T.launchFeral : T.launch, s.state === 'feral' ? 'calmedFeral' : 'bullseye', by, ev);
+  else if (s.kind === 'drifter' && world.content.drinks[i]?.id === 'ember') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id, startled: true }); }
+  else if (s.state === 'feral') { s.stun = L.stun; ev.push({ type: 'wrongDrink', sid: s.id, by }); }
+  else { s.need = Math.min(100, s.need + L.wrongDrinkNeed); addGlow(S, T.wrongDrinkGlow, 'tips'); ev.push({ type: 'notTheirs', sid: s.id, by }); }
+  if (s.kind === 'pillbug' && s.state !== 'content' && s.want !== i) s.curl = K.curl;   // a wrong drink makes it curl up
 }
 
 // a white-brew hit: tops the spirit up a little and stuns ferals; enough hits satisfy any spirit
@@ -679,7 +686,7 @@ export function applyMove(p, c) {
   if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); }
   else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
-    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, squeeze: !!c.squeeze, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
     // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
     if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
     if (c.tail) { let tx = finite(c.tx), tz = finite(c.tz); const tl = Math.hypot(tx, tz); if (tl > 1) { tx /= tl; tz /= tl; } Object.assign(p.avIn, { tail: true, tx, tz }); }   // the Beast's tail swing (sim/beast.js)
@@ -756,7 +763,7 @@ function avatarTargets(S, world, av) {
 // hits on the spirit, like the launcher's white brew (a slam counts twice, a bomb's burst cfg.bomb.hits times); a feature's
 // hit hook takes hits on its own targets (shrubs, hives and cracks pay out energy; shadow spirits are dazzled).
 function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false) {
-  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, bombYaw: h.bombYaw ?? null, bombDist: h.bombDist ?? null, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
+  const w = p.av, h = p.avIn || {}, inp = { x: h.x || 0, z: h.z || 0, jump: !!h.jump, bow: !!h.bow, bomb: !!h.bomb, aimYaw: h.aimYaw ?? w.heading, aimPitch: h.aimPitch || 0, bombYaw: h.bombYaw ?? null, bombDist: h.bombDist ?? null, squeeze: !!h.squeeze, roll: false, attack: false, lock: false, cycle: 0, lockId: null, bombTap: false, shotTap: false };
   for (const t of (p.avTaps || []).splice(0)) {
     if (t.act === 'cycle') { inp.cycle = t.dir || 1; continue; }
     if (t.act === 'bomb') { inp.bombTap = true; continue; }
@@ -784,7 +791,7 @@ function avatarHits(S, world, p, evs, ev, predict) {
     if (AV_EVENTS.has(e.type)) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
   }
 }
-const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail', 'grab', 'mantle', 'letGo', 'splash']);
+const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail', 'grab', 'mantle', 'letGo', 'splash', 'squirt']);
 // the first feature whose hit hook takes this hit: its answer (true or 'silent'), else false
 function featureHit(S, world, e, p, ev) {
   for (const f of HOOKS.hit) { const r = f.hit(S, world, e, p, ev, API); if (r) return r; }

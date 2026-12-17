@@ -40,6 +40,7 @@ export * from './towers.js';
 export * from './town.js';
 export * from './tracks.js';
 export * from './traps.js';
+export * from './waiter-kit.js';
 export * from './waiter.js';
 export * from './waves.js';
 export * from './world.js';
