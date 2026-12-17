@@ -15,7 +15,7 @@ A **tilt-shift** blur at the top and bottom of the view makes the world look lik
 ## The rules
 
 - **Black fills, coloured lines.** Surfaces are black; edges glow in their colour.
-- **No eyes.** Not on spirits, not on the cafe. A spirit sees with its white **mind eye** orb.
+- **No eyes.** Not on spirits, not on the cafe. A spirit sees with its **mind eye**: a single dark spot on the front of its flame.
 - **No feet.** Legs end where they meet the ground: no toes, claws or foot blobs, on anything.
 - **Colour means something.** A spirit's outline is the drink it wants. Purple is feral. Each station and bot has its own colour.
 - **Fog.** Outside, the view fades into black soon, so things loom out of the dark.

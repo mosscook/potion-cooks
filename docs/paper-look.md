@@ -53,9 +53,40 @@ Colours of the look itself (haze, shade tone, sun direction) are `PAPER` in `art
 - A custom vertex shader should end with `mv.y -= uBend * mv.z * mv.z;` before projecting (declare
   `uniform float uBend;`), or it will not roll with the world.
 
+## Paper models
+
+The models follow the style lab's approach: solid, faceted, painted a shade darker at the foot than at the top, no
+textures, no lights.
+
+| File | What it gives you |
+| --- | --- |
+| `src/art/clay.js` | `Clay` (moved here from the style lab, which re-exports it): pile balls, lathes, tubes, slabs and flat leaves into ONE vertex-coloured geometry |
+| `src/art/claymesh.js` | `clay(c => { ... })` builds a model that keeps its shape and returns its mesh; `ClayBuf` is for models that are re-cut as they move (spirit flames, the Beast, patron suits); `PAL` is the paper palette |
+| `src/art/batch.js` | `B.clay(c => { ... }, t)` adds a clay part to a batch, so all the plants on the route are one draw |
+| `src/art/halos.js` | Tissue halos: `halo()` returns a small object, and every halo of a scene is drawn in one instanced draw (two with the over-everything layer) |
+| `src/art/strips.js` | Every line object with a plain line material is drawn as flat paper strips with a real width (`line.userData.stripW`), never thinner than about a pixel. Line rigs need no changes |
+| `src/art/clay-spirit.js` | The spirits: `InkBody.solid()` gives the flame as 3D capsules, drawn as one faceted mesh with stick legs and a halo |
+
+What is built this way:
+
+- **Spirits** (players, patrons, townsfolk, shadow spirits): a solid flame with a plain black spot for an eye on the
+  front of the body. There is no white orb any more. Shadow spirits keep a dim ember eye, because a black spot does
+  not show on their dark bodies.
+- **Patron suits and bosses**: shells, wings, bark and the lantern hive are surfaces; legs are sticks.
+- **The Beast**: one clay body re-cut from its bones each frame. A deep chest, strong haunches, dark socks, a pale
+  belly and a full brush tail with a pale tip.
+- **Forage plants and their fruit, rocks, mushrooms, the log bridge, town lanterns**: clay.
+- **The cafe beetle and the bots**: the same shapes in the style lab's colours (violet shell, cream trim, a striped
+  awning; cool grey stone), with sturdy strip legs and limbs.
+- **Everything else**: parts made with `wire()` or a batch are painted from below, and their line work is strips.
+
+Rules for new models: branch on `PAPER.on` and keep the wire look working (the landing diorama uses it). A glowing
+part gets a `halo()`. Give a model its own material (`clay(fn, { own: true })`) only if code recolours or fades it;
+the shared one must never be faded.
+
 ## Not converted yet
 
-The Beast has a paper hide over its back and ribs (its legs and tail stay sticks). Other line rigs still draw as lines
-on the paper world: the Waiter, bot limbs, the cargo pack, ferns,
-twigs, perches and most station props in the cabin. The landing diorama keeps the wire look. The detailed style lab
-models (`src/stylelab/models.js`) are not in the game yet.
+These still use their wire-look shapes, drawn as painted parts and paper strips instead of new clay models: the
+Waiter and its gear, the Overseer balloon, the Kite, the cargo pack, towers, sky treasures, hollows, bramble
+hedges, perches, caches, the glade, the town's stalls, the cabin interior and the larva and cocoon stages. The logo
+and the Waiter's floating mind eye keep their white orb. The landing diorama keeps the wire look.
