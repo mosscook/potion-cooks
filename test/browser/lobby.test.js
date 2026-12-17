@@ -66,8 +66,10 @@ test('lobby: stepping off the pad stops the countdown', async () => {
   try {
     await page.waitForFunction(() => window.__game?.S?.lobby, null, { timeout: 30000 });
     await page.evaluate(() => __game.send({ type: 'enter', station: 'exit', kind: 'beast' }));
-    await page.waitForFunction(() => __game.me.av, null, { timeout: 5000 });
-    await standOn(page, 'start');
+    await page.waitForFunction(() => __game.me.av, null, { timeout: 15000 });
+    // stand on the pad until the count is under way (on the slow CI runner a single move could land before the
+    // avatar had settled outside, and the sim runs slower than real time there)
+    for (let i = 0; i < 30 && !(await page.evaluate(() => __game.S.lobby.pad > 0.5)); i++) { await standOn(page, 'start'); await page.waitForTimeout(500); }
     await page.waitForFunction(() => __game.S.lobby.pad > 0.5, null, { timeout: 5000 });
     await page.evaluate(() => { const a = __game.me.av; a.x += 6; });
     await toasted(page, 'Everyone onto the pad');

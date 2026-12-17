@@ -18,6 +18,10 @@ import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 import { halo, makeBottle } from './assets.js';
 import { bombThrow } from '../sim/waiter.js';
+import { DRINKS, WHITE } from '../content/drinks.js';
+
+// the brew a Waiter carries (sim/waiter-kit.js: null = white, else a drink index) -> { id, color }
+export const potionOf = i => (i != null && DRINKS[i]) || WHITE;
 
 export const WAITER_DEFAULTS = {
   leg: 0.31,        // thigh and shin length (the hub stands about 2 x leg high, knees a little bent)
@@ -28,7 +32,7 @@ export const WAITER_DEFAULTS = {
   tank: 0.075,      // backpack tank radius
   tankLen: 0.36,    // tank length (it lies across the back)
   handle: 0.6,      // mace handle length
-  orb: 0.17,        // mace orb radius (twice the first one, Moss 2026-12-16)
+  orb: 0.24,        // mace orb radius (Moss 2026-12-16 twice the first one; 2026-12-17 bigger again)
   bow: 0.23,        // bow half height
   stride: 1,        // stride length (longer = slower, longer steps; Moss 2026-12-16 asked for a longer, smoother run)
   bob: 1,           // body rise and fall with the steps
@@ -103,10 +107,18 @@ export function makeWaiter(opts = {}, move = null) {
   const orbFill = new THREE.Mesh(new THREE.IcosahedronGeometry(0.78, 0), new THREE.MeshBasicMaterial({ color: o.brew, transparent: true, opacity: 0.85 }));
   const orbGlow = halo(o.brew, 3.5, 0.25);
   orb.add(orbFill, orbLines, orbGlow); inner.add(orb);
-  // the nocked arrow's tip: a little white brew bottle (twice the first size, Moss 2026-12-16)
-  const tip = makeBottle('white'); tip.scale.setScalar(0.22); inner.add(tip);
-  // the bomb held overhead: a big white brew bottle (the same size as one in flight, game/waiter-play.js BOMB_SIZE)
-  const bombM = makeBottle('white'); bombM.scale.setScalar(0.34 / K); bombM.visible = false; inner.add(bombM);
+  // the nocked arrow's tip: a little brew bottle (Moss 2026-12-16 twice the first size; 2026-12-17 bigger again)
+  let tip = makeBottle('white'); tip.scale.setScalar(0.3); inner.add(tip);
+  // the bomb held overhead: a big brew bottle (the same size as one in flight, game/waiter-play.js BOMB_SIZE)
+  let bombM = makeBottle('white'); bombM.scale.setScalar(0.34 / K); bombM.visible = false; inner.add(bombM);
+  // the brew it carries (sim/waiter-kit.js): the orb, the arrow tip, the bomb and the tank take its colour
+  let brewKind = 'white';
+  const setBrew = i => {
+    const d = potionOf(i); if (d.id === brewKind) return; brewKind = d.id;
+    o.brew = d.color; col.brew.set(d.color); orbFill.material.color.set(d.color); orbGlow.material.color?.set?.(d.color);
+    const swap = (old, sc) => { const m = makeBottle(d.id); m.scale.setScalar(sc); m.visible = old.visible; inner.remove(old); old.traverse(x => { x.geometry?.dispose?.(); }); inner.add(m); return m; };
+    tip = swap(tip, 0.3); bombM = swap(bombM, 0.34 / K);
+  };
   // the spirit rides on the hub (its mind eye is the fairy, not drawn in the head)
   const headMount = new THREE.Group(), headOff = new THREE.Group(); inner.add(headMount); headMount.add(headOff);
   let ink = null, inkTop = 0.5;
@@ -226,9 +238,12 @@ export function makeWaiter(opts = {}, move = null) {
       if (e.type === 'hit' && e.by === 'mace') A.hitFlash = 1;
       if (e.type === 'loose') A.loose = 0;
       if (e.type === 'lob') A.lob = 0;
+      if (e.type === 'squirt') A.sqz = 1;
       if (e.type === 'swing' && ink) ink.body.sv += e.slam ? 2 : 1;
     }
-    A.hitFlash = Math.max(0, A.hitFlash - dt * 3);
+    A.hitFlash = Math.max(0, A.hitFlash - dt * 3); A.sqz = Math.max(0, (A.sqz || 0) - dt * 6);
+    setBrew(s.potion ?? null);
+    const squeezer = s.gear === 'squeezer';
     if (A.loose >= 0) A.loose += dt;
     if (A.lob >= 0) { A.lob += dt; if (A.lob > 0.35) A.lob = -1; }
     const BB = s.bomb || { phase: 'none', t: 0, charge: 0 }, holding = BB.phase !== 'none';
@@ -324,6 +339,9 @@ export function makeWaiter(opts = {}, move = null) {
 
     // ---- gear: mace and bow, in hand or slung on the back. bowK blends the arms between the two
     macePose(s.swing, M, G, D, A.run, t);
+    // the bulb squeezer (Moss 2026-12-17, a test idea): a rubber bulb of brew held in both hands at the chest, its nozzle
+    // pointing ahead a little up; it jerks back a touch on each squirt
+    if (squeezer) { up(G, 0, 0.1 + Math.sin(A.phase * TAU * 2) * 0.01 * A.run, 0.2 - A.sqz * 0.03); dirOf(D, 0, 0.15); }
     const handleL = o.handle, bk = A.bowK;
     // bow frame: aim direction in root space
     const aY = angDiff(s.heading, s.aimYaw ?? s.heading), aP = s.aimPitch ?? 0;
@@ -369,6 +387,7 @@ export function makeWaiter(opts = {}, move = null) {
     hand1.copy(G); tmp.copy(G).addScaledVector(D, 0.13);
     const mh1 = q1.clone(), mh2 = tmp.clone();
     mh1.copy(G);
+    if (squeezer) { const side = V().set(1, 0, 0).applyQuaternion(qLean).multiplyScalar(o.orb * 0.55 * (1 - A.sqz * 0.25)); mh1.copy(G).add(side); mh2.copy(G).sub(side); }
     // blend
     hand1.lerpVectors(mh1, bowHand1, bk); const h2 = V().lerpVectors(mh2, bowHand2, bk);
     // the bomb: lifted from the chest to overhead, drawn back as it charges, flung forward on the throw
@@ -396,11 +415,17 @@ export function makeWaiter(opts = {}, move = null) {
     const backMaceG = up(V(), 0.13, 0.02, -0.22), backMaceD = dirOf(V(), -2.6, 1.1);
     const sling = smooth(0.3, 0.7, Math.max(bk, A.bombK, A.clK, A.swK));   // slung on the back while the bow or a bomb is in hand, climbing or swimming
     const mG = V().lerpVectors(G, backMaceG, sling), mD = V().copy(D).lerp(backMaceD, sling).normalize();
-    tmp.copy(mG).addScaledVector(mD, -0.08); head.copy(mG).addScaledVector(mD, handleL);
-    lines.seg(tmp, head, col.metal);
-    orb.position.copy(head).addScaledVector(mD, o.orb * 0.9); orb.scale.setScalar(o.orb);
+    if (squeezer) {   // the bulb in the hands, squashed on a squirt, and a short nozzle out of its front
+      const bs = o.orb * 0.65; orb.position.copy(mG); orb.scale.set(bs * (1 + A.sqz * 0.3), bs * (1 - A.sqz * 0.15), bs * (1 - A.sqz * 0.35));
+      tmp.copy(mG).addScaledVector(mD, bs * 0.85); head.copy(mG).addScaledVector(mD, bs * 0.85 + 0.15);
+      lines.seg(tmp, head, col.metal); lines.seg(head, q1.copy(head).addScaledVector(mD, 0.03), col.brew);
+    } else {
+      tmp.copy(mG).addScaledVector(mD, -0.08); head.copy(mG).addScaledVector(mD, handleL);
+      lines.seg(tmp, head, col.metal);
+      orb.position.copy(head).addScaledVector(mD, o.orb * 0.9); orb.scale.setScalar(o.orb);
+    }
     orbGlow.material.opacity = 0.18 + A.hitFlash * 0.6; orbGlow.scale.setScalar(3.2 + A.hitFlash * 4);
-    orb.rotation.set(t * 0.7, t * 0.5, 0);
+    orb.rotation.set(squeezer ? 0 : t * 0.7, squeezer ? 0 : t * 0.5, 0);
     // orb trail while swinging (world space, fades)
     const swinging = s.swing && s.swing.n >= 0 && M;
     orb.updateMatrixWorld(true);

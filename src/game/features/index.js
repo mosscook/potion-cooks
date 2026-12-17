@@ -42,4 +42,5 @@ export { client as sky } from './sky.js';
 export { client as towers } from './towers.js';
 export { client as tracks } from './tracks.js';
 export { client as traps } from './traps.js';
+export { client as waiterKit } from './waiter-kit.js';
 export { client as waves } from './waves.js';

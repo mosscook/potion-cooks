@@ -19,6 +19,9 @@
 //        aimYaw, aimPitch   where the bow points (world yaw like heading, pitch up +), from the first-person camera
 //        lock      lock button held (a press locks the soft target, or lets go)
 //        lockId    lock this target now (a tap on a spirit)       cycle  -1 / 1 switches the lock to the next target
+//        squeeze   attack button held, with the bulb squeezer in hand (s.gear 'squeezer'): squirts again every rate s
+// s.potion (null = white brew, else a drink index) and s.gear ('mace' | 'squeezer') are set by the caller (the game: the
+// player's kit, sim/waiter-kit.js). Each hit event carries the potion it was made with (projectiles keep theirs).
 // world: targets [{ id, x, y, z, r, h, nolock }] things that can be hit (h = height of their middle above y, r = radius;
 //          nolock: never picked or locked, like the energy caches)
 //        groundAt(x, z) ground height, flat 0 if left out
@@ -26,7 +29,7 @@
 //   gait { gait } | swing { n, slam } | hit { id, by: 'mace' | 'arrow', power, x, y, z } | nock | loose { id, power, spread } |
 //   thunk { id } (arrow in the ground) | lock { id } | unlock | mode { mode } | empty (no brew to nock or to bomb) |
 //   lift (a bomb goes up overhead) | lob { id, x, z (where it will land) } | boom { id, x, y, z } (then a hit with by 'bomb',
-//   hits n, for everything in the splash)
+//   hits n and bomb (its id), for everything in the splash) | squirt { id } (the squeezer; its hits have by 'squirt')
 import { clamp, lerp, angDiff } from './math.js';
 import { nextRandom } from './rng.js';
 import { speedForStick, gaitFor, speedScale, AVATAR_DT } from './avatar.js';
@@ -43,6 +46,7 @@ export function newWaiter({ x = 0, y = 0, z = 0, heading = 0, seed = 1 } = {}) {
     aimYaw: heading, aimPitch: 0,
     arrows: [], nextArrow: 1, brew: 1, rng: seed | 0,
     bomb: { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false, aimed: false, yaw: 0, dist: 0 }, bombs: [],
+    potion: null, gear: 'mace', drops: [], sqCd: 0,
   };
 }
 
@@ -123,6 +127,8 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
   const cyc = Math.sign(+input.cycle || 0), cycP = cyc !== 0 && cyc !== H.cycle; H.cycle = cyc;
   const bombHeld = !!input.bomb, bombP = (bombHeld && !H.bomb) || !!input.bombTap; H.bomb = bombHeld;
   s.bomb ??= { phase: 'none', t: 0, charge: 0, cd: 0, seen: false, release: false }; s.bombs ??= [];   // states from before bombs
+  s.drops ??= []; s.sqCd ??= 0;   // ...and before the squeezer
+  const potion = s.potion ?? null, squeezer = s.gear === 'squeezer' && !!cfg.squeezer;
   if (Number.isFinite(input.aimYaw)) s.aimYaw = wrapAngle(input.aimYaw);
   if (Number.isFinite(input.aimPitch)) s.aimPitch = clamp(input.aimPitch, -1.3, 1.3);
   const L = cfg.lock, M = cfg.mace, bc = cfg.bow, R = cfg.roll, B = s.bow, sw = s.swing, BM = cfg.bomb, bb = s.bomb;
@@ -181,8 +187,8 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     const a = spread * Math.sqrt(rnd(s)), th = rnd(s) * Math.PI * 2;
     yaw += a * Math.cos(th) / Math.max(0.3, Math.cos(pitch)); pitch += a * Math.sin(th);
     const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch), id = s.nextArrow++;
-    s.arrows.push({ id, x: ex + fx * 0.3 * K, y: ey + (fy * 0.3 - 0.04) * K, z: ez + fz * 0.3 * K, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false });
-    ev.push({ type: 'loose', id, power, spread, locked: !!tg });
+    s.arrows.push({ id, x: ex + fx * 0.3 * K, y: ey + (fy * 0.3 - 0.04) * K, z: ez + fz * 0.3 * K, vx: fx * v + s.vx * 0.5, vy: fy * v, vz: fz * v + s.vz * 0.5, t: 0, stuck: false, potion });
+    ev.push({ type: 'loose', id, power, spread, locked: !!tg, potion });
     B.phase = 'loose'; B.t = 0; B.nocked = false; B.draw = 0; B.hold = 0;
   };
   if (B.phase === 'loose' || B.phase === 'nock') {
@@ -218,7 +224,7 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     if (s.ground) { const l = M.lunge * (n === M.combo - 1 ? 1.2 : 1); s.vx += Math.sin(s.heading) * l; s.vz += Math.cos(s.heading) * l; }
     ev.push({ type: 'swing', n, slam: n === M.combo - 1 });
   };
-  if (atkP && s.mode === 'mace' && s.roll <= 0 && bb.phase === 'none') {
+  if (atkP && !squeezer && s.mode === 'mace' && s.roll <= 0 && bb.phase === 'none') {
     if (sw.n < 0) startSwing(0);
     else if (sw.n < M.combo - 1) sw.queued = true;   // buffered: the next hit starts when this one connects
   }
@@ -229,16 +235,36 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
       const reach = (slam ? M.slamReach : M.reach) * K, arc = slam ? 1.2 : M.arc;
       for (const t of targets) {
         if (sw.hit.includes(t.id)) continue;
-        const ox = t.x - s.x, oz = t.z - s.z, d = Math.hypot(ox, oz), r = t.r || 0.3;
+        const ox = t.x - s.x, oz = t.z - s.z, d = Math.hypot(ox, oz), r = (t.r || 0.3) + (M.hitPad || 0);
         if (d > reach + r || Math.abs(t.y + (t.h || 0) - s.y - 0.5 * K) > M.height) continue;
         if (d > r && Math.abs(angDiff(s.heading, Math.atan2(ox, oz))) > arc / 2) continue;
         sw.hit.push(t.id);
         const hd = Math.min(d, reach);
-        ev.push({ type: 'hit', id: t.id, by: 'mace', power: slam ? 1.5 : 1, x: s.x + ox / (d || 1) * hd, y: t.y + (t.h || 0), z: s.z + oz / (d || 1) * hd });
+        ev.push({ type: 'hit', id: t.id, by: 'mace', power: slam ? 1.5 : 1, x: s.x + ox / (d || 1) * hd, y: t.y + (t.h || 0), z: s.z + oz / (d || 1) * hd, potion });
       }
     }
     if (sw.queued && sw.t >= wu + ac) startSwing(sw.n + 1);
     else if (sw.t >= wu + ac + rc) { sw.n = -1; sw.queued = false; }
+  }
+
+  // ---- bulb squeezer (in place of the mace when s.gear is 'squeezer'): a press, or the button held, squirts a short
+  // jet of brew ahead (or arcing onto the locked spirit)
+  const SQ = cfg.squeezer;
+  if (SQ) s.sqCd = Math.max(0, s.sqCd - dt);
+  if (squeezer && (atkP || input.squeeze) && s.sqCd <= 0 && s.mode === 'mace' && s.roll <= 0 && bb.phase === 'none') {
+    if (s.brew < SQ.cost) { if (atkP) ev.push({ type: 'empty', squeezer: true }); }
+    else {
+      const ex = s.x, ey = s.y + SQ.height * K, ez = s.z, v = SQ.speed, g = SQ.gravity;
+      let yaw = s.heading, pitch = SQ.pitch;
+      if (tg) {
+        const ddx = tg.x - ex, ddz = tg.z - ez, d = Math.max(0.1, Math.hypot(ddx, ddz)), dy = tg.y + (tg.h || 0) - ey, q = v ** 4 - g * (g * d * d + 2 * dy * v * v);
+        yaw = Math.atan2(ddx, ddz); pitch = q >= 0 ? Math.atan((v * v - Math.sqrt(q)) / (g * d)) : Math.PI / 4; s.heading = yaw;
+      } else if (m > 0.3) { yaw = Math.atan2(dx, dz); s.heading = yaw; }
+      const fx = Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch), id = s.nextArrow++;
+      s.drops.push({ id, x: ex + fx * 0.22 * K, y: ey + fy * 0.22 * K, z: ez + fz * 0.22 * K, vx: fx * v, vy: fy * v, vz: fz * v, t: 0, d: 0, potion });
+      s.brew -= SQ.cost; s.sqCd = SQ.rate;
+      ev.push({ type: 'squirt', id, potion });
+    }
   }
 
   // ---- bomb: press to lift it overhead, hold to throw farther, let go to lob (at the locked spirit if there is one)
@@ -263,8 +289,8 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
           if (bb.aimed) s.heading = bb.yaw;
           const b = bombThrow(s, cfg, tg, world.groundAt), id = s.nextArrow++;
           s.brew -= BM.cost; bb.phase = 'none'; bb.t = 0; bb.cd = BM.cooldown; bb.aimed = false;
-          s.bombs.push({ id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, t: 0 });
-          ev.push({ type: 'lob', id, x: b.tx, z: b.tz, charge: bb.charge }); bb.charge = 0;
+          s.bombs.push({ id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, t: 0, potion });
+          ev.push({ type: 'lob', id, x: b.tx, z: b.tz, charge: bb.charge, potion }); bb.charge = 0;
         }
       }
     }
@@ -346,10 +372,10 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     a.vy -= bc.gravity * dt;
     const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt, nz = a.z + a.vz * dt;
     let hit = null;
-    for (const t of targets) { const p = segHit(a.x, a.y, a.z, nx, ny, nz, t.x, t.y + (t.h || 0), t.z, t.r || 0.3); if (p) { hit = { t, p }; break; } }
+    for (const t of targets) { const p = segHit(a.x, a.y, a.z, nx, ny, nz, t.x, t.y + (t.h || 0), t.z, (t.r || 0.3) + (bc.hitPad || 0)); if (p) { hit = { t, p }; break; } }
     if (hit) {
       const v = Math.hypot(a.vx, a.vy, a.vz);
-      ev.push({ type: 'hit', id: hit.t.id, by: 'arrow', power: clamp(v / bc.speedMax, 0.3, 1), x: hit.p.x, y: hit.p.y, z: hit.p.z, arrow: a.id });
+      ev.push({ type: 'hit', id: hit.t.id, by: 'arrow', power: clamp(v / bc.speedMax, 0.3, 1), x: hit.p.x, y: hit.p.y, z: hit.p.z, arrow: a.id, potion: a.potion ?? null });
       s.arrows.splice(i, 1); continue;
     }
     const g2 = groundAt ? groundAt(nx, nz) : 0;
@@ -368,14 +394,26 @@ export function stepWaiter(s, cfg, input = {}, dt = AVATAR_DT, world = {}) {
     const g2 = groundAt ? groundAt(nx, nz) : 0;
     if (!at && ny <= g2) at = { x: nx, y: g2, z: nz };
     if (at) {
-      ev.push({ type: 'boom', id: b.id, x: at.x, y: at.y, z: at.z });
+      ev.push({ type: 'boom', id: b.id, x: at.x, y: at.y, z: at.z, potion: b.potion ?? null });
       for (const t of targets) {
         const cy = t.y + (t.h || 0);
-        if (Math.hypot(t.x - at.x, cy - at.y, t.z - at.z) <= BM.splash + (t.r || 0.3)) ev.push({ type: 'hit', id: t.id, by: 'bomb', power: 1.5, hits: BM.hits, x: t.x, y: cy, z: t.z });
+        if (Math.hypot(t.x - at.x, cy - at.y, t.z - at.z) <= BM.splash + (t.r || 0.3)) ev.push({ type: 'hit', id: t.id, by: 'bomb', power: 1.5, hits: BM.hits, x: t.x, y: cy, z: t.z, bomb: b.id, potion: b.potion ?? null });
       }
     }
     if (at || b.t > BM.life) { s.bombs.splice(i, 1); continue; }
     b.x = nx; b.y = ny; b.z = nz;
+  }
+
+  // ---- squirts: a short jet that falls with gravity, gone past the squeezer's range; the first spirit it touches is hit
+  for (let i = s.drops.length - 1; i >= 0; i--) {
+    const q = s.drops[i];
+    q.t += dt; q.vy -= SQ.gravity * dt;
+    const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt, nz = q.z + q.vz * dt;
+    let hit = null;
+    for (const t of targets) { const p = segHit(q.x, q.y, q.z, nx, ny, nz, t.x, t.y + (t.h || 0), t.z, (t.r || 0.3) + SQ.hitPad); if (p) { hit = { t, p }; break; } }
+    if (hit) { ev.push({ type: 'hit', id: hit.t.id, by: 'squirt', power: 1, x: hit.p.x, y: hit.p.y, z: hit.p.z, drop: q.id, potion: q.potion ?? null }); s.drops.splice(i, 1); continue; }
+    q.d += Math.hypot(nx - q.x, nz - q.z); q.x = nx; q.y = ny; q.z = nz;
+    if (q.d > SQ.range || q.t > SQ.life || ny <= (groundAt ? groundAt(nx, nz) : 0)) s.drops.splice(i, 1);
   }
 
   s.brew = Math.min(cfg.brew.max, s.brew + cfg.brew.regen * dt);
