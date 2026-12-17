@@ -162,7 +162,7 @@ function play(r = cur()) {
   if (!r) return;
   const c = audio(); if (!c) return;
   if (c.state !== 'running') c.resume().catch(() => {});
-  if (last) { try { last.out.disconnect(); } catch {} }
+  if (last) last.free();   // cut the one before short (and unhook it)
   last = render(c, r, bus, c.currentTime);
   startAt = c.currentTime; playLen = length(r);
 }
