@@ -14,9 +14,11 @@
 import * as THREE from 'three';
 import { halo, polyline } from './assets.js';
 import { makeBatch } from './batch.js';
+import { PAPER } from './paper.js';
 const lerp = (a, b, k) => a + (b - a) * k;
 
-const STONE = 0xa39c8e, STONE_D = 0x6f685c, FILL = 0x0a0908, MOSS = 0x8be36b, MOSS_D = 0x4f8a3e;
+// paper look: the style lab's cool grey-violet stone
+const STONE = PAPER.on ? 0xa29cbc : 0xa39c8e, STONE_D = PAPER.on ? 0x6a6488 : 0x6f685c, FILL = 0x0a0908, MOSS = 0x8be36b, MOSS_D = 0x4f8a3e;
 export const GOLEM_COLORS = { nav: 0x7fe0d0, serv: 0xffc070, brew: 0xc49bff, lob: 0xff6f91 };
 export const GOLEM_IDS = Object.keys(GOLEM_COLORS);
 
@@ -122,7 +124,8 @@ export function makeGolem(kind = 'nav') {
       shot.visible = !(u > 0.1 && u < 0.8);
     };
   }
-  g.add(B.build({ glassOpacity: 0.5 }));
+  const built = B.build({ glassOpacity: 0.5 }); g.add(built);
+  if (built.userData.lines) built.userData.lines.userData.stripW = 0.05;   // paper look: limbs and runes as sturdy strips
   g.userData.act = act; g.userData.kind = kind;
   act(0, false);
   return g;

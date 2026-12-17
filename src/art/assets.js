@@ -14,9 +14,10 @@ export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // them outside, see makeWorldView().setFog)
 import { U, PAPER, HAZE, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
 import { Halo, hookHalos } from './halos.js';
+import { hookStrips } from './strips.js';
 import { clay, M, PAL, mix } from './claymesh.js';
 export { U, PAPER, HAZE };
-if (PAPER.on) hookHalos();
+if (PAPER.on) { hookHalos(); hookStrips(); }
 
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -87,7 +88,9 @@ export function wire(geo, color, fill = 0x030406, opts = {}) {
     const l = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: paperHex(color, opts.add ? color : fill), transparent: opts.lo !== undefined, opacity: opts.lo ?? 1 }));
     l.layers.set(31); g.add(l); g.userData.lines = l;
     if (fill !== null) {
-      const m = new THREE.Mesh(geo, paperMat({ color: l.material.color, glow: opts.add ? 0.85 : 0, opacity: opts.add ? 0.8 : 1 }));
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox, tall = bb.max.y - bb.min.y;
+      const m = new THREE.Mesh(geo, paperMat({ color: l.material.color, glow: opts.add ? 0.85 : 0, opacity: opts.add ? 0.8 : 1, grad: !opts.add && opts.grad !== false && tall > 1e-3 ? [bb.min.y, bb.max.y] : null }));
       g.add(m); g.userData.fill = m;
     } else { l.geometry = new THREE.EdgesGeometry(geo, opts.th ?? 1); l.layers.set(0); }   // a part that was lines only stays a line drawing
     return g;
@@ -137,7 +140,7 @@ export function makeMushroom(s, capColor, house) {
     g.add(clay(c => {
       c.lathe([[0.62 * s, 0], [0.47 * s, 0.7 * s], [0.42 * s, 1.5 * s], [0.5 * s, 2.0 * s]], { color: mix(PAL.stem, capColor, 0.35), top: PAL.stem, glow: 0.08, sides: 6 });
       c.ball({ m: M(0, 1.95 * s, 0, 0, 0.3, 0, 1.6 * s, 1.15 * s, 1.6 * s), dome: 0.1, color: capColor, top: hi, glow: [0.22, 0.5], lod: s > 2 ? 1.7 : 1 });
-      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4, r = 0.95 * s; c.ball({ m: M(Math.cos(a) * r, 1.95 * s + 1.15 * s * Math.sqrt(1 - (r / (1.6 * s)) ** 2) - 0.02 * s, Math.sin(a) * r, 0, 0, 0, 0.2 * s, 0.09 * s, 0.2 * s), color: 0xfff6e0, glow: 0.9, lod: 0.5 }); }
+      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4, r = 0.95 * s; c.ball({ m: M(Math.cos(a) * r, 1.95 * s + 1.15 * s * Math.sqrt(1 - (r / (1.6 * s)) ** 2) - 0.02 * s, Math.sin(a) * r, 0, 0, 0, 0.2 * s, 0.09 * s, 0.2 * s), color: 0xfff6e0, glow: 0.9, lod: 0.3 }); }
       if (house) { c.slab(0.5 * s, 0.62 * s, 0.08 * s, { m: M(0, 1.1 * s, 0.46 * s), color: 0xffa040, top: PAL.window, glow: 1 });
         c.slab(0.66 * s, 0.08 * s, 0.14 * s, { m: M(0, 1.45 * s, 0.47 * s), color: PAL.wood, top: PAL.woodTop }); }
     }));

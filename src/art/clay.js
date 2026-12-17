@@ -97,7 +97,7 @@ export class Clay {
   ball(o = {}) {
     const lod = o.lod ?? 1;
     const g = (o.flat ?? this.form.flat)
-      ? new THREE.IcosahedronGeometry(1, lod < 0.6 ? 0 : lod > 1.6 ? this.form.ico + 1 : this.form.ico)
+      ? (lod < 0.4 ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, lod < 0.6 ? 0 : lod > 1.6 ? this.form.ico + 1 : this.form.ico))   // lod under 0.4: a bead (8 facets)
       : new THREE.SphereGeometry(1, this.segs(12, lod), this.segs(8, lod));
     if (o.dome != null) { const w0 = o.warp, k = o.dome; o = { ...o, warp: (v) => { if (v.y < 0) v.y *= k; w0?.(v); } }; }   // shallow underside
     return this.add(g, o);
@@ -166,6 +166,13 @@ export class Clay {
       p.setXYZ(i, v.x, v.y, v.z);
     }
     return this.add(g, o);
+  }
+  // a flat cut-paper leaf in the local xz plane: from the origin out along +x, length 1, width 1 (place and scale with o.m).
+  // Both faces are added, so it shows from above and below. o.bend lifts the tip.
+  leaf(o = {}) {
+    const b = o.bend ?? 0.15, P = [0, 0, 0, 0.45, b * 0.6, 0.5, 1, b, 0, 0.45, b * 0.6, -0.5], g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
+    const f = g.toNonIndexed(); f.computeVertexNormals(); return this.add(f, o);
   }
   // upright cylinder, base at y 0, height 1, radius rb at the bottom and rt at the top
   cyl(rb, rt, o = {}) {

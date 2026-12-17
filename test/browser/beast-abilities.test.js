@@ -34,7 +34,7 @@ test('beast: hold Tail to root and swing the ball with the keys, let go to run; 
       return i?.tx !== undefined && Math.hypot(i.tx, i.tz) > 0.5 && d(t.a, Math.atan2(i.tx, i.tz)) < 0.25 && d(t.a, a0) > 0.3; }, a0, { timeout: 15000 });   // round to where the keys point (the camera's right)
     assert.ok(Math.abs(await page.evaluate(() => __game.me.av.x) - x0) < 0.3, 'rooted: it swings, it does not run');
     // the ball is drawn on the tail tip
-    assert.equal(await page.evaluate(() => __game.outside.avatarArt(__game.pid ?? __game.me.id).root.children.some(c => c.visible && c.children.length === 3)), true, 'the ball shows');
+    assert.equal(await page.evaluate(() => { const r = __game.outside.avatarArt(__game.pid ?? __game.me.id).root; return r.children.includes(r.userData.ball) && r.userData.ball.visible; }), true, 'the ball shows');
     await page.mouse.up();
     await page.waitForFunction(() => !__game.me.av.tail?.on, null, { timeout: 15000 });
     await page.waitForFunction(() => __game.me.av.speed > 1, null, { timeout: 15000 });   // still holding D: off it runs
@@ -43,9 +43,9 @@ test('beast: hold Tail to root and swing the ball with the keys, let go to run; 
     await page.click('#bCamo');
     await page.waitForFunction(() => __game.me.av.camo > 0, null, { timeout: 15000 });
     await page.waitForSelector('#bCamo.on', { timeout: 5000 });
-    await page.waitForFunction(() => { let lo = 1; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial) lo = Math.min(lo, o.material.opacity); }); return lo < 0.4; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { let lo = 1; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial || o.material?.isShaderMaterial) lo = Math.min(lo, o.material.opacity); }); return lo < 0.4; }, null, { timeout: 15000 });
     await page.waitForSelector('#bCamo.wait', { timeout: 20000 });
-    await page.waitForFunction(() => { let hi = 0; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial) hi = Math.max(hi, o.material.opacity); }); return hi > 0.9; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { let hi = 0; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial || o.material?.isShaderMaterial) hi = Math.max(hi, o.material.opacity); }); return hi > 0.9; }, null, { timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

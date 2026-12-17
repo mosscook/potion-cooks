@@ -124,7 +124,8 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   if (cb) { root.remove(spine.obj, legs.obj, shadow.obj); root.add(cb.mesh); }
   // the tail swing's applicator ball: a low-poly white brew orb on the tail tip (unit size; scaled to the sim's ball)
   const ball = new THREE.Group();   // on the root only while it is out (so a plain run costs no extra draws)
-  if (cb) { const m = clay(c => c.ball({ color: 0xdfe9ee, top: 0xffffff, glow: [0.35, 0.7], lod: 1.2 })); ball.add(m); ball.userData.core = new THREE.Group(); }   // paper: a ball of white brew
+  root.userData.ball = ball;
+  if (cb) { const m = clay(c => c.ball({ color: 0xdfe9ee, top: 0xffffff, glow: [0.35, 0.7], lod: 1.2 }), { own: true }); ball.add(m); ball.userData.core = new THREE.Group(); }   // paper: a ball of white brew
   else { const ico = new THREE.IcosahedronGeometry(1, 1);
     const fill = new THREE.Mesh(ico, new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
@@ -359,6 +360,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     // Front: scapula, humerus (elbow points back), forearm; the forearm's end is the paw. Hind: pelvis, femur
     // (knee points forward), tibia, long metatarsal from the hock; the metatarsal's end is the paw. No feet.
     legs.begin(); if (cb) { cb.begin(); cb.grad(0.42 * h, col.low, 1.02 * h, col.frame); }
+    let pawLow = Infinity;
     const gy = floor - s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
@@ -390,6 +392,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       if (front) {
         // shoulder -> elbow -> paw: two bones, the forearm ends on the ground
         ik(J, paw, l1, l2, back, knee, tmp2); paw.copy(tmp2);
+        pawLow = Math.min(pawLow, paw.y);
         if (cb) { drawLeg(true, h, J, knee, null, paw, S); continue; }
         legs.v(S, c); legs.v(J, c); legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(paw, c);
         continue;
@@ -402,6 +405,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       ik(J, ankle, l1, l2, fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
       tmp.subVectors(tmp2, ankle); paw.add(tmp); ankle.copy(tmp2);
+      pawLow = Math.min(pawLow, paw.y);
       if (cb) { drawLeg(false, h, J, knee, ankle, paw, H); continue; }
       legs.v(H, c); legs.v(J, c);
       legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
@@ -423,6 +427,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       }
     }
     legs.end(); if (cb) cb.end();
+    root.userData.pawY = pawLow;   // the lowest paw, in root space (tests check it stands on the ground)
 
     // ---- shadow: a ring on the ground, smaller and dimmer the higher the beast is
     shadow.begin();

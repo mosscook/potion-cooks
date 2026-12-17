@@ -28,12 +28,12 @@ const THORN_CANES = [[0.05, 0.62, 0.02], [-0.3, 0.34, 0.12], [0.26, 0.3, -0.18],
 
 // ---------------------------------------------------------------- paper look: the same plants as clay
 // (shapes after the style lab's forage models; the anchor points above are shared, so fruit sits where it did)
-const cleaf = (c, at, ang, len, o = {}) => c.ball({ m: M(at[0] + Math.cos(ang) * len * 0.5, at[1] + len * 0.12, at[2] + Math.sin(ang) * len * 0.5, 0, -ang, 0.35, len * 0.55, 0.012 + len * 0.05, len * 0.3), color: PAL.moss, top: PAL.mossLight, lod: 0.5, ...o });
+const cleaf = (c, at, ang, len, o = {}) => c.leaf({ m: M(at[0], at[1], at[2], 0, -ang, 0.3, len * 1.25, len, len * 0.85), color: PAL.moss, top: PAL.mossLight, ...o });
 function clayBody(c, id, ph) {
   switch (id) {
     case 'emberberry':
       c.sway(0.3, 0.6, 1.5, ph);
-      for (const [k, tip] of EMBER_TIPS.entries()) { c.tube(stem(tip, 0.3), [0.022, 0.009], { color: PAL.bark, top: PAL.mossDark, sides: 4 }); cleaf(c, [tip[0] * 0.5, tip[1] * 0.5, tip[2] * 0.5], k * 2.1, 0.2); cleaf(c, [tip[0] * 0.8, tip[1] * 0.78, tip[2] * 0.8], k * 2.1 + 2.4, 0.15); }
+      for (const [k, tip] of EMBER_TIPS.entries()) { c.tube(stem(tip, 0.3), [0.022, 0.009], { color: PAL.bark, top: PAL.mossDark, sides: 3 }); cleaf(c, [tip[0] * 0.5, tip[1] * 0.5, tip[2] * 0.5], k * 2.1, 0.2); cleaf(c, [tip[0] * 0.8, tip[1] * 0.78, tip[2] * 0.8], k * 2.1 + 2.4, 0.15); }
       c.calm(); break;
     case 'dewdrop':
       c.sway(0.45, 0.9, 1.6, ph);
@@ -46,7 +46,7 @@ function clayBody(c, id, ph) {
       c.calm(); break;
     case 'moonpetal':
       c.sway(0.4, 0.8, 1.6, ph);
-      c.tube(stem([0.04, 0.72, 0], 0.15, 4), [0.02, 0.011], { color: PAL.mossDark, top: PAL.mossLight, sides: 4 });
+      c.tube(stem([0.04, 0.72, 0], 0.15, 4), [0.02, 0.011], { color: PAL.mossDark, top: PAL.mossLight, sides: 3 });
       cleaf(c, [0.02, 0.2, 0], 0.4, 0.22); cleaf(c, [0.03, 0.34, 0], 3.4, 0.18);
       c.calm(); break;
     case 'puffcap':
@@ -55,7 +55,7 @@ function clayBody(c, id, ph) {
     case 'thornrose':
       c.sway(0.25, 0.65, 1.5, ph);
       for (const [k, tip] of THORN_CANES.entries()) {
-        const p = stem(tip, k ? 0.6 : 0.2, 4); c.tube(p, [0.022, 0.01], { color: 0x5a4038, top: 0x7a6a50, sides: 4 });
+        const p = stem(tip, k ? 0.6 : 0.2, 4); c.tube(p, [0.022, 0.01], { color: 0x5a4038, top: 0x7a6a50, sides: 3 });
         for (let i = 1; i < p.length - 1; i++) { const q = p[i], sd = i % 2 ? 1 : -1; c.tube([q, [q[0] + 0.06 * sd, q[1] + 0.05, q[2] - 0.035 * sd]], [0.012, 0.001], { color: 0xb07a7a, sides: 3 }); }
       }
       cleaf(c, [0.03, 0.4, 0.01], 0.9, 0.17); cleaf(c, [0.04, 0.48, 0.01], 3.8, 0.14);
@@ -72,7 +72,7 @@ function clayFruit(c, id, color, bud) {
   const hi = mix(color, 0xffffff, 0.45);
   switch (id) {
     case 'emberberry':
-      for (const tip of EMBER_TIPS) for (let k = 0; k < 3; k++) c.ball({ m: M(tip[0] + (k - 1) * 0.055, tip[1] - (k % 2) * 0.055, tip[2] + (k === 1 ? 0.045 : -0.02), 0, k, 0, 0.058), color, top: hi, glow: 0.6, lod: 0.5 });
+      for (const tip of EMBER_TIPS) for (let k = 0; k < 3; k++) c.ball({ m: M(tip[0] + (k - 1) * 0.055, tip[1] - (k % 2) * 0.055, tip[2] + (k === 1 ? 0.045 : -0.02), 0, k, 0, 0.058), color, top: hi, glow: 0.6, lod: 0.3 });
       return 0.5;
     case 'dewdrop': { const tip = DEW_BLADES[0];
       c.lathe([[0, -0.1], [0.075, -0.05], [0.06, 0.03], [0, 0.13]], { m: M(tip[0] * 1.35, tip[1] - 0.04, tip[2], 0, 0, -0.3), color, top: 0xe6fbff, glow: [0.7, 0.35], sides: 6 });
@@ -87,7 +87,7 @@ function clayFruit(c, id, color, bud) {
       return 0.78; }
     case 'puffcap':
       c.ball({ m: M(0, 0.36, 0, 0, 0.3, 0, 0.29, 0.2, 0.29), dome: 0.12, color, top: hi, glow: [0.25, 0.5] });
-      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4, r = 0.17; c.ball({ m: M(Math.cos(a) * r, 0.36 + 0.2 * Math.sqrt(1 - (r / 0.29) ** 2), Math.sin(a) * r, 0, 0, 0, 0.04, 0.02, 0.04), color: 0xfff6e0, glow: 0.9, lod: 0.5 }); }
+      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4, r = 0.17; c.ball({ m: M(Math.cos(a) * r, 0.36 + 0.2 * Math.sqrt(1 - (r / 0.29) ** 2), Math.sin(a) * r, 0, 0, 0, 0.04, 0.02, 0.04), color: 0xfff6e0, glow: 0.9, lod: 0.3 }); }
       return 0.45;
     case 'thornrose': { const o = [THORN_CANES[0][0], THORN_CANES[0][1] + 0.02, THORN_CANES[0][2]];
       for (const [n, r, up, rot, tl] of [[5, 0.1, 0.03, 0, 0.75], [4, 0.055, 0.07, 0.6, 1.05]]) for (let k = 0; k < n; k++) { const a = rot + k / n * Math.PI * 2;
