@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: 'start', title: 'Start here', icon: 'play', blurb: 'What the game is, your first night, playing as a family, controls.', pages: [
     ['welcome', 'Welcome to Potion Cooks', 'spirit'],
     ['first-night', 'Your first night', 'play'],
+    ['practice-lobby', 'The practice lobby', 'practice'],
     ['the-run', 'How a run works', 'mushroom'],
     ['playing-together', 'Playing together', 'crew'],
     ['watching', 'Watching the family play', 'watch'],
@@ -42,6 +43,7 @@ export const SECTIONS = [
     ['brambles', 'Bramble mazes', 'feral'],
     ['energy-caches', 'Shrubs, hives and cracked stones', 'glow'],
     ['tracks', 'Tracks and buried stashes', 'treasure'],
+    ['traps', 'Boobytraps', 'trap'],
   ] },
   { id: 'patrons', title: 'Patrons', icon: 'spirit', blurb: 'The forest spirits you serve: how they behave, every kind, swarm waves.', pages: [
     ['patrons', 'How patrons behave', 'crave'],

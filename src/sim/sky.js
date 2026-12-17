@@ -15,6 +15,7 @@
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { makeRandom } from './rng.js';
 import { addPebbles } from './growth.js';
+import { yardSky, yardOff } from './yard.js';
 
 const PLACED = new WeakMap();
 const SEED_TOWERS = ['sprinkler', 'snare', 'lure', 'glowcap'];
@@ -35,6 +36,7 @@ export function skyOf(world) {
     if (kind === 'seed') it.tower = SEED_TOWERS[seeds++ % SEED_TOWERS.length];
     out.push(it);
   }
+  out.push(...yardSky(world.content));   // the practice yard's puffs over the glade (sim/yard.js)
   return out;
 }
 // where treasure `it` is at run time `time`: a slow figure of eight on the breeze, bobbing a little
@@ -50,7 +52,7 @@ export function catchSky(S, world, p, ev, api) {
   const av = p.av; if (p.mode !== 'exit' || !av || av.kind !== 'overseer' || !S.sky) return;
   const C = world.content.balance.sky, list = skyOf(world), at = {};
   for (let k = 0; k < list.length; k++) {
-    if (S.sky[k]) continue;
+    if (S.sky[k] || yardOff(S, list[k])) continue;
     const it = list[k]; if (Math.abs(it.z - av.z) > C.pick + C.drift + 1) continue;
     skyPos(world, it, S.time || 0, at);
     if (Math.hypot(at.x - av.x, at.z - av.z) > C.pick) continue;

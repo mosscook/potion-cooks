@@ -35,7 +35,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 // is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
@@ -484,7 +484,8 @@ function stepSpirits(S, world, dt, ev) {
         tx = s.x + s.vx; tz = s.z + s.vz; sp = SP.wanderSpeed; break;
       case 'crave': {
         s.need -= s.drain * dt * (open ? SP.openDrain : 1);
-        const near = dB < (open ? SP.craveRadiusOpen : SP.craveRadius) * notice(S, world), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
+        const nk = notice(S, world), csp = open ? SP.craveSpeedOpen : SP.craveSpeed;
+        const near = s.hunt ? nk > 0 : dB < (open ? SP.craveRadiusOpen : SP.craveRadius) * nk;   // a hunter (sim/waves.js nests, sim/frenzy.js) knows where the cafe is
         if (near && s.kind === 'duskwing' && s.alt > 0.5) {   // circles the cafe lights, drinking their Glow
           const a = s.t * 0.5 + s.seed; tx = B.x + Math.cos(a) * K.circle; tz = B.z + Math.sin(a) * K.circle; sp = csp;
           if (live && dB < K.lightRadius) addGlow(S, -K.glowDrain * dt, 'losses');
@@ -527,7 +528,7 @@ function stepSpirits(S, world, dt, ev) {
           if (s.cling) s.cling = 0;
           break;
         }
-        if (live && dB < SP.feralChase * notice(S, world) && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
+        if (live && (s.hunt ? notice(S, world) > 0 : dB < SP.feralChase * notice(S, world)) && !s.stun) { tx = B.x; tz = B.z; sp = SP.feralSpeed; }
         const close = dB < SP.feralReach * 1.3;
         if (s.kind === 'inchling') { s.cling = live && close ? 1 : 0; if (s.cling) C.cling += K.clingSlow; }    // hangs on a beetle leg
         if (s.kind === 'hopper') { s.cling = live && close ? 1 : 0; if (s.cling) { ty = B.y + shellTop(S, world); tx = B.x + r.x * 0.6; tz = B.z + r.z * 0.6; } }   // rattles about on the shell
@@ -540,7 +541,7 @@ function stepSpirits(S, world, dt, ev) {
         }
         break; }
     }
-    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state) * (s.snared || 1), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
+    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state) * (s.snared || 1) * (s.boost || 1), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
     s.x = clamp(s.x, -half + 2, half - 2);
     if (dt > 0) { s.wvx = (s.x - ox) / dt; s.wvz = (s.z - oz) / dt; }
     if (s.state !== 'content') s.y = lerp(s.y, ty, ease(8, dt));
@@ -724,6 +725,7 @@ function stepOverseerOut(S, world, p, dt) {
   const av = p.av, cfg = levelCfg(S, world, p, world.content.avatars.overseer), B = S.beetle, h = p.avIn || {};
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     stepOverseer(av, cfg, h, dt / n, world.hgt);
+    for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
   }

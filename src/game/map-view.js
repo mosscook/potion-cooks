@@ -17,6 +17,7 @@ import { U, GL_NOISE, halo, label, polyline } from '../art/assets.js';
 import { makeBatch } from '../art/batch.js';
 import { clamp, ease, mapGrid, mapCfg } from '../sim/index.js';
 import { playerInk } from './world-view.js';
+import * as CLIENT_FEATURES from './features/index.js';
 
 const TAU = Math.PI * 2;
 const CONTOUR = 0x1d3a37, CONTOUR_HI = 0x2d5a55, ROCK = 0x6f8090, ROCK_EDGE = 0x3a4652, CREEK = 0x5cc8ff, WOOD = 0x8a7a60,
@@ -77,6 +78,7 @@ export function makeMapView(world, { looks }) {
   }
   // ingredient plants: a small diamond each, in the ingredient's colour (where to forage)
   for (const p of world.plants || []) {
+    if (p.yard) continue;   // the practice yard (sim/yard.js) is only there in the lobby
     const c = ING[p.g]?.color ?? 0xffffff, r = 0.7;
     B.line([[p.x + r, y0, p.z], [p.x, y0, p.z + r], [p.x - r, y0, p.z], [p.x, y0, p.z - r]], c, { loop: true });
   }
@@ -162,6 +164,8 @@ export function makeMapView(world, { looks }) {
     const glow = halo(PIN, 10, 0.45); g.add(glow); g.userData.glow = glow;
     g.position.y = 3; scene.add(over(g)); pins[i] = g; return g;
   }
+  // each feature's own marks (game/features/: a feature's chart({ scene, world, over }) -> { sync(S, time) })
+  const featureMarks = Object.values(CLIENT_FEATURES).filter(f => f.chart).map(f => f.chart({ scene, world, over }));
   const planGeo = new THREE.BufferGeometry(), planPos = new Float32Array((M.marks + 1) * 3);
   planGeo.setAttribute('position', new THREE.BufferAttribute(planPos, 3));
   const plan = new THREE.Line(planGeo, new THREE.LineDashedMaterial({ color: PIN, dashSize: 1.6, gapSize: 1.4, transparent: true, opacity: 0.8 }));
@@ -197,6 +201,7 @@ export function makeMapView(world, { looks }) {
     planPos[0] = Bt.x; planPos[1] = 3; planPos[2] = Bt.z;
     marks.forEach((m, i) => { planPos[(i + 1) * 3] = m.x; planPos[(i + 1) * 3 + 1] = 3; planPos[(i + 1) * 3 + 2] = m.z; });
     planGeo.setDrawRange(0, marks.length ? marks.length + 1 : 0); planGeo.attributes.position.needsUpdate = true; plan.computeLineDistances();
+    for (const f of featureMarks) f.sync(S, t);
     // the camera eases after the beetle (looking a little ahead) unless someone dragged the chart
     if (follow) cz += (clampZ(Bt.z + spanZ() * 0.18) - cz) * ease(4, dt);
     cz = clampZ(cz); aim();

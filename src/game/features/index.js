@@ -9,6 +9,7 @@
 //                                                                        // with someone else's pid never get here
 //     positions(S, put) { put('h', shadow); },     // things to interpolate between ticks: put(kind letter, { id, x, y, z })
 //                                                 // (main.js); views read them back with I.pos(kind, obj)
+//     chart({ scene, world, over }) { return { sync(S, time) }; },   // marks on the Map chart and minimap (map-view.js)
 //     view(ctx) { return { sync, onEvent, spiritAt }; },   // its part of the forest view (world-view.js), made once:
 //       sync(S, I, dt, time, cam)                  every frame (I.beetle = the interpolated beetle)
 //       onEvent(e)                                 a sim event: return true if it was yours (no one else sees it then)
@@ -25,10 +26,12 @@ export { client as dev } from './dev.js';
 export { client as ferry } from './ferry.js';
 export { client as forage } from './forage.js';
 export { client as foragor } from './foragor.js';
+export { client as frenzy } from './frenzy.js';
 export { client as glade } from './glade.js';
 export { client as grow } from './grow.js';
 export { client as kite } from './kite.js';
 export { client as levels } from './levels.js';
+export { client as lobby } from './lobby.js';
 export { client as map } from './map.js';
 export { client as metamorph } from './metamorph.js';
 export { client as pause } from './pause.js';
@@ -37,4 +40,5 @@ export { client as serve } from './serve.js';
 export { client as sky } from './sky.js';
 export { client as towers } from './towers.js';
 export { client as tracks } from './tracks.js';
+export { client as traps } from './traps.js';
 export { client as waves } from './waves.js';

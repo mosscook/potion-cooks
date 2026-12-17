@@ -1,7 +1,9 @@
 // The potion-cooks Worker. Static files in src/ are served by Cloudflare's asset layer; this script only
 // handles the paths listed in wrangler.jsonc `assets.run_worker_first`, plus any path with no matching file.
 //
-//   /            the diorama in landing mode (no panels, slow orbit)
+//   /            the practice lobby (Moss 2026-12-17; it replaced the landing diorama): the game (src/index.html) marked
+//                data-lobby, so it opens on a practice run in the glade and starts the run from its start pad
+//                (src/sim/lobby.js, src/game/lobby.js). It joins the family cafe like /play/ does
 //   /play/...    the game: /play/ is src/index.html, /play/game/main.js is src/game/main.js, and so on,
 //                so the page's relative imports work unchanged
 //   /play        redirects to /play/
@@ -25,11 +27,12 @@ export default {
     const path = url.pathname;
 
     if (path === '/') {
-      // the asset layer serves diorama.html at /diorama (auto-trailing-slash drops .html)
-      const page = await env.ASSETS.fetch(new URL('/diorama', url), request);
+      // the asset layer serves index.html (the game) at /; the game's relative imports (./game/main.js) work from / as well
+      const page = await env.ASSETS.fetch(new Request(new URL('/', url), request));
       if (!page.ok) return page;
       return new HTMLRewriter()
-        .on('html', { element(el) { el.setAttribute('data-landing', ''); } })
+        .on('html', { element(el) { el.setAttribute('data-lobby', ''); } })
+        .on('title', { element(el) { el.setInnerContent('Potion Cooks'); } })
         .transform(page);
     }
 

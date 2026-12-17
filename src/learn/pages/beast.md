@@ -2,7 +2,7 @@
 summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, scouting the fog, and carrying ingredients home.
 status: live
 code: src/sim/avatar.js, src/sim/beast.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## A big friendly frame
 
@@ -53,3 +53,7 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 > [!kids] Beast tips
 > Run, jump, then jump again at the wall to climb it. Big jumps need a running start.
 > Hold Tail and wiggle the other stick to swing your big tail ball at spirits. Press Camo to hide from shadows.
+
+## Traps
+
+The Beast never sees a **Tangleroot** coming: a Waiter has to spot it and chop it, or free you from it. In return, the Beast's tail swing is the only thing that smashes a **Burrshot**, the trap laid for the Overseer. See [Boobytraps](traps).

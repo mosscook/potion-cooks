@@ -9,16 +9,19 @@ export const client = {
   view({ scene, world, near: NEAR, avatarView }) {
     // shrub stems and leaves and the hive stalks never change: one batch. The glowing part of each is a small object,
     // drawn only near the beetle.
-    const CB = world.content.balance.caches || {}, HANG = CB.hive?.hang ?? 2.5, cacheBits = [];
+    const CB = world.content.balance.caches || {}, HANG = CB.hive?.hang ?? 2.5, cacheBits = []; let yard = null;
     if (world.caches?.length) {
-      const PB = makeBatch(); for (const c of world.caches) addCacheBody(PB, c, HANG);
+      // the practice yard's shrubs and hives (sim/yard.js) in a batch of their own, drawn only in the lobby
+      const PB = makeBatch(), YB = makeBatch(); for (const c of world.caches) addCacheBody(c.yard ? YB : PB, c, HANG);
       const g = PB.build(); g.name = 'cacheBodies'; scene.add(g);
+      if (world.caches.some(c => c.yard)) { yard = YB.build(); yard.name = 'yardCaches'; yard.visible = false; scene.add(yard); }
       for (const c of world.caches) { const b = makeCacheBit(c, HANG); b.root.position.set(c.x, c.y, c.z); b.root.visible = false; scene.add(b.root); cacheBits.push(b); }
     }
     function cachesSync(S, B, time, dt) {
       const T = S.caches;
+      if (yard) yard.visible = !!S.lobby;
       world.caches?.forEach((c, k) => {
-        const b = cacheBits[k], near = Math.abs(c.z - B.z) < NEAR && Math.abs(c.x - B.x) < NEAR;
+        const b = cacheBits[k], near = Math.abs(c.z - B.z) < NEAR && Math.abs(c.x - B.x) < NEAR && !(c.yard && !S.lobby);
         b.root.visible = near; if (!near) return;
         const t = T ? T[k] ?? 0 : 0, full = CB[c.kind]?.regrow || 1;
         b.set({ ready: t === 0, growth: t > 0 ? 1 - t / full : 0 }, time, dt);

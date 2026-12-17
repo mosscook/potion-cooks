@@ -197,6 +197,8 @@ import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
 import { makeWaiterPlay } from './game/waiter-play.js';
 import { addCacheBody, makeCacheBit } from './art/caches.js';
+import { makeTrap, makeBurrs, TRAP_LOOK } from './art/traps.js';
+import { badgeTexture } from './game/features/traps.js';
 import { makeBatch } from './art/batch.js';
 import { BALANCE } from './content/balance.js';
 import { AVATARS } from './content/avatars.js';
@@ -223,7 +225,9 @@ import { newOverseer } from './sim/overseer.js';
 import { CONTENT } from './content/index.js';
 import { makeTown } from './art/town.js';
 import { addGlade } from './art/glade.js';
+import { nestModel as makeNest, podModel as makeNestPods } from './art/nest.js';
 import { makeKite } from './art/kite.js';
+import { makeStartPad, makeWardrobe } from './art/lobby.js';
 import { townSpots } from './sim/town.js';
 import { makeFlameHead, flameHeadPreset, FLAMEHEAD_DEFAULTS, FLAMEHEAD_PRESETS, FLAMEHEAD_PRESET_IDS, FLAMEHEAD_RANGES, FLAMEHEAD_CHOICES } from './art/flamehead.js';
 
@@ -260,7 +264,7 @@ function spiritLook(m, want, state) {
 }
 
 // ---------------------------------------------------------------- asset catalogue
-const V = { walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
+const V = { nest: 'next', walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
   bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: !matchMedia('(max-width:760px),(max-height:520px)').matches };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- Potion Cooks logo (art/logo.js)
@@ -616,6 +620,20 @@ function hollowModel() {
   g.userData.tick = t => { glow.visible = V.hrest; glow.material.opacity = 0.18 + Math.sin(t * 1.3) * 0.08; }; return g;
 }
 
+// ---- a swarm nest (art/nest.js): the next wave's nest with its pods, or one that has hatched
+const NEST_VARIANTS = [
+  { id: 'next', name: 'Stirring', desc: 'The nest the next wave will hatch from: its pods show how many spirits are coming and, by colour, the drink each will want; bigger pods are tougher kinds. It glows brighter as the wave gets close.' },
+  { id: 'spent', name: 'Hatched', desc: 'A nest whose wave has come out: the stalks splayed and grey, nothing left inside.' },
+];
+const NEST_PODS = ['spirit', 'spirit', 'hopper', 'inchling', 'spirit', 'pillbug', 'hopper', 'spirit', 'duskwing'].map((kind, i) => ({ kind, want: (i * 2 + (i > 4 ? 1 : 0)) % 3 }));
+function nestModel(id) {
+  const r = BALANCE.waves.nests.r, g = wrap(makeNest(r, 2, { spent: id === 'spent' }));
+  if (id === 'spent') return g;
+  const pods = makeNestPods(r, NEST_PODS, C.drinks, BALANCE.waves.cost), glow = halo(0xb48cff, 3.5, 0.2); glow.position.y = r * 1.4; g.add(pods, glow);
+  g.userData.tick = t => { const k = 0.5 + 0.5 * Math.sin(t * 2.2); pods.scale.setScalar(1 + 0.05 * k); pods.material.glow = 0.1 * k; glow.material.opacity = 0.16 + 0.12 * k; g.children[0].material.glow = 0.08 + 0.06 * k; };
+  return g;
+}
+
 // ---- Mushroom Hollow (art/town.js) and its townsfolk (content/town.js npcs: a patron rig, or a plain ink spirit)
 const TOWN_WORLD = { content: CONTENT }, TN = CB.town;
 function townModel() { const t = makeTown(TN, townSpots(TOWN_WORLD)), g = wrap(t.root); g.userData.tick = tt => t.tick(tt); return g; }
@@ -643,6 +661,13 @@ function kiteModel() {
     v.vx = dt > 0 ? (x - px) / dt : 0; v.vz = dt > 0 ? (z - pz) / dt : 0; v.yawRate = v.vx * 0.3; px = x; pz = z; Object.assign(v, { x, y, z, taut: V.kwind ? 1 : 0.4 });
     k.update(v, dt, t, cam, anchor); };
   return g;
+}
+// ---- the practice lobby's stations (art/lobby.js): the start pad (lamps fill for who stands on it, then count down) and the wardrobe
+V.lcount = true;
+function lobbyModel() {
+  const pad = makeStartPad(1.8), w = makeWardrobe(1.3), g = new THREE.Group(); pad.g.position.x = -2.2; w.g.position.x = 2.4; w.g.rotation.y = -0.4; g.add(pad.g, w.g);
+  const out = wrap(g); out.userData.tick = (t, dt) => { const c = t % 6; if (V.lcount) pad.set(c < 3 ? 0 : (c - 3) / 3, c < 3 ? Math.ceil(c) : 2, 2, t); else pad.set(0, 1, 2, t); w.tick(t, true, dt); };
+  return out;
 }
 const GOLEMS = {
   nav: { name: 'Navigator', desc: 'A tall standing stone with a carved compass and a wayfinding lantern stone floating overhead.' },
@@ -791,9 +816,15 @@ const ASSETS = [
   { id: 'maze', group: 'Forest', name: 'Bramble maze', fn: 'makeBrambles(route) · addBrambleBody() · makeBrambleHeart()', zoom: 0.8,
     desc: 'A thicket from the route\'s outer edges: twisted thorny hedges on a black floor, arches over the two doors, the bramble heart glowing in the deepest cell, and its shadow spirits patrolling with their sight fans (cut short by the hedges).',
     build: () => mazeModel(), ctl: () => [toggle('Sight fans', 'mfans'), button('Raise the alarm', () => { mazeAlarm = 4; }), button('New maze', () => { V.mseed++; rebuild(); })] },
+  { id: 'nest', group: 'Forest', name: 'Swarm nest', fn: 'nestModel(r, seed) · podModel(r, pods, drinks, cost)',
+    desc: 'Where a swarm wave hatches: a low dark mound ringed with thorny stalks. Nobody lives in it until its wave comes out, so the route can have several without filling up with idle spirits. Find them on the Map once scouted.', variants: NEST_VARIANTS, vkey: 'nest',
+    build() { return V.lineup ? row(NEST_VARIANTS.map(v => nestModel(v.id)), 8) : nestModel(V.nest); } },
   { id: 'glade', group: 'Forest', name: 'Lantern Glade', fn: 'addGlade(batch, glade, hgt)',
     desc: 'The safe ring where a run begins: lantern mushrooms with low stones between them, a faint gold ward line, a root gate hung with lanterns to the north and a signpost to town, stepping stones, the glow spring where the sac tops up, a log bench, moss and night flowers.',
     build: () => gladeModel() },
+  { id: 'lobby', group: 'Forest', name: 'Lobby stations', fn: 'makeStartPad(r) · makeWardrobe(r)',
+    desc: 'The practice lobby on potioncooks.com, beside the cafe: the start pad (a stone dais ringed with lamp stones that light for each player standing on it, then count down three seconds in gold before the run sets off) and the wardrobe (a mirror on a stand and a peg stand of flame tufts; stand on it to open the spirit maker).',
+    build: () => lobbyModel(), ctl: () => [toggle('Counting down', 'lcount')] },
   { id: 'town', group: 'Town', name: 'Mushroom Hollow', fn: 'makeTown(TOWN, townSpots(world))', zoom: 0.8,
     desc: 'The little town between runs: mushroom houses and shops round a square with a well, trees and a pond, and the gate where the cafe parks. Swaying shop signs and glowing lamps.',
     build: () => townModel() },
@@ -817,6 +848,28 @@ const ASSETS = [
       V.energyG = g; return g;
     },
     ctl: () => [button('Whack the shrub', () => V.energyG?.userData.hit(0)), button('Shoot the hive', () => V.energyG?.userData.hit(1)), button('Bomb the crack', () => V.energyG?.userData.hit(2))] },
+  { id: 'traps', group: 'Forest', name: 'Boobytraps', fn: 'makeTrap(t, kind) · makeBurrs()',
+    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the Overseer hovers over it to wind it up), a Burrshot fires burrs up at the Overseer (the Beast smashes it with its tail). The badge over each shows who clears it.',
+    build() {
+      const TK = BALANCE.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
+      const list = [{ kind: 'tangleroot', x: -2.8, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.8, y: 0, z: 0, rot: 0 }];
+      const traps = list.map(t => { const m = makeTrap(t, TK.kinds[t.kind]); m.root.position.set(t.x, 0, t.z); g.add(m.root);
+        const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(TK.kinds[t.kind].clearedBy, TRAP_LOOK[t.kind].color), transparent: true, depthWrite: false })); b.scale.setScalar(0.62); b.position.set(t.x, 1.25, t.z); g.add(b);
+        return { t, m, b, st: { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null } }; });
+      const burrs = makeBurrs(); burrs.visible = false; g.add(burrs);
+      let last = 0; const D = V.trapDemo ||= { mode: 'set', t: 0 };
+      g.userData.tick = time => { const dt = Math.min(0.1, Math.max(0, time - last)); last = time; D.t += dt;
+        for (const q of traps) {
+          const st = q.st, t = q.t; st.gone = D.mode === 'clear'; st.armed = D.mode === 'set' || D.mode === 'aim'; st.rearm = D.mode === 'sprung' ? Math.min(1, D.t / 4) : 1;
+          st.held = D.mode === 'sprung' && D.t < 2 ? { x: t.x + (t.kind === 'tripsilk' ? 0.1 : 0), y: t.kind === 'burrshot' ? 2.2 : 0, z: t.z } : null;
+          st.w = D.mode === 'aim' ? (D.t % 2) / 2 : 0; st.lift = D.mode === 'aim' && t.kind === 'tripsilk' ? { x: t.x, y: 3.5, z: t.z } : null;
+          q.m.set(st, time, dt); q.b.visible = !st.gone; q.b.position.y = 1.25 + Math.sin(time * 1.6) * 0.08;
+        }
+        burrs.visible = D.mode === 'sprung' && D.t < 2; burrs.position.set(2.8, 2.2, 0); burrs.scale.setScalar(0.6);
+      };
+      return g;
+    },
+    ctl: () => [button('Set', () => { V.trapDemo = { mode: 'set', t: 0 }; }), button('Take aim (swell, wind)', () => { V.trapDemo = { mode: 'aim', t: 0 }; }), button('Spring, then set again', () => { V.trapDemo = { mode: 'sprung', t: 0 }; }), button('Clear', () => { V.trapDemo = { mode: 'clear', t: 0 }; })] },
   { id: 'mushroom', group: 'Forest', name: 'Mushroom', fn: 'makeMushroom(size, capColor, house)', desc: 'A glowing low-poly mushroom. With a window it becomes a house in Mushroom Hollow.',
     build() { return makeMushroom(V.mush, V.house ? 0xff9f6b : 0x6fa8ff, V.house); },
     ctl: () => [slider('Size', 'mush', 0.6, 3.2, 0.1), toggle('House', 'house')] },

@@ -18,6 +18,7 @@ import { makeInkSpirit, INK_DEFAULTS, inkPreset } from '../art/ink.js';
 import { makePatron } from '../art/patrons.js';
 import { makePlant } from '../art/plants.js';
 import { addCacheBody, makeCacheBit } from '../art/caches.js';
+import { makeTrap } from '../art/traps.js';
 import { makeBatch } from '../art/batch.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
@@ -29,6 +30,8 @@ import { makeSkyTreasure } from '../art/sky.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
+import { nestModel, podModel } from '../art/nest.js';
+import { makeStartPad, makeWardrobe } from '../art/lobby.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
@@ -112,6 +115,13 @@ function caches() {
   const bits = list.map(c => { const b = makeCacheBit(c, H); b.root.position.set(c.x, c.y, c.z); g.add(b.root); return b; });
   return { obj: g, view: { theta: 0.25, phi: 1.2 }, tick(t, dt) { bits.forEach(b => b.set({ ready: true, growth: 1 }, t, dt)); } };
 }
+function traps() {
+  const TK = B.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
+  const list = [{ kind: 'tangleroot', x: -2.4, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.4, y: 0, z: 0, rot: 0 }];
+  const ms = list.map(t => { const m = makeTrap(t, TK.kinds[t.kind]); m.root.position.set(t.x, 0, t.z); g.add(m.root); return m; });
+  const st = { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null };
+  return { obj: g, view: { theta: 0.25, phi: 1.15 }, tick(t, dt) { st.w = Math.max(0, Math.sin(t * 1.3)) * 0.8; ms.forEach((m, i) => m.set({ ...st, w: i === 2 ? st.w : 0 }, t, dt)); } };
+}
 function beast(ctx) {
   const cfg = C.avatars.beast, art = makeBeast({ ...BEAST_DEFAULTS, ...LOOKS.beast }, cfg, { groundAt: () => 0 }), s = newAvatar('beast', { x: 0, z: 0 });
   s.ground = true;
@@ -166,6 +176,15 @@ function glade() {   // the Lantern Glade on flat ground (sim/glade.js), seen fr
   const BB = makeBatch(); addGlade(BB, { x: 0, z: 0, r: 11 }, () => 0);
   return { obj: BB.build({ glassOpacity: 0.7 }), floor: false, spin: false, view: { zoom: 0.62, phi: 0.95, theta: 0.5 }, tick() {} };
 }
+function nest() {   // a swarm nest with the next wave's pods (sim/waves.js nests)
+  const r = C.balance.waves.nests.r, g = group(nestModel(r, 2)), pods = podModel(r, ['spirit', 'spirit', 'hopper', 'inchling', 'spirit', 'pillbug', 'hopper', 'spirit'].map((kind, i) => ({ kind, want: (i * 2 + (i > 4 ? 1 : 0)) % 3 })), C.drinks, C.balance.waves.cost);
+  g.add(pods);
+  return { obj: g, view: { zoom: 0.9, phi: 1.1 }, tick(t) { pods.scale.setScalar(1 + 0.04 * Math.sin(t * 2.2)); } };
+}
+function lobby() {   // the practice lobby's start pad (counting down) and wardrobe side by side (art/lobby.js)
+  const pad = makeStartPad(1.8), w = makeWardrobe(1.3), g = group(pad.g, w.g); pad.g.position.x = -2.2; w.g.position.x = 2.4; w.g.rotation.y = -0.4;
+  return { obj: g, spin: false, view: { zoom: 0.85, phi: 1.1, theta: 0.2 }, tick(t, dt) { const c = t % 6; pad.set(c < 3 ? 0 : (c - 3) / 3, c < 3 ? Math.ceil(c) : 2, 2, t); w.tick(t, true, dt); } };
+}
 function logo() {
   const l = makeLogo({ layout: 'row' }), w = group(l.root); w.position.y = l.height / 2 + 0.4;
   return { obj: w, floor: false, spin: false, box: new THREE.Box3(new THREE.Vector3(-l.width / 2, 0.4, -0.3), new THREE.Vector3(l.width / 2, l.height + 0.4, 0.3)), view: { zoom: 0.8, phi: 1.45, theta: 0 }, tick(t, dt) { l.tick(t, dt); } };
@@ -182,12 +201,12 @@ export const MODELS = {
   ...Object.fromEntries(BOTTLE_KINDS.map(k => ['bottle:' + k, () => bottle(k)])),
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, () => golem(b.id)])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, () => plant(g.id)])),
-  caches, beast, waiter, overseer, kite,
+  caches, traps, beast, waiter, overseer, kite,
   'tower:sprinkler': () => tower('sprinkler'),
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, logo,
+  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

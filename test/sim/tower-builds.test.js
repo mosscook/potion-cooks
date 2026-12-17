@@ -7,7 +7,7 @@ import { towerStat, TOWER_KINDS } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const TW = CONTENT.balance.towers;
-const quiet = { balance: { glow: { start: 300, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } }, route: { patrons: { count: 0 } } };
+const quiet = { balance: { glow: { start: 300, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } }, route: { patrons: { count: 0 } } };
 function overseer(over = quiet) {
   const g = setup({ over });
   g.S.beetle.x = 0; g.S.beetle.z = 60; g.S.beetle.h = 0;
