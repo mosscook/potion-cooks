@@ -26,6 +26,7 @@ import { makeOverseer } from '../art/overseer.js';
 import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
+import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
 import { makeLogo } from '../art/logo.js';
@@ -142,6 +143,17 @@ function tower(kind) {
 function sky() {
   return { ...row([['puff'], ['pebble'], ['seed', 'lure']].map(([k, tw]) => { const m = makeSkyTreasure(k, tw); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
 }
+// a short winding run of burrower prints to the mound of its stash (art/tracks.js)
+function tracks() {
+  const g = new THREE.Group(), field = makePrintField(40), stash = makeStash(), pts = [];
+  for (let i = 0, side = -1; i < 22; i++, side = -side) {
+    const u = i / 21, x = -3.2 + u * 5.6, z = Math.sin(u * 5.2) * 0.9, h = Math.atan2(5.6 / 21, Math.cos(u * 5.2) * 5.2 / 21 * 0.9);
+    pts.push([x + Math.cos(h) * 0.11 * side, z - Math.sin(h) * 0.11 * side, h, side, i]);
+  }
+  g.add(field.mesh); stash.root.position.set(2.9, 0, Math.sin(5.4) * 0.9); g.add(stash.root);
+  return { obj: g, box: new THREE.Box3(new THREE.Vector3(-3.4, 0, -1.2), new THREE.Vector3(3.4, 0.4, 1.2)), spin: false, view: { zoom: 0.85, phi: 1.0, theta: 0.2 },
+    tick(t, dt) { field.begin(); for (const [x, z, h, side, i] of pts) field.add(x, 0.01, z, h, side, 0.82 + 0.18 * Math.sin(t * 3 - i * 0.42)); field.end(); stash.set({ reveal: 1, dig: 0 }, t, dt); } };
+}
 function shadow(ctx) {
   const s = makeShadowSpirit(5, 1.2); s.set('patrol'); s.rise(1); s.fan.visible = false;
   return { obj: s.g, view: { zoom: 1 }, tick(t, dt) { s.g.rotation.y = Math.sin(t * 0.6) * 0.8; s.e.drive(0, 0); s.e.tick(t, dt, ctx.cam); } };
@@ -175,7 +187,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, shadow, 'bramble-heart': brambleHeart, glade, logo,
+  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage
