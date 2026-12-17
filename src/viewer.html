@@ -209,6 +209,7 @@ import { makeCargoPack } from './art/cargo-pack.js';
 import { makeOverseer } from './art/overseer.js';
 import { makeTower, makeMists } from './art/towers.js';
 import { makeSkyTreasure } from './art/sky.js';
+import { makePrintField, makeStash } from './art/tracks.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
 import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
@@ -567,6 +568,24 @@ function skyModel(id) {
   g.userData.tick = (t, dt) => m.update(t, dt); return g;
 }
 
+// ---- burrower tracks to a buried stash (art/tracks.js)
+V.tdig = 0; V.topen = false;
+function tracksModel() {
+  const g = new THREE.Group(), field = makePrintField(80), stash = makeStash(), pts = [];
+  // a short winding run of prints (left, right, left...) from the left to the mound on the right
+  for (let i = 0, side = -1; i < 22; i++, side = -side) {
+    const u = i / 21, x = -3.2 + u * 5.6, z = Math.sin(u * 5.2) * 0.9, dx = 5.6 / 21, dz = Math.cos(u * 5.2) * 5.2 / 21 * 0.9, h = Math.atan2(dx, dz);
+    pts.push([x + Math.cos(h) * 0.11 * side, z - Math.sin(h) * 0.11 * side, h, side, i]);
+  }
+  g.add(field.mesh); stash.root.position.set(2.9, 0, Math.sin(5.4) * 0.9); g.add(stash.root);
+  let last = 0;
+  g.userData.tick = t => { const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
+    field.begin(); for (const [x, z, h, side, i] of pts) field.add(x, 0.01, z, h, side, V.topen ? 0 : 0.82 + 0.18 * Math.sin(t * 3 - i * 0.42)); field.end();
+    stash.set({ reveal: 1, dig: V.topen ? 0 : V.tdig, open: V.topen }, t, dt); };
+  g.userData.burst = () => stash.burst();
+  return g;
+}
+
 // ---- ingredient plants (art/plants.js)
 V.plant = PLANT_IDS[0]; V.pripe = true; let plantPick = null;
 const HABITAT = { sand: 'on sun-warmed sand', creek: 'on the creek banks', rock: 'against rocks', clearing: 'in moonlit clearings', high: 'on high perches', shade: 'in deep shade', bramble: 'in the brambles' };
@@ -770,6 +789,10 @@ const ASSETS = [
     desc: 'Treasures drifting high over the route that only the Overseer can catch, by gliding its balloon through them.', variants: SKY_VARIANTS, vkey: 'skind',
     build() { return V.lineup ? row(SKY_VARIANTS.map(v => skyModel(v.id)), 2) : skyModel(V.skind); },
     ctl: () => [button('Catch', () => { skyFX?.caught(); setTimeout(() => rebuild(), 900); })] },
+  { id: 'tracks', group: 'Forest', name: 'Burrower tracks', fn: 'makePrintField(cap) · makeStash()', zoom: 0.8, minFit: 0.5,
+    desc: 'A burrower\'s three-toed prints, dusted with Glow, winding from the path to the mound where it buried its finds. Every toe points the way it went. In the game they only show close to an avatar on foot, and the mound is dug up by standing on it: Glow for the cafe, ingredients for the pack.',
+    build: () => { V.tracksG = tracksModel(); return V.tracksG; },
+    ctl: () => [slider('Dug', 'tdig', 0, 1, 0.05), toggle('Dug up', 'topen'), button('Burst', () => V.tracksG?.userData.burst())] },
   { id: 'plant', group: 'Forest', name: 'Ingredient plants', fn: 'makePlant(id, color) · addPlantBody() + makeFruit()', zoom: 0.8, minFit: 0.5,
     desc: 'The plants foraged along the route, at game size.', variants: PLANT_VARIANTS, vkey: 'plant',
     build() { if (V.lineup) return row(PLANT_IDS.map(plantModel), 1.4); V.plantG = plantModel(V.plant); return V.plantG; },

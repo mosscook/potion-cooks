@@ -105,6 +105,16 @@ export const BLOCKS = {
       table(['Growth from', 'Amount'], [['A patron leaves content', `+${G.content}`], ['A brew that used an ingredient', `+${G.ingredient}`], ['A cleared swarm wave', `+${G.wave}`], ['First time standing on a Beast-only top', `+${G.find}`]]);
   },
 
+  // spirit levels (content/levels.js): the XP table, the level costs, and the five stats
+  levels() {
+    const L = B.levels, X = L.xp, need = k => L.need.first + L.need.step * (k - 1);
+    let tot = 0; const at = [2, 3, 5, 8, 10].map(lv => { tot = 0; for (let k = 1; k < lv; k++) tot += need(k); return [`Level ${lv}`, `${tot} XP`]; });
+    return table(['Team XP from', 'Amount'], [['A patron served full', `+${X.served}`], ['A feral calmed', `+${X.calmed}`], ['A brew finished', `+${X.brewed}`], ['A plant picked', `+${X.harvested}`],
+      ['A shrub, hive or cracked stone paying out', `+${X.cache}`], ['A sky treasure caught', `+${X.sky}`], ['First time on a Beast-only top', `+${X.found}`], ['A swarm wave cleared', `+${X.waveCleared}`], ['A frenzy pack calmed', `+${X.frenzyCalmed}`], ['A boss won over', `+${X.bossWon}`]]) +
+      table(['Reaching', 'Team XP in all'], at.concat([['Highest', `Level ${L.maxLevel}`]])) +
+      table(['Stat', 'Each point', 'Most points'], L.stats.map(s => [`${ic(s.icon, s.c)} <b>${esc(s.name)}</b>`, esc(s.desc), s.max]));
+  },
+
   stages() {
     const beetle = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage.pantry, locked: [] };
     const rows = Object.entries(C.stages).map(([id, s]) => { const v = { ...beetle, ...s }; return [`<b>${esc(s.name)}</b>${s.start ? ' <small>(new families)</small>' : ''}`, n(v.steer), v.glowMax, v.rack, v.pantry, (v.locked || []).length ? v.locked.map(cap).join(', ') : 'none', s.tier]; });
@@ -115,7 +125,7 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
@@ -168,6 +178,13 @@ export const BLOCKS = {
       ['Pack', `${F.size[0]} to ${F.size[1]} ferals, one more for about every ${Math.round(1 / F.grow)} waves so far`], ['Who', kinds],
       ['Where', `${F.dist[0]} to ${F.dist[1]} from the cafe, any side`], ['Speed', `${F.speed} times a feral's, until they reach the cafe`],
       ['Calm them all', `+${F.bounty} Glow`], ['Never', 'in the glade, near town, during a boss, or while a swarm wave is warned or on']]);
+  },
+
+  tracks() {
+    const K = B.tracks, n = Object.values(K.kinds).reduce((a, k) => a + k.weight, 0), NAME = { short: 'Short', winding: 'Winding', long: 'Long' };
+    return table(['Trail', 'Length', 'Glow', 'Ingredients', 'One of them rare', 'On the route'], Object.entries(K.kinds).map(([id, k]) => [
+      `${ic('treasure', '#ffd98a')} ${NAME[id] || cap(id)}`, `${k.len[0]} to ${k.len[1]}`, `+${k.glow}`, k.items, k.rare ? `${pct(k.rare)} of the time` : 'no', `about ${Math.round(K.count * k.weight / n)} of ${K.count}`])) +
+      facts([['Prints show', `within ${K.see} of the Beast or the Waiter, clearest within ${K.fade}`], ['Prints you passed', `fade over ${K.linger} s`], ['Dig', `stand on the mound: the Beast takes ${sec(K.dig.beast)}, the Waiter ${sec(K.dig.waiter)}`], ['Walk off half way', 'the earth falls back in'], ['Buried again', `${Math.round(K.renew / 60)} minutes after it is dug`]]);
   },
 
   caches() {
