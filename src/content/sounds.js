@@ -53,7 +53,7 @@ export const SOUND_EVENTS = [
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
   { id: "pluck", label: "Pick an ingredient", also: ["harvested","sprigPicked"] },
-  { id: "unload", label: "Ingredients into the pantry", also: ["unloaded","forageIn"] },
+  { id: "unload", label: "Ingredients into the pantry", also: ["unloaded","forageIn","ferried"] },
   { id: "cache", label: "Open a hidden cache", also: ["cache","skyTreasure"] },
   { id: "found", label: "A new ingredient found" },
   { id: "pebble", label: "Pebbles earned" },

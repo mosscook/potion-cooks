@@ -30,7 +30,8 @@ const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
 // what a town upgrade level does, in words (content/town.js fx)
 const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v => `+${v} rack slots`, pantry: v => `+${v} pantry jars`, glowMax: v => `+${v} Glow in the sac`,
-  walk: v => `walking burns ${pct(1 - v)} less Glow` };
+  walk: v => `walking burns ${pct(1 - v)} less Glow`,
+  ferry: () => 'the buddy flies pickings home', ferrySpeed: v => `buddy flies ${pct(v - 1)} faster`, ferryLoad: v => `+${v} a trip` };
 const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
 
 export const BLOCKS = {
@@ -337,7 +338,7 @@ export const BLOCKS = {
   shops() {
     const T = B.town;
     return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
-      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
   },
   // the townsfolk: who they are and where to find them
   townsfolk() {
@@ -349,6 +350,17 @@ export const BLOCKS = {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
       ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
+  },
+
+  // the Waiter's buddy ferry (content/ferry.js + its town upgrades): how it starts and what it is with every upgrade
+  ferry() {
+    const F = B.ferry, items = B.town.shops.flatMap(s => s.items), lv = k => items.find(i => i.id === k)?.levels || [];
+    const speed = lv('ferrySpeed').reduce((a, l) => a * (l.fx.ferrySpeed || 1), F.speed), load = lv('ferryLoad').reduce((a, l) => a + (l.fx.ferryLoad || 0), F.load);
+    const r = v => (Math.round(v * 10) / 10).toString();
+    return table(['', 'With the basket', 'Every upgrade'], [
+      ['Carries a trip', String(F.load), String(load)],
+      ['Flies (the Waiter runs ' + r(C.avatars.waiter.maxSpeed) + ')', r(F.speed), r(speed)],
+      ['Waits for a full load', `${F.wait} s`, `${F.wait} s`]]);
   },
 
   // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)

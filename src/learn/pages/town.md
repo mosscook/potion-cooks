@@ -2,7 +2,7 @@
 summary: Mushroom Hollow, the little town at the end of the route, where each of you walks your own spirit, talks to the townsfolk and spends the family's pebbles.
 status: live
 code: src/sim/town.js, src/content/music.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## Going into town
 
@@ -29,7 +29,7 @@ The pebbles are the **family's**: anyone can spend them, and everyone sees the c
 {{shops}}
 
 > [!tip] What to buy first
-> A larva cafe has short shelves and a small sac, so a **longer shelf** and a **long wick** help at once. If your Beast keeps running back to the hatch with a full pack, a **bigger pack** saves trips.
+> A larva cafe has short shelves and a small sac, so a **longer shelf** and a **long wick** help at once. If your Beast keeps running back to the hatch with a full pack, a **bigger pack** saves trips. A Waiter who forages far from the cafe wants the :buddy: **Buddy basket**: its buddy flies the pickings home (see [The buddy ferry](waiter#the-buddy-ferry)).
 
 ## Setting off again
 
