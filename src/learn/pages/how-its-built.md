@@ -2,7 +2,7 @@
 summary: The shape of the code: game rules apart from drawing, content as plain data, and one Worker serving it all.
 status: reference
 code: docs/architecture.md, src/sim/sim.js, src/game/main.js, worker/routes.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## Four layers
 
@@ -39,7 +39,7 @@ One Cloudflare Worker serves everything at potioncooks.com from `src/`:
 
 | Address | What |
 | --- | --- |
-| `/` | The landing diorama with the logo and Play |
+| `/` | The game's [practice lobby](practice-lobby), online for your home Wi-Fi |
 | `/play/` | The game, online for your home Wi-Fi |
 | `/learn/` | This guide |
 | `/spirit`, `/viewer`, `/diorama`, `/sfx.html` | Workshop pages |

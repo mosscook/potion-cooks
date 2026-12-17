@@ -12,6 +12,9 @@
 //   client -> room  { t: 'cmd', n, c: [command, ...] } commands as in src/sim COMMANDS, without pid (the room adds it);
 //                                                     n counts up with each message
 //                   { t: 'start' }                    start a run (from the title or end card)
+//                   { t: 'lobby' }                    open the practice lobby (potioncooks.com/, src/sim/lobby.js) when no
+//                                                     run or town visit is on; the run starts when everyone stands on its
+//                                                     start pad (the sim's lobbyGo event)
 //                   { t: 'town' }                     go into town (from the end card; src/sim/town.js): everyone walks
 //                                                     round Mushroom Hollow until all have boarded the cafe, which sets
 //                                                     off on the next run (the sim's setOff event)
@@ -45,14 +48,14 @@
 //                   4003 'in use'                     new=1 with the TOKEN of a player who is here (make a new one)
 //                   4002 'silent'                     nothing heard for SILENT_TICKS (the client reconnects and takes its
 //                                                     player back if it is still here)
-// Extra events the room adds to the sim's own: joined { pid, players, again? }, left { pid, station, players }, roomStart, roomTown,
+// Extra events the room adds to the sim's own: joined { pid, players, again? }, left { pid, station, players }, roomStart { lobby? }, roomTown,
 // entered { pid, station, again: true } (back at the spot it dropped from), sentHome { pid } (back on the ship),
 // watching { n } (a watcher came or went).
 //
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -90,7 +93,7 @@ export class RoomCore {
   // the save arrived from storage (after the room was made): the title card shows it, the next run starts from it
   useSave(raw) {
     this.save = cleanSave(raw, this.world);
-    if (this.S.phase !== 'play') { this.S.prog = newProgress(this.world, this.save); applyStats(this.S, this.world); }
+    if (this.S.phase !== 'play' || this.S.lobby) { this.S.prog = newProgress(this.world, this.save); applyStats(this.S, this.world); }   // (the lobby practises with the family's own cafe)
   }
   pidOf(conn) { return this.conns.get(conn) || null; }
 
@@ -230,16 +233,20 @@ export class RoomCore {
     } else if (m.t === 'back') this.comeBack(pid, m.spot === true);
     else if (m.t === 'start') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.start(); }
     else if (m.t === 'town') { if (this.S.phase === 'won' || this.S.phase === 'lost') this.start('town'); }
+    else if (m.t === 'lobby') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.start('lobby'); }
     else if (m.t === 'ping') send(conn, { t: 'pong', n: m.n });
   }
-  // a new run for everyone in the room (phase 'town': a visit to the town between runs)
+  // a new run for everyone in the room (phase 'town': a visit to the town between runs; 'lobby': the practice lobby, a
+  // run in phase 'play' with S.lobby set, src/sim/lobby.js)
   start(phase = 'play') {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
+    const lobby = phase === 'lobby'; if (lobby) phase = 'play';
     this.S = newGame(this.world, { seed: this.seed++, phase, progress: this.save });
+    if (lobby) makeLobby(this.S, this.world);
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
     if (phase === 'play') for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     else for (const conn of [...this.kites.keys()]) { this.kites.delete(conn); send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S }); }   // no kites in town: just watch, up again next run
-    this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push({ type: phase === 'town' ? 'roomTown' : 'roomStart' });
+    this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push(phase === 'town' ? { type: 'roomTown' } : { type: 'roomStart', ...(lobby && { lobby: true }) });
     this.run++; this.away.clear(); this.offers.clear();
     this.broadcast();
   }
@@ -251,12 +258,12 @@ export class RoomCore {
     this.moveSeq.clear();
     if (ev.length) {
       this.events.push(...ev);
-      const why = saveMoment(ev);
+      const why = !this.S.lobby && saveMoment(ev);   // practice in the lobby never changes the family's save
       if (why) { this.save = saveAfter(this.save, this.S, why, this.world); try { this.onSave?.(this.save); } catch { /* storage hiccup: kept in memory */ } }
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
-    if (ev.some(e => e.type === 'setOff')) this.start();   // everyone boarded the cafe in town: off on the next run
+    if (ev.some(e => e.type === 'setOff' || e.type === 'lobbyGo')) this.start();   // everyone boarded the cafe in town, or stood on the lobby's start pad: off on the run
   }
   broadcast() {
     const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks, w: this.watchers.size });

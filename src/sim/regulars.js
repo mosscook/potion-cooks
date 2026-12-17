@@ -45,8 +45,8 @@ function rumours(S, world) {
   const P = R(world), B = S.beetle, z0 = B.z + P.rumour[0], z1 = B.z + P.rumour[1], out = [];
   const ahead = (x, z) => z >= z0 && z <= z1 && !S.regulars.pins.some(q => Math.hypot(q.x - x, q.z - z) < 6);
   for (const h of hollows(world)) if (ahead(h.x, h.z)) out.push(['hollow', h.x, h.z, -1]);
-  (world.plants || []).forEach(p => { if (ahead(p.x, p.z)) out.push(['plant', p.x, p.z, p.g]); });
-  (world.caches || []).forEach(c => { if (ahead(c.x, c.z)) out.push(['cache', c.x, c.z, -1]); });
+  (world.plants || []).forEach(p => { if (!p.yard && ahead(p.x, p.z)) out.push(['plant', p.x, p.z, p.g]); });
+  (world.caches || []).forEach(c => { if (!c.yard && ahead(c.x, c.z)) out.push(['cache', c.x, c.z, -1]); });
   for (const b of world.brambles || []) { const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (ahead(x, z)) out.push(['brambles', x, z, -1]); }
   return out;
 }

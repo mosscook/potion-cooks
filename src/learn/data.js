@@ -235,6 +235,17 @@ export const BLOCKS = {
       ['The glow spring', `after the cafe stands still for ${sec(K.settle)}, ${n(K.regen)} Glow a second, up to the ${B.glow.start} a run starts with`]]);
   },
 
+  lobby() {   // the practice lobby (sim/lobby.js, content/lobby.js)
+    const L = B.lobby, P = L.patrons;
+    return facts([['Where', 'potioncooks.com, in the Lantern Glade in full daylight'],
+      ['Patrons', `a friendly trickle, at most ${P.max} at a time, one every ${n(P.every[0], 0)} to ${n(P.every[1], 0)} s; they never turn feral and wait for ever`],
+      ['Glow', 'always full: nothing costs anything'],
+      ['Plants, shrubs, hives and sky puffs', `round the glade, all ripe, back ${sec(L.renew)} after you take them`],
+      ['The cafe', `walks at most ${n(L.leash)} from where it woke; avatars roam ${n(L.roam, 0)} from the glade's middle`],
+      ['Start pad', `everyone on it for ${sec(L.count)} starts the real run`],
+      ['Practice switches', 'any bot, any upgrade and the life stage; none of it is saved']]);
+  },
+
   route() {
     const R = C.route, stops = [];
     stops.push([R.start.z, 'play', R.glade ? 'The Lantern Glade' : 'Start clearing', R.glade ? 'The cafe wakes up here at dusk, safe inside a ring of lantern mushrooms.' : 'The cafe wakes up here at dusk.']);
