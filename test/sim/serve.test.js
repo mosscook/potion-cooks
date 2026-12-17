@@ -8,7 +8,7 @@ import { CONTENT } from '../../src/content/index.js';
 import { ticketOf, seatAt, cleanSave, saveAfter, newSave, isSeen } from '../../src/sim/index.js';
 
 const O = CONTENT.balance.orders, T = CONTENT.balance.tips, RG = CONTENT.balance.regulars, LG = CONTENT.balance.linger;
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, regulars: { first: 9999 }, glow: { start: 120 } } };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false }, regulars: { first: 9999 }, glow: { start: 120 } } };
 const ing = id => CONTENT.ingredients.findIndex(g => g.id === id);
 
 // at the Counter with the cafe open and the line empty

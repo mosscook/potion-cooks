@@ -78,6 +78,7 @@ export function xpOf(world, e) {
     case 'cache': return e.act === 'energy' ? X.cache : 0;
     case 'skyTreasure': return X.sky;
     case 'waveCleared': return X.waveCleared;
+    case 'frenzyCalmed': return X.frenzyCalmed || 0;
     case 'bossWon': return X.bossWon;
     default: return 0;
   }

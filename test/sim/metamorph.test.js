@@ -7,7 +7,7 @@ import { CONTENT } from '../../src/content/index.js';
 import { makeWorld, newSave, evoChoices, hollows, pickKind, saveMoment, saveAfter, stationLocked } from '../../src/sim/index.js';
 
 const MM = CONTENT.balance.metamorph, R = CONTENT.balance.rest, world = makeWorld(CONTENT);
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } } };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
 const tier1 = evoChoices(world, { stage: 'larva', evo: [] });
 const larva = (n, o = {}) => setup({ over: quiet, progress: { ...newSave(world), evo: tier1.slice(0, n) }, ...o });
 // bed the cafe down in the first hollow

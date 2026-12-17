@@ -2,24 +2,98 @@
 // has to keep investing in its towers to keep up. They take rush hour's place (balance.waves.on); small groups still
 // turn up in between. Numbers in balance.waves.
 //
-//   calm -> warning (a side: ahead, left, right or behind the cafe as it faces then) -> the wave gathers on that side
-//   over a few seconds, already craving -> cleared (every one of them content or gone): a bounty, plus a savings bonus
-//   for the Glow you kept -> calm again. A wave nobody clears in time just passes, without a bounty.
+//   calm -> warning (a side: ahead, left, right or behind the cafe as it faces then) -> the wave pours out of its nest
+//   over a few seconds, already craving, and heads for the cafe -> cleared (every one of them content or gone): a
+//   bounty, plus a savings bonus for the Glow you kept -> calm again. A wave nobody clears in time just passes, without
+//   a bounty.
+//
+// Waves wait for the run to set off (Moss, 2026-12-17: "waves don't start until cafe leaves safe zone"): the clock
+// starts the first time the cafe walks out of the Lantern Glade, and stands still whenever the cafe is back in it.
+//
+// Swarm nests (Moss, 2026-12-17: be able to scout, anticipate and avoid a wave until ready, without filling the map
+// with idle spirits). Each map has a few nests along the route (nestsOf: placed from the route, the same on every
+// machine, so they are not in the state). Nobody lives in a nest until its wave hatches, so they cost nothing. The
+// next wave always comes from one nest, the nearest one not yet behind the cafe; the client shows it stirring and its
+// pods (one per spirit, in the colour of the drink it will want: the preview below). Then:
+//   - the clock runs out near the nest: the warning, then the wave hatches there and goes straight for the cafe;
+//   - the cafe is far from it (over nests.reach): the nest holds the wave (ripe) until the cafe comes near, or for
+//     nests.hold seconds at most, so a family can keep away until its towers are ready, but not for ever;
+//   - the cafe or an avatar walks right up to it (nests.poke): it wakes early, the warning starts at once.
+// Each nest hatches once. A map with more waves than nests falls back to gathering a wave near the cafe.
 //
 // Wave n spends a budget of b0 x growth^(n-1) on spirits, each kind at its cost; later waves also unlock tougher kinds
 // and arrive hungrier. Every Glow change between two clears is tallied by what it was for (S.ledger, see sim.js
 // addGlow) and goes out with the clear, so the game can show where the Glow went.
 //
-// State (JSON-safe): S.waves = { n, t, warn: { n, side, a } | null, active: { n, t, a, queue, made } | null }
-//   n = waves started, t = seconds until the next one starts, a = the side as a world angle.
+// State (JSON-safe): S.waves = { n, t, warn: { n, side, a, x, z, nest } | null, active: { n, t, a, queue, wants, made,
+//   nest } | null, armed, next, ripe, spent: [wave n per nest, 0 = not yet], preview: { n, queue, wants } | null }
+//   n = waves started, t = seconds until the next one starts, a = the side as a world angle, armed = the cafe has left
+//   the glade, next = the nest the next wave comes from (-1: none), ripe = seconds a due wave has been held.
+// Events: waveWarn { n, side, x, z, in, nest }, wave { n, count, of, nest }, waveCleared, wavePassed,
+//   nestRipe { n, nest } (a due wave held in its nest), nestPoked { n, nest, pid } (woken early).
 // hooks (the api from sim.js, see sim/features.js): spawn(S, world, x, z, o) -> spirit, addGlow(S, v, why), opened(S, world, ev) (the Navigator).
 import { clamp } from './math.js';
-import { range, pick } from './rng.js';
-import { pickKind, PLAIN } from './patrons.js';
+import { range, pick, makeRandom } from './rng.js';
+import { pickKind, pickWant, PLAIN } from './patrons.js';
+import { patchAt } from './brambles.js';
 
 const SIDE_ANGLE = { ahead: 0, left: Math.PI / 2, right: -Math.PI / 2, behind: Math.PI };
 export const wavesOn = world => !!world.content.balance.waves?.on;
-export function newWaves(world) { const W = world.content.balance.waves; return { n: 0, t: W ? W.first : 0, warn: null, active: null }; }
+export function newWaves(world) {
+  const W = world.content.balance.waves;
+  return { n: 0, t: W ? W.first : 0, warn: null, active: null, armed: false, next: -1, ripe: 0, spent: nestsOf(world).map(() => 0), preview: null };
+}
+
+// ---------------------------------------------------------------- the nests (static: from the route, never in the state)
+const NESTS = new WeakMap();
+const pathX = (path, z) => {
+  for (let i = 0; i < path.length - 1; i++) { const [x0, z0] = path[i], [x1, z1] = path[i + 1]; if (z <= z1) return x0 + (x1 - x0) * clamp((z - z0) / (z1 - z0 || 1), 0, 1); }
+  return path[path.length - 1][0];
+};
+// [{ i, x, z, r }] in order up the route: alternating sides of the Navigator's path, clear of rocks, high places,
+// bramble mazes, the creek, the glade and the town
+export function nestsOf(world) {
+  if (NESTS.has(world)) return NESTS.get(world);
+  const W = world.content.balance.waves, N = W?.nests, R = world.route, out = [];
+  if (N && W.on) {
+    const rnd = makeRandom((R.worldSeed || 1) * 7919 + 17), Rr = (a, b) => a + (b - a) * rnd(), half = R.halfWidth;
+    const last = R.town.z - (world.content.balance.crowds?.notWithin ?? 45), G = R.glade;
+    const clear = (x, z) => Math.abs(x) < half - N.r - 3
+      && !(world.colliders || []).some(o => Math.hypot(o.x - x, o.z - z) < o.r + N.r + 1.5)
+      && !patchAt(world, x, z, N.r + 3)
+      && Math.abs(z - R.creek.z) > R.creek.half + N.r + 5
+      && !(G && Math.hypot(x - G.x, z - G.z) < G.r + N.r + 20)
+      && (!world.pathDist || world.pathDist(x, z) > N.r + 5);
+    let z = N.from, sd = rnd() < 0.5 ? -1 : 1;
+    for (let i = 0; i < N.count && z < last; i++, z += Rr(...N.gap), sd = -sd) {
+      let spot = null;
+      for (let k = 0; k < 40 && !spot; k++) {
+        const s = k % 2 ? -sd : sd, zz = z + (k >> 1) * (k % 4 < 2 ? 1.5 : -1.5), x = pathX(R.path, zz) + s * Rr(...N.side);
+        if (zz < last && clear(x, zz)) spot = { x: +x.toFixed(2), z: +zz.toFixed(2) };
+      }
+      if (spot) out.push({ i: out.length, x: spot.x, z: spot.z, r: N.r });
+    }
+  }
+  NESTS.set(world, out); return out;
+}
+// the nest the next wave comes from: the nearest one not yet hatched and not behind the cafe, or -1
+export function nextNest(S, world) {
+  const W = world.content.balance.waves, X = S.waves, B = S.beetle; let best = -1, bd = Infinity;
+  for (const o of nestsOf(world)) {
+    if (X.spent?.[o.i] || o.z < B.z - W.nests.behind) continue;
+    const d = Math.hypot(o.x - B.x, o.z - B.z); if (d < bd) { bd = d; best = o.i; }
+  }
+  return best;
+}
+// what wave n will bring, picked ahead of time so its nest can show it: kinds and the drink each will want
+function previewOf(S, world, n) {
+  const queue = waveQueue(S, world, n);
+  return { n, queue, wants: queue.map(k => pickWant(S, world, k)) };
+}
+const sideOf = (B, x, z) => {
+  const rel = Math.atan2(Math.sin(Math.atan2(x - B.x, z - B.z) - B.h), Math.cos(Math.atan2(x - B.x, z - B.z) - B.h));
+  return Math.abs(rel) < Math.PI / 4 ? 'ahead' : Math.abs(rel) > Math.PI * 3 / 4 ? 'behind' : rel > 0 ? 'left' : 'right';
+};
 // the spirits wave n brings: a budget spent on kinds (cheapest first if the budget runs short), as kind ids
 export function waveBudget(world, n) { const W = world.content.balance.waves; return W.b0 * W.growth ** (n - 1); }
 export function waveQueue(S, world, n) {
@@ -42,14 +116,16 @@ const alive = s => s.state !== 'content' && s.state !== 'leave';
 export function stepWaves(S, world, dt, ev, hooks) {
   const W = world.content.balance.waves, X = S.waves, B = S.beetle;
   if (!W?.on || !X) return;
+  const nests = nestsOf(world), N = W.nests;
   const A = X.active;
   if (A) {
     A.t += dt;
-    while (A.made < A.queue.length && A.made < A.queue.length * A.t / W.over) {   // they gather over `over` seconds
-      const c = waveCentre(S, world, A.a), kind = A.queue[A.made++], drop = (A.n - 1) * W.needDrop;
-      const need = Math.max(W.needMin, range(S, W.need[0] - drop, W.need[1] - drop));
-      const s = hooks.spawn(S, world, c.x + range(S, -W.spread, W.spread), c.z + range(S, -W.spread, W.spread), { crowd: 'wave', kind, need });
-      s.wave = A.n;
+    const nest = A.nest >= 0 ? nests[A.nest] : null;
+    while (A.made < A.queue.length && A.made < A.queue.length * A.t / W.over) {   // they pour out over `over` seconds
+      const c = nest || waveCentre(S, world, A.a), i = A.made++, kind = A.queue[i], drop = (A.n - 1) * W.needDrop;
+      const need = Math.max(W.needMin, range(S, W.need[0] - drop, W.need[1] - drop)), sp = nest ? nest.r : W.spread;
+      const s = hooks.spawn(S, world, c.x + range(S, -sp, sp), c.z + range(S, -sp, sp), { crowd: 'wave', kind, need, want: A.wants?.[i] });
+      s.wave = A.n; if (nest) s.hunt = 1;   // out of a nest: straight for the cafe, however far
     }
     const left = A.made < A.queue.length || S.spirits.some(s => s.wave === A.n && alive(s));
     if (!left) {   // cleared: the bounty, a savings bonus on what you kept, and the tally since the last clear
@@ -60,25 +136,45 @@ export function stepWaves(S, world, dt, ev, hooks) {
       S.ledger = {}; X.active = null; X.t = Math.max(W.breather, range(S, ...W.every) - A.t);
     } else if (A.t > W.maxTime) {
       ev.push({ type: 'wavePassed', n: A.n });
-      for (const s of S.spirits) if (s.wave === A.n) s.wave = 0;   // they stay, as ordinary craving spirits
+      for (const s of S.spirits) if (s.wave === A.n) { s.wave = 0; s.hunt = 0; }   // they stay, as ordinary craving spirits
       X.active = null; X.t = Math.max(W.breather, range(S, ...W.every) - A.t);
     }
     return;
   }
-  if (X.n >= W.count) return;   // this map's waves are done
+  if (X.n >= W.count) { X.next = -1; X.preview = null; return; }   // this map's waves are done
+  // the clock waits for the run to set off, and while the cafe is back in the glade
+  if (S.glade?.in || S.lobby) return;   // (the practice lobby, sim/lobby.js, never gets a wave)
+  X.armed = true;
+  // the nest the next wave will come from (fixed once the warning is out), and what it will bring
+  if (!X.warn) X.next = nests.length ? nextNest(S, world) : -1;
+  if (X.preview?.n !== X.n + 1) X.preview = previewOf(S, world, X.n + 1);
+  const nest = X.next >= 0 ? nests[X.next] : null, dN = nest ? Math.hypot(nest.x - B.x, nest.z - B.z) : 0;
   X.t -= dt;
+  // walking right up to the nest wakes it early
+  if (nest && !X.warn && X.t > W.warn) {
+    let by = dN < nest.r + N.poke ? 'cafe' : null;
+    for (const p of Object.values(S.players)) if (!by && p.mode === 'exit' && p.av && Math.hypot(p.av.x - nest.x, p.av.z - nest.z) < nest.r + N.poke) by = p.id;
+    if (by) { X.t = W.warn; ev.push({ type: 'nestPoked', n: X.n + 1, nest: nest.i, pid: by === 'cafe' ? null : by }); }
+  }
   const nearTown = B.z > world.route.town.z - world.content.balance.crowds.notWithin;
   if (!X.warn && X.t <= W.warn) {
     if (nearTown) { X.t = W.warn + 1; return; }   // never right before town: wait
-    const side = W.sides[pick(S, W.sides.length)], a = B.h + SIDE_ANGLE[side];
-    X.warn = { n: X.n + 1, side, a: +a.toFixed(3) };
-    const c = waveCentre(S, world, a);
-    ev.push({ type: 'waveWarn', n: X.n + 1, side, x: +c.x.toFixed(1), z: +c.z.toFixed(1), in: W.warn });
+    if (nest && dN > N.reach && X.ripe < N.hold) {   // due, but the cafe is far from the nest: it holds the wave
+      if (!X.ripe) ev.push({ type: 'nestRipe', n: X.n + 1, nest: nest.i });
+      X.ripe += dt; X.t = W.warn; return;
+    }
+    let side, a, c;
+    if (nest) { c = nest; side = sideOf(B, nest.x, nest.z); a = Math.atan2(nest.x - B.x, nest.z - B.z); }
+    else { side = W.sides[pick(S, W.sides.length)]; a = B.h + SIDE_ANGLE[side]; c = waveCentre(S, world, a); }
+    X.warn = { n: X.n + 1, side, a: +a.toFixed(3), x: +c.x.toFixed(1), z: +c.z.toFixed(1), nest: nest ? nest.i : -1 };
+    ev.push({ type: 'waveWarn', n: X.n + 1, side, x: X.warn.x, z: X.warn.z, in: W.warn, nest: X.warn.nest });
   }
   if (X.warn && X.t <= 0) {
-    const n = ++X.n, queue = waveQueue(S, world, n);
-    X.active = { n, t: 0, a: X.warn.a, queue, made: 0 }; X.warn = null;
-    ev.push({ type: 'wave', n, count: queue.length, of: W.count });
+    const n = ++X.n, P = X.preview?.n === n ? X.preview : previewOf(S, world, n), at = X.warn.nest;
+    X.active = { n, t: 0, a: X.warn.a, queue: P.queue, wants: P.wants, made: 0, nest: at };
+    if (at >= 0) X.spent[at] = n;
+    X.warn = null; X.ripe = 0; X.preview = null;
+    ev.push({ type: 'wave', n, count: P.queue.length, of: W.count, nest: at });
     hooks.opened?.(S, world, ev);
   }
 }
@@ -86,7 +182,7 @@ export function stepWaves(S, world, dt, ev, hooks) {
 // ---------------------------------------------------------------- the feature (sim/features.js)
 // (rush hour stays off while waves are on: wavesOn in sim.js's crowds step)
 export const feature = {
-  id: 'waves', version: 1, order: 15, live: true,
+  id: 'waves', version: 2, order: 15, live: true,
   init: world => newWaves(world),
   step: (S, world, dt, ev, api) => stepWaves(S, world, dt, ev, api),
 };
