@@ -36,5 +36,6 @@ export { client as rest } from './rest.js';
 export { client as serve } from './serve.js';
 export { client as sky } from './sky.js';
 export { client as towers } from './towers.js';
+export { client as tracks } from './tracks.js';
 export { client as traps } from './traps.js';
 export { client as waves } from './waves.js';

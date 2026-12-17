@@ -204,7 +204,7 @@ function hold(av) { const h = av.trap; if (!h) return; av.x = h.x; av.z = h.z; a
 
 // ---------------------------------------------------------------- the feature (sim/features.js)
 export const feature = {
-  id: 'traps', version: 1, order: 57, live: true,
+  id: 'traps', version: 1, order: 59, live: true,
   init: world => newTraps(world),
   step: (S, world, dt, ev, api) => stepTraps(S, world, dt, ev, api),
   avatarMoved: (S, world, av) => hold(av),

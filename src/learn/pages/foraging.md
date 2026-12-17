@@ -2,7 +2,7 @@
 summary: The eight ingredients, where and when they grow, carrying them home, and what they do in a brew.
 status: live
 code: src/sim/forage.js, src/content/ingredients.js, src/content/forage.js, src/art/plants.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## Why forage
 
@@ -17,6 +17,8 @@ Simple drinks brew from Glow alone. But a drink brewed with its **matching ingre
 5. Come back near the hatch (or Leave) and the pack empties onto the **pantry** shelves in the cabin.
 
 A picked plant **grows back** after a while, so the same patch can feed several brews in one night.
+
+Ingredients are also buried at the end of [burrower tracks](tracks): follow a trail of prints and dig up the stash. Long trails often hide Thornrose or Starmoth dust.
 
 The pantry holds **24** in a grown beetle and 12 in a larva. The **Larder** evolution adds 8.
 
