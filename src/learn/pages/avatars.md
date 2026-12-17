@@ -2,7 +2,7 @@
 summary: Stepping outside the cafe as an avatar, choosing which one, and getting back in.
 status: live
 code: src/sim/avatar.js, src/sim/waiter.js, src/sim/overseer.js, src/content/avatars.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## Suits for spirits
 
@@ -10,7 +10,7 @@ Outside the cafe, a little flame spirit would be lost in the forest. So it wears
 
 There are three:
 
-- :beast: **The Beast**: a big wolf-cat line frame. Fast, heavy, a great jumper and climber. Scouts and forages. See [The Beast](beast).
+- :beast: **The Beast**: a compact little fox-wolf with a cargo pack on its back. Fast, heavy, a great jumper and climber. Scouts and forages. See [The Beast](beast).
 - :waiter: **The Waiter**: a spirit-sized stick frame with a white brew mace, a bow and bombs. Feeds spirits directly. See [The Waiter](waiter).
 - :overseer: **The Overseer**: a little hot air balloon that floats over everything and builds towers. See [The Overseer and towers](overseer).
 

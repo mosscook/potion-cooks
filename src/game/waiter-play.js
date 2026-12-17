@@ -16,16 +16,19 @@ import * as THREE from 'three';
 import { newWaiter, stepWaiter, speedForStick, topSpeed, AVATAR_DT } from '../sim/index.js';
 import { makePad, makeChaseCam, makeField, SPEED_LOOKS } from './avatar-play.js';
 import { makeBottle } from '../art/assets.js';
+import { potionOf } from '../art/waiter.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-const ICONS = {
+export const ICONS = {
   mace: '<svg viewBox="0 0 40 40"><line x1="9" y1="33" x2="25" y2="15" stroke="currentColor" stroke-width="3"/><polygon points="28,4 36,9 35,18 27,20 21,14 22,7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
   bow: '<svg viewBox="0 0 40 40"><path d="M12 4 Q34 20 12 36" fill="none" stroke="currentColor" stroke-width="3"/><line x1="12" y1="4" x2="12" y2="36" stroke="currentColor" stroke-width="1.5"/><line x1="6" y1="20" x2="33" y2="20" stroke="currentColor" stroke-width="2"/><circle cx="34" cy="20" r="3" fill="currentColor"/></svg>',
   roll: '<svg viewBox="0 0 40 40"><path d="M30 12 A12 12 0 1 0 32 24" fill="none" stroke="currentColor" stroke-width="3"/><polygon points="26,6 35,9 30,17" fill="currentColor"/></svg>',
   bomb: '<svg viewBox="0 0 40 40"><path d="M15 8 H25 M17 8 V14 Q8 18 8 27 Q8 36 20 36 Q32 36 32 27 Q32 18 23 14 V8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M12 26 Q20 30 28 26" fill="none" stroke="currentColor" stroke-width="2"/><path d="M27 4 L31 2 M30 8 L35 7 M20 3 L20 0" stroke="currentColor" stroke-width="2"/></svg>',
+  // the bulb squeezer (Moss 2026-12-17): a round rubber bulb, a short nozzle, and a squirt of drops out of it
+  squeezer: '<svg viewBox="0 0 40 40"><ellipse cx="13" cy="25" rx="9" ry="8" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M20 20 L29 13" stroke="currentColor" stroke-width="3"/><circle cx="33" cy="9" r="1.8" fill="currentColor"/><circle cx="36" cy="4.5" r="1.3" fill="currentColor"/><circle cx="31" cy="4" r="1.1" fill="currentColor"/></svg>',
   lock: '<svg viewBox="0 0 40 40"><circle cx="20" cy="21" r="3.5" fill="currentColor"/><polygon points="16,5 24,5 20,11" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="5,30 9,23 12,31" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="35,30 31,23 28,31" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
 };
 const CSS = `
@@ -93,6 +96,48 @@ export function makeWaiterButtons(host = document.body, place = null) {
       st.latch = {}; st.aimDX = st.aimDY = 0; return o; },
     setVisible(v) { for (const el of Object.values(els)) el.hidden = !v; },
     dispose() { for (const el of Object.values(els)) el.remove(); removeEventListener('resize', home); },
+  };
+}
+
+// ---------------------------------------------------------------- bow aim
+// Moss 2026-12-17: the bow couldn't aim up well. Each draw started level whatever the view was looking at, so every
+// shot at a hive or a duskwing meant dragging a thumb ~250 px up from the bottom corner, again and again. Now:
+//   - raising the bow aims where the chase camera looks: tip the view up (camera low) and the bow comes up aimed high
+//     (level at the camera's resting pitch, camK radians of aim per radian the camera tips);
+//   - lowering it turns the chase camera to where the bow pointed (and tips it part way), and raising it again before
+//     the camera moves picks up exactly the same aim, so shot after shot at one spot needs no re-aiming;
+//   - dragging up and down is quicker than across (dragY > dragX), and the aim goes up to `up` (about 69 degrees).
+//   const ba = makeBowAim({ camPitch: cam.pitch }); each frame:
+//   const aim = ba.frame(bowUp, cam, lockAim | null, { dx, dy, sx, sy, kx, ky, mx, my }, dt) -> { yaw, pitch }
+//   dx, dy: thumb drag in px since the last frame; sx, sy: a stick -1..1; kx, ky: arrow keys -1..1; mx, my: mouse px.
+//   lockAim { yaw, pitch }: raising the bow while locked on aims straight at that spirit.
+export const BOW_AIM = { dragX: 0.0045, dragY: 0.0065, stickX: 2.2, stickY: 1.8, keyX: 1.8, keyY: 1.6, mouse: 0.004, up: 1.2, down: -1.1,
+  level: 0.04, camPitch: 0.42, camK: 1.3, camMin: 0.12, camMax: 0.95 };
+export const bowPitchForCam = (camPitch, C = BOW_AIM) => clamp(C.level + (C.camPitch - camPitch) * C.camK, C.down, C.up);
+export function makeBowAim(opts = {}) {
+  const C = { ...BOW_AIM, ...opts }, st = { on: false, yaw: 0, pitch: C.level, keep: null };
+  const curve = v => Math.sign(v) * Math.abs(v) ** 1.6;
+  return {
+    st, C,
+    frame(on, cam, lockAim = null, inp = {}, dt = 0) {
+      if (on && !st.on) {
+        if (lockAim) { st.yaw = lockAim.yaw; st.pitch = lockAim.pitch; }
+        else if (st.keep && Math.abs(angDiff(st.keep.cy, cam.yaw)) < 0.03 && Math.abs(st.keep.cp - cam.pitch) < 0.03) { st.yaw = st.keep.yaw; st.pitch = st.keep.pitch; }
+        else { st.yaw = cam.yaw; st.pitch = bowPitchForCam(cam.pitch, C); }
+      }
+      if (on) {
+        st.yaw -= (inp.dx || 0) * C.dragX + curve(inp.sx || 0) * C.stickX * dt + (inp.kx || 0) * C.keyX * dt + (inp.mx || 0) * C.mouse;
+        st.pitch = clamp(st.pitch - (inp.dy || 0) * C.dragY - curve(inp.sy || 0) * C.stickY * dt - (inp.ky || 0) * C.keyY * dt - (inp.my || 0) * C.mouse, C.down, C.up);
+      } else {
+        if (st.on) {   // just lowered: the view keeps looking where the bow pointed
+          cam.yaw = st.yaw; cam.pitch = clamp(C.camPitch - (st.pitch - C.level) / C.camK, C.camMin, C.camMax);
+          st.keep = { yaw: st.yaw, pitch: st.pitch, cy: cam.yaw, cp: cam.pitch };
+        }
+        st.yaw = cam.yaw; st.pitch = C.level;
+      }
+      st.on = on;
+      return st;
+    },
   };
 }
 
@@ -274,26 +319,29 @@ function makeSpirits({ makeInkSpirit, INK_DEFAULTS, scale = 0.75 }, n = 7) {
 }
 
 // ---------------------------------------------------------------- arrows and bombs in flight, white bursts on a hit
-// sync(arrows, dt, bombs) each frame with the sim's lists; burst(x, y, z, power) on a hit; boom(x, y, z, splash) where a
-// bomb bursts (a white ring out to the splash radius)
-export const ARROW_TIP = 0.32, BOMB_SIZE = 0.34;   // white brew bottle sizes: the arrow tip (twice the first, Moss 2026-12-16) and a bomb
+// sync(arrows, dt, bombs, drops) each frame with the sim's lists; burst(x, y, z, power, potion) on a hit; boom(x, y, z,
+// splash, potion) where a bomb bursts (a ring out to the splash radius). Everything takes the colour of the brew it
+// carries (potion: null = white, else a drink index; sim/waiter-kit.js); drops are the bulb squeezer's squirts.
+export const ARROW_TIP = 0.44, BOMB_SIZE = 0.34;   // brew bottle sizes: the arrow tip (Moss: 2x the first 2026-12-16, bigger again 2026-12-17) and a bomb
 export function makeShots() {
-  const root = new THREE.Group(), arrows = new Map(), bombs = new Map();
+  const root = new THREE.Group(), arrows = new Map(), bombs = new Map(), tint = new Map();
+  const colOf = i => { let c = tint.get(i ?? null); if (!c) { c = new THREE.Color(potionOf(i).color); tint.set(i ?? null, c); } return c; };
   const cap = 600, g = new THREE.BufferGeometry(), P = new Float32Array(cap * 3), C = new Float32Array(cap * 3);
   g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 3).setUsage(THREE.DynamicDrawUsage));
   const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); lines.frustumCulled = false; root.add(lines);
   const bursts = [], shaft = 0.42, d = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let n = 0;
-  const v = (x, y, z, c) => { if (n >= cap) return; P[n * 3] = x; P[n * 3 + 1] = y; P[n * 3 + 2] = z; C[n * 3] = C[n * 3 + 1] = C[n * 3 + 2] = c; n++; };
+  let hue = null;   // the colour the next vertices are tinted (null: white)
+  const v = (x, y, z, c) => { if (n >= cap) return; P[n * 3] = x; P[n * 3 + 1] = y; P[n * 3 + 2] = z; if (hue) { C[n * 3] = hue.r * c; C[n * 3 + 1] = hue.g * c; C[n * 3 + 2] = hue.b * c; } else C[n * 3] = C[n * 3 + 1] = C[n * 3 + 2] = c; n++; };
   return {
     root,
-    burst(x, y, z, power = 1) { bursts.push({ x, y, z, t: 0, k: power, seed: Math.random() * 6 }); },
-    boom(x, y, z, splash = 1.6) { bursts.push({ x, y, z, t: 0, k: 2.2, seed: Math.random() * 6 }); bursts.push({ x, y: y + 0.05, z, t: 0, k: 1, ring: splash, seed: 0 }); },
-    sync(list, dt, bombList = []) {
+    burst(x, y, z, power = 1, potion = null) { bursts.push({ x, y, z, t: 0, k: power, seed: Math.random() * 6, potion }); },
+    boom(x, y, z, splash = 1.6, potion = null) { bursts.push({ x, y, z, t: 0, k: 2.2, seed: Math.random() * 6, potion }); bursts.push({ x, y: y + 0.05, z, t: 0, k: 1, ring: splash, seed: 0, potion }); },
+    sync(list, dt, bombList = [], dropList = []) {
       const seen = new Set();
       for (const a of list) {
         seen.add(a.id); let m = arrows.get(a.id);
-        if (!m) { const tip = makeBottle('white'); tip.scale.setScalar(ARROW_TIP); const grp = new THREE.Group(); grp.add(tip); root.add(grp); m = { grp, tip, dir: new THREE.Vector3(0, 0, 1) }; arrows.set(a.id, m); }
+        if (!m) { const tip = makeBottle(potionOf(a.potion).id); tip.scale.setScalar(ARROW_TIP); const grp = new THREE.Group(); grp.add(tip); root.add(grp); m = { grp, tip, dir: new THREE.Vector3(0, 0, 1), potion: a.potion ?? null }; arrows.set(a.id, m); }
         if (!a.stuck) { d.set(a.vx, a.vy, a.vz); if (d.lengthSq() > 1e-6) m.dir.copy(d.normalize()); }
         m.grp.position.set(a.x, a.y, a.z); m.tip.quaternion.setFromUnitVectors(Y, m.dir);
         m.fade = a.stuck ? Math.max(0, 1 - a.t / 2) : 1;
@@ -303,16 +351,23 @@ export function makeShots() {
       const seenB = new Set();
       for (const b of bombList) {
         seenB.add(b.id); let m = bombs.get(b.id);
-        if (!m) { const bt = makeBottle('white'); bt.scale.setScalar(BOMB_SIZE); bt.position.y = -0.1; const grp = new THREE.Group(), spin = new THREE.Group(); spin.add(bt); grp.add(spin); root.add(grp); m = { grp, spin }; bombs.set(b.id, m); }
+        if (!m) { const bt = makeBottle(potionOf(b.potion).id); bt.scale.setScalar(BOMB_SIZE); bt.position.y = -0.1; const grp = new THREE.Group(), spin = new THREE.Group(); spin.add(bt); grp.add(spin); root.add(grp); m = { grp, spin }; bombs.set(b.id, m); }
         m.grp.position.set(b.x, b.y, b.z); m.grp.rotation.y = Math.atan2(b.vx, b.vz); m.spin.rotation.x += dt * 9;
       }
       for (const [id, m] of bombs) if (!seenB.has(id)) { root.remove(m.grp); bombs.delete(id); }
       n = 0;
       // shafts: from behind the tip back along the flight
       for (const [, m] of arrows) { const p = m.grp.position, k = m.fade; v(p.x, p.y, p.z, 0.95 * k); v(p.x - m.dir.x * shaft, p.y - m.dir.y * shaft, p.z - m.dir.z * shaft, 0.6 * k); }
+      // squirts: a bright head and a short tail of droplets back along the flight
+      for (const q of dropList) {
+        hue = colOf(q.potion); const l = Math.hypot(q.vx, q.vy, q.vz) || 1, ux = q.vx / l, uy = q.vy / l, uz = q.vz / l;
+        for (let j = 0; j < 3; j++) { const a0 = j * 0.11, a1 = a0 + 0.06; v(q.x - ux * a0, q.y - uy * a0, q.z - uz * a0, 1 - j * 0.28); v(q.x - ux * a1, q.y - uy * a1, q.z - uz * a1, 0.8 - j * 0.28); }
+      }
+      hue = null;
       // bursts: white rays and a ring that expand and fade
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i]; b.t += dt; const u = b.t / (b.ring ? 0.5 : 0.42); if (u >= 1) { bursts.splice(i, 1); continue; }
+        hue = b.potion == null ? null : colOf(b.potion);
         if (b.ring) {   // a bomb's splash: a ring on the ground racing out to the splash radius
           const rr = b.ring * Math.sqrt(u), c = (1 - u) * 0.9;
           for (let j = 0; j < 28; j++) { const a0 = j / 28 * Math.PI * 2, a1 = (j + 1) / 28 * Math.PI * 2; v(b.x + Math.cos(a0) * rr, b.y, b.z + Math.sin(a0) * rr, c); v(b.x + Math.cos(a1) * rr, b.y, b.z + Math.sin(a1) * rr, c); }
@@ -325,6 +380,7 @@ export function makeShots() {
         const rr = 0.1 + u * 0.6 * b.k;
         for (let j = 0; j < 16; j++) { const a0 = j / 16 * Math.PI * 2, a1 = (j + 1) / 16 * Math.PI * 2; v(b.x + Math.cos(a0) * rr, b.y, b.z + Math.sin(a0) * rr, c * 0.7); v(b.x + Math.cos(a1) * rr, b.y, b.z + Math.sin(a1) * rr, c * 0.7); }
       }
+      hue = null;
       g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, n);
     },
     get count() { return arrows.size; },
@@ -351,7 +407,8 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
   play.prev = structuredClone(play.cur);
   const gaitName = id => (cfg.gaits.find(g => g.id === id) || {}).name || id;
   const tPos = new THREE.Vector3(), softPos = new THREE.Vector3(), lockPos = new THREE.Vector3(), eye = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), proj = new THREE.Vector3(), look = new THREE.Vector3();
-  let wasBow = false, hudAcc = 1, flashT = 0;
+  let hudAcc = 1, flashT = 0;
+  const bowAim = makeBowAim({ camPitch: cam.pitch });
 
   // pick the spirit nearest a screen tap (within 70 px of its middle)
   const pickAt = (x, y) => {
@@ -388,19 +445,13 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     // aim: follows the camera until the bow comes up; then drags, sticks, keys and the mouse move it.
     // Raising the bow while locked on aims straight at that spirit.
     const bowNow = s.mode === 'bow' || pad.bow;
-    if (bowNow && !wasBow) {
-      const lk = s.lock != null && spirits.pos(s.lock, tPos);
-      if (lk) { waiter.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z; play.aimYaw = Math.atan2(dx, dz); play.aimPitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.02 * Math.hypot(dx, dz) / 6; }
-      else { play.aimYaw = cam.yaw; play.aimPitch = 0.04; }
-    }
-    if (bowNow) {
-      const d = pad.aimDrag, k = 0.0045;
-      play.aimYaw -= d.x * k + pad.aim.x * 1.8 * dtReal + pad.mouseLook.x * 0.004; play.aimPitch = clamp(play.aimPitch - d.y * k - pad.aim.y * 1.4 * dtReal - pad.mouseLook.y * 0.004, -1.1, 1.1);
-      // the look stick also aims when it is not moving you
-      if (pad.bowSide !== 'L') { play.aimYaw -= Math.sign(pad.look.x) * Math.abs(pad.look.x) ** 1.6 * 2.2 * dtReal; play.aimPitch = clamp(play.aimPitch - Math.sign(pad.look.y) * Math.abs(pad.look.y) ** 1.6 * 1.4 * dtReal, -1.1, 1.1); }
-      pad.mouseLook.x = pad.mouseLook.y = 0;
-    } else { play.aimYaw = cam.yaw; play.aimPitch = 0.04; }
-    wasBow = bowNow;
+    let lockAim = null;
+    if (bowNow && !bowAim.st.on && s.lock != null && spirits.pos(s.lock, tPos)) { waiter.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z; lockAim = { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) + 0.02 * Math.hypot(dx, dz) / 6 }; }
+    // the look stick also aims when it is not moving you
+    const aimLook = pad.bowSide !== 'L';
+    const ba0 = bowAim.frame(bowNow, cam, lockAim, { dx: pad.aimDrag.x, dy: pad.aimDrag.y, sx: aimLook ? pad.look.x : 0, sy: aimLook ? pad.look.y : 0, kx: pad.aim.x, ky: pad.aim.y, mx: pad.mouseLook.x, my: pad.mouseLook.y }, dtReal);
+    if (bowNow) pad.mouseLook.x = pad.mouseLook.y = 0;
+    play.aimYaw = ba0.yaw; play.aimPitch = ba0.pitch;
     // the held Bomb button is an aim stick (so are the look stick and the arrow keys while it is held)
     play.bombAim = bombAim.frame(pad.bomb && !bowNow, cam.yaw, { px: pad.bombDrag, stick: pad.bowSide === 'L' ? null : pad.look, keys: pad.aim }, dtReal);
 
@@ -412,8 +463,8 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
       play.events.push(...stepWaiter(play.cur, cfg, play.input(), AVATAR_DT, { targets }));
     }
     for (const e of play.events) {
-      if (e.type === 'hit') { spirits.hit(e.id, e.power * (e.hits || 1), play.cur); shots.burst(e.x, e.y, e.z, e.power); play.hits++; if (e.by === 'arrow' && play.fpK > 0.5) flashT = 0.12; }
-      if (e.type === 'boom') { shots.boom(e.x, e.y, e.z, cfg.bomb?.splash); play.booms++; }
+      if (e.type === 'hit') { spirits.hit(e.id, e.power * (e.hits || 1), play.cur); shots.burst(e.x, e.y, e.z, e.power, e.potion); play.hits++; if (e.by === 'arrow' && play.fpK > 0.5) flashT = 0.12; }
+      if (e.type === 'boom') { shots.boom(e.x, e.y, e.z, cfg.bomb?.splash, e.potion); play.booms++; }
     }
     const a = play.acc / AVATAR_DT, p = play.prev, c = play.cur, v = play.view;
     Object.assign(v, c);
@@ -424,7 +475,7 @@ export function makeWaiterPlay({ scene, camera, host = document.body, makeWaiter
     waiter.update(v, dt, t, camera, play.events, { soft: softP, lock: lockP });
     play.events.length = 0;
     field.update(v.x, v.z);
-    shots.sync(c.arrows, dt, c.bombs || []);
+    shots.sync(c.arrows, dt, c.bombs || [], c.drops || []);
 
     // ---- camera: chase behind; framing the locked spirit; first person while the bow is up
     const camDt = Math.min(0.1, dtReal);

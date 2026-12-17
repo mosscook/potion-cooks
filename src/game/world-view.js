@@ -308,7 +308,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const p = I ? I.pos('s', s) : s, up = s.kind === 'duskwing' ? (s.alt || 0) * (world.patrons.duskwing?.move?.altitude ?? 0) : 0;
     return out.set(p.x, p.y + AVB.targetH + up, p.z);
   };
-  const softV = new THREE.Vector3(), lockV = new THREE.Vector3(), arrowsView = [], bombsView = [];
+  const softV = new THREE.Vector3(), lockV = new THREE.Vector3(), arrowsView = [], bombsView = [], dropsView = [];
   function avatarViews(S, I, dt, t, cam) {
     const alpha = I?.alpha ?? 1;
     for (const p of Object.values(S.players)) {
@@ -331,7 +331,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         for (const r of C.arrows) { const q = before.get(r.id); arrowsView.push(q && !r.stuck ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         const beforeB = new Map((P.bombs || []).map(r => [r.id, r])); bombsView.length = 0;
         for (const r of C.bombs || []) { const q = beforeB.get(r.id); bombsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
-        v.shots.sync(arrowsView, dt, bombsView);
+        const beforeD = new Map((P.drops || []).map(r => [r.id, r])); dropsView.length = 0;
+        for (const r of C.drops || []) { const q = beforeD.get(r.id); dropsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
+        v.shots.sync(arrowsView, dt, bombsView, dropsView);
       } else if (v.kind === 'overseer') v.art.update(w, dt, t, cam, hgt(w.x, w.z));
       else {
         // the Beast's tail swing and camouflage (sim/beast.js): the ball's angle and growth between ticks too
@@ -460,8 +462,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   function onEvent(e) {
     if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
       const a = avViews.get(e.pid); if (!a || a.kind !== 'waiter') return;
-      a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power);
-      if (e.act === 'boom') a.shots.boom(e.x, e.y, e.z, world.content.avatars.waiter.bomb?.splash ?? 1.6);
+      a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power, e.potion);
+      if (e.act === 'boom') a.shots.boom(e.x, e.y, e.z, world.content.avatars.waiter.bomb?.splash ?? 1.6, e.potion);
       return;
     }
     for (const l of layers) if (l.onEvent?.(e)) return;

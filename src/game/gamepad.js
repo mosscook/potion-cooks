@@ -32,7 +32,7 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
     if (atExit) Object.assign(b, { LB: '@avatar-1', RB: '@avatar+1' });
     return b;
   }
-  if (mode === 'exit' && av === 'waiter') return Object.assign(b, WAITER_PAD, action === 'use' ? { B: 'KeyE' } : {});
+  if (mode === 'exit' && av === 'waiter') return Object.assign(b, WAITER_PAD, DPAD_DRINKS, action === 'use' ? { B: 'KeyE' } : {});   // the D-pad picks the brew it carries (game/waiter-kit.js)
   if (mode === 'exit' && av === 'overseer') return Object.assign(b, { X: 'KeyZ', Y: 'KeyX', A: 'KeyR', RT: 'KeyG', RB: 'KeyC', LB: 'KeyV' });
   if (mode === 'exit') return Object.assign(b, { A: 'Space', X: 'KeyE', Y: 'KeyC', LB: 'KeyT', LT: 'KeyT', RB: 'KeyR', RT: 'KeyR' });   // the Beast: Y camouflage, LB / LT (hold) tail swing, RB / RT rolling orb (beast-out.js)
   Object.assign(b, DPAD_DRINKS, { A: 'Space' });
@@ -48,7 +48,7 @@ export const PAD_GUIDE = [
   ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell'], ['LB / RB', 'On the Exit pad: pick the avatar'],
   ['Start', 'The evolution card'], ['Back', 'Leave'],
   ['Beast', 'A jump, X harvest, Y camouflage, RB / RT rolling orb, LB / LT (hold) tail swing: the right stick swings it'],
-  ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump'],
+  ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump, the D-pad picks the brew (left Ember, up Dew, right Moss, down White)'],
   ['Overseer', 'X sprinkler, Y snare, A lure, RT glowcap, RB pour, LB salvage'],
   ['Cards', 'D-pad or left stick moves, A presses, B closes, Start plays'],
 ];
