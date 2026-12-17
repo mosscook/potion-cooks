@@ -4,7 +4,8 @@
 //
 //   - no spirit comes in: patrons, crowds and wave spirits are kept outside the lanterns, and a feral that gets in
 //     calms down (clingers drop off); nothing notices a cafe standing in the glade;
-//   - the night waits: the timers for groups, rush hour and swarm waves don't run while the cafe is in the glade;
+//   - the night waits: the timers for groups, rush hour, swarm waves and frenzies don't run while the cafe is in the
+//     glade (and waves and frenzies don't start counting until the cafe first walks out);
 //   - the glow spring tops the sac back up, after the cafe has stood still a moment, to the Glow a run starts with
 //     (never past it, so waiting at the start isn't a way to begin richer).
 //
@@ -37,9 +38,9 @@ export function stepGlade(S, world, dt, ev, api) {
     if (inside) ev.push({ type: 'gladeIn' }); else { ev.push({ type: 'gladeOut', first: !g.out }); g.out++; }
   }
   if (inside) {
-    // the night waits: give back the time the crowds (order 10) and the waves (15) are about to take off their clocks
+    // the night waits: give back the time the crowds (order 10) are about to take off their clocks (the waves, 15,
+    // and frenzies, 16, hold their own clocks while S.glade.in)
     const X = S.crowd; if (X) { X.groupT += dt; if (!X.rush) X.rushT += dt; }
-    const W = S.waves; if (W && !W.warn && !W.active) W.t += dt;
     // the glow spring: once the cafe has stood still a moment, back up to the Glow a run starts with
     g.still = Math.abs(B.speed) < P.still ? g.still + dt : 0;
     const C = S.cafe, cap = Math.min(C.max, world.content.balance.glow.start);

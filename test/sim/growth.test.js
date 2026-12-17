@@ -8,7 +8,7 @@ import * as growthMod from '../../src/sim/growth.js';
 import { makeWorld, newGame, cafeStats, canEvolve, evoChoices, moltCost, newSave, cleanSave, saveAfter, saveMoment, runPebbles } from '../../src/sim/index.js';
 
 const GR = CONTENT.balance.growth, PB = CONTENT.balance.pebbles;
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } } };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
 const world = makeWorld(CONTENT);
 const prog = evo => ({ stage: 'beetle', evo });
 

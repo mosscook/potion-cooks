@@ -8,7 +8,7 @@ import { CONTENT } from '../../src/content/index.js';
 import { makeWorld, newSave, reveal, ripe, foragorTarget, pantryCount } from '../../src/sim/index.js';
 
 const FO = CONTENT.balance.foragor, world = makeWorld(CONTENT);
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } } };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
 // a plain ground plant (no moonbeam) away from the route's start, and a night time when it is ripe
 const K = world.plants.findIndex(p => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - world.hgt(p.x, p.z) < 0.5 && p.z > 60 && Math.abs(p.x) < 18; });
 const G = CONTENT.ingredients[world.plants[K].g];

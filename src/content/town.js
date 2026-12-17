@@ -16,7 +16,8 @@
 //                 toward the camera unless given), the keeper (an npc id, at the stall in front of the door) and the
 //                 items sold. An item has levels, bought in order; each level has a price in pebbles and fx: added
 //                 on the cafe's numbers (sim/growth.js cafeStats): added for sizes (pack, rack, pantry, glowMax), times
-//                 for rates (walk: Glow the beetle burns walking)
+//                 for rates (walk: Glow the beetle burns walking). needs: another item the family must own first. Ferry fx
+//                 (ferry, ferrySpeed x, ferryLoad +) are the Waiter's buddy's, read by sim/ferry.js, not cafeStats
 //   houses        plain houses (no shop): x, z, r, cap, face
 //   npcs          the townsfolk: kind (a patron rig, content/patrons.js, or 'spirit' for a plain ink spirit), colour,
 //                 where they stand (at) or walk (route, in a loop, waiting `wait` seconds at each point), speed,
@@ -37,6 +38,13 @@ export const TOWN = {
       items: [
         { id: 'pack', name: 'Bigger pack', icon: 'pack', what: 'Ingredients carried at once',
           levels: [{ price: 12, fx: { pack: 2 } }, { price: 30, fx: { pack: 3 } }, { price: 60, fx: { pack: 3 } }, { price: 100, fx: { pack: 4 } }] },
+        // the Waiter's buddy ferries what it picks back to the pantry (Moss, 2026-12-17; sim/ferry.js, content/ferry.js)
+        { id: 'ferry', name: 'Buddy basket', icon: 'buddy', what: "The Waiter's buddy flies what it picks home",
+          levels: [{ price: 15, fx: { ferry: 1 } }] },
+        { id: 'ferrySpeed', name: 'Buddy wings', icon: 'buddy', what: 'The buddy flies faster', needs: 'ferry',
+          levels: [{ price: 20, fx: { ferrySpeed: 1.35 } }, { price: 40, fx: { ferrySpeed: 1.3 } }, { price: 70, fx: { ferrySpeed: 1.3 } }] },
+        { id: 'ferryLoad', name: 'Bigger basket', icon: 'pack', what: 'The buddy carries more a trip', needs: 'ferry',
+          levels: [{ price: 20, fx: { ferryLoad: 1 } }, { price: 45, fx: { ferryLoad: 1 } }, { price: 80, fx: { ferryLoad: 2 } }] },
       ] },
     { id: 'potter', name: "Sir Pell's pots", keeper: 'pell', icon: 'brew', x: 11, z: 9, r: 3.2, cap: 0xff9f6b,
       items: [
@@ -64,7 +72,8 @@ export const TOWN = {
       'Thread by thread, a pack gets roomy.',
       'A bigger pack means fewer trips back to the hatch. Your Beast will thank you.',
       'I knit by moonlight. Sunlight makes my stitches shy.',
-      'Every pebble you bring, I weave into another pocket.'] },
+      'Every pebble you bring, I weave into another pocket.',
+      "That little light by your Waiter's shoulder? Give it a basket and it will fly your pickings home."] },
     { id: 'pell', name: 'Sir Pell', kind: 'pillbug', lines: [
       'Hm! Sturdy shelves for sturdy bottles.',
       'A longer shelf holds more drinks before the rush.',

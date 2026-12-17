@@ -30,7 +30,8 @@ const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
 // what a town upgrade level does, in words (content/town.js fx)
 const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v => `+${v} rack slots`, pantry: v => `+${v} pantry jars`, glowMax: v => `+${v} Glow in the sac`,
-  walk: v => `walking burns ${pct(1 - v)} less Glow` };
+  walk: v => `walking burns ${pct(1 - v)} less Glow`,
+  ferry: () => 'the buddy flies pickings home', ferrySpeed: v => `buddy flies ${pct(v - 1)} faster`, ferryLoad: v => `+${v} a trip` };
 const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
 
 export const BLOCKS = {
@@ -110,7 +111,7 @@ export const BLOCKS = {
     const L = B.levels, X = L.xp, need = k => L.need.first + L.need.step * (k - 1);
     let tot = 0; const at = [2, 3, 5, 8, 10].map(lv => { tot = 0; for (let k = 1; k < lv; k++) tot += need(k); return [`Level ${lv}`, `${tot} XP`]; });
     return table(['Team XP from', 'Amount'], [['A patron served full', `+${X.served}`], ['A feral calmed', `+${X.calmed}`], ['A brew finished', `+${X.brewed}`], ['A plant picked', `+${X.harvested}`],
-      ['A shrub, hive or cracked stone paying out', `+${X.cache}`], ['A sky treasure caught', `+${X.sky}`], ['First time on a Beast-only top', `+${X.found}`], ['A swarm wave cleared', `+${X.waveCleared}`], ['A boss won over', `+${X.bossWon}`]]) +
+      ['A shrub, hive or cracked stone paying out', `+${X.cache}`], ['A sky treasure caught', `+${X.sky}`], ['First time on a Beast-only top', `+${X.found}`], ['A swarm wave cleared', `+${X.waveCleared}`], ['A frenzy pack calmed', `+${X.frenzyCalmed}`], ['A boss won over', `+${X.bossWon}`]]) +
       table(['Reaching', 'Team XP in all'], at.concat([['Highest', `Level ${L.maxLevel}`]])) +
       table(['Stat', 'Each point', 'Most points'], L.stats.map(s => [`${ic(s.icon, s.c)} <b>${esc(s.name)}</b>`, esc(s.desc), s.max]));
   },
@@ -159,6 +160,25 @@ export const BLOCKS = {
     for (let k = 1; k <= W.count; k++) rows.push([k, n(W.b0 * W.growth ** (k - 1)), `+${W.bounty + W.perWave * k}`]);
     return table(['Wave', 'Spirit budget', 'Bounty'], rows) + facts([['First wave', `after ${W.first} s`], ['Then', `every ${W.every[0]} to ${W.every[1]} s`], ['Warning', `${W.warn} s, with the side it comes from`], ['Clear it within', `${W.maxTime} s, or it passes with no bounty`], ['Savings bonus', `${pct(W.interest)} of the Glow you hold, up to ${W.interestMax}`]]) +
       table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
+  },
+
+  // swarm nests (sim/waves.js nestsOf): how many, and the rules for when the next one hatches
+  nests() {
+    const N = B.waves.nests;
+    return facts([['Nests on the route', `${N.count} at most, about ${N.gap[0]} to ${N.gap[1]} apart, off to the side of the path`],
+      ['The next wave', `hatches from the nearest nest not yet behind the cafe (one more than ${N.behind} behind is passed by)`],
+      ['Waiting for you', `a wave that is due waits in its nest while the cafe is more than ${N.reach} away, for up to ${sec(N.hold)}`],
+      ['Waking it early', `bring the cafe or an avatar within ${N.poke} of its edge: the warning starts at once`],
+      ['Inside', 'nobody, until it hatches: the pods are a picture of the wave, not spirits']]);
+  },
+
+  // frenzies (sim/frenzy.js)
+  frenzy() {
+    const F = B.frenzy, kinds = Object.keys(F.kinds).map(k => k === 'spirit' ? 'plain spirits' : esc(C.patrons.find(p => p.id === k)?.name || k)).join(', ');
+    return facts([['First one', `${F.first[0]} to ${F.first[1]} s after the cafe leaves the glade`], ['Then', `every ${F.every[0]} to ${F.every[1]} s`],
+      ['Pack', `${F.size[0]} to ${F.size[1]} ferals, one more for about every ${Math.round(1 / F.grow)} waves so far`], ['Who', kinds],
+      ['Where', `${F.dist[0]} to ${F.dist[1]} from the cafe, any side`], ['Speed', `${F.speed} times a feral's, until they reach the cafe`],
+      ['Calm them all', `+${F.bounty} Glow`], ['Never', 'in the glade, near town, during a boss, or while a swarm wave is warned or on']]);
   },
 
   tracks() {
@@ -231,7 +251,7 @@ export const BLOCKS = {
     const G = C.route.glade, K = B.glade;
     return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
       ['Spirits', `none come in; a feral that gets in calms down, and nothing notices a cafe standing in the glade`],
-      ['The night', 'groups, rush hour and swarm waves wait while the cafe is in the glade'],
+      ['The night', 'groups, rush hour, swarm waves and frenzies wait while the cafe is in the glade; waves and frenzies only start counting once it walks out'],
       ['The glow spring', `after the cafe stands still for ${sec(K.settle)}, ${n(K.regen)} Glow a second, up to the ${B.glow.start} a run starts with`]]);
   },
 
@@ -305,7 +325,7 @@ export const BLOCKS = {
   shops() {
     const T = B.town;
     return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
-      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
   },
   // the townsfolk: who they are and where to find them
   townsfolk() {
@@ -317,6 +337,17 @@ export const BLOCKS = {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
       ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
+  },
+
+  // the Waiter's buddy ferry (content/ferry.js + its town upgrades): how it starts and what it is with every upgrade
+  ferry() {
+    const F = B.ferry, items = B.town.shops.flatMap(s => s.items), lv = k => items.find(i => i.id === k)?.levels || [];
+    const speed = lv('ferrySpeed').reduce((a, l) => a * (l.fx.ferrySpeed || 1), F.speed), load = lv('ferryLoad').reduce((a, l) => a + (l.fx.ferryLoad || 0), F.load);
+    const r = v => (Math.round(v * 10) / 10).toString();
+    return table(['', 'With the basket', 'Every upgrade'], [
+      ['Carries a trip', String(F.load), String(load)],
+      ['Flies (the Waiter runs ' + r(C.avatars.waiter.maxSpeed) + ')', r(F.speed), r(speed)],
+      ['Waits for a full load', `${F.wait} s`, `${F.wait} s`]]);
   },
 
   // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)

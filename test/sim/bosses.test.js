@@ -10,7 +10,7 @@ import * as FEATURES from '../../src/sim/features.js';
 const BK = CONTENT.balance.bosses, T = BK.thornback, M = BK.matriarch;
 const ING = id => CONTENT.ingredients.findIndex(g => g.id === id);
 const DRINK = id => CONTENT.drinks.findIndex(d => d.id === id);
-const quiet = { balance: { glow: { start: 140 }, waves: { on: false }, crowds: { group: { first: 1e9 }, rush: { first: 1e9 } }, regulars: { first: 1e9 } } };
+const quiet = { balance: { glow: { start: 140 }, waves: { on: false }, frenzy: { on: false }, crowds: { group: { first: 1e9 }, rush: { first: 1e9 } }, regulars: { first: 1e9 } } };
 // a game with a boss called in (dev command); the cafe parked at a safe spot
 function called(kind, opts = {}) {
   const g = setup({ over: quiet, ...opts });

@@ -1,7 +1,7 @@
 ---
 summary: The Waiter avatar: feeding spirits white brew (or a drink) with a mace, a bow and bombs, and winning energy from the forest.
 status: live
-code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js, src/sim/waiter-kit.js, src/game/waiter-kit.js
+code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js, src/sim/ferry.js, src/content/ferry.js, src/sim/waiter-kit.js, src/game/waiter-kit.js
 updated: 2026-12-17
 ---
 ## A waiter on foot
@@ -66,6 +66,17 @@ The white brew tank on the Waiter's back refills slowly by itself. Arrows cost a
 ## Foraging
 
 The Waiter forages too, with the same Harvest button and the same 4-slot pack. What it carries hangs in a sling under its tank. See [Foraging](foraging).
+
+### The buddy ferry
+
+The little light that floats by the Waiter's shoulder is its **buddy**, the spirit's mind eye. Buy it a :buddy: **Buddy basket** at Auntie Loop's in [town](town#the-shops) and it ferries your pickings home: it takes them out of your sling, flies them to the hatch, drops them on the pantry shelves and flies back to you. You can keep foraging far from the cafe without walking back.
+
+- When the sling holds a full load it goes at once. A part load waits a moment for company.
+- **Buddy wings** make it fly faster, and the **Bigger basket** carries more a trip. Both need the basket first.
+- It never sets off while the pantry is full. If you go back in while it's away, what it carries lands on the shelves.
+- Lock-on still works while it's away. The lock marks stay on the spirit.
+
+{{ferry}}
 
 ## Against shadows
 

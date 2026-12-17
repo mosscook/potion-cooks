@@ -4,7 +4,7 @@
 // also: more sim event types that play the same sound. The game plays them in game/sound.js.
 export const SOUND_EVENTS = [
   { id: "served", label: "Drink served" },
-  { id: "calmed", label: "Feral spirit calmed", also: ["calmed","bramHeart","topped","gift","rumour"] },
+  { id: "calmed", label: "Feral spirit calmed", also: ["calmed","bramHeart","topped","gift","rumour","frenzyCalmed"] },
   { id: "brewStart", label: "Start brewing" },
   { id: "brewStep", label: "Brewing game: good move" },
   { id: "brewed", label: "Drink brewed" },
@@ -26,7 +26,7 @@ export const SOUND_EVENTS = [
   { id: "towerBroken", label: "Tower broken" },
   { id: "mist", label: "Sprinkler mists", also: ["towerMist"] },
   { id: "impatient", label: "Patron gets impatient" },
-  { id: "feral", label: "Patron turns feral" },
+  { id: "feral", label: "Patron turns feral", also: ["feral","frenzy"] },
   { id: "boss", label: "Hollow boss appears" },
   { id: "stomp", label: "Hollow stomp" },
   { id: "entered", label: "Step onto a station" },
@@ -53,7 +53,7 @@ export const SOUND_EVENTS = [
   { id: "won", label: "Run won" },
   { id: "lost", label: "Run lost" },
   { id: "pluck", label: "Pick an ingredient", also: ["harvested","sprigPicked"] },
-  { id: "unload", label: "Ingredients into the pantry", also: ["unloaded","forageIn"] },
+  { id: "unload", label: "Ingredients into the pantry", also: ["unloaded","forageIn","ferried"] },
   { id: "cache", label: "Open a hidden cache", also: ["cache","skyTreasure"] },
   { id: "found", label: "A new ingredient found" },
   { id: "pebble", label: "Pebbles earned" },
