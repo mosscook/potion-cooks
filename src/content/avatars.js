@@ -4,7 +4,7 @@
 export const AVATARS = {
   beast: {
     name: 'Beast',
-    desc: 'A wolf/feline line frame. The spirit rides as its head.',
+    desc: 'A compact fox-wolf with a cargo pack on its back. The spirit rides as its head.',
     // stick -> target speed, piecewise linear [stick, speed]. Small steps between bands make each gait distinct;
     // inside a band the stick still sets the speed. Below the first point the beast stands.
     speedCurve: [[0.12, 0.45], [0.3, 1.1], [0.31, 1.45], [0.52, 2.3], [0.53, 3.1], [0.74, 4.5], [0.75, 5.5], [0.9, 7], [0.91, 8.6], [1, 10]],

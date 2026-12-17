@@ -78,7 +78,7 @@ Visual-only motion (ink flames, legs, bubbles, camera) lives in the views, not t
 
 ## Avatars
 
-Avatars are suits a player spirit inhabits outside the cafe. The first is the **Beast**, a wolf/feline line frame.
+Avatars are suits a player spirit inhabits outside the cafe. The first is the **Beast**, a compact fox-wolf (a line frame in the old wire look).
 
 - `src/content/avatars.js`: movement numbers (stick-to-speed curve, gait thresholds, acceleration, turning, jump).
 - `src/sim/avatar.js`: `newAvatar()` and `stepAvatar(state, cfg, { x, z, jump }, dt)`. Pure like the rest of the sim
