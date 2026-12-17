@@ -174,6 +174,6 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
   };
   o.camPos = () => camera.position;
   o.focus = () => chase.focus;
-  o.buttons = btns; o.kit = kit;
+  o.buttons = btns; o.kit = kit; o.bowAim = bowAim;
   return o;
 }

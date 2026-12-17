@@ -72,9 +72,11 @@ test('waiter bow: tipping the view up aims the bow up, and the next shot keeps t
     for (let i = 1; i <= 10; i++) { await touch('touchMove', [{ x: c.x, y: c.y - i * 10, id: 3 }]); await page.waitForTimeout(20); }
     await until(page, p => __game.wout.aimPitch > p + 0.5, 'the drag climbs', p0);
     await until(page, () => Math.abs(__game.me.av.aimPitch - __game.wout.aimPitch) < 0.01, 'the sim has the aim');
-    const aim = await page.evaluate(() => ({ yaw: __game.wout.aimYaw, pitch: __game.wout.aimPitch }));
     await touch('touchEnd', []);
     await until(page, () => !__game.wout.fp, 'lowered');
+    // the aim it had when it was lowered (a slow runner can still be taking in the last drag moves before the release)
+    const aim = await page.evaluate(() => { const k = __game.wout.bowAim.st.keep; return { yaw: k.yaw, pitch: k.pitch }; });
+    assert.ok(aim.pitch > 0.85, `still aimed high when lowered (${aim.pitch.toFixed(2)})`);
     // raised again before the view moves: the same aim
     await touch('touchStart', [{ ...c, id: 4 }]);
     await until(page, () => __game.wout.fp, 'raised again');
