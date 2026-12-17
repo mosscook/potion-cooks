@@ -29,7 +29,7 @@ a crooked stick. They are patron rigs (`content/patrons.js` kinds) that never qu
 
 | What | Where |
 | --- | --- |
-| Rules, layout, state | `src/sim/quests.js` (feature order 59; `questsOf(world)` is static, memoised per world, never sent) |
+| Rules, layout, state | `src/sim/quests.js` (feature order 63; `questsOf(world)` is static, memoised per world, never sent) |
 | Numbers, travellers, lines, trinkets | `src/content/quests.js` (`balance.quests`) |
 | Models: trinkets, camp, wish | `src/art/quests.js` (asset viewer: Forest > Trinket quests) |
 | Client: rigs, bubbles, bag pill, toasts, Map/minimap marks (`chart()`) | `src/game/features/quests.js` |

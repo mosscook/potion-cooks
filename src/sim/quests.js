@@ -197,7 +197,7 @@ export function stepQuests(S, world, dt, ev, api) {
 
 // ---------------------------------------------------------------- the feature (sim/features.js)
 export const feature = {
-  id: 'quests', version: 1, order: 59, live: true,
+  id: 'quests', version: 1, order: 63, live: true,
   init: world => newQuests(world),
   step: (S, world, dt, ev, api) => stepQuests(S, world, dt, ev, api),
 };
