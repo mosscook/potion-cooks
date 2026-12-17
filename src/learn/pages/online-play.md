@@ -1,8 +1,8 @@
 ---
 summary: How a family cafe runs on a Cloudflare room, what goes over the wire, and how your own spirit moves without lag.
 status: reference
-code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/predict.js, src/game/watch.js
-updated: 2026-12-16
+code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/invite.js, src/game/predict.js, src/game/watch.js
+updated: 2026-12-17
 ---
 ## One room per cafe
 
@@ -16,6 +16,8 @@ iPad <-- whole state + new events, 10 times a second --'
 ## Which room
 
 `/play/` connects to `/room/here/ws`. The Worker names the room after a **hash** of the player's public IP address (for IPv6, its home network part), so every device on one home Wi-Fi lands in the same cafe and nobody else does. The address itself is never stored.
+
+That doesn't always hold on one Wi-Fi: iCloud Private Relay gives each iPad its own public address, and one device can arrive over IPv4 while the rest use IPv6. So every room also has a **join key**. Players hear it with the watch link, and the :invite: Invite button shares `/play/?join=ID.KEY`, which connects to `/join/ID/ws?key=KEY` (ID is the room's Durable Object id; a wrong key closes `4004`, and the page falls back to its network's cafe). A device keeps ID.KEY in localStorage once it has shared the cafe with someone else or came by invite, and from then on `/play/` connects by id instead of by address. IPv6 addresses are grouped by their /64 however they are written (`2001:db8::5` and `2001:db8:0:0:1::5` are one network).
 
 `?room=CODE` joins a named room instead; `?solo` plays alone with the sim running on the iPad, like the workshop artifacts always do.
 

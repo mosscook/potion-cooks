@@ -42,6 +42,8 @@ const P = {
   outside: '<polygon points="6,3 10,12 2,12"/><path d="M6 12v4"/><polygon points="18,6 22,14 14,14"/><path d="M18 14v3M2 21h20"/><polygon points="12,15 14,17 12,19 10,17" class="f"/>',
   tour: '<path d="M4 12a8 8 0 0 1 14-5.3"/><polygon points="19.5,2.5 20,8 14.6,7.4" class="f"/><path d="M20 12a8 8 0 0 1-14 5.3"/><polygon points="4.5,21.5 4,16 9.4,16.6" class="f"/>',
   share: '<path d="M8 9H5v12h14V9h-3"/><path d="M12 15V2.5M8 6.5l4-4 4 4"/>',
+  // ---- the family invite (invite.js): a spirit and a plus, to bring another iPad into this cafe
+  invite: '<path d="M9 3.5c2.4 2.6 4.6 5.2 4.6 8.8a4.6 4.6 0 0 1-9.2 0C4.4 8.7 6.6 6.1 9 3.5z"/><circle cx="9" cy="13.2" r="1.4" class="f"/><path d="M18.5 8.5v7M15 12h7"/>',
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   tail: '<path d="M3 21c4.5 0 8-2.2 10-6.5"/><circle cx="16.5" cy="8.5" r="5" class="t"/><path d="M13.6 5.6l5.8 5.8M19.4 5.6l-5.8 5.8" stroke-opacity=".55"/><path d="M8 4.5C5.5 5 4 6.5 3.5 9" stroke-dasharray="1.6 2"/>',   // the Beast's tail swing

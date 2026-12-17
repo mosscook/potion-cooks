@@ -1,14 +1,22 @@
 ---
 summary: How a family shares one cafe across several iPads, and what happens when someone joins or leaves.
 status: live
-code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/back-card.js, src/sim/pause.js, src/game/pause.js
-updated: 2026-12-16
+code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/invite.js, src/game/back-card.js, src/sim/pause.js, src/game/pause.js
+updated: 2026-12-17
 ---
 ## One cafe per home
 
-Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi lands in the **same cafe**. There are no accounts, codes or invites. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi usually lands in the **same cafe**. There are no accounts or codes to type. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
 
 Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
+
+## Bringing in an iPad that ended up alone
+
+Now and then an iPad on the same Wi-Fi opens a cafe **by itself**. The game finds the family by the home's internet address, and some iPads don't show the home's address: iCloud Private Relay gives each iPad its own, and an iPad can come in over a different kind of address (IPv4 or IPv6) from the rest.
+
+To bring it in, someone already in the cafe presses :invite: **Invite**, by the spirits on the title card or in the top bar during a run. It opens the share sheet: AirDrop or message the link to the lonely iPad, and opening it puts that iPad in your cafe.
+
+Each iPad **remembers** the family cafe once it has played there with someone else, or came by an invite. After that, plain potioncooks.com/play goes straight back to it, even if its address changes. An invite only works for the cafe it came from; one that no longer works just opens the cafe for that network.
 
 ## Sharing the stations
 

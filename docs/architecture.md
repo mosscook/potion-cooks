@@ -253,6 +253,14 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   public IP (an IPv6 address by its /64), so every device on one home Wi-Fi lands in the same cafe and nobody else
   does. The address itself is never stored. `?room=CODE` joins a named room instead (for tests, or family on
   different networks); `?solo` plays alone with the local sim, as the artifact and `npm run serve` always do.
+- **Family invite** (Moss 2026-12-17: a joiner landed in a cafe by themselves): one Wi-Fi doesn't always show one public
+  address (iCloud Private Relay gives each iPad its own; IPv4 vs IPv6). Each Room keeps a second key, 'joinKey', and
+  tells players it with the watch link (`{ t: 'link', id, key, join }`). The Invite button (`src/game/invite.js`, top bar
+  and title card) shares `/play/?join=ID.JOIN`, which connects to `/join/ID/ws?key=JOIN&me=TOKEN` as a player (wrong
+  key: 4004, the client forgets it and connects to `/room/here` instead). A device keeps ID.JOIN in localStorage
+  ('potion-cooks.family') once it has been in its 'here' cafe with another player, or came by invite; after that `/play/`
+  connects by id. `?room=CODE`, `?solo` and watch links ignore it; `?watch` alone watches the remembered cafe.
+  IPv6 /64s are taken from the expanded address (`v6Net`), so '::' written in different places is still one network.
 - **Players**: up to 8 (`MAX_PLAYERS`; 5 until 2026-12-16). Each gets the lowest free id (`p1`...). Anyone can start a run from the
   title or end card, and it starts for everyone. When a player leaves, their station is simply left empty.
 - **Messages** (JSON, listed at the top of `worker/room-core.js`): clients send batches of sim commands at most

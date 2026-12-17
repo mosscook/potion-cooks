@@ -9,6 +9,10 @@
 // Watchers (spectators, src/game/watch.js) come in with ?watch=1 on the room's own address, or from another network
 // through the room's watch link: /watch/ID/ws?key=KEY, where ID is this object's id and KEY a random key kept in its
 // storage under 'watchKey' (a link with the wrong key is closed 4004). Players are told the link on joining.
+// Players can come in by id too: /join/ID/ws?key=JOIN&me=TOKEN, with JOIN a second key kept under 'joinKey', from a family
+// invite (/play/?join=ID.JOIN) or the family cafe a device remembers (src/game/net.js). That keeps an iPad with the family
+// when its public address differs from theirs (iCloud Private Relay, IPv4 vs IPv6) and /room/here would put it alone.
+// A wrong key closes 4004 too. Players hear JOIN with the watch link ({ t: 'link', id, key, join }).
 import { DurableObject } from 'cloudflare:workers';
 import { RoomCore, tokenOk } from './room-core.js';
 import { TICK } from '../src/sim/index.js';
@@ -19,11 +23,13 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.core = new RoomCore({ onSave: save => { this.ctx.storage.put('save', save).catch(() => {}); } });
-    this.watchKey = null;
+    this.watchKey = null; this.joinKey = null;
     ctx.blockConcurrencyWhile(async () => {
       try { this.core.useSave(await ctx.storage.get('save')); } catch { /* a fresh save */ }
-      try { this.watchKey = await ctx.storage.get('watchKey'); } catch { /* made below */ }
-      if (!watchKeyOk(this.watchKey)) { this.watchKey = newWatchKey(); ctx.storage.put('watchKey', this.watchKey).catch(() => {}); }
+      for (const k of ['watchKey', 'joinKey']) {
+        try { this[k] = await ctx.storage.get(k); } catch { /* made below */ }
+        if (!watchKeyOk(this[k])) { this[k] = newWatchKey(); ctx.storage.put(k, this[k]).catch(() => {}); }
+      }
     });
     this.timer = null; this.last = 0; this.acc = 0;
     // sockets that outlived an unload rejoin as new players (or watchers)
@@ -35,8 +41,9 @@ export class Room extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     const url = new URL(request.url), token = url.searchParams.get('me');
-    const viaLink = url.pathname.startsWith('/watch/'), watch = viaLink || url.searchParams.get('watch') === '1';
-    if (viaLink && url.searchParams.get('key') !== this.watchKey) { server.serializeAttachment({ bad: true }); server.close(4004, 'bad link'); return new Response(null, { status: 101, webSocket: client }); }
+    const viaLink = url.pathname.startsWith('/watch/'), viaJoin = url.pathname.startsWith('/join/');
+    const watch = viaLink || url.searchParams.get('watch') === '1';
+    if ((viaLink || viaJoin) && url.searchParams.get('key') !== (viaJoin ? this.joinKey : this.watchKey)) { server.serializeAttachment({ bad: true }); server.close(4004, 'bad link'); return new Response(null, { status: 101, webSocket: client }); }
     if (watch) server.serializeAttachment({ watch: true });
     else if (tokenOk(token)) server.serializeAttachment({ token });
     // new=1: a new tab borrowing the device's last token (only reclaims a dropped player; room-core.js join)
@@ -44,13 +51,13 @@ export class Room extends DurableObject {
     this.run();
     return new Response(null, { status: 101, webSocket: client });
   }
-  // a socket in: as a watcher, or as a player (who hears the room's watch link)
+  // a socket in: as a watcher, or as a player (who hears the room's watch link and family invite)
   admit(ws, fresh = false) {
     const a = attachment(ws);
     if (a.bad) return false;
     if (a.watch) return this.core.watch(ws);
     const pid = this.core.join(ws, tokenOk(a.token) ? a.token : null, { fresh });
-    if (pid) try { ws.send(JSON.stringify({ t: 'link', id: this.ctx.id.toString(), key: this.watchKey })); } catch { /* closing */ }
+    if (pid) try { ws.send(JSON.stringify({ t: 'link', id: this.ctx.id.toString(), key: this.watchKey, join: this.joinKey })); } catch { /* closing */ }
     return pid;
   }
   webSocketMessage(ws, message) {

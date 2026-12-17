@@ -26,7 +26,8 @@ import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
 import { INK_LOD, configureInkLod, inkLodFrame } from '../art/ink-lod.js';
-import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink } from './net.js';
+import { onlinePossible, roomFromUrl, connectRoom, watchFromUrl, watchLink, familyFromUrl, savedFamily, keepFamily, forgetFamily, inviteLink } from './net.js';
+import { makeInvite } from './invite.js';
 import { makeBackCard } from './back-card.js';
 import { makeWatch, makeWatchShare } from './watch.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
@@ -65,6 +66,13 @@ let backCard = null;   // back after a drop: your spot or the ship (back-card.js
 let netMax = 8;   // places in the room (hello's max)
 // watching (?watch, or a watch link): a spectator with no spirit of its own; `me` stands in for one so the HUD reads
 const WATCH = ROOM ? watchFromUrl() : null, WATCH_ME = { id: null, mode: 'watch', pack: [], look: null, ax: 0, az: 0 };
+// the family cafe by its id (invite.js): an invite in the address (kept on the device, and taken out of the address so a
+// shared screenshot or bookmark doesn't carry it), else the one this device remembers; only in place of 'here'
+const FAMILY = ROOM === 'here' && !WATCH?.id ? (() => {
+  const f = familyFromUrl();
+  if (f && !WATCH) { keepFamily(f); const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u); }
+  return f || savedFamily();
+})() : null;
 let watch = null, watchView = null, kiteAsked = -1e9;
 // a watcher flying its kite has a player id of its own ('w1'...) and sends only these (worker/room-core.js WATCHER_COMMANDS)
 const WATCH_SENDS = ['avatar', 'look', 'name'];
@@ -122,6 +130,8 @@ for (const id of SOUND_BTNS) $(id).addEventListener('click', () => { sound.setMu
 // watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
 const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
+// players: the invite that brings another iPad into this very cafe, in the top bar and by the room's flames (invite.js)
+const invite = ROOM && !WATCH ? makeInvite({ row: $('hudRow'), before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
 showSound();
@@ -756,18 +766,29 @@ function setupRoom() {
   $('roomLine').hidden = false;
   backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
-    watch: WATCH,
+    watch: WATCH, family: FAMILY,
     onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
-    onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); },
-    onLink: l => share?.setLink(l),
+    onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); rememberFamily(); },
+    onLink: l => { share?.setLink(l); invite?.setLink(l); roomLink = l; rememberFamily(); },
     onStatus: st => {
       netStatus = st; roomLine();
       if (st === 'full') ui.toast('This cafe is full', '#c08aff');
       if (st === 'badLink') ui.toast('This watch link is no longer open', '#c08aff');
+      if (st === 'badFamily') { forgetFamily(); ui.toast('That invite is no longer open', '#c08aff'); }
       if (st === 'reconnecting') ui.toast('Reconnecting…', '#8ea3a6');
     },
   });
   roomLine();
+}
+// This device keeps the family cafe (net.js keepFamily) once it has played in it with someone else, or came by invite or by
+// the cafe it remembers: after that /play/ goes straight there, even if its public address stops matching the family's.
+// A cafe it is alone in is not kept, so the next visit can still find the family by address.
+let roomLink = null, keptFamily = '';
+function rememberFamily() {
+  const l = roomLink; if (!l?.join || WATCH || ROOM !== 'here' || netStatus !== 'open' || keptFamily === l.id + l.join) return;
+  const others = Object.values(S.players).some(p => !p.watcher && p.id !== PID);
+  if (!(others || net?.family?.id === l.id)) return;
+  keepFamily({ id: l.id, key: l.join }); keptFamily = l.id + l.join;
 }
 // the spirits in the family cafe, a flame for each place (lit: here; the room says how many in hello); they pulse while connecting
 function roomLine() {
@@ -785,7 +806,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
-  sound, send, stepTicks, gamepad, pause, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token } : null; },
+  sound, send, stepTicks, gamepad, pause, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)

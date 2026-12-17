@@ -26,8 +26,10 @@
 //                                                     avatar) from that player, and S.tick just before it applied,
 //                                                     so a client can replay what the room hasn't seen (src/game/predict.js)
 //                   { t: 'full', max }                the room already has MAX_PLAYERS players
-//                   { t: 'link', id, key }            to players: the room's watch link (worker/room.js), for a grandparent
-//                                                     on another network (potioncooks.com/play/?watch=ID.KEY)
+//                   { t: 'link', id, key, join }      to players: the room's watch link (worker/room.js), for a grandparent
+//                                                     on another network (potioncooks.com/play/?watch=ID.KEY), and its
+//                                                     family invite (potioncooks.com/play/?join=ID.JOIN), which joins as a
+//                                                     player through /join/ID/ws?key=JOIN&me=TOKEN
 //   watching        /room/CODE/ws?watch=1             a spectator (src/game/watch.js): no spirit, not counted in
 //                   /watch/ID/ws?key=KEY              MAX_PLAYERS, its commands are ignored. It gets hello with pid null
 //                                                     and watch: true, then every state message like a player; `w` in each

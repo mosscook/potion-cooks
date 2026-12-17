@@ -21,6 +21,18 @@ export function watchFromUrl() {
 // the link a grandparent opens to watch this room from anywhere (the room tells its players ID and KEY)
 export const watchLink = ({ id, key }) => `${location.origin}/play/?watch=${id}.${key}`;
 
+// The family cafe by its id (src/game/invite.js): ?join=ID.KEY is an invite a player sent, and a device that has been in
+// the family cafe keeps ID.KEY (localStorage), so /play/ goes back there even when its public address no longer matches
+// the family's (iCloud Private Relay, IPv4 vs IPv6, another network). ?room=CODE and ?solo still win.
+const FAMILY_KEY = 'potion-cooks.family';
+const familyOf = s => { const m = /^([0-9a-f]{64})\.([A-Za-z0-9_-]{12,40})$/.exec(s || ''); return m ? { id: m[1], key: m[2] } : null; };
+export const familyFromUrl = () => familyOf(new URLSearchParams(location.search).get('join'));
+export const savedFamily = () => { try { return familyOf(localStorage.getItem(FAMILY_KEY)); } catch { return null; } };
+export const keepFamily = f => { try { localStorage.setItem(FAMILY_KEY, `${f.id}.${f.key}`); } catch { /* storage blocked */ } };
+export const forgetFamily = () => { try { localStorage.removeItem(FAMILY_KEY); } catch { /* storage blocked */ } };
+// the invite a player sends (the room tells its players ID and JOIN with the watch link)
+export const inviteLink = ({ id, join }) => `${location.origin}/play/?join=${id}.${join}`;
+
 // This page's own id in the room, kept for the tab's life (reloads too) and on the device. The room knows a page that
 // comes back on a new socket by it and hands it its own spirit back instead of keeping the old one as a copy, and a
 // device that dropped mid-run gets to go back to its spot or to the ship (worker/room-core.js). A new tab borrows the
@@ -40,12 +52,16 @@ function pageToken(fresh = false) {
 export const PING_MS = 5000;   // the room drops a page it hasn't heard from in 30 s (worker/room-core.js SILENT_TICKS)
 
 // connect to room `code`; calls onHello({ pid, S, hz, back? }), onState({ S, ev }), onStatus('open' | 'reconnecting' | 'full'),
-// onLink({ id, key }). watch: as a spectator, { here: true } for room `code` or { id, key } from a watch link
-// (onStatus('badLink') when the key is wrong).
-export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {}, watch = null }) {
+// onLink({ id, key, join }). watch: as a spectator, { here: true } for room `code` or { id, key } from a watch link
+// (onStatus('badLink') when the key is wrong). family: { id, key }, the family cafe by its id instead of room `code`;
+// if the room no longer knows the key, onStatus('badFamily') and on to room `code` after all.
+export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {}, watch = null, family = null }) {
   let { token, borrowed } = watch ? { token: null, borrowed: false } : pageToken();
   const wsBase = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-  const url = () => watch?.id ? `${wsBase}/watch/${watch.id}/ws?key=${watch.key}` : watch ? `${wsBase}/room/${code}/ws?watch=1` : `${wsBase}/room/${code}/ws?me=${token}${borrowed ? '&new=1' : ''}`;
+  const fam = () => `${wsBase}/join/${family.id}/ws?key=${family.key}&`;
+  const url = () => watch?.id ? `${wsBase}/watch/${watch.id}/ws?key=${watch.key}`
+    : watch ? (family ? fam() : `${wsBase}/room/${code}/ws?`) + 'watch=1'
+    : (family ? fam() : `${wsBase}/room/${code}/ws?`) + `me=${token}${borrowed ? '&new=1' : ''}`;
   let ws = null, queue = [], lastFlush = 0, tries = 0, done = false, seq = 0, pings = 0;
   function open() {
     const sock = ws = new WebSocket(url());
@@ -56,6 +72,7 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     };
     sock.onclose = e => {
       if (done || sock !== ws) return;
+      if (e.code === 4004 && family && !watch?.id) { family = null; onStatus('badFamily'); setTimeout(open, 0); return; }   // an invite gone stale: this network's cafe
       if (e.code === 4004) { done = true; onStatus('badLink'); return; }   // a watch link whose key the room doesn't know
       // another tab with a copy of this one's token took our spirit (4001), or the device's last token belongs to a
       // spirit still playing in another tab (4003): be a spirit of our own
@@ -89,5 +106,6 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     kite: on => raw({ t: 'kite', on: !!on }),
     close: () => { done = true; clearInterval(pinger); ws?.close(); },
     get token() { return token; },
+    get family() { return family; },   // the family cafe this connects to by id (null: by room code)
   };
 }
