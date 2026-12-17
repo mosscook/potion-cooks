@@ -49,6 +49,13 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
 - The speaker button in the top bar, next to the route (or **M**), mutes; it is remembered in `localStorage`.
 - `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
   short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
+- Nothing piles up: `render()` returns `free()` and, on a live context, unhooks every node it made once the
+  sound's tail has rung out. Before this, each sound stayed wired to the bus and each echo left its feedback
+  loop running for good, so a long session (four players' worth of events) slowly made the iPad stutter.
+- The game player shares its reverb and echo (`sharedFx`): one convolver per room size (snapped to 0.25 s) and
+  one echo loop per time/feedback setting, instead of building a convolver (an impulse-response FFT on the main thread)
+  for every sound. Offline renders and the generator page keep their own exact fx.
+  `test/audio/sfx-cleanup.test.js` plays 20 minutes of events on a fake graph and checks it stays small.
 
 ## Changing the bank
 
