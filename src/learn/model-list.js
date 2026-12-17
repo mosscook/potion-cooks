@@ -29,6 +29,7 @@ export const MODEL_NAMES = {
   sky: 'The three sky treasures: a dandelion puff of Glow, a maple seed with a pebble and a tower seed in a bubble',
   shadow: 'A shadow spirit on patrol',
   'bramble-heart': 'A bramble heart in its thorny cradle',
+  lobby: 'The practice lobby stations: the start pad ringed with lamp stones counting down, and the wardrobe mirror',
   glade: 'The Lantern Glade: a ring of lantern mushrooms round the start, a root gate hung with lanterns, the glow spring and a log bench',
   logo: 'The Potion Cooks logo',
 };

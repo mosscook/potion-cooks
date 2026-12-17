@@ -15,6 +15,7 @@ import { clamp } from './math.js';
 import { makeRandom } from './rng.js';
 import { topSpeed } from './avatar.js';
 import { statBonus } from './levels.js';
+import { yardOff } from './yard.js';
 
 const frac = v => v - Math.floor(v);
 
@@ -82,7 +83,7 @@ export function beamOn(S, world, k) { const M = world.content.balance.forage.moo
 export const grown = (S, k) => (S.forage?.plants[k] ?? 0) <= 0;
 // ripe: grown back, inside its window of the night, and lit if it needs moonlight
 export function ripe(S, world, k) {
-  if (!grown(S, k)) return false;
+  if (!grown(S, k) || yardOff(S, world.plants[k])) return false;
   if (S.lobby) return true;   // the practice lobby is in full daylight: everything grown is ripe (sim/lobby.js)
   const g = world.content.ingredients[world.plants[k].g], n = nightAt(S, world);
   if (n < g.ripe[0] || n > g.ripe[1]) return false;
@@ -92,7 +93,7 @@ export function ripe(S, world, k) {
 // level with it (one up on a perch is out of reach from the ground beside it).
 export function nearestPlant(S, world, x, z, reach, ripeOnly = true, y = null) {
   let best = -1, bd = reach;
-  world.plants.forEach((p, k) => { const d = Math.hypot(p.x - x, p.z - z); if (d <= bd && (y == null || Math.abs(p.y - y) < 1) && (!ripeOnly || ripe(S, world, k))) { bd = d; best = k; } });
+  world.plants.forEach((p, k) => { const d = Math.hypot(p.x - x, p.z - z); if (d <= bd && !yardOff(S, p) && (y == null || Math.abs(p.y - y) < 1) && (!ripeOnly || ripe(S, world, k))) { bd = d; best = k; } });
   return best;
 }
 // the movement config for a Beast carrying n items: every full slot slows it a little

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { wire, polyline, halo } from './assets.js';
 
-export const LOBBY_COLORS = { stone: 0xb9b2a4, rim: 0xe8dcc0, lampOff: 0x55607a, wait: 0x7fe0d0, go: 0xffcf6b, pole: 0xc8a878,
+export const LOBBY_COLORS = { stone: 0x8a8070, rim: 0xa89a80, lampOff: 0x55607a, wait: 0x7fe0d0, go: 0xffcf6b, pole: 0xc8a878,
   flag: 0xffcf6b, glass: 0xbfe8ff, frame: 0xc49bff, peg: 0xd9c9a8, tufts: [0xff9a5a, 0x9ff5e6, 0xffd36b, 0xff8ad8] };
 const C = LOBBY_COLORS, TAU = Math.PI * 2;
 
@@ -37,8 +37,6 @@ export function makeStartPad(r = 1.8) {
   const flagGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.45, -r * 0.55), new THREE.Vector3(0, 1.85, -r * 0.55), new THREE.Vector3(0, 2.15, -r * 0.55 + 0.95)]);
   flagGeo.setIndex([0, 1, 2]);
   const flag = wire(flagGeo, C.flag, C.flag); g.add(flag);
-  // a glow in the middle while someone stands on it
-  const glow = halo(C.wait, r * 2.6, 0); glow.position.y = 0.35; g.add(glow);
   const tint = (m, hex) => { const f = m.userData.fill?.material, l = m.userData.lines?.material; if (f?.color) f.color.setHex(hex); if (l?.color) l.color.setHex(hex); };
   let lastKey = '';
   // k: 0..1 of the countdown done (0 while it isn't counting); n of total players on the pad
@@ -47,8 +45,6 @@ export function makeStartPad(r = 1.8) {
     const key = `${lit}/${counting}`;
     if (key !== lastKey) { lastKey = key; lamps.forEach((m, i) => tint(m, i < lit ? (counting ? C.go : C.wait) : C.lampOff)); }
     lamps.forEach((m, i) => { m.position.y = 0.18 + (i < lit ? 0.12 + Math.sin(time * 6 + i) * (counting ? 0.06 : 0.02) : 0); });
-    glow.material.opacity = counting ? 0.35 + 0.15 * Math.sin(time * 10) : n ? 0.22 : 0;
-    if (glow.material.color) glow.material.color.setHex(counting ? C.go : C.wait);
     flag.rotation.y = Math.sin(time * 1.7) * 0.12;
   }
   set(0, 0, 0);

@@ -2,10 +2,14 @@
 // energy shrubs and hives round the Lantern Glade, and sky puffs over it, from balance.lobby.yard (content/lobby.js).
 // They join the world's own lists (world.plants, world.caches, sim/sky.js skyOf), after everything the route places,
 // so every machine builds them the same and nothing already placed moves. Each is marked yard: true.
-// They are there in every run, a little garden round the start; in the practice lobby they renew within seconds and
-// every plant is ripe (sim/lobby.js).
+// They are in every world (a room's world is the same for its lobby and its runs) but only there in the practice lobby:
+// yardOff(S, item) is true for a yard item outside it, and every system that picks, hits, catches or draws one skips
+// it then. In the lobby they renew within seconds and every plant is ripe (sim/lobby.js).
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { makeRandom } from './rng.js';
+
+// a yard item outside the practice lobby: not there
+export const yardOff = (S, item) => !!item?.yard && !S?.lobby;
 
 const yardOf = content => content.balance.lobby?.yard || null;
 const fix = v => +v.toFixed(2);

@@ -70,7 +70,7 @@ export function makeLobbyHud({ world, send, toast, row, before, onWardrobe }) {
     else if (wardArmed && !maker && (wardT += dt) > 0.5) { wardArmed = false; onWardrobe(); }
     return day;
   }
-  return { frame, drawLogo, practice, tutorial, get on() { return on; }, get logoBox() { const r = logoEl.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
+  return { frame, drawLogo, practice, tutorial, get on() { return on; }, get daylight() { return U.day.value; }, get logoBox() { const r = logoEl.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
 }
 // the colours a page copies out of the haze, refreshed after daylight changed (game/main.js)
 export function hazeTo(renderer, scenes) { renderer.setClearColor(HAZE, 1); for (const s of scenes) if (s?.fog) s.fog.color.copy(HAZE); }

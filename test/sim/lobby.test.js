@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { makeLobby, onPad, ripe, skyOf, saveMoment, queue, makeWorld, newGame } from '../../src/sim/index.js';
+import { makeLobby, onPad, ripe, skyOf, saveMoment, queue, makeWorld, newGame, nearestPlant, cacheTargets, cacheHit } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const L = CONTENT.balance.lobby;
@@ -107,6 +107,18 @@ test('the yard round the glade: plants, shrubs, hives and sky puffs, ripe and re
   g.run(g.secs(L.renew + 0.5)); assert.equal(g.S.sky[s], 0, 'a caught puff comes back');
   const c = g.world.caches.findIndex(o => o.yard && o.kind === 'hive'); g.S.caches[c] = 90;
   g.run(g.secs(L.renew + 0.5)); assert.equal(g.S.caches[c], 0, 'a shot-down hive grows back');
+});
+
+test('outside the lobby the yard is not there: nothing to pick, hit or catch', () => {
+  const g = setup({ glade: true, seed: 7 }), W = g.world;
+  const k = W.plants.findIndex(p => p.yard), P = W.plants[k];
+  assert.ok(!ripe(g.S, W, k)); assert.equal(nearestPlant(g.S, W, P.x, P.z, 1, false), -1, 'not even an unripe plant to name');
+  const c = W.caches.findIndex(o => o.yard), C = W.caches[c];
+  assert.ok(!cacheTargets(g.S, W, C.x, C.z, 3).some(t => t.id === 'c' + c)); assert.equal(cacheHit(g.S, W, c, 'mace', () => 0), null);
+  const s = skyOf(W).findIndex(it => it.yard); g.S.sky[s] = 0;
+  const p = out(g, 'p1', 0, 0); p.av.kind = 'overseer';
+  for (let i = 0; i < 60; i++) { const it = skyOf(W)[s]; Object.assign(p.av, { x: it.x, z: it.z }); g.run(1); }
+  assert.equal(g.S.sky[s], 0, 'an Overseer over a yard puff catches nothing');
 });
 
 test('the cafe walks only a few steps; avatars roam only round the glade', () => {

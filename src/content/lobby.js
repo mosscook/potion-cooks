@@ -12,9 +12,8 @@
 //   pads.start  the start pad: when every player stands on it for `count` seconds, the run begins
 //   pads.wardrobe   the customise station: standing on it opens the spirit maker (game/lobby.js)
 //   renew       seconds until a picked plant, a spent shrub or hive, or a caught sky puff is back (they all renew)
-//   yard        what grows round the glade for practice (sim/yard.js adds them to the world, so they are there in
-//               every run, a little garden round the start; only the lobby renews them this fast and keeps them all
-//               ripe): plants [ingredient id, x, z] (no thornrose: it only grows up where the Beast climbs), caches ['shrub', x, z] | ['hive', x, z, stalk x, stalk z],
+//   yard        what grows round the glade for practice (sim/yard.js adds them to every world, marked yard, but they
+//               are only there in the lobby: a run skips them, draws nothing and picks nothing): plants [ingredient id, x, z] (no thornrose: it only grows up where the Beast climbs), caches ['shrub', x, z] | ['hive', x, z, stalk x, stalk z],
 //               sky [x, z, height over the ground] (sky puffs, Glow only: no pebbles or tower seeds at the start)
 // The sim reads them as balance.lobby (merged into BALANCE through content/features.js).
 export const LOBBY = {
