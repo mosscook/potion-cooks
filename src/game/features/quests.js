@@ -2,11 +2,13 @@
 // whoever comes near, ducking from a Beast), the trinket each is after turning over their head, the trinkets glinting
 // on the ground near an avatar on foot (from further off once someone is looking for them), what a traveller says in a
 // bubble over their head (only to the player they talk to), and the family's trinket bag in the HUD's second row while
-// you are outside. Words only where they can't be helped: what the travellers say and what a trinket is called.
+// you are outside, and on the Map and the minimap every traveller you have met (glowing while they wait for something).
+// Words only where they can't be helped: what the travellers say and what a trinket is called.
 import * as THREE from 'three';
 import { questsOf, wantOf } from '../../sim/quests.js';
 import { makePatron } from '../../art/patrons.js';
 import { makeTrinket, makeCamp, makeWish } from '../../art/quests.js';
+import { halo } from '../../art/assets.js';
 
 const css = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
 // small line drawings of the trinkets (24 x 24, currentColor), for the bag and the bubbles
@@ -184,5 +186,26 @@ export const client = {
       return e.type === 'questTalk' || e.type === 'questDone' || e.type === 'questSold' || e.type === 'trinketFull';
     }
     return { sync, onEvent };
+  },
+  // marks on the Map station's chart and the local minimap (map-view.js): a lantern dot for each traveller you have met,
+  // pulsing while they wait for a trinket, dim once helped
+  chart({ scene, world, over }) {
+    const Q = world.content.balance.quests, L = questsOf(world); if (!Q || !L.folk.length) return { sync() {} };
+    const marks = L.folk.map((f, k) => {
+      const g = new THREE.Group(), col = Q.folk[k].color ?? 0xffd98a;
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(1.3, 6), new THREE.MeshBasicMaterial({ color: col })); dot.rotation.x = -Math.PI / 2; g.add(dot);
+      const glow = halo(col, 7, 0.35); g.add(glow);
+      g.position.set(f.x, 3, f.z); g.visible = false; scene.add(over(g)); return { g, dot, glow };
+    });
+    return {
+      sync(S, time) {
+        const st = S.quests?.st; if (!st) return;
+        marks.forEach((m, k) => {
+          m.g.visible = st[k] > 0;
+          const wait = st[k] === 1, pulse = wait ? 1 + 0.25 * Math.sin(time * 4 + k) : 0.7;
+          m.dot.scale.setScalar(pulse); m.dot.material.opacity = wait ? 1 : 0.5; m.glow.material.opacity = wait ? 0.35 : 0.1;
+        });
+      },
+    };
   },
 };
