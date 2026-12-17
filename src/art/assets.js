@@ -13,7 +13,9 @@ export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared uniforms: the clock, and where custom line shaders fade to black (match scene.fog; the game tightens
 // them outside, see makeWorldView().setFog)
 import { U, PAPER, HAZE, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
+import { Halo, hookHalos } from './halos.js';
 export { U, PAPER, HAZE };
+if (PAPER.on) hookHalos();
 
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -72,6 +74,7 @@ export const haloTex = (() => {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 })();
 export function halo(color, size, op = 0.5) {
+  if (PAPER.on) return new Halo(color, size, op);   // paper: a tissue disc, all of a scene's halos in one draw (halos.js)
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.scale.set(size, size, 1); return s;
 }
