@@ -121,16 +121,31 @@ export function pickReach(world, av) {
 }
 // the ripe plant an avatar can pick right now, or -1
 export const pickablePlant = (S, world, av) => nearestPlant(S, world, av.x, av.z, pickReach(world, av), true, av.y);
-// harvest the nearest ripe plant into the player's pack (for now a single tap)
-export function harvest(S, world, p, ev) {
-  if (p.mode !== 'exit' || !p.av || !forages(world, p.av.kind)) return;
+// the plant the Harvest button offers: one in reach now, else one the avatar will reach within balance.forage.ahead
+// seconds at its speed (a tap then waits for it: harvest's snatch), or -1
+export function plantAhead(S, world, av) {
+  const k = pickablePlant(S, world, av), t = world.content.balance.forage.ahead || 0;
+  if (k >= 0 || !t || Math.hypot(av.vx || 0, av.vz || 0) <= 1) return k;
+  return nearestPlant(S, world, av.x + (av.vx || 0) * t, av.z + (av.vz || 0) * t, pickReach(world, av), true, av.y);
+}
+// harvest the nearest ripe plant into the player's pack (a single tap). Tapped on the move with nothing in reach yet,
+// the pick waits balance.forage.snatch seconds for a ripe plant to come into reach (foraging while moving, Moss
+// 2026-12-17: tap as you run up to a plant). quiet: that waiting try (no 'notRipe' / 'packFull' then)
+export function harvest(S, world, p, ev, quiet = false) {
+  if (p.mode !== 'exit' || !p.av || !forages(world, p.av.kind)) return false;
   const reach = pickReach(world, p.av), k = nearestPlant(S, world, p.av.x, p.av.z, reach, true, p.av.y);
   p.pack ??= [];
-  if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, reach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
-  if (p.pack.length >= packSize(S, world, p.id)) { ev.push({ type: 'packFull', pid: p.id }); return; }
+  if (k < 0) {
+    if (quiet) return false;
+    const u = nearestPlant(S, world, p.av.x, p.av.z, reach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u });
+    else if (Math.hypot(p.av.vx || 0, p.av.vz || 0) > 1 && world.content.balance.forage.snatch) p.snatch = +(S.time + world.content.balance.forage.snatch).toFixed(3);
+    return false;
+  }
+  if (p.pack.length >= packSize(S, world, p.id)) { if (!quiet) ev.push({ type: 'packFull', pid: p.id }); return false; }
   const pl = world.plants[k], g = world.content.ingredients[pl.g];
-  S.forage.plants[k] = g.regrow; p.pack.push(pl.g);
+  S.forage.plants[k] = g.regrow; p.pack.push(pl.g); delete p.snatch;
   ev.push({ type: 'harvested', pid: p.id, ing: pl.g, plant: k, x: pl.x, y: pl.y, z: pl.z, n: p.pack.length });
+  return true;
 }
 // empty the pack onto the pantry shelves, as far as they have room
 export function unload(S, world, p, ev) {
@@ -157,9 +172,10 @@ export const feature = {
   commands: { harvest: { doc: 'the Beast picks the nearest ripe plant within reach (farther while running: pickReach) into its pack', run: (S, world, p, c, ev) => harvest(S, world, p, ev) } },
   // back at the hatch, or back in through it: the pack empties onto the pantry shelves
   avatarStepped(S, world, p, ev, api) {
+    if (p.snatch != null) { if (S.time > p.snatch || p.mode !== 'exit') delete p.snatch; else harvest(S, world, p, ev, true); }   // a tap on the move, waiting for a plant
     if (!p.pack?.length) return;
     const h = api.beetleToWorld(S.beetle, ...world.content.balance.avatar.out);
     if (Math.hypot(p.av.x - h.x, p.av.z - h.z) < world.content.balance.forage.unloadReach) unload(S, world, p, ev);
   },
-  leftOutside: (S, world, p, ev) => unload(S, world, p, ev),
+  leftOutside: (S, world, p, ev) => { delete p.snatch; unload(S, world, p, ev); },
 };

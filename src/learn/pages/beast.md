@@ -1,12 +1,12 @@
 ---
-summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, scouting the fog, and carrying ingredients home.
+summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, the rolling orb, scouting the fog, and carrying ingredients home.
 status: live
-code: src/sim/avatar.js, src/sim/beast.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js
+code: src/sim/avatar.js, src/sim/beast.js, src/sim/orb.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js, src/game/features/orb.js
 updated: 2026-12-17
 ---
 ## A big friendly frame
 
-The Beast is a wolf-cat made of lines, about one unit tall at the shoulder, with your spirit riding as its head. It is heavy: it takes a moment to get going, carries its momentum, and swings wide on fast turns.
+The Beast is a wolf-cat made of lines, about one unit tall at the shoulder, with your spirit riding as its head. It is heavy: it takes a moment to get going and carries its momentum, but it still steers round the trees at a gallop.
 
 {{model beast The Beast with its cargo pack carrying three ingredients.}}
 
@@ -14,7 +14,9 @@ The Beast is a wolf-cat made of lines, about one unit tall at the shoulder, with
 
 The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, **trot**, **lope** and **gallop**. A gallop takes about a second to build. The right stick looks around.
 
-**Jump** (the corner button or [[Space]]) leaps about 1 high from a stand and 1.8 from a full gallop, with a burst forward on a running leap.
+**Jump** (the corner button or [[Space]]) leaps about 1 high from a stand and 1.8 from a full gallop, with a burst forward on a running leap. Hold Jump for the full height: the Beast hangs a moment at the top, which helps you line up a landing, then drops quickly. Tap it for a short hop. You can nudge a leap with the stick in the air, or let go of the stick to land short.
+
+{{beast-move}}
 
 ## Scrambling up
 
@@ -34,13 +36,19 @@ A ball moving fast enough is a **white brew hit** on any spirit it swings throug
 
 {{beast-camo}}
 
+## Rolling orb
+
+**Orb** (the button above Camo, [[R]], or RB or RT on a controller) sets a big white brew **orb rolling** the way you are looking. It rolls in a straight line through the crowd, and every spirit in its path takes two white brew hits, so line up a queue of patrons or a pack of ferals and bowl it down the middle. It bursts at the end of its roll, or early if it hits a rock. Then it takes **10 seconds to reload**: the ring round the button fills back up.
+
+{{beast-orb}}
+
 ## Scouting
 
 A Beast outside clears the [Map](map-station)'s fog for **16** all around it, almost twice what the cafe uncovers on its own. Running ahead of the cafe is the best way to see what's coming.
 
 ## Foraging
 
-A **Harvest** button, wearing the ingredient's icon, appears when the Beast is next to a ripe plant ([[E]] on a keyboard). The faster it runs, the **farther it can reach**, so you can snatch plants as you gallop past without stopping (fly-by harvesting).
+A **Harvest** button, wearing the ingredient's icon, appears when the Beast is next to a ripe plant ([[E]] on a keyboard). The faster it runs, the **farther it can reach**, so you can snatch plants as you gallop past without stopping (fly-by harvesting). Running, the button shows up a moment before the plant is in reach, and a tap then waits for the Beast to get there, so tap as you run up to it.
 
 {{beast-reach}}
 
@@ -52,7 +60,8 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 
 > [!kids] Beast tips
 > Run, jump, then jump again at the wall to climb it. Big jumps need a running start.
-> Hold Tail and wiggle the other stick to swing your big tail ball at spirits. Press Camo to hide from shadows.
+> Hold Tail and wiggle the other stick to swing your tail ball at spirits. Press Camo to hide from shadows.
+> Look down a line of spirits and press Orb to bowl them all over with white brew.
 
 ## Traps
 

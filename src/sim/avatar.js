@@ -15,7 +15,7 @@ export const AVATAR_HZ = 60, AVATAR_DT = 1 / AVATAR_HZ;
 
 export function newAvatar(kind = 'beast', { x = 0, y = 0, z = 0, heading = 0 } = {}) {
   return { kind, x, y, z, vx: 0, vy: 0, vz: 0, heading, yawRate: 0, speed: 0, accel: 0, ground: true, rising: false,
-    sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0 };
+    sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0, air: 0 };
 }
 
 // speedScale multiplies every ground speed; the curve, gait thresholds and accel numbers are written at scale 1
@@ -44,6 +44,22 @@ export function gaitFor(cfg, speed, prev) {
 }
 
 const approach = (v, to, step) => v < to ? Math.min(to, v + step) : Math.max(to, v - step);
+// gravity right now, in the air: lighter in the apex band of a held jump (a short hang), heavier falling, and heavier
+// rising once the button is let go (a short hop; not before cutAfter, so a quick tap still clears something)
+export function gravityNow(cfg, s, held) {
+  const g = cfg.gravity, band = cfg.apexBand || 0, fall = cfg.fallGravity ?? 1;
+  if (band && held && Math.abs(s.vy) < band) {   // the top of a held jump: eases in, then ramps into the fall
+    const ag = cfg.apexGravity ?? 1;
+    return g * (s.vy >= 0 ? ag : lerp(ag, fall, -s.vy / band));
+  }
+  if (s.vy < 0) return g * fall;
+  return held || (s.air || 0) < (cfg.cutAfter || 0) ? g : g * (cfg.cutGravity ?? 1);
+}
+// take-off speed that peaks at height h with the button held (the apex band's lighter gravity included)
+export function launchSpeed(cfg, h) {
+  const g = cfg.gravity, b = cfg.apexBand || 0, ag = cfg.apexGravity ?? 1, hb = b ? b * b / (2 * g * ag) : 0;
+  return hb >= h ? Math.sqrt(2 * g * ag * h) : Math.sqrt(2 * g * (h - hb) + b * b);
+}
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // advance one step; mutates s and returns events. groundAt(x, z) gives the ground height (flat 0 if left out).
@@ -86,15 +102,16 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
   // jump: buffered presses and a little coyote time; a running jump goes higher and further
   s.sinceGround = s.ground ? 0 : s.sinceGround + dt;
   if (s.jumpBuf > 0 && !s.rising && (s.ground || s.sinceGround < cfg.coyote)) {
-    s.vy = Math.sqrt(2 * cfg.gravity * lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01));
+    s.vy = launchSpeed(cfg, lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01)) + cfg.gravity * dt * 0.5;   // (half a step of gravity: the fixed step peaks where the sum says)
     const boost = k * cfg.leapBoost * sp01; s.vx += fx * boost; s.vz += fz * boost; s.speed += boost;
-    s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote;
+    s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote; s.air = 0;
     ev.push({ type: 'jump', power: sp01 });
   }
   s.jumpBuf = Math.max(0, s.jumpBuf - dt);
   if (!s.ground) {
-    const g = cfg.gravity * (s.vy < 0 ? cfg.fallGravity : held ? 1 : cfg.cutGravity);
-    s.vy -= g * dt;
+    s.air = (s.air || 0) + dt;
+    s.vy -= gravityNow(cfg, s, held) * dt;
+    if (cfg.maxFall && s.vy < -cfg.maxFall) s.vy = -cfg.maxFall;
     if (s.vy <= 0) s.rising = false;
   }
 
@@ -106,7 +123,7 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
       s.speed *= k; s.vx *= k; s.vz *= k;
       ev.push({ type: 'land', impact });
     }
-    s.y = gy; s.vy = 0; s.ground = true; s.rising = false;
+    s.y = gy; s.vy = 0; s.ground = true; s.rising = false; s.air = 0;
   } else if (s.ground) {
     // stay on the ground down gentle slopes; leave it off a ledge
     if (s.y - gy < 0.3) s.y = gy; else s.ground = false;

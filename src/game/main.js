@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { PAPER, HAZE, BEND } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, pickablePlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -260,7 +260,7 @@ addEventListener('keydown', e => {
   }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') { const go = document.querySelector('#overlay:not(.off) .go'); if (go && S.phase !== 'title') go.click(); else startGame(); } return; }
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
-  const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && pickablePlant(S, world, me.av) >= 0;
+  const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && plantAhead(S, world, me.av) >= 0;
   if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
   else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
@@ -380,7 +380,7 @@ const gamepad = makeGamepad({
 // outside, E harvests a ripe plant in reach or climbs back in at the hatch: the Waiter's context button does that then
 function padAction() {
   if (me.mode !== 'exit' || !me.av) return null;
-  const pick = forages(world, me.av.kind) && pickablePlant(S, world, me.av) >= 0;
+  const pick = forages(world, me.av.kind) && plantAhead(S, world, me.av) >= 0;
   return pick || nearHatch(S, world, me) ? 'use' : null;
 }
 let padSticks = false;   // the controller moved the sticks last frame (so they go back to rest when it stops)
@@ -490,7 +490,7 @@ function updateCameras(dt, B) {
   if (m === 'exit' && me.av?.kind === 'beast') {   // third person behind your avatar (the Beast's chase camera from the viewer)
     const v = outside.avatarView(PID);
     if (v) {
-      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z) });   // looks down on a bramble maze from above   // the viewer's framing, for the half-size Beast (LOOKS.beast)
+      if (!chase) chase = makeChaseCam(outCam, { height: BEAST_DEFAULTS.height * (CONTENT.looks.beast?.scale ?? 1), groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z), followCone: 0.9 });   // looks down on a bramble maze from above   // the viewer's framing, for the half-size Beast (LOOKS.beast)
       const lx = swivel.x + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 0.7;
       const fresh = !chase.inited, still = bout.tailHeld();   // swinging the tail: the look stick is the tail's, the view holds
       chase.update(dt, v, still ? { x: 0, y: 0 } : { x: lx, y: swivel.y }, { x: 0, y: 0 }, topSpeed(CONTENT.avatars.beast));

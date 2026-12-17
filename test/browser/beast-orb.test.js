@@ -1,0 +1,73 @@
+// The Beast's rolling orb and foraging on the move in the prototype (Moss, 2026-12-17): the Orb button rolls a white
+// brew orb where the view looks and its ring refills over the reload; Harvest answers a touch-down (a tap made while
+// the other thumb holds the move stick still counts), and a tap made running up to a plant waits for it.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBrowser, openPage } from './harness.mjs';
+
+let browser;
+before(async () => { browser = await openBrowser(); });
+after(() => browser?.close());
+
+async function outAs(page, kind) {
+  await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+  await page.click('#sm [data-a="close"]');   // the spirit maker's Play
+  await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
+  await page.evaluate(k => __game.send({ type: 'enter', station: 'exit', kind: k }), kind);
+  await page.waitForFunction(k => __game.me.mode === 'exit' && __game.me.av?.kind === k, kind, { timeout: 10000 });
+}
+
+test('beast orb: the Orb button rolls a white orb where the view looks, then reloads (R does the same)', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
+  try {
+    await outAs(page, 'beast');
+    await page.waitForSelector('#bOrb:not([hidden])', { timeout: 10000 });
+    await page.waitForFunction(() => !!__game.bout.chase, null, { timeout: 10000 });
+    await page.click('#bOrb');
+    await page.waitForFunction(() => __game.S.orb?.list.length === 1, null, { timeout: 15000 });
+    const o = await page.evaluate(() => { const o = __game.S.orb.list[0], f = __game.bout.chase.wish({ x: 0, y: 1 }); return { dot: o.dx * f.x + o.dz * f.z }; });
+    assert.ok(o.dot > 0.9, `rolls the way the view looks (${o.dot.toFixed(2)})`);
+    await page.waitForSelector('#bOrb.wait', { timeout: 5000 });
+    // the orb is drawn, and goes when it bursts
+    await page.waitForFunction(() => __game.S.orb.list.length === 0, null, { timeout: 20000 });
+    // a second press while reloading does nothing
+    await page.keyboard.press('KeyR'); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => __game.S.orb.list.length), 0, 'still reloading');
+    // reloaded (hurried along): the ring is full again and R rolls one
+    await page.evaluate(() => { __game.me.orbCD = 0.05; });
+    await page.waitForSelector('#bOrb:not(.wait)', { timeout: 15000 });
+    await page.keyboard.press('KeyR');
+    await page.waitForFunction(() => __game.S.orb?.list.length === 1, null, { timeout: 15000 });
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('beast orb: the Waiter has no Orb button', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
+  try {
+    await outAs(page, 'waiter');
+    await page.waitForTimeout(300);
+    assert.equal(await page.isVisible('#bOrb'), false);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('forage on the move: Harvest answers a touch-down while the move stick is held', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
+  try {
+    await outAs(page, 'beast');
+    // park the cafe beside a ripe Mossbulb (as test/browser/forage.test.js); the Beast trots toward it with W held
+    const k = await page.evaluate(() => { const g = __game, ING = g.CONTENT.ingredients, k = g.world.plants.findIndex(p => ING[p.g].id === 'mossbulb' && p.z > 80), p = g.world.plants[k];
+      Object.assign(g.S.beetle, { x: p.x + 6, z: p.z - 4, y: g.world.hgt(p.x + 6, p.z - 4) }); return k; });
+    await page.waitForFunction(() => !!__game.bout.chase, null, { timeout: 10000 });
+    await page.evaluate(k => { const g = __game, p = g.world.plants[k], a = g.me.av, f = g.bout.chase.wish({ x: 0, y: 1 });
+      Object.assign(a, { x: p.x - f.x * 3.4, z: p.z - f.z * 3.4, vx: 0, vz: 0, speed: 0 }); a.y = g.world.hgt(a.x, a.z); g.bout.chase.follow = false; }, k);
+    await page.keyboard.down('KeyW');
+    await page.waitForSelector('#bHarvest:not([hidden])', { timeout: 15000 });
+    // a touch-down on Harvest (no click follows on Safari when another finger is down)
+    await page.dispatchEvent('#bHarvest', 'pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: false, bubbles: true });
+    await page.waitForFunction(() => (__game.me.pack || []).length === 1, null, { timeout: 15000 });
+    await page.keyboard.up('KeyW');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

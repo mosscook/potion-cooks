@@ -1,0 +1,101 @@
+// The Beast's rolling orb (Moss, 2026-12-17): a big white brew orb rolls a medium distance in a straight line, hits
+// every patron in its path once, bursts on rocks, and takes 10 seconds to reload. Also foraging on the move: a Harvest
+// tap just before a plant comes into reach waits for it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, types, plainSpirit } from './helpers.js';
+import { ripe, orbSpeed } from '../../src/sim/index.js';
+import { CONTENT } from '../../src/content/index.js';
+
+const O = CONTENT.avatars.beast.orb, F = CONTENT.balance.forage;
+
+// a Beast out on open ground, facing +z, with nothing (or only `rocks`) in its way
+function beastOut(g, { rocks = [] } = {}) {
+  g.cmd('enter', { station: 'exit', kind: 'beast' });
+  const p = g.S.players.p1, B = g.S.beetle;
+  Object.assign(p.av, { x: B.x + 3, z: B.z + 2, heading: 0, vx: 0, vz: 0, speed: 0 }); p.av.y = g.world.hgt(p.av.x, p.av.z);
+  g.world.colliders = rocks;
+  for (const s of g.S.spirits) { s.x = 999; s.z = 999; }   // everyone else well away
+  return p;
+}
+
+test('the orb rolls in a straight line for a medium distance, then bursts', () => {
+  const g = setup(), p = beastOut(g), x0 = p.av.x, z0 = p.av.z;
+  const ev = g.cmd('orb', { dx: 1, dz: 0 });   // where the player looks: +x, though the Beast faces +z
+  const e = ev.find(o => o.type === 'orb');
+  assert.ok(e, 'rolled');
+  assert.ok(Math.abs(e.x - (x0 + O.front)) < 1e-3 && Math.abs(e.z - z0) < 1e-3, 'starts just in front, the way the view looks');
+  assert.equal(g.S.orb.list.length, 1);
+  let end = null, t = 0;
+  for (; t < 10 && !end; t += 1 / 30) end = g.run(1).find(o => o.type === 'orbEnd');
+  assert.ok(end && !end.rock, 'burst at the end of its roll');
+  assert.ok(Math.abs(end.x - e.x - O.dist) < 0.05 && Math.abs(end.z - e.z) < 1e-6, `rolled ${(end.x - e.x).toFixed(2)} units, dead straight`);
+  const full = O.dist * (1 - O.ease) / O.speed;
+  assert.ok(t > full && t < full + O.dist * O.ease / (O.speed * 0.3) + 0.1, `took ${t.toFixed(2)} s`);
+  assert.equal(g.S.orb.list.length, 0);
+  assert.ok(orbSpeed(O, 0.95) < orbSpeed(O, 0.5), 'eases off at the end');
+});
+
+test('every patron in its path takes the hits once; those off to the side are missed', () => {
+  const g = setup(), p = beastOut(g);
+  const pick = () => { const s = plainSpirit(g.S, o => !o.decor && !o.picked); s.picked = true; return s; };
+  const on = [pick(), pick(), pick()], off = pick();
+  for (const s of [...on, off]) Object.assign(s, { state: 'crave', whiteHits: 0 });
+  const ev = [];
+  ev.push(...g.cmd('orb'));   // no direction given: the way the Beast faces (+z)
+  for (let i = 0; i < g.secs(3); i++) { for (const [k, s] of on.entries()) if (s.state !== 'content') { s.x = p.av.x + 0.15 * (k - 1); s.z = p.av.z + 2.5 + k * 2.5; s.y = g.world.hgt(s.x, s.z); } off.x = p.av.x + 3; off.z = p.av.z + 5; off.y = g.world.hgt(off.x, off.z); ev.push(...g.run(1)); }
+  const hits = ev.filter(e => e.type === 'orbHit');
+  assert.deepEqual(hits.map(e => e.sid).sort(), on.map(s => s.id).sort(), 'each patron in the path, once');
+  for (const s of on) assert.ok(s.whiteHits >= O.hits || s.state === 'content', `spirit ${s.id} took ${s.whiteHits} white hits`);
+  assert.equal(off.whiteHits, 0, 'the one off to the side is missed');
+  assert.ok(ev.some(e => e.type === 'av' && e.act === 'hit' && e.by === 'orb'), 'the hits go out like the Waiter\'s');
+});
+
+test('a rock stops it; it reloads in 10 seconds (sooner with Spark), and only the Beast rolls one', () => {
+  const g = setup(), p = beastOut(g, { rocks: [] });
+  g.world.colliders = [{ x: p.av.x, z: p.av.z + 4, r: 0.8 }];
+  g.cmd('orb');
+  let end = null; for (let i = 0; i < g.secs(3) && !end; i++) end = g.run(1).find(e => e.type === 'orbEnd');
+  assert.ok(end?.rock, 'burst on the rock');
+  assert.ok(end.z < p.av.z + 4, 'before it');
+  assert.ok(p.orbCD > 0, 'reloading');
+  assert.ok(!types(g.cmd('orb')).includes('orb'), 'not again yet');
+  let ready = null, t = 0; for (; t < 15 && !ready; t += 1 / 30) ready = g.run(1).find(e => e.type === 'orbReady');
+  assert.ok(ready, 'ready again');
+  assert.ok(Math.abs(t - O.reload) < 1.5, `reloaded in ${t.toFixed(1)} s`);
+  // back inside and out again does not reload it early
+  g.cmd('orb'); g.cmd('leave'); g.cmd('enter', { station: 'exit', kind: 'beast' });
+  assert.ok(g.S.players.p1.orbCD > O.reload - 1, 'the reload is kept on the player');
+  // the Waiter has no orb
+  const w = setup(); w.cmd('enter', { station: 'exit', kind: 'waiter' });
+  assert.ok(!types(w.cmd('orb')).includes('orb'));
+  // Spark shortens the reload (sim/levels.js)
+  const s = setup(); s.S.levels.lvl = 3; s.cmd('train', { stat: 'spark' }); const sp = beastOut(s); s.cmd('orb');
+  assert.ok(sp.orbCD < O.reload, `Spark: ${sp.orbCD.toFixed(2)} s`);
+});
+
+test('foraging on the move: a Harvest tap just before a plant comes into reach picks it as the Beast gets there', () => {
+  const g = setup();
+  let k = -1; for (let n = 0; n < 2000 && k < 0; n++) { k = g.world.plants.findIndex((pl, i) => !pl.yard && ripe(g.S, g.world, i) && g.world.content.ingredients[pl.g].habitat !== 'high'); if (k < 0) g.run(1); }
+  const pl = g.world.plants[k];
+  g.cmd('enter', { station: 'exit', kind: 'beast' });
+  const p = g.S.players.p1; g.S.beetle.x = pl.x + (pl.x > 0 ? -14 : 14); g.S.beetle.z = pl.z - 6;
+  g.world.colliders = [];
+  // trotting toward it, a little short of reach: the tap waits, then picks
+  const v = 4, start = () => Object.assign(p.av, { x: pl.x, z: pl.z - 1.3 - F.pickReach - 1.2, y: pl.y, vx: 0, vz: v, speed: v, heading: 0 });
+  start();
+  const ev = g.run(1, [{ pid: 'p1', type: 'harvest' }]);
+  assert.ok(!types(ev).includes('harvested') && !types(ev).includes('notRipe'), 'not yet');
+  assert.ok(p.snatch > g.S.time, 'waiting for it');
+  const later = [];
+  for (let i = 0; i < g.secs(F.snatch) && !later.some(e => e.type === 'harvested'); i++) later.push(...g.run(1, [{ pid: 'p1', type: 'avatar', x: 0, z: 0.7 }]));
+  assert.ok(later.some(e => e.type === 'harvested'), 'picked on the way past');
+  assert.equal(p.snatch, undefined);
+  // a tap with nothing coming: it gives up after a moment
+  const h = setup(); h.cmd('enter', { station: 'exit', kind: 'beast' }); const q = h.S.players.p1;
+  Object.assign(q.av, { vx: 0, vz: v, speed: v }); h.world.plants = [];
+  h.run(1, [{ pid: 'p1', type: 'harvest' }]);
+  h.run(h.secs(F.snatch + 0.2));
+  assert.equal(q.snatch, undefined);
+  assert.equal(q.pack?.length || 0, 0);
+});

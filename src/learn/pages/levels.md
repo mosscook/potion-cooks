@@ -23,7 +23,7 @@ Tap it to open your level card. Each stat has a row with its points so far and a
 - **Swift** makes your avatar faster outside: the Beast, the Waiter and the Overseer's balloon.
 - **Pockets** lets your Beast or Waiter carry more ingredients before heading back to the hatch.
 - **Keen** lets a scouting Beast clear more fog on the map, and lets the Waiter lock on from farther away.
-- **Spark** refills the Waiter's white brew tank faster and recharges the Beast's camouflage sooner.
+- **Spark** refills the Waiter's white brew tank faster and recharges the Beast's camouflage and rolling orb sooner.
 - **Hands** makes you quicker at the stations: the launcher reloads sooner, and the brewing games give you wider windows.
 
 > [!tip] Split the jobs
