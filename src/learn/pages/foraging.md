@@ -14,7 +14,7 @@ Simple drinks brew from Glow alone. But a drink brewed with its **matching ingre
 2. Find a **ripe** plant. Ripe plants glow; closed ones don't.
 3. Stand next to it. A **Harvest** button wearing the ingredient's icon appears ([[E]] on a keyboard). Press it.
 4. It goes into your **pack**, which holds **4** (Auntie Loop sells bigger ones in [town](town)). Each full slot slows you 6%.
-5. Come back near the hatch (or Leave) and the pack empties onto the **pantry** shelves in the cabin.
+5. Come back near the hatch (or Leave) and the pack empties onto the **pantry** shelves in the cabin. A Waiter whose buddy has a basket doesn't have to: the buddy flies the pickings home ([The buddy ferry](waiter#the-buddy-ferry)).
 
 A picked plant **grows back** after a while, so the same patch can feed several brews in one night.
 
