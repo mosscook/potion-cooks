@@ -40,7 +40,7 @@ test('lobby: daylight practice run, switches, wardrobe, start pad into a night r
     assert.ok(await page.locator('#tutorList [data-l]').count() >= 5);
     await page.click('[data-l="forage"]');
     await page.waitForFunction(() => __game.lobby.tutorial.state.active === 'forage', null, { timeout: 5000 });
-    assert.ok(await page.isVisible('#tutorChip'));
+    await page.waitForFunction(() => !document.getElementById('tutorChip').hidden, null, { timeout: 5000 });   // drawn on the next frame
 
     // out as the Beast: the wardrobe opens the spirit maker, its Play brings you back
     await page.evaluate(() => __game.send({ type: 'enter', station: 'exit', kind: 'beast' }));
