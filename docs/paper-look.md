@@ -55,6 +55,7 @@ Colours of the look itself (haze, shade tone, sun direction) are `PAPER` in `art
 
 ## Not converted yet
 
-Models that are line rigs by design still draw as lines on the paper world: the Beast, the Waiter, bot limbs, ferns,
+The Beast has a paper hide over its back and ribs (its legs and tail stay sticks). Other line rigs still draw as lines
+on the paper world: the Waiter, bot limbs, the cargo pack, ferns,
 twigs, perches and most station props in the cabin. The landing diorama keeps the wire look. The detailed style lab
 models (`src/stylelab/models.js`) are not in the game yet.
