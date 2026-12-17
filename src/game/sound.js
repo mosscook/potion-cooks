@@ -23,6 +23,7 @@ const KEY = 'potioncooks.muted';
 // sim event type -> bank id
 const ROUTE = {};
 for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
+ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
 const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them

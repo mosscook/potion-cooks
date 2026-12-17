@@ -106,14 +106,15 @@ export const AVATARS = {
     // targeting: the mind eye picks the best spirit in front; lock holds it, the frame faces it and strafes
     lock: { range: 9, cone: 1.3, lose: 13, anglePenalty: 3, strafe: 0.75, turn: 20 },
     // default applicator: a two-handed mace with a white brew orb. Three-hit combo: right sweep, left sweep, overhead slam.
-    mace: { reach: 1.05, arc: 2.6, windup: 0.09, active: 0.15, recover: 0.24, combo: 3, slam: 1.5, slamReach: 1.25, lunge: 2.4, moveScale: 0.35, height: 1.4 },
+    // Bigger and easier (Moss 2026-12-17): longer reach, a wider arc, and hitPad added to every target's radius.
+    mace: { reach: 1.3, arc: 3.0, windup: 0.09, active: 0.15, recover: 0.24, combo: 3, slam: 1.5, slamReach: 1.55, lunge: 2.4, moveScale: 0.35, height: 1.8, hitPad: 0.15 },
     // ranged applicator: bow mode lasts as long as the bow button is held (on and off at once, Moss 2026-12-16). An arrow
     // waits on the string, so drawing starts as the bow comes up; let go to loose. Spread (radians, half-angle) starts
     // wide and closes to spreadMin at full draw, where it stays. After a shot: recover s, then nock s to reload.
     // Locked on, the shot flies from behind the Waiter onto the locked spirit: at least lockPower, lockSpread wide.
     bow: { nock: 0.42, draw: 0.62, minDraw: 0.2, spreadMax: 0.11, spreadMin: 0.004, lockPower: 0.6, lockSpread: 0.012,
       moveSpread: 0.03, airSpread: 0.04, recover: 0.2, speedMin: 9, speedMax: 26, gravity: 9, life: 3, stuck: 2,
-      moveScale: 0.4, cost: 0.08 },
+      moveScale: 0.4, cost: 0.08, hitPad: 0.22 },   // hitPad: added to a target's radius for arrows (Moss 2026-12-17: easier to hit)
     // white brew bomb (Moss, 2026-12-16): hold the Bomb button to lift a big white brew bottle overhead (lift s), keep
     // holding to throw farther (minDist to maxDist over charge s), let go to lob it. Locked on, it lands on that spirit.
     // Aimed (Moss 2026-12-16: the held button is an aim stick, like the bow), it goes where the thumb points instead,
@@ -125,6 +126,11 @@ export const AVATARS = {
     // white brew in the backpack tank: arrows and bombs cost some, it refills over time (and from glowing shrubs, nectar
     // hives and cracked stones, sim/caches.js)
     brew: { max: 1, regen: 0.07 },
+    // the bulb squeezer (Moss 2026-12-17, a test idea): a toggle swaps the mace for a rubber bulb of brew with a short
+    // nozzle. A press (or holding the button) squirts a jet that flies `speed` with gravity and is gone past `range`; a
+    // squirt that touches a spirit (radius + hitPad) is one hit. Locked on, it arcs onto that spirit. Costs `cost` of the
+    // tank each, one squirt every `rate` s. height: where the jet leaves (body units, times scale).
+    squeezer: { range: 3.4, speed: 10, gravity: 9, pitch: 0.12, rate: 0.26, cost: 0.03, hitPad: 0.25, height: 0.55, life: 1 },
   },
   // The Overseer (tower defense, Moss 2026-12-16): a little hot air balloon. The spirit's flame fills the orb balloon,
   // it rides in a thimble carriage, and a single-line pincher claw lowers from it to place, repair, upgrade and salvage
