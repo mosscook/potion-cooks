@@ -57,6 +57,26 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
   for every sound. Offline renders and the generator page keep their own exact fx.
   `test/audio/sfx-cleanup.test.js` plays 20 minutes of events on a fake graph and checks it stays small.
 
+## Sound in the world
+
+- **Where a sound comes from** (`src/game/sound-place.js`, pure, tested in Node): `sourceOf(e, S, myPid)` finds a
+  sim event's place: its x/z, its spirit (`sid`, shadows too), its boss (`bid`), the other player who made it, or the
+  cafe for cafe events. Your own moves, cafe-wide moments and hearsay (`rumour`) have no place and play centred as before.
+  `hear(src, listener)` gives level (full within `near`, then near/distance, gone past `far`), pan (left/right of the
+  way you face) and whether it is out in the world. Heads-up events (`waveWarn`, `boss`) stay loud from their side.
+  Numbers: `HEARING` in `src/content/ambience.js`.
+- **The listener** (`listenerNow` in main.js): your avatar or kite when you are out, else the beetle; facing the way
+  the outside camera looks (the beetle's way in cabin views). In a cabin view the sfx player's outside bus closes a
+  lowpass (`setMuffle`), so the world (and the ambience) sounds through the walls; sounds on the cafe don't.
+- **Night forest ambience** (`src/audio/ambience.js`): six always-running beds (wind, leaves, crickets, creek
+  water, the brambles' drone, the glade's tinkle) baked once into short loops, with levels from `bedLevels()` for
+  where you are (glade, creek, brambles, sand zones and height, data in `AMBIENCE`), panned toward the creek /
+  brambles / glade; plus a call (owl, night bird, frog, twig, chime...) every few seconds from the place you are in.
+  Town has its own quiet set under the music.
+- **Footfalls**: the beetle thuds at each footfall of its stride (`B.phase` passing a multiple of pi), splashing in
+  the creek and hushing on the sand, sometimes with a creak; felt unmuffled aboard, heard from the beetle outside.
+- `test/audio/sound-place.test.js` (places, hearing, zones, recipes) and `test/browser/sound-space.test.js`.
+
 ## Changing the bank
 
 On the generator page, **Game sounds** lists each event: Play it, tap its name to edit it, or **Use mine** to

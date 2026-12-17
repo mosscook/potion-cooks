@@ -7,6 +7,9 @@ import { createSfx } from '../audio/sfx.js';
 import { SOUNDS, SOUND_EVENTS } from '../content/sounds.js';
 import { createMusic } from '../audio/music.js';
 import { SONGS, MUSIC_FOR } from '../content/music.js';
+import { createAmbience } from '../audio/ambience.js';
+import { HEARING, AMBIENCE, AMBIENT_SOUNDS } from '../content/ambience.js';
+import { sourceOf, hear, zonesAt, bedLevels, callZone } from './sound-place.js';
 
 const KEY = 'potioncooks.muted';
 // sim event type -> bank id
@@ -19,6 +22,10 @@ const PERSONAL = new Set(['nope', 'entered', 'brewStart', 'pluck', 'unload', 'ca
 // event types played softer than their bank sound
 const SOFT = { snatched: 0.7, splash: 0.7, forageIn: 0.45, bossWhite: 0.8, shadowStun: 0.8 };
 
+// Where you hear from (Moss, 2026-12-17): sounds in the world come from their place, quieter far away and panned
+// to their side (game/sound-place.js, content HEARING); in the cabin the outside world is muffled; the night forest
+// plays under it all and changes with where you are (audio/ambience.js, content AMBIENCE); the beetle's feet thud.
+// main.js calls frame(S, listener, world) every frame and onEvent(e, myPid, S) for each sim event.
 export function makeSound({ bank = SOUNDS } = {}) {
   let muted = false;
   try { muted = localStorage.getItem(KEY) === '1'; } catch {}
@@ -36,15 +43,27 @@ export function makeSound({ bank = SOUNDS } = {}) {
     music.play(song);   // false until the first touch unlocks audio: tried again next frame
   }
 
+  let L = null, lastS = null;   // the listener this frame, and the state it was for
+  const heard = [];   // recent placed plays { id, vol, pan, outside }, for tests
   function play(id, opts) {
     const v = sfx.play(id, opts);
     played.push(id); if (played.length > 50) played.shift();
     return v;
   }
+  // a bank sound from a place in the world: quieter with distance, panned to its side, muffled through the cabin walls
+  function playAt(id, src, opts = {}) {
+    if (!src || !L) return play(id, opts);
+    const h = hear(src, L, lastS, HEARING);
+    heard.push({ id, ...h }); if (heard.length > 50) heard.shift();
+    if (!(h.vol > 0)) return null;
+    return play(id, { ...opts, vol: (opts.vol ?? 1) * h.vol, pan: h.pan, outside: h.outside });
+  }
 
-  // one sim event; myPid = this client's player id
-  function onEvent(e, myPid) {
+  // one sim event; myPid = this client's player id; S (optional) = the state, so the sound can come from its place
+  function onEvent(e, myPid, S = lastS) {
     const mine = e.pid === myPid || e.by === myPid;
+    const src = S && L ? sourceOf(e, S, myPid) : null;
+    const play = (id, opts) => playAt(id, src, opts);
     if (e.type === 'av') {
       if (!mine && !AV_SHARED.has(e.act)) return;
       if (!ROUTE[e.act]) return;
@@ -64,5 +83,40 @@ export function makeSound({ bank = SOUNDS } = {}) {
     if (!muted) sfx.unlock();
     if (muted) music.stop(0.4); else if (musicWant) music.play(musicWant);
   }
-  return { onEvent, play, setMuted, setMusicFor, get muted() { return muted; }, sfx, music, played };
+  // ---------------------------------------------------------------- every frame: listener, ambience, footfalls
+  const amb = createAmbience({ ctx: () => sfx.ctx, dest: () => sfx.outside, sounds: AMBIENT_SOUNDS, config: AMBIENCE });
+  let stepAt = null, lastZones = null, lastLevels = null, lastCall = null;
+  const calls = [];
+  function frame(S, listener, world) {
+    lastS = S; L = S?.phase === 'play' ? listener : null;
+    if (!sfx.ctx || sfx.ctx.state !== 'running' || muted) return;
+    const town = S?.phase === 'town';
+    sfx.setMuffle(L?.inside ? 1 : 0);
+    const zones = L && world ? zonesAt(world, L, AMBIENCE.zones) : { dirs: {} };
+    const levels = bedLevels(zones, L, AMBIENCE, town);
+    const master = town || L ? (L?.inside ? AMBIENCE.inside : 1) : 0.4;
+    lastZones = zones; lastLevels = levels;
+    const id = amb.update({ levels, dirs: zones.dirs, listener: L, zone: callZone(zones, town), master });
+    if (id) { lastCall = id; calls.push(id); if (calls.length > 20) calls.shift(); }
+    // the beetle's footfalls: one each time its stride passes a footfall (art/cafe-beetle.js: two a stride)
+    const B = S?.beetle, St = AMBIENCE.steps;
+    if (!B || !L) { stepAt = null; return; }
+    const k = Math.floor(B.phase / St.every);
+    if (stepAt !== null && k !== stepAt && Math.abs(B.speed) > St.minSpeed) {
+      const wet = world?.creekBand?.(B.z) > 0.5, sand = !wet && world?.sandW?.(B.x, B.z) > 0.5;
+      const src = { x: B.x, y: B.y, z: B.z }, vol = St.vol * Math.min(1, 0.45 + Math.abs(B.speed) / 3);
+      const r = AMBIENT_SOUNDS[wet ? 'stepWater' : sand ? 'stepSand' : 'step'];
+      // aboard you feel it through the floor: unmuffled, a touch quieter; outside it comes from the beetle
+      if (L.aboard) sfx.play(r, { vol: vol * 0.7 }); else playAtRecipe(r, src, vol);
+      if (Math.random() < St.creak) { if (L.aboard) sfx.play(AMBIENT_SOUNDS.creak, { vol: 0.6 }); else playAtRecipe(AMBIENT_SOUNDS.creak, src, 0.7); }
+    }
+    stepAt = k;
+  }
+  function playAtRecipe(r, src, vol) {
+    const h = hear(src, L, lastS, HEARING); if (!(h.vol > 0)) return null;
+    return sfx.play(r, { vol: vol * h.vol, pan: h.pan, outside: h.outside });
+  }
+
+  return { onEvent, play, frame, setMuted, setMusicFor, get muted() { return muted; }, sfx, music, played, heard, amb, calls,
+    get listener() { return L; }, get zones() { return lastZones; }, get levels() { return lastLevels; }, get lastCall() { return lastCall; } };
 }
