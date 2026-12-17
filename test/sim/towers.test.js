@@ -6,7 +6,7 @@ import { newOverseer, stepOverseer, towerStat, buildCost } from '../../src/sim/i
 import { CONTENT } from '../../src/content/index.js';
 
 const TW = CONTENT.balance.towers, OV = CONTENT.avatars.overseer;
-const quiet = { balance: { glow: { start: 500, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } }, route: { patrons: { count: 0 } } };
+const quiet = { balance: { glow: { start: 500, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } }, route: { patrons: { count: 0 } } };
 // out as the Overseer, parked in the open; hover(x, z) puts it over a point beside the cafe
 function overseer(over = quiet) {
   const g = setup({ over });

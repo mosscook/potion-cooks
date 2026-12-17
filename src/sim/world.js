@@ -10,6 +10,7 @@ import { makePerches, standAt } from './perches.js';
 import { addVines } from './climb.js';
 import { makeBrambles, inPatch } from './brambles.js';
 import { placeTraps } from './traps.js';
+import { yardPlants, yardCaches } from './yard.js';
 
 export function makeWorld(content) {
   const route = content.route, T = makeTerrain(route), perches = addVines(makePerches(route, T, content.balance.forage?.high), content.balance.climb);   // vines up the Beast-only ones (sim/climb.js)
@@ -39,6 +40,7 @@ export function makeWorld(content) {
   const plants = placePlants(content, T, rocks, perches, brambles);   // ingredient plants (sim/forage.js), from their own generator
   const caches = placeCaches(content, T, rocks, perches, plants, brambles);   // the Waiter's energy: shrubs, hives, cracks (sim/caches.js)
   const traps = placeTraps(content, T, rocks, perches, plants, brambles, caches);   // boobytraps, one kind per avatar (sim/traps.js)
+  plants.push(...yardPlants(content, T)); caches.push(...yardCaches(content, T));   // the practice yard round the glade, last so nothing above moves (sim/yard.js)
   const P = content.balance.perch || { stepUp: 0.3, edge: 0.15, pad: 0.35 };
   // the surface something at height y stands on at (x, z): the ground, or a perch top it is up on
   const surfaceAt = (x, z, y) => standAt(perches, T, P, x, z, y);

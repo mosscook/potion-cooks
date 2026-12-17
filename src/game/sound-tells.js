@@ -47,7 +47,7 @@ export function makeTells(T) {
     if (!L.inside && S.sky && (skyT -= dt) <= 0) {
       skyT = T.sky.every[0] + Math.random() * (T.sky.every[1] - T.sky.every[0]);
       let best = null, bd = T.sky.within;
-      skyOf(world).forEach((it, k) => { if (S.sky[k]) return; const p = skyPos(world, it, S.time, skyAt), d = Math.hypot(p.x - L.x, p.z - L.z); if (d < bd) { bd = d; best = { x: p.x, y: p.y, z: p.z }; } });
+      skyOf(world).forEach((it, k) => { if (S.sky[k] || (it.yard && !S.lobby)) return; const p = skyPos(world, it, S.time, skyAt), d = Math.hypot(p.x - L.x, p.z - L.z); if (d < bd) { bd = d; best = { x: p.x, y: p.y, z: p.z }; } });
       if (best) out.push({ id: 'skyTwinkle', src: best, pitch: 0, vol: 1 });
     }
     return out;

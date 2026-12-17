@@ -8,7 +8,7 @@ import { CONTENT } from '../../src/content/index.js';
 import { hollows, hollowAt } from '../../src/sim/index.js';
 
 const R = CONTENT.balance.rest;
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } } };
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
 
 function steering(o = {}) {
   const g = setup({ over: quiet, ...o }); g.cmd('enter', { station: 'steer' }); return g;

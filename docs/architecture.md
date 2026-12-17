@@ -128,7 +128,12 @@ The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it a
 collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at
 the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/towers.js` draw them, and
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
-replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
+replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave. Each wave
+hatches from a swarm nest along the route (`nestsOf(world)`: static spots from the route, not in the state; the state
+only keeps which nests have hatched, the next one, and a preview of the coming wave that its pods show, drawn by
+`src/art/nest.js` and `src/game/features/waves.js`). Spirits out of a nest carry `hunt` (they head for the cafe from any
+distance); frenzies (`src/sim/frenzy.js`, `S.frenzy`) are small hunting feral packs that also carry `boost` (a speed
+factor) while they run in. Neither clock runs before the cafe first leaves the Lantern Glade, or while it is back in it.
 
 ## The Kite
 
@@ -235,6 +240,30 @@ in"). Between runs the family can go into town from the end card. The town is a 
   button (talk, shop, board), talk bubbles and the shop card. `main.js` draws the town instead of the forest and
   cabin while `S.phase === 'town'`.
 - Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
+
+## The practice lobby
+
+potioncooks.com/ (Moss 2026-12-17: a tutorial and practice lobby replaces the landing page). The lobby is an ordinary
+run (phase `play`) with `S.lobby` set, made by `makeLobby(S, world)` right after `newGame`: the cafe parked in the
+Lantern Glade in daylight, no route patrons, full Glow, no growth. Nothing in it is saved.
+
+- `src/content/lobby.js` (`balance.lobby`): leash and roam, the friendly patron trickle, the start pad and wardrobe
+  places, the count, the renew time, and the practice yard round the glade.
+- `src/sim/yard.js`: the yard's plants, shrubs, hives and sky puffs, appended to `world.plants`, `world.caches` and
+  `skyOf(world)` after everything else (so no index moves) and marked `yard: true`. They are in every world, but
+  `yardOff(S, item)` makes them absent outside the lobby: nothing picks, hits, catches or draws them in a run.
+- `src/sim/lobby.js` (feature `lobby`, order 31): keeps Glow full; trickles patrons in already craving and keeps them
+  patient (never feral, never leaving); renews the yard; the start pad (every player who is not watching out as an
+  avatar on it for `count` seconds gives `lobbyCount` then `lobbyGo`); the `practice` command (any bot, upgrade or the
+  life stage); leash and roam hooks. `glade.js` lets the lobby's patrons in and lets them notice the cafe.
+- Solo, `lobbyGo` starts a real run like `setOff`. Online, the client sends `{ t: 'lobby' }` on a page marked
+  `data-lobby` (the Worker sets it on `/`), and the room starts with `start('lobby')`; `lobbyGo` makes the room start a
+  run from the family's save. `/play/` pages never ask for the lobby.
+- Client: `src/game/lobby.js` (the small logo drawn into a corner box, Learn, practice and tutorial buttons, the
+  countdown, daylight through `setDaylight` in `art/paper.js` and the post shader's `day`, the wardrobe opening the
+  spirit maker), `game/practice.js` (the switches card), `game/tutorial.js` + `content/tutorial.js` (lessons whose
+  steps tick off from game events; progress in localStorage), `game/features/lobby.js` + `art/lobby.js` (the start pad
+  and the wardrobe, and the lobby's toasts).
 
 ## Content
 

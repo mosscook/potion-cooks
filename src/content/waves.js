@@ -6,6 +6,17 @@
 //   cleared by then just passes (no bounty); bounty + perWave x n is paid on a clear, plus a savings bonus of
 //   `interest` x the Glow you hold (at most interestMax). unlock: wave count x this = the route progress that picks
 //   the kinds (patrons' sim.from), so tougher kinds join as the waves go on.
+//
+// Swarm nests (Moss 2026-12-17: "preplace swarms/waves or have an indication where they will start, so they can
+// better scout, anticipate and avoid until ready, while not filling up the map with lots of idle entities"). Each map
+// has a few nests along the route: plain spots, nobody in them until their wave hatches. The next wave always comes out
+// of one nest you can see (and find on the Map), its pods showing how many are coming and the drink each wants.
+//   nests.count: nests per map (a couple more than waves, so passing one by still leaves one ahead); from / gap: the
+//   first nest's z and the z steps between them; side: how far off the Navigator's path (alternating sides); r: size;
+//   behind: a nest this far behind the cafe is passed by (the next ahead takes its turn); reach: once the wave is due,
+//   a nest farther than this from the cafe holds it (ripe) until the cafe comes this close, or `hold` seconds pass;
+//   poke: the cafe or an avatar this close to the next nest wakes its wave early (the warning starts); its spirits come
+//   out at the nest and go straight for the cafe (they don't wait to notice it).
 // The sim reads them as balance.waves (merged into BALANCE through content/features.js).
 export const WAVES = {
   on: true, count: 8, first: 90, every: [75, 90], breather: 25, warn: 12, over: 9, dist: 30, spread: 5,
@@ -13,4 +24,5 @@ export const WAVES = {
   bounty: 6, perWave: 3, interest: 0.05, interestMax: 8,
   cost: { spirit: 1, drifter: 1, hopper: 1.5, strider: 2, inchling: 2.5, pillbug: 3, duskwing: 3 },
   sides: ['ahead', 'ahead', 'left', 'right', 'behind'],
+  nests: { count: 10, from: 58, gap: [27, 34], side: [10, 19], r: 3, behind: 12, reach: 46, hold: 45, poke: 5 },
 };

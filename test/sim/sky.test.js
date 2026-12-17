@@ -6,13 +6,13 @@ import { skyOf, skyPos } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const SK = CONTENT.balance.sky;
-const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } }, route: { patrons: { count: 0 } } };
+const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } }, route: { patrons: { count: 0 } } };
 
 test('treasures drift high over the route, the same on every machine, each kind there', () => {
   const a = setup({ over: quiet }), b = setup({ over: quiet, seed: 99 });
-  const list = skyOf(a.world);
+  const list = skyOf(a.world).filter(it => !it.yard);   // (the practice yard's puffs over the glade: test/sim/lobby.test.js)
   assert.equal(list.length, SK.count);
-  assert.deepEqual(list, skyOf(b.world), 'placed from the route, not the run');
+  assert.deepEqual(skyOf(a.world), skyOf(b.world), 'placed from the route, not the run');
   for (const k of Object.keys(SK.kinds)) assert.ok(list.some(it => it.kind === k), `has a ${k}`);
   assert.ok(list.filter(it => it.kind === 'seed').every(it => ['sprinkler', 'snare', 'lure', 'glowcap'].includes(it.tower)));
   for (const it of list) {
@@ -20,7 +20,7 @@ test('treasures drift high over the route, the same on every machine, each kind 
     assert.ok(p.y - a.world.hgt(p.x, p.z) > SK.height[0] - 0.3, 'well above anything that walks or jumps');
     assert.ok(Math.abs(p.x - it.x) <= SK.drift + 1e-9);
   }
-  assert.deepEqual(a.S.sky, list.map(() => 0));
+  assert.deepEqual(a.S.sky, skyOf(a.world).map(() => 0));
 });
 
 // put player p1 out as `kind`, right under treasure k

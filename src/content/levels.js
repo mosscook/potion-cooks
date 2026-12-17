@@ -7,7 +7,8 @@
 //   xp: team XP for each of these events, whoever did it (one bar for the whole family)
 //     served: a patron served full (content) · calmed: a feral calmed back to craving · brewed: a brew finished ·
 //     harvested: a plant picked outside · found: a Beast-only high place reached · cache: an energy cache opened ·
-//     sky: a sky treasure caught · waveCleared: a swarm wave beaten · bossWon: a boss won over
+//     sky: a sky treasure caught · waveCleared: a swarm wave beaten · frenzyCalmed: a whole frenzy pack calmed ·
+//     bossWon: a boss won over
 //   need: XP from level n to n + 1 is first + step x (n - 1): 10, 15, 20, 25... (level 5 at 70 XP, level 8 at 175)
 //   maxLevel: the highest level in a run; perLevel: points each player gets per level gained
 //   stats: what a point buys, one rank at a time, up to max ranks. Each rank adds `per` to the stat's number:
@@ -20,7 +21,7 @@
 //            paddle for the crawl, each rank after adds speed (content/swim.js, sim/swim.js). per is one rank
 //   icon: its icon in the game (src/game/icons.js); c: its colour on the level card
 export const LEVELS = {
-  xp: { served: 2, calmed: 2, brewed: 1, harvested: 1, found: 4, cache: 2, sky: 2, waveCleared: 8, bossWon: 20 },
+  xp: { served: 2, calmed: 2, brewed: 1, harvested: 1, found: 4, cache: 2, sky: 2, waveCleared: 8, frenzyCalmed: 4, bossWon: 20 },
   need: { first: 10, step: 5 },
   maxLevel: 20,
   perLevel: 1,
