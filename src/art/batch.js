@@ -9,6 +9,7 @@
 //   group.add(B.build());
 import * as THREE from 'three';
 import { PAPER, paperMat, paperHex } from './paper.js';
+import { Clay, FORM, clayMesh } from './claymesh.js';
 
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _v = new THREE.Vector3();
 // t: a Matrix4, an Object3D, or { p: [x,y,z], r: [x,y,z] (radians, XYZ order), s: number | [x,y,z] }
@@ -22,7 +23,7 @@ export function toMatrix(t) {
 }
 
 export function makeBatch() {
-  const L = { p: [], c: [] }, F = { p: [], c: [] }, G = { p: [], c: [] };
+  const L = { p: [], c: [] }, F = { p: [], c: [] }, G = { p: [], c: [] }; let C = null;
   const push = (A, x, y, z, color) => { A.p.push(x, y, z); _c.setHex(color); A.c.push(_c.r, _c.g, _c.b); };
   function tris(geo, A, color, m) {
     const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position;
@@ -51,6 +52,8 @@ export function makeBatch() {
       for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % P.length]; push(L, a.x, a.y, a.z, color); push(L, b.x, b.y, b.z, color); }
       return B;
     },
+    // paper look: a clay model (claymesh.js) built by fn(c) at placement t; every clay part of the batch is one draw
+    clay(fn, t) { C ||= new Clay(FORM); const m = toMatrix(t); if (m) C.at(m, () => fn(C)); else fn(C); return B; },
     // raw segment pairs [[a, b], ...]
     segs(pairs, color, t) { for (const [a, b] of pairs) B.line([a, b], color, { t }); return B; },
     get counts() { return { lines: L.p.length / 6, tris: F.p.length / 9, glass: G.p.length / 9 }; },
@@ -58,6 +61,7 @@ export function makeBatch() {
       const g = new THREE.Group();
       const geo = A => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); return b; };
       if (F.p.length) g.add(new THREE.Mesh(geo(F), PAPER.on ? paperMat({ vertexColors: true }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+      if (C) { const m = clayMesh(C); g.add(m); g.userData.clay = m; }
       if (L.p.length) { const l = new THREE.LineSegments(geo(L), new THREE.LineBasicMaterial({ vertexColors: true })); g.add(l); g.userData.lines = l; }
       if (G.p.length) { const m = new THREE.Mesh(geo(G), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: glassOpacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(m); g.userData.glass = m; }
       return g;

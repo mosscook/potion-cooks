@@ -15,6 +15,16 @@ export { Clay, M, rng };
 // how the paper look builds its shapes: faceted, few sides (the style lab's Papercut form)
 export const FORM = { seg: 0.62, flat: true, ico: 1, round: 0, chunk: 0.8 };
 export const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+// the paper palette (from the style lab's models): each material as a low tone and a top tone, so a shape reads
+// as painted from below to above without any light
+export const PAL = {
+  shell: 0x5a4688, shellTop: 0x8f76c4, shellDeep: 0x3d3166, belly: 0x30284e, head: 0x473a72, trim: 0xffe6b0, leg: 0x2c2545,
+  window: 0xffd98a, awningA: 0xff8f7a, awningB: 0xfff0d2, wood: 0xa86c44, woodTop: 0xdba46c, chimney: 0xc9a36b,
+  stone: 0x86809e, stoneTop: 0xc0bad4, stoneDark: 0x55506e, rune: 0xffc070, cream: 0xfff1cc, creamLow: 0xe2bf94,
+  grass: 0x2c8a62, grassTip: 0x9fe09a, moss: 0x3d9670, mossLight: 0x74c489, mossDark: 0x246c5a,
+  rock: 0x77738c, rockTop: 0xb3aec6, bark: 0x6e4c3e, barkTop: 0xa77a58, cork: 0xe0c9a0, steel: 0x7f93b8, steelTop: 0xc3d2ee,
+  petal: 0xf3f0ff, cap: 0x9b7be0, capTop: 0xd2bcff, stem: 0xe8e0d2, shadow: 0x1a3a4a,
+};
 
 const VERT = /* glsl */`
 attribute vec3 aColor; attribute vec4 aux;
