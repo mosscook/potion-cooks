@@ -125,7 +125,7 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
@@ -175,6 +175,16 @@ export const BLOCKS = {
       [`${ic('glow', '#ffcf6b')} Nectar hive`, 'Arrow, bomb, or a mace swing on a jump', `+${K.hive.glow}`, `+${K.hive.brew}`, `${K.hive.regrow} s`, K.hive.count],
       [`${ic('glow', '#c49bff')} Cracked stone`, 'Only a white brew bomb', `+${K.crack.glow}`, `+${K.crack.brew}`, 'once a run', K.crack.count],
     ]);
+  },
+
+  // boobytraps (content/traps.js): who each catches, who clears it and how
+  traps() {
+    const T = B.traps, K = T.kinds, AV = { beast: 'Beast', waiter: 'Waiter', overseer: 'Overseer' };
+    const how = { tangleroot: 'a mace whack, an arrow or a bomb', tripsilk: `hover over it for ${sec(K.tripsilk.wind)}`, burrshot: 'a tail swing' };
+    const NAME = { tangleroot: ['Tangleroot', '#ffa64d'], tripsilk: ['Tripsilk', '#a8ecff'], burrshot: ['Burrshot', '#ff7ab8'] };
+    return table(['Trap', 'Catches', 'Cleared by', 'Holds you', 'Costs', 'On the route'], Object.entries(K).map(([id, k]) => [
+      `${ic('trap', NAME[id][1])} ${NAME[id][0]}`, `${ic(k.catches)} ${AV[k.catches]}`, `${ic(k.clearedBy)} ${AV[k.clearedBy]}: ${how[id]}`, sec(k.hold), `${k.glow} Glow`, k.count])) +
+      facts([['Spotted from', `${T.spot} away on foot, ${T.spotAir} from the Overseer or the Kite`], ['Clearing one', `+${T.bounty} Glow, gone for the run`], ['Sprung', `sets itself again after ${sec(T.rearm)}`]]);
   },
 
   // the bosses (content/bosses.js): where each turns up, what it wants, what it pays

@@ -10,7 +10,7 @@ import * as TUNING from '../../src/content/features.js';
 import { setup } from './helpers.js';
 
 const list = Object.values(FEATURES);
-const HOOKS = ['beetleMoved', 'avatarMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
+const HOOKS = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
 const KNOWN = new Set(['id', 'version', 'order', 'live', 'init', 'step', 'commands', ...HOOKS]);
 
 test('every feature names itself, has a unique id and order, and uses only known fields', () => {
