@@ -6,7 +6,7 @@
 // A halo behaves like the sprite it replaces: move it, parent it, hide it, scale it (scale.x is its size), set
 // h.material.color / .opacity (0 = off). h.material.depthTest = false draws it over everything (map pins).
 import * as THREE from 'three';
-import { GL_PAPER, paperUniforms } from './paper.js';
+import { GL_PAPER, paperUniforms, U } from './paper.js';
 
 const ALL = [];   // WeakRefs, so a halo on a spirit that left the game is collected with it
 let sweep = 0;
@@ -80,5 +80,7 @@ let hooked = false;
 export function hookHalos() {
   if (hooked) return; hooked = true;
   const was = THREE.Scene.prototype.onBeforeRender;
-  THREE.Scene.prototype.onBeforeRender = function (renderer, scene, camera, target) { was.call(this, renderer, scene, camera, target); gatherHalos(scene); };
+  THREE.Scene.prototype.onBeforeRender = function (renderer, scene, camera, target) { was.call(this, renderer, scene, camera, target);
+    U.viewH.value = target ? target.height : renderer.domElement.height;   // thin sticks keep a pixel of width (claymesh.js)
+    gatherHalos(scene); };
 }

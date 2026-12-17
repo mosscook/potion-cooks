@@ -7,7 +7,7 @@ import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMush
   pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeLarvaCafe } from '../art/larva.js';
-import { makeInkSpirit, INK_DEFAULTS } from '../art/ink.js';
+import { makeInkSpirit, INK_DEFAULTS, EYE_DARK } from '../art/ink.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
 import { makeShots } from './waiter-play.js';
@@ -27,6 +27,7 @@ export function inkSpirit(color, scale, seed, over = {}) {
   flame.scale.setScalar(scale); flame.add(e.root); g.add(flame);
   const mats = []; let eye = null;
   e.root.traverse(o => { if (o.material) mats.push(o.material); if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') eye = o; });
+  eye = e.eye ?? eye;   // paper: the eye is a dark spot in the spirit's own mesh, recoloured through e.eye
   return { g, flame, e, mats, eye, scale };
 }
 // a player's own spirit (their spirit-maker style code, or the starter look) over the game's player look tweaks
@@ -273,7 +274,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     const look = s.state === 'feral' ? 'feral' : 'calm'; if (look === v.look) return; v.look = look;
     v.e.set({ color: look === 'feral' ? feral : drinks[s.want].color, ...(look === 'feral' ? P.wild : calm) });
-    if (v.eye) v.eye.material.color.setHex(look === 'feral' ? 0xff3355 : 0xffffff);
+    if (v.eye) v.eye.material.color.setHex(look === 'feral' ? 0xff3355 : PAPER.on ? EYE_DARK : 0xffffff);
   }
 
   // ---------------------------------------------------------------- avatars: players out through the Exit hatch

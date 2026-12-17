@@ -24,7 +24,7 @@ export function makeClaySpirit(o, B, lod) {
   function rebuild() {
     const S = B.S3, SK = B.SK, SG = B.SG, n = B.ns, res = B.res3, far = res < 9, sides = res >= 18 ? 7 : res >= 13 ? 6 : far ? 4 : 5;
     const p = B.pal, y0 = B.yb + B.F.rB * 1.3, y1 = B.yb + B.ht, tinted = o.hairColor != null && o.hairColor >= 0, g0 = 0.06 + o.glow * 0.3;
-    tipOf(p.outer, o.heat, _top); _hot.copy(_top).lerp(PALE, 0.25);
+    if (o.tip != null) _top.set(o.tip); else tipOf(p.outer, o.heat, _top); _hot.copy(_top).lerp(PALE, 0.25);
     buf.begin();
     for (let i = 0; i < n; i++) {
       const j = i * 8, k = SK[i];

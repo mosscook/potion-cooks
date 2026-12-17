@@ -18,10 +18,25 @@ export const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).g
 
 const VERT = /* glsl */`
 attribute vec3 aColor; attribute vec4 aux;
+#ifdef THIN
+attribute vec3 aAxis;
+uniform float uViewH;
+#endif
 uniform float time, uBend, uSway;
 varying vec3 vW, vC; varying float vD, vG;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
+  vec3 pos = position;
+#ifdef THIN
+  // a stick's vertex knows how far it sits from the stick's middle line (aAxis): far away, widen the stick so it
+  // never gets thinner than about a pixel and breaks into dots (the low-res picture has few pixels to spare)
+  float al = length(aAxis);
+  if (al > 0.0 && projectionMatrix[3][3] < 0.5) {
+    vec4 cv = modelViewMatrix * vec4(position - aAxis, 1.0);
+    float need = -cv.z * 1.3 / (projectionMatrix[1][1] * uViewH) / length(modelMatrix[0].xyz);
+    pos = position - aAxis + aAxis * max(1.0, need / al);
+  }
+#endif
+  vec4 w = modelMatrix * vec4(pos, 1.0);
   float sw = aux.y * uSway * length(modelMatrix[1].xyz);
   if (sw > 0.0) {                                 // wind and flame flicker, on twos like stop-motion
     float t = floor(time * 8.0) / 8.0, ph = aux.w * 6.2831;
@@ -42,8 +57,8 @@ void main() {
 // The material every clay model draws with. tint multiplies the baked colours (white = as built), glow adds to the
 // baked glow, flash/flashK lerp the whole model toward one colour (a hit, a mood). material.color is the tint and
 // material.opacity fades it, so code written for basic materials works on it.
-export function clayMat({ tint = 0xffffff, glow = 0, opacity = 1, side = THREE.FrontSide, sway = 1 } = {}) {
-  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side, transparent: opacity < 1, depthWrite: true,
+export function clayMat({ tint = 0xffffff, glow = 0, opacity = 1, side = THREE.FrontSide, sway = 1, thin = false } = {}) {
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side, transparent: opacity < 1, depthWrite: true, defines: thin ? { THIN: 1 } : {},
     uniforms: { ...paperUniforms(), uTint: { value: new THREE.Color(tint) }, uFlash: { value: new THREE.Color(0xffffff) }, uFlashK: { value: 0 },
       uGlow: { value: glow }, uOp: { value: opacity }, uSway: { value: sway } } });
   m.color = m.uniforms.uTint.value; m.flash = m.uniforms.uFlash.value;
@@ -75,28 +90,31 @@ const _u = new THREE.Vector3(), _v = new THREE.Vector3(), _d = new THREE.Vector3
 export class ClayBuf {
   constructor(cap = 1536, matOpts = {}) {
     this.g = new THREE.BufferGeometry(); this.cap = 0; this.n = 0; this.grow(cap);
-    this.mesh = new THREE.Mesh(this.g, clayMat({ side: THREE.DoubleSide, ...matOpts })); this.mesh.frustumCulled = false;
+    this.mesh = new THREE.Mesh(this.g, clayMat({ side: THREE.DoubleSide, thin: true, ...matOpts })); this.mesh.frustumCulled = false;
     this.S = 6; this.ra = new Float32Array(16 * 3); this.rb = new Float32Array(16 * 3); this.has = false; this.pole = false;
+    this.thin = false; this.ca = [0, 0, 0]; this.cb = [0, 0, 0];   // thin: the shape being added is a stick (its rings remember their centres)
     this.c0 = [1, 1, 1]; this.c1 = [1, 1, 1]; this.y0 = 0; this.y1 = 1; this.g0 = 0; this.g1 = 0; this.sw = 0; this.ph = 0;
   }
   grow(v) {
-    const cap = Math.max(v, this.cap * 2), P = new Float32Array(cap * 3), C = new Float32Array(cap * 3), A = new Float32Array(cap * 4);
-    if (this.P) { P.set(this.P.subarray(0, this.n * 3)); C.set(this.C.subarray(0, this.n * 3)); A.set(this.A.subarray(0, this.n * 4)); }
-    this.P = P; this.C = C; this.A = A; this.cap = cap;
+    const cap = Math.max(v, this.cap * 2), P = new Float32Array(cap * 3), C = new Float32Array(cap * 3), A = new Float32Array(cap * 4), X = new Float32Array(cap * 3);
+    if (this.P) { P.set(this.P.subarray(0, this.n * 3)); C.set(this.C.subarray(0, this.n * 3)); A.set(this.A.subarray(0, this.n * 4)); X.set(this.X.subarray(0, this.n * 3)); }
+    this.P = P; this.C = C; this.A = A; this.X = X; this.cap = cap;
+    this.g.setAttribute('aAxis', new THREE.BufferAttribute(X, 3).setUsage(THREE.DynamicDrawUsage));
     this.g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage));
     this.g.setAttribute('aColor', new THREE.BufferAttribute(C, 3).setUsage(THREE.DynamicDrawUsage));
     this.g.setAttribute('aux', new THREE.BufferAttribute(A, 4).setUsage(THREE.DynamicDrawUsage));
   }
   begin() { this.n = 0; this.has = false; return this; }
-  end() { const a = this.g.attributes; a.position.needsUpdate = a.aColor.needsUpdate = a.aux.needsUpdate = true; this.g.setDrawRange(0, this.n); return this; }
+  end() { const a = this.g.attributes; a.position.needsUpdate = a.aColor.needsUpdate = a.aux.needsUpdate = a.aAxis.needsUpdate = true; this.g.setDrawRange(0, this.n); return this; }
   get tris() { return this.n / 3; }
   // colour for what follows: one colour, or a gradient from y0 (colour a, glow g0) up to y1 (colour b, glow g1)
   flat(hex, glow = 0) { _col.set(hex); this.c0[0] = this.c1[0] = _col.r; this.c0[1] = this.c1[1] = _col.g; this.c0[2] = this.c1[2] = _col.b; this.g0 = this.g1 = glow; this.y0 = 0; this.y1 = 1; return this; }
   grad(y0, a, y1, b, g0 = 0, g1 = g0) { _col.set(a); this.c0[0] = _col.r; this.c0[1] = _col.g; this.c0[2] = _col.b; _col.set(b); this.c1[0] = _col.r; this.c1[1] = _col.g; this.c1[2] = _col.b;
     this.y0 = y0; this.y1 = y1 === y0 ? y0 + 1e-3 : y1; this.g0 = g0; this.g1 = g1; return this; }
   sway(k = 0, phase = 0) { this.sw = k; this.ph = phase; return this; }
-  v(x, y, z) {
+  v(x, y, z, ox = 0, oy = 0, oz = 0) {
     if (this.n >= this.cap) this.grow(this.n + 1);
+    this.X[this.n * 3] = ox; this.X[this.n * 3 + 1] = oy; this.X[this.n * 3 + 2] = oz;
     const i = this.n * 3, j = this.n * 4, c0 = this.c0, c1 = this.c1; let t = (y - this.y0) / (this.y1 - this.y0); t = t < 0 ? 0 : t > 1 ? 1 : t;
     this.P[i] = x; this.P[i + 1] = y; this.P[i + 2] = z;
     this.C[i] = c0[0] + (c1[0] - c0[0]) * t; this.C[i + 1] = c0[1] + (c1[1] - c0[1]) * t; this.C[i + 2] = c0[2] + (c1[2] - c0[2]) * t;
@@ -112,12 +130,18 @@ export class ClayBuf {
     const S = this.S, cur = this.rb, prev = this.ra, pole = ru < 1e-5 && rv < 1e-5;
     for (let s = 0; s < S; s++) { const a = s / S * Math.PI * 2 + twist, ca = Math.cos(a) * ru, sa = Math.sin(a) * rv;
       cur[s * 3] = cx + ux * ca + vx * sa; cur[s * 3 + 1] = cy + uy * ca + vy * sa; cur[s * 3 + 2] = cz + uz * ca + vz * sa; }
+    const cc = this.cb, pc = this.ca; cc[0] = cx; cc[1] = cy; cc[2] = cz;
     if (this.has && !(pole && this.pole)) for (let s = 0; s < S; s++) {
       const a = s * 3, b = ((s + 1) % S) * 3;
+      if (this.thin) {
+        if (!this.pole) { this.v(prev[a], prev[a + 1], prev[a + 2], prev[a] - pc[0], prev[a + 1] - pc[1], prev[a + 2] - pc[2]); this.v(prev[b], prev[b + 1], prev[b + 2], prev[b] - pc[0], prev[b + 1] - pc[1], prev[b + 2] - pc[2]); this.v(cur[a], cur[a + 1], cur[a + 2], cur[a] - cx, cur[a + 1] - cy, cur[a + 2] - cz); }
+        if (!pole) { this.v(prev[b], prev[b + 1], prev[b + 2], prev[b] - pc[0], prev[b + 1] - pc[1], prev[b + 2] - pc[2]); this.v(cur[b], cur[b + 1], cur[b + 2], cur[b] - cx, cur[b + 1] - cy, cur[b + 2] - cz); this.v(cur[a], cur[a + 1], cur[a + 2], cur[a] - cx, cur[a + 1] - cy, cur[a + 2] - cz); }
+        continue;
+      }
       if (!this.pole) { this.v(prev[a], prev[a + 1], prev[a + 2]); this.v(prev[b], prev[b + 1], prev[b + 2]); this.v(cur[a], cur[a + 1], cur[a + 2]); }
       if (!pole) { this.v(prev[b], prev[b + 1], prev[b + 2]); this.v(cur[b], cur[b + 1], cur[b + 2]); this.v(cur[a], cur[a + 1], cur[a + 2]); }
     }
-    this.ra = cur; this.rb = prev; this.has = true; this.pole = pole; return this;
+    this.ra = cur; this.rb = prev; this.ca = cc; this.cb = pc; this.has = true; this.pole = pole; return this;
   }
   // unit vectors across direction d (dx, dy, dz need not be unit), into _u and _v; ref: which way "up" the ring starts
   frame(dx, dy, dz, rx = 0, ry = 0, rz = 1) {
@@ -165,5 +189,8 @@ export class ClayBuf {
     return this;
   }
   // a thin stick between two points (legs, feelers, strings): three sides, open ends (they are too thin to see into)
-  stick(a, b, r = 0.012, r1 = r) { return this.capsule(a[0], a[1], a[2], r, b[0], b[1], b[2], r1, 3, false, false, 0); }
+  // Far away a stick is widened in the vertex shader so it stays about a pixel wide instead of breaking into dots.
+  stick(a, b, r = 0.012, r1 = r) { this.thin = true; this.capsule(a[0], a[1], a[2], r, b[0], b[1], b[2], r1, 3, false, false, 0); this.thin = false; return this; }
+  // a thin pipe through points (a tail, a string, a feeler): like tube(), kept a pixel wide far away
+  wire(pts, radius, sides = 3) { this.thin = true; this.tube(pts, radius, sides, 'open'); this.thin = false; return this; }
 }

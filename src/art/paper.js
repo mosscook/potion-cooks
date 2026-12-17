@@ -7,7 +7,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 // shared clock and haze distances for every shader (the game sets them each frame; see assets.js)
-export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 } };
+export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 }, viewH: { value: 480 } };   // viewH: pixel height of the picture being drawn (set for every scene, see halos.js)
 
 // A page can also opt out as a whole with <html data-look="ink"> (the landing diorama keeps its own looks for now);
 // ?look=paper or ?look=ink in the URL wins over that.
@@ -33,7 +33,7 @@ vec3 paperLit(vec3 base, vec3 w, float glow) {
 }
 vec3 paperHaze(vec3 c, float d) { return mix(c, uHaze, floor(smoothstep(fogNear, fogFar, d) * 4.0 + 0.5) / 4.0); }
 `;
-export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND });
+export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND, uViewH: U.viewH });
 
 // The rolling world: far things sink away as if the forest floor curved, a little planet under the beetle. One
 // number, set by the game before each view is drawn (0 = flat: the cabin, maps, and any view you tap the ground in,
