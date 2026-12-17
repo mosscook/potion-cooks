@@ -14,7 +14,7 @@ let sweep = 0;
 export class Halo extends THREE.Object3D {
   constructor(color, size, opacity = 0.5) {
     super(); this.isHalo = true; this.type = 'Halo';
-    this.material = { color: new THREE.Color(color), opacity, depthTest: true, transparent: true };
+    this.material = { color: new THREE.Color(color), opacity, depthTest: true, transparent: true, userData: {}, dispose() {} };
     this.scale.set(size, size, 1); ALL.push(new WeakRef(this));
   }
 }
