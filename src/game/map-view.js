@@ -1,5 +1,7 @@
 // The Map station's view (Moss, 2026-12-16): the route drawn as a chart, fogged where nobody has been, with the
-// beetle, any players out as avatars, and the navigation markers the Steer player follows one at a time.
+// beetle, any players out as avatars, and the navigation markers the Steer player follows one at a time. The swarm
+// nests (sim/waves.js) show as thorny violet rings where the ground has been scouted: the next wave's nest pulses with
+// its wave number, a hatched one is a faint grey ring, and a nest whose wave is warned shows through the fog.
 // Rules (fog grid, markers) live in src/sim/map.js; this only draws S.map and reads taps.
 //
 // The route runs left to right (the town at the right end), so the long corridor fits a landscape iPad. Screen up is
@@ -15,13 +17,14 @@
 import * as THREE from 'three';
 import { U, GL_NOISE, halo, label, polyline } from '../art/assets.js';
 import { makeBatch } from '../art/batch.js';
-import { clamp, ease, mapGrid, mapCfg } from '../sim/index.js';
+import { clamp, ease, mapGrid, mapCfg, nestsOf } from '../sim/index.js';
 import { playerInk } from './world-view.js';
 
 const TAU = Math.PI * 2;
 const CONTOUR = 0x1d3a37, CONTOUR_HI = 0x2d5a55, ROCK = 0x6f8090, ROCK_EDGE = 0x3a4652, CREEK = 0x5cc8ff, WOOD = 0x8a7a60,
-  SAND = 0xe8d8b0, STUMP = 0xbfa07a, CRAG = 0x8b9cab, BEAST_ONLY = 0xfff1cc, TOWN = 0xffcf6b, BEETLE = 0x7fe0d0, PIN = 0xffd27a;
-export const MAP_COLORS = { PIN, BEETLE };
+  SAND = 0xe8d8b0, STUMP = 0xbfa07a, CRAG = 0x8b9cab, BEAST_ONLY = 0xfff1cc, TOWN = 0xffcf6b, BEETLE = 0x7fe0d0, PIN = 0xffd27a,
+  NEST = 0xb48cff, NEST_SPENT = 0x4a4652, WARN = 0xffd36b;
+export const MAP_COLORS = { PIN, BEETLE, NEST };
 
 export function makeMapView(world, { looks }) {
   const R = world.route, G = mapGrid(world), M = mapCfg(world), ING = world.content.ingredients || [];
@@ -162,6 +165,32 @@ export function makeMapView(world, { looks }) {
     const glow = halo(PIN, 10, 0.45); g.add(glow); g.userData.glow = glow;
     g.position.y = 3; scene.add(over(g)); pins[i] = g; return g;
   }
+  // swarm nests: under the fog (drawn before it, renderOrder 3), so only scouted ones show; a warned one goes over it
+  const nestMarks = nestsOf(world).map(o => {
+    const g = new THREE.Group(), r = 2.2, n = 7, ring = [];
+    for (let k = 0; k < n * 2; k++) { const a = k / (n * 2) * TAU, rr = k % 2 ? r : r * 1.55; ring.push([o.x + Math.sin(a) * rr, 0, o.z + Math.cos(a) * rr]); }
+    const line = polyline(ring, NEST, { loop: true }); g.add(line);
+    const glow = halo(NEST, 9, 0); glow.position.set(o.x, 0, o.z); g.add(glow);
+    // (only the parts take renderOrder 3: a group's renderOrder sorts its whole subtree after the fog)
+    g.traverse(c => { if (c.material) { c.material.depthTest = false; c.material.transparent = true; } if (c !== g) c.renderOrder = 3; });
+    g.position.y = 1.5; scene.add(g);
+    return { g, line, glow, o, num: null, n: 0, order: 3 };
+  });
+  function syncNests(S, t) {
+    const X = S.waves; if (!X) { nestMarks.forEach(m => { m.g.visible = false; }); return; }
+    for (const m of nestMarks) {
+      const i = m.o.i, spent = !!X.spent?.[i], next = i === X.next && X.armed && !spent, warned = next && !!X.warn, n = next ? X.n + 1 : 0;
+      m.g.visible = true;
+      m.line.material.color.setHex(spent ? NEST_SPENT : warned ? WARN : NEST);
+      m.glow.material.opacity = next ? 0.25 + 0.2 * Math.sin(t * (X.ripe > 0 || warned ? 7 : 3)) : 0;
+      if (n !== m.n) {   // the wave number beside the next nest
+        if (m.num) { m.g.remove(m.num); m.num = null; }
+        if (n) { m.num = label(String(n), NEST); m.num.scale.multiplyScalar(3.4); m.num.position.set(m.o.x + 4.2, 0, m.o.z); m.num.material.depthTest = false; m.num.renderOrder = 3; m.g.add(m.num); }
+        m.n = n;
+      }
+      const order = warned ? 8 : 3; if (order !== m.order) { m.order = order; m.g.traverse(c => { c.renderOrder = c === m.g && !warned ? 0 : order; }); }
+    }
+  }
   const planGeo = new THREE.BufferGeometry(), planPos = new Float32Array((M.marks + 1) * 3);
   planGeo.setAttribute('position', new THREE.BufferAttribute(planPos, 3));
   const plan = new THREE.Line(planGeo, new THREE.LineDashedMaterial({ color: PIN, dashSize: 1.6, gapSize: 1.4, transparent: true, opacity: 0.8 }));
@@ -180,7 +209,7 @@ export function makeMapView(world, { looks }) {
   function sync(S, I, dt, asp, me) {
     aspect = asp;
     if (!S.map) return;
-    syncFog(S.map.seen);
+    syncFog(S.map.seen); syncNests(S, U.time.value);
     const Bt = I.beetle;
     beetle.position.set(Bt.x, 2, Bt.z); beetle.rotation.y = Bt.h;
     // avatars out in the forest

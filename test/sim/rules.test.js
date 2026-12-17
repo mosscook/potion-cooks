@@ -137,7 +137,7 @@ test('reaching the town wins; running out of Glow loses; then commands stop', ()
 });
 
 test('Navigator alone walks the whole route without getting stuck', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, waves: { on: false }, bosses: { list: [] } } } });   // the path alone (waves hold it open: test/sim/waves.test.js; Thornback coils round it: test/sim/bosses.test.js)
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, waves: { on: false }, frenzy: { on: false }, bosses: { list: [] } } } });   // the path alone (waves hold it open: test/sim/waves.test.js; Thornback coils round it: test/sim/bosses.test.js)
   withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   g.run(g.secs(600));
   assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)}`);
@@ -316,7 +316,7 @@ test('Exit: pick the Waiter, no swapping outside, and energize a spirit with the
 });
 
 test('groups turn up together, already craving, mostly wanting one drink', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1, sameWant: 1 }, rush: { first: 9999 } }, waves: { first: 9999 } } } });
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1, sameWant: 1 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } } });
   const ev = g.run(g.secs(1.2)).find(e => e.type === 'group');
   assert.ok(ev, 'a group arrived');
   const grp = g.S.spirits.filter(o => o.crowd === 'group');
@@ -325,7 +325,7 @@ test('groups turn up together, already craving, mostly wanting one drink', () =>
 });
 
 test('rush hour brings a swarm over several seconds, then thins out', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 1 } }, waves: { on: false } } } });
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 1 } }, waves: { on: false }, frenzy: { on: false } } } });
   const start = g.run(g.secs(1.2)).find(e => e.type === 'rush');
   assert.ok(start, 'the rush started'); assert.ok(g.S.crowd.rush);
   const early = g.S.spirits.filter(o => o.crowd === 'rush').length;
@@ -337,7 +337,7 @@ test('rush hour brings a swarm over several seconds, then thins out', () => {
 });
 
 test('Navigator stops to open the cafe for a rush and holds it while the rush arrives', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 3 } }, waves: { on: false } } } });
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 9999 }, rush: { first: 3 } }, waves: { on: false }, frenzy: { on: false } } } });
   withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');
   assert.equal(ev?.crowd, 'rush');
@@ -347,7 +347,7 @@ test('Navigator stops to open the cafe for a rush and holds it while the rush ar
 });
 
 test('Navigator opens the cafe for a group', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 3 }, rush: { first: 9999 } }, waves: { first: 9999 } } } });
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 3 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } } });
   g.world.bot.nav.open.groupChance = 1;   // content is a copy here, so this does not leak into other tests
   withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
   const ev = g.run(g.secs(3.5)).find(e => e.type === 'navStop');

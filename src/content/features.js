@@ -7,6 +7,7 @@ export { CACHES as caches } from './caches.js';
 export { CREW as crew } from './crew.js';
 export { FORAGE as forage } from './forage.js';
 export { FORAGOR as foragor } from './foragor.js';
+export { FRENZY as frenzy } from './frenzy.js';
 export { GLADE as glade } from './glade.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
 export { KITE as kite } from './kite.js';

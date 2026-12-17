@@ -8,7 +8,9 @@ import { CONTENT } from '../../src/content/index.js';
 
 const W = CONTENT.balance.waves;
 // a quiet route (no roadside patrons, no groups), the cafe parked in the open: only the waves come
-const quiet = (extra = {}) => ({ balance: { glow: { start: 100, max: 150 }, crowds: { group: { first: 9999 } }, ...extra.balance }, route: { patrons: { count: 0 } }, ...(extra.patrons && { patrons: extra.patrons }) });
+// (no frenzies, and the cafe parked by a nest doesn't wake it: the nests have their own tests, wave-nests.test.js)
+const quiet = (extra = {}) => ({ balance: { glow: { start: 100, max: 150 }, crowds: { group: { first: 9999 } }, frenzy: { on: false }, ...extra.balance,
+  waves: { nests: { poke: -99 }, ...extra.balance?.waves } }, route: { patrons: { count: 0 } }, ...(extra.patrons && { patrons: extra.patrons }) });
 function parked(over) { const g = setup({ over }); g.S.beetle.x = 0; g.S.beetle.z = 60; g.S.beetle.h = 0; return g; }
 
 test('the budget grows wave by wave, and later waves bring tougher kinds', () => {
@@ -24,20 +26,22 @@ test('the budget grows wave by wave, and later waves bring tougher kinds', () =>
   assert.ok(seen, 'they turn up in the last waves');
 });
 
-test('a wave is announced with its side, gathers there already craving, and replaces rush hour', () => {
+test('a wave is announced with its side, comes out of its nest already craving, and replaces rush hour', () => {
   const g = parked(quiet());
-  const ev = g.run(g.secs(W.first + W.over + 1));
-  const warn = ev.find(e => e.type === 'waveWarn'), wave = ev.find(e => e.type === 'wave');
-  assert.ok(warn && wave); assert.equal(warn.n, 1); assert.ok(W.sides.includes(warn.side));
-  assert.ok(ev.indexOf(warn) < ev.indexOf(wave));
+  g.run(g.secs(W.first - 1));
+  const warn = g.events.find(e => e.type === 'waveWarn');
+  assert.ok(warn); assert.equal(warn.n, 1); assert.ok(W.sides.includes(warn.side));
+  assert.ok(warn.nest >= 0, 'from a nest');
+  let first = null; for (let i = 0; i < g.secs(5) && !first; i++) { g.run(1); first = g.S.spirits.find(s => s.wave === 1); }
+  const wave = g.events.find(e => e.type === 'wave');
+  assert.ok(wave && first); assert.ok(g.events.indexOf(warn) < g.events.indexOf(wave));
+  assert.ok(Math.hypot(first.x - warn.x, first.z - warn.z) < W.nests.r * 1.5 + 0.5, 'hatched at the nest it was announced at');
+  assert.ok(first.hunt, 'and heads for the cafe');
+  g.run(g.secs(W.over + 1));
   const ws = g.S.spirits.filter(s => s.wave === 1);
-  assert.equal(ws.length, wave.count, 'all of them arrived');
+  assert.equal(ws.length, wave.count, 'all of them came out');
   assert.ok(ws.every(s => s.crowd === 'wave'));
   assert.ok(!types(g.events).includes('rush'), 'no rush hour while waves are on');
-  // gathered on the announced side
-  const cx = ws.reduce((a, s) => a + s.x, 0) / ws.length, cz = ws.reduce((a, s) => a + s.z, 0) / ws.length;
-  const B = g.S.beetle, ang = (x, z) => Math.atan2(x - B.x, z - B.z), d = Math.abs(Math.atan2(Math.sin(ang(cx, cz) - ang(warn.x, warn.z)), Math.cos(ang(cx, cz) - ang(warn.x, warn.z))));
-  assert.ok(d < 0.8, `coming from the side it was announced (${d.toFixed(2)} rad off)`);
 });
 
 test('clearing a wave pays the bounty, a savings bonus on Glow held, and the tally of where the Glow went', () => {
@@ -77,8 +81,10 @@ test('the Navigator holds the cafe open while a wave is on', () => {
 // A scripted Overseer plays one map's waves with the cafe parked and nothing else to earn from (no roadside patrons,
 // no groups, no striders, who need the launcher). 'none' builds nothing; 'flat' keeps two level 1 sprinklers topped up;
 // 'grow' adds sprinklers as the waves go on and pours spare Glow into levels.
+// The parked cafe never walks up to the later nests, so here a due wave never waits in its nest (reach 999): the waves
+// keep their clock and march in from wherever their nest is.
 function play(strategy, seed = 7) {
-  const over = quiet({ patrons: CONTENT.patrons.map(p => p.id === 'strider' ? { ...p, sim: { ...p.sim, weight: 0 } } : p) });
+  const over = quiet({ patrons: CONTENT.patrons.map(p => p.id === 'strider' ? { ...p, sim: { ...p.sim, weight: 0 } } : p), balance: { waves: { nests: { poke: -99, reach: 999 } } } });
   const g = setup({ over, seed });
   g.S.beetle.x = 0; g.S.beetle.z = 60; g.S.beetle.h = 0;
   g.cmd('avatarKind', { kind: 'overseer' }); g.cmd('enter', { station: 'exit' });

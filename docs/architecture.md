@@ -120,7 +120,12 @@ The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it a
 collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at
 the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/towers.js` draw them, and
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
-replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
+replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave. Each wave
+hatches from a swarm nest along the route (`nestsOf(world)`: static spots from the route, not in the state; the state
+only keeps which nests have hatched, the next one, and a preview of the coming wave that its pods show, drawn by
+`src/art/nest.js` and `src/game/features/waves.js`). Spirits out of a nest carry `hunt` (they head for the cafe from any
+distance); frenzies (`src/sim/frenzy.js`, `S.frenzy`) are small hunting feral packs that also carry `boost` (a speed
+factor) while they run in. Neither clock runs before the cafe first leaves the Lantern Glade, or while it is back in it.
 
 ## The Kite
 

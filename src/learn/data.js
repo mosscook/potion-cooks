@@ -151,6 +151,25 @@ export const BLOCKS = {
       table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
   },
 
+  // swarm nests (sim/waves.js nestsOf): how many, and the rules for when the next one hatches
+  nests() {
+    const N = B.waves.nests;
+    return facts([['Nests on the route', `${N.count} at most, about ${N.gap[0]} to ${N.gap[1]} apart, off to the side of the path`],
+      ['The next wave', `hatches from the nearest nest not yet behind the cafe (one more than ${N.behind} behind is passed by)`],
+      ['Waiting for you', `a wave that is due waits in its nest while the cafe is more than ${N.reach} away, for up to ${sec(N.hold)}`],
+      ['Waking it early', `bring the cafe or an avatar within ${N.poke} of its edge: the warning starts at once`],
+      ['Inside', 'nobody, until it hatches: the pods are a picture of the wave, not spirits']]);
+  },
+
+  // frenzies (sim/frenzy.js)
+  frenzy() {
+    const F = B.frenzy, kinds = Object.keys(F.kinds).map(k => k === 'spirit' ? 'plain spirits' : esc(C.patrons.find(p => p.id === k)?.name || k)).join(', ');
+    return facts([['First one', `${F.first[0]} to ${F.first[1]} s after the cafe leaves the glade`], ['Then', `every ${F.every[0]} to ${F.every[1]} s`],
+      ['Pack', `${F.size[0]} to ${F.size[1]} ferals, one more for about every ${Math.round(1 / F.grow)} waves so far`], ['Who', kinds],
+      ['Where', `${F.dist[0]} to ${F.dist[1]} from the cafe, any side`], ['Speed', `${F.speed} times a feral's, until they reach the cafe`],
+      ['Calm them all', `+${F.bounty} Glow`], ['Never', 'in the glade, near town, during a boss, or while a swarm wave is warned or on']]);
+  },
+
   caches() {
     const K = B.caches;
     return table(['Cache', 'How to open it', 'Glow', 'Waiter brew', 'Comes back', 'On the route'], [
@@ -204,7 +223,7 @@ export const BLOCKS = {
     const G = C.route.glade, K = B.glade;
     return facts([['Where', `round the spot where the cafe wakes up, ${n(G.r * 2, 0)} across, with its gate on the side towards town`],
       ['Spirits', `none come in; a feral that gets in calms down, and nothing notices a cafe standing in the glade`],
-      ['The night', 'groups, rush hour and swarm waves wait while the cafe is in the glade'],
+      ['The night', 'groups, rush hour, swarm waves and frenzies wait while the cafe is in the glade; waves and frenzies only start counting once it walks out'],
       ['The glow spring', `after the cafe stands still for ${sec(K.settle)}, ${n(K.regen)} Glow a second, up to the ${B.glow.start} a run starts with`]]);
   },
 

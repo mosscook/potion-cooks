@@ -30,6 +30,7 @@ export const MODEL_NAMES = {
   shadow: 'A shadow spirit on patrol',
   'bramble-heart': 'A bramble heart in its thorny cradle',
   glade: 'The Lantern Glade: a ring of lantern mushrooms round the start, a root gate hung with lanterns, the glow spring and a log bench',
+  nest: 'A swarm nest: a dark mound ringed with thorny stalks, its pods showing the next wave, one egg per spirit in the colour of the drink it will want',
   logo: 'The Potion Cooks logo',
 };
 export const MODEL_IDS = Object.keys(MODEL_NAMES);

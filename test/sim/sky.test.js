@@ -6,7 +6,7 @@ import { skyOf, skyPos } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const SK = CONTENT.balance.sky;
-const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } }, route: { patrons: { count: 0 } } };
+const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } }, route: { patrons: { count: 0 } } };
 
 test('treasures drift high over the route, the same on every machine, each kind there', () => {
   const a = setup({ over: quiet }), b = setup({ over: quiet, seed: 99 });

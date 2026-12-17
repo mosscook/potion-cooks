@@ -28,6 +28,7 @@ import { makeTower } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
+import { nestModel, podModel } from '../art/nest.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
@@ -154,6 +155,11 @@ function glade() {   // the Lantern Glade on flat ground (sim/glade.js), seen fr
   const BB = makeBatch(); addGlade(BB, { x: 0, z: 0, r: 11 }, () => 0);
   return { obj: BB.build({ glassOpacity: 0.7 }), floor: false, spin: false, view: { zoom: 0.62, phi: 0.95, theta: 0.5 }, tick() {} };
 }
+function nest() {   // a swarm nest with the next wave's pods (sim/waves.js nests)
+  const r = C.balance.waves.nests.r, g = group(nestModel(r, 2)), pods = podModel(r, ['spirit', 'spirit', 'hopper', 'inchling', 'spirit', 'pillbug', 'hopper', 'spirit'].map((kind, i) => ({ kind, want: (i * 2 + (i > 4 ? 1 : 0)) % 3 })), C.drinks, C.balance.waves.cost);
+  g.add(pods);
+  return { obj: g, view: { zoom: 0.9, phi: 1.1 }, tick(t) { pods.scale.setScalar(1 + 0.04 * Math.sin(t * 2.2)); } };
+}
 function logo() {
   const l = makeLogo({ layout: 'row' }), w = group(l.root); w.position.y = l.height / 2 + 0.4;
   return { obj: w, floor: false, spin: false, box: new THREE.Box3(new THREE.Vector3(-l.width / 2, 0.4, -0.3), new THREE.Vector3(l.width / 2, l.height + 0.4, 0.3)), view: { zoom: 0.8, phi: 1.45, theta: 0 }, tick(t, dt) { l.tick(t, dt); } };
@@ -175,7 +181,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, shadow, 'bramble-heart': brambleHeart, glade, logo,
+  sky, shadow, 'bramble-heart': brambleHeart, glade, nest, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage
