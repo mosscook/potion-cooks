@@ -208,6 +208,11 @@ many runs; the family's save keeps what lasts.
   walks to the nearest ripe plant within `balance.foragor.reach` that the family has scouted (the map's fog is lifted
   there; never on a perch top or in a thicket), picks it and brings it to the pantry, for a little Glow a trip. It
   hurries home when the cafe walks on. Drawn by `game/features/foragor.js` (`art/foragor.js`).
+- `src/sim/ferry.js` (feature `ferry`): the Waiter's buddy (its floating mind eye) ferries what the Waiter picks to the
+  pantry, once the family owns the Buddy basket from Auntie Loop's shop (`content/town.js`; Buddy wings: faster,
+  Bigger basket: more a trip; an item's `needs` names the one it waits for). State `S.ferry.by[pid]` for a buddy on a
+  trip; `devFerry` gives it to testers (the ?dev button). Drawn by `game/features/ferry.js` through the Waiter art's
+  `setFerry`.
 
 ## The town
 

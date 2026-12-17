@@ -92,7 +92,9 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
     card.querySelector('.items').innerHTML = s.items.map(it => {
       const n = owned(S.prog, it.id), price = nextPrice(world, S.prog, it.id), can = price != null && (S.prog?.pebbles | 0) >= price;
       const pips = it.levels.map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
-      const btn = price == null ? `<button class="btn buy done" disabled aria-label="Sold out">${icon('served')}</button>`
+      const need = it.needs && !owned(S.prog, it.needs) ? s.items.find(o => o.id === it.needs) : null;   // e.g. the Buddy wings wait for the Buddy basket
+      const btn = need ? `<button class="btn buy" disabled aria-label="Needs ${need.name} first">${icon('lock')}</button>`
+        : price == null ? `<button class="btn buy done" disabled aria-label="Sold out">${icon('served')}</button>`
         : `<button class="btn buy" data-item="${it.id}" ${can ? '' : 'disabled'} aria-label="Buy ${it.name} for ${price} pebbles">${icon('pebble')}${price}</button>`;
       return `<div class="row">${icon(it.icon)}<div class="what"><b>${it.name}</b><small>${it.what}</small><div class="pips" aria-label="${n} of ${it.levels.length}">${pips}</div></div>${btn}</div>`;
     }).join('');
@@ -105,6 +107,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
       case 'talk': bubble = { npc: e.npc, text: def.lines[e.line] || '', name: def.name, t: 0, life: 2.2 + (def.lines[e.line] || '').length * 0.045 }; if (e.shop) openShop(e.shop); break;
       case 'bought': { const it = shopDef(e.shop)?.items.find(i => i.id === e.item); toast(`${it?.name || e.item} ${e.level}/${it?.levels.length ?? '?'}`, css(shopDef(e.shop)?.cap ?? 0xd9c9a8)); break; }
       case 'cantAfford': toast('Not enough pebbles', '#d9c9a8'); break;
+      case 'needsFirst': toast(`${TN.shops.flatMap(o => o.items).find(i => i.id === e.needs)?.name || e.needs} first`, '#d9c9a8'); break;
       case 'boarded': if (e.on) closeShop(); break;
       case 'setOff': toast('Off we go!', '#7fe0d0'); closeShop(); break;
     }
