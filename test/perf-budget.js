@@ -19,7 +19,9 @@ export const PERF_BUDGET = {
   render: {
     viewport: { width: 1180, height: 820 },   // iPad Air landscape, CSS pixels
     drawCalls: 560,          // paper models: 220 to 430 depending on the view (paper look before them: 300 to 540; the wire look: 730 to 1030). iPad goal: under 400
-    triangles: 86000,        // paper models: 70k to 81k. Solid models and paper strips are triangles where the wire look drew lines:
+    triangles: 90000,        // was 86000, raised 2026-12-17: the same commit measures 79k to 85k from run to run (what is on screen when the test looks
+                             // shifts with the runner's speed), CI's map view read 84.9k on main and 87.6k on the next branch, which added no
+                             // triangles to it. Paper models: 70k to 81k. Solid models and paper strips are triangles where the wire look drew lines:
                              // about 27k grass, 17k clay props and plants, 12k strips (2 per old line segment), 6k spirits and patrons
     trianglesTwoViews: 120000,   // the Counter view, whose map inset draws the forest a second time (112k)
     lines: 4000,             // paper models: about 600 (line rigs are paper strips now; the paper look before them drew 9k to 15k, the wire look 43k to 69k)

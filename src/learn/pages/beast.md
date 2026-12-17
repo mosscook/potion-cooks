@@ -4,9 +4,9 @@ status: live
 code: src/sim/avatar.js, src/sim/beast.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js
 updated: 2026-12-17
 ---
-## A big friendly frame
+## A small, sturdy fox
 
-The Beast is a wolf-cat made of lines, about one unit tall at the shoulder, with your spirit riding as its head. It is heavy: it takes a moment to get going, carries its momentum, and swings wide on fast turns.
+The Beast is a compact little fox-wolf with a round body on short, sturdy legs, a pale collar with two pointed ears, and a full brush of a tail tipped with white brew. Your spirit rides as its head, and the ears' tips take your spirit's colour. On its back it wears the cargo pack: a saddle blanket strapped under the belly, with a basket on each flank where the ingredients you pick show up. It is heavy: it takes a moment to get going, carries its momentum, and swings wide on fast turns.
 
 {{model beast The Beast with its cargo pack carrying three ingredients.}}
 
@@ -22,7 +22,7 @@ The Beast is the only one that can reach the high places. In the air, facing a w
 
 ## Tail swing
 
-Hold **Tail** (the button on the left, [[T]] on a keyboard, LB or LT on a controller) and the Beast **roots to the spot**: it skids to a stop and crouches, and a big white brew **applicator ball** grows on the tip of its tail. While you hold it, the **right stick swings the tail** instead of looking around (on a keyboard the move keys swing it). The ball chases the stick like a wrecking ball: flick the stick across to whip it, or stir the stick round and round to spin it. The Beast swivels on the spot to keep its tail behind it. Let go and it runs again.
+Hold **Tail** (the button on the left, [[T]] on a keyboard, LB or LT on a controller) and the Beast **roots to the spot**: it skids to a stop and braces, chest down between its spread front paws and hips up, and the white brew tuft on the tip of its tail swells into an **applicator ball** as the tail pulls out long. It leans away from the ball as it swings. While you hold it, the **right stick swings the tail** instead of looking around (on a keyboard the move keys swing it). The ball chases the stick like a wrecking ball: flick the stick across to whip it, or stir the stick round and round to spin it. The Beast swivels on the spot to keep its tail behind it. Let go and it runs again.
 
 {{beast-tail}}
 
