@@ -14,6 +14,7 @@ export * from './foragor.js';
 export * from './glade.js';
 export * from './growth.js';
 export * from './kite.js';
+export * from './levels.js';
 export * from './linger.js';
 export * from './lobby.js';
 export * from './map.js';

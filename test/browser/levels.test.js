@@ -1,0 +1,39 @@
+// Spirit levels in the page (game/levels-ui.js, sim/levels.js): the Level pill shows the team's level and my points;
+// its card spends my points on my own stats, one rank per +.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBrowser, openPage } from './harness.mjs';
+
+let browser;
+before(async () => { browser = await openBrowser(); });
+after(() => browser?.close());
+
+test('the Level pill shows the team level and my points; the card spends them on my stats', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo');
+  try {
+    await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
+    assert.equal(await page.$eval('#lvlBox', b => b.hidden), true, 'no Level pill before the run');
+    await page.click('#sm [data-a="close"]');
+    await page.waitForFunction(() => __game.S.phase === 'play' && !document.getElementById('lvlBox').hidden, null, { timeout: 15000 });
+    assert.equal(await page.$eval('#lvlN', b => b.textContent), '1');
+    assert.equal(await page.$eval('#lvlPts', b => b.textContent), '');
+    // two levels up (the tester's command): two points for me
+    await page.evaluate(() => { __game.send({ type: 'devLevel' }); });
+    await page.waitForFunction(() => __game.S.levels.lvl === 2, null, { timeout: 15000 });
+    await page.evaluate(() => { __game.send({ type: 'devLevel' }); });
+    await page.waitForFunction(() => document.getElementById('lvlN').textContent === '3' && document.getElementById('lvlPts').textContent === '2', null, { timeout: 15000 });
+    assert.equal(await page.$eval('#lvlBox', b => b.classList.contains('ready')), true, 'it pulses while I have points');
+    await page.click('#lvlBox');
+    await page.waitForFunction(() => !document.getElementById('lvlCard').hidden, null, { timeout: 15000 });
+    assert.equal(await page.$$eval('#lvlList [data-train]', b => b.length), 5);
+    await page.click('#lvlList [data-train="swift"]');
+    await page.waitForFunction(() => (__game.S.levels.by[__game.pid]?.swift | 0) === 1, null, { timeout: 15000 });
+    await page.click('#lvlList [data-train="swift"]');
+    await page.waitForFunction(() => (__game.S.levels.by[__game.pid]?.swift | 0) === 2 && document.getElementById('lvlPts').textContent === '', null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('#lvlList [data-train][disabled]').length === 5, null, { timeout: 15000 });
+    assert.equal(await page.$$eval('#lvlList .row:first-child .pips i.on', l => l.length), 2);
+    await page.click('#bLvlClose');
+    await page.waitForFunction(() => document.getElementById('lvlCard').hidden, null, { timeout: 15000 });
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
