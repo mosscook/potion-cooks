@@ -5,6 +5,7 @@
 //   const town = makeTown(TOWN, townSpots(world));   scene.add(town.root);   town.tick(t);
 import * as THREE from 'three';
 import { makeBatch } from './batch.js';
+import { PAPER } from './paper.js';
 import { halo, label, circlePts, makeBottle, HULL } from './assets.js';
 import { makeCargoPack } from './cargo-pack.js';
 
@@ -70,6 +71,11 @@ export function makeTown(TOWN, spots) {
   const RAD = TOWN.walk.radius;
   // ---- the ground: faint rings and spokes fading out past the fence, the cobbled square, paths to every door
   const GR = RAD + 9, step = 2.5, SQ = 9.6;   // a faint tiled ground, cut to a circle, left out of the cobbled square
+  if (PAPER.on) {   // paper: a mossy sheet for the clearing and a pale stone one for the cobbled square
+    B.fill(new THREE.CircleGeometry(GR + 30, 48), 0x1d5148, { p: [0, -0.04, 0], r: [-Math.PI / 2, 0, 0] });
+    B.fill(new THREE.CircleGeometry(GR, 48), 0x2a6a55, { p: [0, -0.03, 0], r: [-Math.PI / 2, 0, 0] });
+    B.fill(new THREE.CircleGeometry(9.4, 40), 0x6f6890, { p: [0, -0.02, 0], r: [-Math.PI / 2, 0, 0] });
+  }
   for (let v = -GR + step; v < GR; v += step) {
     const h = Math.sqrt(GR * GR - v * v), s = Math.abs(v) < SQ ? Math.sqrt(SQ * SQ - v * v) : 0;
     const spans = s ? [[-h, -s], [s, h]] : [[-h, h]];

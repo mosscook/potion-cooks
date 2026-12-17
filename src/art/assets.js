@@ -12,7 +12,8 @@ export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared clock for every shader (set U.time.value each frame)
 // shared uniforms: the clock, and where custom line shaders fade to black (match scene.fog; the game tightens
 // them outside, see makeWorldView().setFog)
-export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 } };
+import { U, PAPER, HAZE, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
+export { U, PAPER, HAZE };
 
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -20,8 +21,15 @@ const POST_F = `
 uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float tilt; uniform float focus;
 varying vec2 vUv;
 float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h21(i), h21(i+vec2(1.,0.)), f.x), mix(h21(i+vec2(0.,1.)), h21(i+vec2(1.,1.)), f.x), f.y); }
 void main(){
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  vec2 uv = vUv;
+#ifdef PAPER
+  float bt = floor(time * 6.0);   // hand-cut edges that boil a little, six times a second
+  uv += (vec2(vn(uv * res / 14.0 + bt * 7.0), vn(uv * res / 14.0 + 40.0 - bt * 5.0)) - 0.5) * 1.4 / res;
+#endif
+  vec3 c = texture2D(tDiffuse, uv).rgb;
   float r = tilt * smoothstep(0.10, 0.5, abs(vUv.y - focus)) * 3.2;
   if (r > 0.05) {
     vec3 acc = c; float ws = 1.0;
@@ -32,13 +40,19 @@ void main(){
     }
     c = acc / ws;
   }
+#ifdef PAPER
+  vec2 fp = gl_FragCoord.xy; float fib = vn(fp * vec2(0.9, 0.12)) * 0.5 + vn(fp * 0.45) * 0.5;   // paper fibres and tooth
+  c *= 1.0 - (fib - 0.5) * 0.09; c += (h21(fp) - 0.5) * 0.03;
+  vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55;
+#else
   c += (h21(floor(vUv * res) + fract(time * 7.13) * 91.7) - 0.5) * 0.075;
   vec2 q = (vUv - 0.5) * vec2(1.15, 1.0);
   c *= 1.0 - smoothstep(0.38, 0.85, length(q)) * 0.8;
+#endif
   gl_FragColor = vec4(max(c, 0.0), 1.0);
 }`;
 export function postMat(tex, tilt) {
-  return new THREE.ShaderMaterial({ vertexShader: POST_V, fragmentShader: POST_F, depthTest: false, depthWrite: false,
+  return new THREE.ShaderMaterial({ vertexShader: POST_V, fragmentShader: POST_F, depthTest: false, depthWrite: false, defines: PAPER.on ? { PAPER: 1 } : {},
     uniforms: { tDiffuse: { value: tex }, res: { value: new THREE.Vector2(4, 4) }, time: U.time, tilt: { value: tilt }, focus: { value: 0.45 } } });
 }
 
@@ -63,6 +77,17 @@ export function halo(color, size, op = 0.5) {
 }
 export function wire(geo, color, fill = 0x030406, opts = {}) {
   const g = new THREE.Group();
+  if (PAPER.on) {
+    // paper: one flat-shaded cut in the part's colour. The line set is still made (code all over recolours, fades and
+    // hides userData.lines) but sits on a layer no camera draws, and the paper shares its colour object.
+    const l = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: paperHex(color, opts.add ? color : fill), transparent: opts.lo !== undefined, opacity: opts.lo ?? 1 }));
+    l.layers.set(31); g.add(l); g.userData.lines = l;
+    if (fill !== null) {
+      const m = new THREE.Mesh(geo, paperMat({ color: l.material.color, glow: opts.add ? 0.85 : 0, opacity: opts.add ? 0.8 : 1 }));
+      g.add(m); g.userData.fill = m;
+    } else { l.geometry = new THREE.EdgesGeometry(geo, opts.th ?? 1); l.layers.set(0); }   // a part that was lines only stays a line drawing
+    return g;
+  }
   if (fill !== null) {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: fill, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       transparent: opts.fo !== undefined, opacity: opts.fo ?? 1, blending: opts.add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: !opts.add, side: THREE.DoubleSide }));
@@ -126,6 +151,11 @@ export function makeLantern() {
 // grass: push one blade's line segments into arrays A = { pos, aT, aP, aH }; rand() returns 0..1
 export function pushBlade(A, x, y0, z, height, w, rand = Math.random) {
   const a = rand() * 6.28, wx = Math.cos(a), wz = Math.sin(a), ph = rand() * 6.28, segs = 2;
+  if (PAPER.on) {   // paper: a solid tapered blade (two quads and a tip), wider than the line blade it replaces
+    const v = (t, side) => { const ww = w * 1.6 * (1 - t * 0.85) * side * 0.5; A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height); };
+    v(0, -1); v(0, 1); v(0.5, 1); v(0, -1); v(0.5, 1); v(0.5, -1); v(0.5, -1); v(0.5, 1); v(1, 0);
+    return;
+  }
   for (const side of [-1, 1]) for (let k = 0; k < segs; k++) for (const q of [k, k + 1]) {
     const t = q / segs, ww = w * (1 - t) * side * 0.5;
     A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height);
@@ -135,11 +165,23 @@ export function makeGrass(A) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(A.aT, 1));
   g.setAttribute('aP', new THREE.Float32BufferAttribute(A.aP, 1)); g.setAttribute('aH', new THREE.Float32BufferAttribute(A.aH, 1));
-  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
-    vertexShader: `attribute float aT, aP, aH; uniform float time; varying float vD, vT; varying vec3 vW;
+  const GRASS_V = `attribute float aT, aP, aH; uniform float time, uBend; varying float vD, vT; varying vec3 vW;
       void main(){ vec3 p = position; float b = aT * aT * aH;
         p.x += (cos(aP) * 0.2 + sin(time * 1.1 + aP * 3.0 + p.z * 0.05) * 0.05) * b; p.z += sin(aP) * 0.2 * b;
-        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
+  if (PAPER.on) {
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: paperUniforms(), side: THREE.DoubleSide, vertexShader: GRASS_V,
+      fragmentShader: `uniform float time; varying float vD, vT; varying vec3 vW; ${GL_NOISE} ${GL_PAPER}
+        void main(){ float m = step(0.5, moon(vW.xz, time)); vec3 c = mix(vec3(0.11,0.36,0.30), vec3(0.17,0.54,0.38), step(0.45, vT));
+          c = mix(c, vec3(0.62,0.88,0.56), step(0.86, vT) * 0.7) * (0.82 + 0.3 * m);
+          gl_FragColor = vec4(paperHaze(c, vD), 1.0); }` }));
+    m.frustumCulled = false; return m;
+  }
+  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
+    vertexShader: `attribute float aT, aP, aH; uniform float time, uBend; varying float vD, vT; varying vec3 vW;
+      void main(){ vec3 p = position; float b = aT * aT * aH;
+        p.x += (cos(aP) * 0.2 + sin(time * 1.1 + aP * 3.0 + p.z * 0.05) * 0.05) * b; p.z += sin(aP) * 0.2 * b;
+        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float time, fogNear, fogFar; varying float vD, vT; varying vec3 vW; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.06,0.11,0.08), vec3(0.32,0.46,0.36), m) * (0.55 + 0.7 * vT);
         gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` }));
@@ -655,17 +697,19 @@ function bottleGeos(kind, color) {
   const key = kind + ':' + color; if (bottleCache.has(key)) return bottleCache.get(key);
   const lk = BOTTLE_LOOK[kind] || BOTTLE_LOOK.white, F = { p: [], c: [] }, L = { p: [], c: [] }, TF = { p: [], c: [] }, TL = { p: [], c: [] };   // T* = the parts above the neck
   const col = new THREE.Color(color), dim = k => col.clone().multiplyScalar(k).getHex(), bright = col.clone().lerp(WHITE, 0.45).getHex();
+  // paper: every part is a cut of its own colour with no edge lines (twine, handles and rings stay drawn lines)
+  const bp = (F2, L2, geo, lc, fc, xf, edges = true) => PAPER.on ? bakePart(F2, L2, geo, lc, fc === null ? null : paperHex(lc, fc), xf, false) : bakePart(F2, L2, geo, lc, fc, xf, edges);
   const prof = lk.prof, top = prof[prof.length - 1][1], neckR = prof[prof.length - 1][0];
   // glass: faint fill, drink-coloured facets
-  bakePart(F, L, lathe(prof, lk.sides), color, dim(lk.glass ?? 0.16));
+  bp(F, L, lathe(prof, lk.sides), color, dim(lk.glass ?? 0.16));
   // liquid: an inset copy of the body up to the fill level, brighter fill and a bright surface ring
   const ly = top * lk.fill, lp = []; for (const [r, y] of prof) { if (y >= ly) break; lp.push([r * 0.8, y + 0.012]); }
   const lr = profR(prof, ly) * 0.8; lp.push([lr, ly], [0, ly]);
-  bakePart(F, L, lathe(lp, lk.sides), color, dim(lk.liq ?? 0.5), null, false);
+  if (!PAPER.on) bp(F, L, lathe(lp, lk.sides), color, dim(lk.liq ?? 0.5), null, false);   // (paper glass is solid: the drink is the bottle's colour)
   ring(L, lr, ly, lk.sides, bright, Math.PI / lk.sides);
   // cork
   const cork = new THREE.CylinderGeometry(neckR * 1.15, neckR * 1.0, 0.07, lk.sides, 1); cork.translate(0, top + 0.03, 0);
-  bakePart(TF, TL, cork, CORK, 0x2a2318);
+  bp(TF, TL, cork, CORK, 0x2a2318);
   const m = new THREE.Matrix4();
   if (kind === 'ember') {
     // twine twice round the neck, a little bow, and a leaning flame for a stopper
@@ -673,16 +717,16 @@ function bottleGeos(kind, color) {
     strip(L, [[0.08, 0.37, 0], [0.13, 0.3, 0.03], [0.11, 0.26, 0.05]], TWINE);
     const fl = lathe([[0, 0], [0.06, 0.035], [0.065, 0.08], [0.035, 0.15], [0, 0.24]], 4), p = fl.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * 1.6); p.setZ(i, p.getZ(i) + Math.sin(y * 18) * 0.012); }
-    bakePart(TF, TL, fl, bright, dim(0.45), m.makeTranslation(0, top + 0.06, 0));
+    bp(TF, TL, fl, bright, dim(0.45), m.makeTranslation(0, top + 0.06, 0));
     const fl2 = lathe([[0, 0], [0.03, 0.03], [0.02, 0.07], [0, 0.11]], 4); fl2.rotateZ(0.5);
-    bakePart(TF, TL, fl2, color, dim(0.35), m.makeTranslation(-0.04, top + 0.07, 0.02));
+    bp(TF, TL, fl2, color, dim(0.35), m.makeTranslation(-0.04, top + 0.07, 0.02));
   } else if (kind === 'dew') {
     // droplet stopper pointing up, and a paper tag hanging on a thread
-    bakePart(TF, TL, lathe([[0, 0], [0.05, 0.025], [0.065, 0.06], [0.045, 0.11], [0, 0.2]], 5), bright, dim(0.4), m.makeTranslation(0, top + 0.06, 0));
+    bp(TF, TL, lathe([[0, 0], [0.05, 0.025], [0.065, 0.06], [0.045, 0.11], [0, 0.2]], 5), bright, dim(0.4), m.makeTranslation(0, top + 0.06, 0));
     const ty = 0.5, tx = profR(prof, ty) + 0.01;
     strip(L, [[0.05, 0.6, 0.02], [tx + 0.02, ty, 0.05], [tx + 0.03, 0.4, 0.06]], CORK);
     const tag = new THREE.BoxGeometry(0.012, 0.1, 0.07); tag.rotateZ(0.15);
-    bakePart(F, L, tag, CORK, 0x1a1610, m.makeTranslation(tx + 0.035, 0.35, 0.06));
+    bp(F, L, tag, CORK, 0x1a1610, m.makeTranslation(tx + 0.035, 0.35, 0.06));
   } else if (kind === 'moss') {
     // a loop handle from the neck to the belly, a sprout of two leaves from the cork, a band round the waist
     strip(L, [[0.08, 0.42, 0], [0.2, 0.43, 0], [0.27, 0.36, 0], [0.27, 0.27, 0], [0.22, 0.2, 0]], color);
@@ -691,12 +735,12 @@ function bottleGeos(kind, color) {
     strip(TL, [[0, top + 0.06, 0], [0.01, top + 0.14, 0], [-0.01, top + 0.2, 0]], bright);
     for (const [a, y, s] of [[0.7, 0.13, 1], [-0.9, 0.18, 0.8]]) {
       const leaf = new THREE.OctahedronGeometry(1, 0); leaf.scale(0.11 * s, 0.012, 0.045 * s); leaf.translate(0.1 * s, 0, 0); leaf.rotateZ(0.5); leaf.rotateY(a);
-      bakePart(TF, TL, leaf, bright, dim(0.45), m.makeTranslation(0, top + y, 0));
+      bp(TF, TL, leaf, bright, dim(0.45), m.makeTranslation(0, top + y, 0));
     }
   } else {
     // milk bottle: a flat paper cap and a label band
     const cap = new THREE.CylinderGeometry(neckR * 1.35, neckR * 1.35, 0.02, lk.sides); cap.translate(0, top + 0.075, 0);
-    bakePart(TF, TL, cap, CORK, 0x2a2318);
+    bp(TF, TL, cap, CORK, 0x2a2318);
     ring(L, profR(prof, 0.12) + 0.008, 0.12, lk.sides, bright, Math.PI / lk.sides); ring(L, profR(prof, 0.22) + 0.008, 0.22, lk.sides, bright, Math.PI / lk.sides);
   }
   // squash: the body (and what hangs on it) by [sr, sy, sr]; the top parts sit on the lower neck, as wide as it, sy -> st
@@ -706,7 +750,7 @@ function bottleGeos(kind, color) {
   F.p.push(...TF.p); F.c.push(...TF.c); L.p.push(...TL.p); L.c.push(...TL.c);
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(F.c, 3));
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3));
-  const fm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const fm = PAPER.on ? paperMat({ vertexColors: true, glow: 0.3 }) : new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const lm = new THREE.LineBasicMaterial({ vertexColors: true });
   const out = { fg, lg, fm, lm, height: top * sy + 0.3 * st }; bottleCache.set(key, out); return out;
 }

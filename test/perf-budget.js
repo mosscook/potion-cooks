@@ -18,9 +18,9 @@ export const PERF_BUDGET = {
   },
   render: {
     viewport: { width: 1180, height: 820 },   // iPad Air landscape, CSS pixels
-    drawCalls: 1100,         // baseline 935 to 1031 depending on the view. iPad goal: under 400 (merge static decor)
-    triangles: 65000,        // baseline about 37k; 60k in the Counter view, whose map inset draws the forest a second time
-    lines: 75000,            // baseline about 43k segments; 69k in the Counter view
-    renderHeight: 560,       // the pixel look renders the 3D view at most 560 px tall
+    drawCalls: 700,          // paper look: 300 to 540 depending on the view (the wire look drew 730 to 1030). iPad goal: under 400
+    triangles: 72000,        // paper look: about 43k (grass blades and floor are solid now); 64k in the Counter view, whose map inset draws the forest twice
+    lines: 25000,            // paper look: 9k to 15k segments (the wire look drew 43k to 69k)
+    renderHeight: 480,       // the paper look renders the 3D view at most 480 px tall (the wire look: 560)
   },
 };

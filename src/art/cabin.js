@@ -16,11 +16,14 @@ import * as THREE from 'three';
 import { makeGolem, GOLEM_IDS } from './golems.js';
 import { wire, polyline, halo, label, circlePts, DECK_STATIONS, DRINKS, makeBottle } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
+import { PAPER, paperMat } from './paper.js';
 import { makeGlowSac } from './glow-sac.js';
 import { lumberAt } from './cafe-beetle.js';
 
 const TAU = Math.PI * 2;
-const SHELL = 0xd9c9a6, DIM = 0x6f6656, DARK = 0x4a4438, FLOOR = 0x1b2026, WOOD = 0x8a7a60, WOOD_D = 0x5a4c3a, HULL = 0x07080b;
+// paper look: the deck is a sheet of dusky plum board, its seams a shade darker (the wire look keeps a black hull)
+const DECK = 0x4b3f5c, DECK_ALC = 0x3b4a66, WALL = 0x6a5a78;
+const SHELL = 0xd9c9a6, DIM = 0x6f6656, DARK = 0x4a4438, FLOOR = PAPER.on ? 0x3a3049 : 0x1b2026, WOOD = 0x8a7a60, WOOD_D = 0x5a4c3a, HULL = 0x07080b;
 const KITE = 0xf4e27a, WARM = 0xffc070, AMBER = 0xffa040, GLOW = 0x9ff5e6, TEAL = 0x7fe0d0, ROSE = 0xff6f91, LILAC = 0xc49bff, BLUE = 0x9fb4ff, MOSS = 0x8be36b, MOSS_D = 0x4f8a3e;
 export const CABIN = { rx: 7, rz: 10, wall: 1.6, alcove: { z: -10.6, r: 2.3 } };
 
@@ -35,13 +38,20 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // ---------------------------------------------------------------- shell: floor, walls, ribs, alcove
   const ell = (k, y, n = 72) => Array.from({ length: n }, (_, i) => { const t = i / n * TAU; return [Math.sin(t) * rx * k, y, Math.cos(t) * rz * k]; });
   const floorShape = new THREE.Shape(); floorShape.absellipse(0, 0, rx, rz, 0, TAU);
-  const floor = new THREE.Mesh(new THREE.ShapeGeometry(floorShape, 48), new THREE.MeshBasicMaterial({ color: HULL })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
-  const alc = new THREE.Mesh(new THREE.CircleGeometry(AL.r, 24), new THREE.MeshBasicMaterial({ color: HULL })); alc.rotation.x = -Math.PI / 2; alc.position.set(0, -0.021, AL.z); root.add(alc);
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(floorShape, 48), PAPER.on ? paperMat({ color: DECK }) : new THREE.MeshBasicMaterial({ color: HULL })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
+  const alc = new THREE.Mesh(new THREE.CircleGeometry(AL.r, 24), PAPER.on ? paperMat({ color: DECK_ALC }) : new THREE.MeshBasicMaterial({ color: HULL })); alc.rotation.x = -Math.PI / 2; alc.position.set(0, -0.021, AL.z); root.add(alc);
   // wall: base line, top line and posts, with a gap at the back into the abdomen alcove
   const gapA = Math.PI - 0.24;
   const wallPts = (y) => Array.from({ length: 65 }, (_, i) => { const t = -gapA + i / 64 * 2 * gapA; return [Math.sin(t) * rx, y, Math.cos(t) * rz]; });
   B.line(wallPts(0), SHELL).line(wallPts(wall), DIM).line(wallPts(wall * 0.55), DARK);
   for (let i = 0; i <= 64; i += 4) { const p = wallPts(0)[i], q = wallPts(wall)[i]; B.line([p, q], DARK); }
+  if (PAPER.on) {   // paper: the wall is a low band of board round the deck, and the rug is cut felt
+    const w0 = wallPts(0), w1 = wallPts(wall * 0.55), v = [];
+    for (let i = 0; i < 64; i++) v.push(...w0[i], ...w0[i + 1], ...w1[i + 1], ...w0[i], ...w1[i + 1], ...w1[i]);
+    B.fill(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), WALL);
+    [[2.45, 0x5a3a58], [2.2, 0x8a4a5a], [1.85, 0xb06a4c], [1.3, 0x8a6a3c], [0.7, 0xc08a4c]].forEach(([r, c], i) =>
+      B.fill(new THREE.CircleGeometry(r, 30), c, { p: [0.4, 0.002 + i * 0.002, -1.8], r: [-Math.PI / 2, 0, 0], s: [1, 0.75, 1] }));
+  }
   // abdomen alcove: a round room behind the deck, its rim glowing faintly teal
   B.line(arc(0, AL.z, AL.r, Math.PI * 0.2, Math.PI * 1.8, 0, 28), SHELL).line(arc(0, AL.z, AL.r, Math.PI * 0.2, Math.PI * 1.8, wall + 0.6, 28), 0x3d6a64);
   for (let i = 0; i <= 8; i++) { const a = Math.PI * 0.2 + Math.PI * 1.6 * i / 8; B.line([[Math.sin(a) * AL.r, 0, AL.z + Math.cos(a) * AL.r], [Math.sin(a) * AL.r, wall + 0.6, AL.z + Math.cos(a) * AL.r]], DARK); }

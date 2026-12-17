@@ -13,6 +13,7 @@
 // (viewState.camo > 0) fades the whole frame to a faint shimmer.
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
+import { PAPER, paperMat } from './paper.js';
 
 // Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
@@ -114,6 +115,12 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   const spine = lineBuf(true, 32), legs = lineBuf(false, 192), shadow = lineBuf(true, 40);
   shadow.obj.material.transparent = true; shadow.obj.material.opacity = 0.6;
   root.add(spine.obj, legs.obj, shadow.obj);
+  // paper look: a faceted hide over the back and ribs (five six-sided hoops from the neck to the croup, re-cut each
+  // frame from the same bones). The legs and tail stay sticks, like the spirits' own legs.
+  const HIDE_N = 5, HIDE_K = 6, hideP = new Float32Array(((HIDE_N - 1) * HIDE_K * 2 + HIDE_K * 2) * 9), hideG = new THREE.BufferGeometry();
+  hideG.setAttribute('position', new THREE.BufferAttribute(hideP, 3).setUsage(THREE.DynamicDrawUsage));
+  const hideCol = new THREE.Color(), hide = PAPER.on ? new THREE.Mesh(hideG, paperMat({ color: hideCol })) : null, hoops = Array.from({ length: HIDE_N + 2 }, () => Array.from({ length: HIDE_K }, () => new THREE.Vector3()));
+  if (hide) { hide.frustumCulled = false; root.add(hide); }
   // the tail swing's applicator ball: a low-poly white brew orb on the tail tip (unit size; scaled to the sim's ball)
   const ball = new THREE.Group();   // on the root only while it is out (so a plain run costs no extra draws)
   { const ico = new THREE.IcosahedronGeometry(1, 1);
@@ -131,7 +138,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   };
   buildHead();
   const col = { frame: new THREE.Color(), spirit: new THREE.Color(), tip: new THREE.Color(), shadow: new THREE.Color(0x3a4a52), tmp: new THREE.Color() };
-  const setColors = () => { col.frame.set(o.color); col.spirit.set(o.spirit.color ?? INK_DEFAULTS.color); col.tip.copy(col.frame).multiplyScalar(0.55); };
+  const setColors = () => { col.frame.set(o.color); col.spirit.set(o.spirit.color ?? INK_DEFAULTS.color); col.tip.copy(col.frame).multiplyScalar(0.55); hideCol.copy(col.frame).multiplyScalar(0.82); };
   setColors();
 
   // animation state (visual only)
@@ -345,7 +352,18 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
     }
     // ---- ribs: hoops hanging down and back from the front of the back, shallower toward the belly
-    const nr = Math.round(o.ribs), breathe = 1 + 0.035 * Math.sin(t * 2.2) * (1 - moving * 0.5);
+    const nr = hide ? 0 : Math.round(o.ribs), breathe = 1 + 0.035 * Math.sin(t * 2.2) * (1 - moving * 0.5);
+    if (hide) {
+      // hoops at: mid neck, withers, back, loin, croup  [bone point, half width, depth]
+      const rd = o.ribDepth * h * breathe, secs = [[Nm, sw * 0.5, 0.26 * h], [S, sw * 1.2, rd], [T, sw * 1.12, rd * 0.86], [K, sw * 0.95, rd * 0.62], [H, sw * 0.72, rd * 0.5]];
+      for (let i = 0; i < HIDE_N; i++) { const [c, w, d] = secs[i], R = hoops[i + 1];
+        [[0, 0.04 * h, 0], [w * 0.85, -0.22 * d, -0.06 * d], [w, -0.62 * d, -0.2 * d], [0, -d, -0.34 * d], [-w, -0.62 * d, -0.2 * d], [-w * 0.85, -0.22 * d, -0.06 * d]].forEach(([x, y, z], k) => R[k].set(x, y, z).applyQuaternion(bodyQ).add(c)); }
+      for (let k = 0; k < HIDE_K; k++) { hoops[0][k].copy(N); hoops[HIDE_N + 1][k].copy(H).addScaledVector(tmp.set(0, -0.06 * h, -0.14 * h).applyQuaternion(bodyQ), 1); }   // the neck tip and the tail root close the ends
+      let n = 0; const put = v => { hideP[n++] = v.x; hideP[n++] = v.y; hideP[n++] = v.z; };
+      for (let i = 0; i <= HIDE_N; i++) for (let k = 0; k < HIDE_K; k++) { const a = hoops[i][k], b = hoops[i][(k + 1) % HIDE_K], c = hoops[i + 1][k], d = hoops[i + 1][(k + 1) % HIDE_K];
+        if (i > 0) { put(a); put(c); put(b); } if (i < HIDE_N) { put(b); put(c); put(d); } }
+      hideG.attributes.position.needsUpdate = true; hideG.setDrawRange(0, n / 3);
+    }
     for (let k = 0; k < nr; k++) {
       const u = (k + 0.5) / nr, q = u * 1.45;
       if (q < 1) B.lerpVectors(S, T, q); else B.lerpVectors(T, K, q - 1);

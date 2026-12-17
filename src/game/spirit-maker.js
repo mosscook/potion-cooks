@@ -9,7 +9,7 @@ import { makeInkSpirit, INK_DEFAULTS, restLift, moveReach } from '../art/ink.js'
 import { HAIR_STYLES, addHair } from '../art/hair.js';
 import { newFrame, genPrims } from '../art/flames.js';
 import { FLAME_FORMS, FORM_IDS, genForm } from '../art/flame-forms.js';
-import { postMat, polyline, circlePts, U } from '../art/assets.js';
+import { postMat, polyline, circlePts, U, HAZE } from '../art/assets.js';
 import { STYLE_FIELDS, STYLE_DEFAULT, HAIR_IDS, NAME_MAX, cleanStyle, cleanName, encodeStyle, decodeStyle, styleInk } from '../content/spirit-style.js';
 import { savedStyleCode, saveStyleCode, keptStyles, setKeptStyles, savedName, saveName } from './spirit-store.js';
 
@@ -142,7 +142,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
 
   // ---------------------------------------------------------------- renderer, stage, spirit
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0x000000, 1);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(HAZE, 1);
   const rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const post = postMat(rt.texture, 0), postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);

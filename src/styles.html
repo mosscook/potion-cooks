@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<!-- site icons: made by npm run icons (scripts/make-icons.mjs) -->
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
+(() => {
+  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
+  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
+  const stop = e => { if (!zoomed()) e.preventDefault(); };
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
+    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
+    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
+    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
+    // cancelled touchend also drops the click that buttons listen for.
+    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
+      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
+    let lastEnd = -1e9;
+    document.addEventListener('touchend', e => {
+      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
+      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
+    }, { passive: false });
+  }
+  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
+  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
+  const unzoom = window.__unzoom = () => {
+    if (!zoomed()) return false;
+    vp.content = base + ',minimum-scale=1';
+    setTimeout(() => { vp.content = base; }, 300);
+    return true;
+  };
+  vv?.addEventListener('resize', unzoom);
+  addEventListener('pageshow', unzoom);
+  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
+})();
+</script>
+<title>Potion Cooks style lab</title>
+<meta name="claude:search" content="Potion Cooks style lab: three alternate graphic styles (Toybox, Papercut, Night glass) for the beetle cafe, player spirit, Beast, a golem bot, potions, patrons, forage plants and a patch of forest floor, with each cheap rendering effect on a switch and live draw-call and frame-rate numbers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{touch-action:manipulation;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;color:#e9edf5;font:15px/1.35 'Pixelify Sans',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.card{position:fixed;background:rgba(8,11,20,.78);border:1.5px solid #2c3550;border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#top{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));max-width:min(430px,calc(100vw - 20px))}
+#top h1{margin:0 0 8px;font-size:19px;font-weight:600;color:#ffd27a;letter-spacing:.3px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:#e9edf5;background:#0b0f1c;border:1.5px solid #39445f;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+button.on{border-color:#7fe0d0;color:#7fe0d0;box-shadow:0 0 10px rgba(127,224,208,.25)}
+#blurb{margin:9px 0 0;color:#aeb8cf;font-size:14px}
+#side{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:258px;max-height:calc(100vh - 90px);overflow:auto;-webkit-overflow-scrolling:touch}
+#side h2{margin:0;font-size:15px;font-weight:600;color:#ffd27a;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin:8px 0 4px;font-size:14px;color:#aeb8cf}
+#stats b{color:#fff;font-weight:600}
+#fx{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+#fx label{display:flex;gap:9px;align-items:flex-start;padding:6px 8px;border:1.5px solid #252d44;border-radius:10px;cursor:pointer}
+#fx label.on{border-color:#3d6f6c}
+#fx input{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:1px 0 0;border:1.5px solid #55617f;border-radius:6px;background:#0b0f1c}
+#fx input:checked{background:#7fe0d0;border-color:#7fe0d0;box-shadow:inset 0 0 0 3px #0b0f1c}
+#fx span{font-size:14px}#fx small{display:block;color:#8792ab;font-size:12.5px;line-height:1.3;margin-top:1px}
+body.fold #fx{display:none}
+body.bare .card,body.bare .tag{display:none!important}
+#focus{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));padding:7px;max-width:calc(100vw - 20px)}
+#focus .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#focus .row::-webkit-scrollbar{display:none}
+#focus button{white-space:nowrap}
+.tag{position:fixed;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(8,11,20,.78);border:1.5px solid #2c3550;border-radius:10px;padding:5px 12px;color:#ffd27a;font-weight:600;pointer-events:none}
+body:not(.cmp) .tag{display:none}
+body.cmp #blurb,body.cmp #side{display:none}
+#notes{inset:0;border-radius:0;border:0;overflow:auto;-webkit-overflow-scrolling:touch;display:none;z-index:5;padding:0;background:rgba(6,8,15,.94);-webkit-user-select:text;user-select:text}
+body.notes #notes{display:block}
+#notes article{max-width:720px;margin:0 auto;padding:22px 20px 80px;font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5;color:#d9dfec}
+#notes h2{font-family:'Pixelify Sans',system-ui,sans-serif;color:#ffd27a;font-size:24px;margin:0 0 6px}
+#notes h3{font-family:'Pixelify Sans',system-ui,sans-serif;color:#7fe0d0;font-size:18px;margin:26px 0 6px}
+#notes table{border-collapse:collapse;width:100%;font-size:15px;margin-top:6px}
+#notes td,#notes th{border-bottom:1px solid #252d44;padding:7px 8px 7px 0;text-align:left;vertical-align:top}
+#notes th{color:#aeb8cf;font-weight:600}
+#notes p{margin:8px 0}#notes li{margin:4px 0}
+#closeNotes{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:6;display:none}
+body.notes #closeNotes{display:block}
+@media (max-width:760px),(max-height:560px){
+  #top h1{display:none}#blurb{display:none}
+  #side{top:auto;bottom:max(66px,calc(env(safe-area-inset-bottom) + 66px));width:min(258px,calc(100vw - 20px));max-height:46vh}
+  button{padding:7px 10px;min-height:38px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="card" id="top">
+  <h1>Style lab</h1>
+  <div class="row" id="tabs"></div>
+  <p id="blurb"></p>
+</div>
+<div class="card" id="side">
+  <h2><span>Frame cost</span><button id="foldBtn" aria-label="Show or hide effects">Effects</button></h2>
+  <div id="stats"></div>
+  <div id="fx"></div>
+</div>
+<div class="card" id="focus"><div class="row" id="chips"></div></div>
+<div class="card" id="notes"><article id="notesBody"></article></div>
+<button id="closeNotes">Close</button>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
+<script type="module">
+// The style lab: the same small sample of the game (beetle cafe, player spirit, Beast, a golem, potions, patrons,
+// forage, a patch of floor) built three ways, to choose a graphic direction. Models: stylelab/models.js, built with
+// stylelab/clay.js. Looks and their effects: stylelab/looks.js. Nothing here is used by the game yet.
+//   ?style=toybox|papercut|glass   ?focus=cafe|spirit|beast|bot|potions|patrons|forage   ?compare   ?fold
+import * as THREE from 'three';
+import { buildScene, groundY } from './stylelab/models.js';
+import { STYLES, makeLook, POOLS } from './stylelab/looks.js';
+import { rng } from './stylelab/clay.js';
+import { NOTES } from './stylelab/notes.js';
+
+THREE.ColorManagement.enabled = false;   // colours are used as written, like the rest of the project
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
+const postScene = new THREE.Scene(), postCam = new THREE.Camera(), tri = new THREE.BufferGeometry();
+tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+const postMesh = new THREE.Mesh(tri, null); postMesh.frustumCulled = false; postScene.add(postMesh);
+
+// ---- one view per style, built the first time it is shown
+const views = {};
+function makeView(style) {
+  const t0 = performance.now(), look = makeLook(style), data = buildScene(style.form), scene = new THREE.Scene(), fx = {};
+  for (const f of style.fx) fx[f[0]] = !!f[3];
+  const sky = new THREE.Mesh(tri, look.sky); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  const meshes = [], hulls = [];
+  for (const p of data.parts) {
+    const m = new THREE.Mesh(p.geometry, p.ground ? look.floor : look.body);
+    m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw; m.userData = p; scene.add(m); meshes.push(m);
+    if (look.hull) { const h = new THREE.Mesh(p.geometry, look.hull); m.add(h); hulls.push(h); }
+  }
+  // blob shadows: one quad each, all in one mesh
+  const S = data.shadows, sp = [], su = [], si = [], off = style.id === 'papercut' ? [-0.3, -0.24] : [0, 0];
+  S.forEach((s, i) => {
+    const rx = s.r, rz = s.rz || s.r, c = Math.cos(s.yaw || 0), sn = Math.sin(s.yaw || 0), cx = s.x + off[0] * Math.min(rx, 1.5), cz = s.z + off[1] * Math.min(rx, 1.5);
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = u * rx, lz = v * rz, x = cx + lx * c + lz * sn, z = cz - lx * sn + lz * c; sp.push(x, groundY(x, z) + 0.05, z); su.push(u, v); }
+    si.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2);
+  });
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setIndex(si);
+  const shadows = new THREE.Mesh(sg, look.shadow); shadows.frustumCulled = false; shadows.renderOrder = 1; scene.add(shadows);
+  // halos: camera-facing quads, all in one mesh
+  const hp = [], hc = [], ht = [], hi = [], tint = new THREE.Color();
+  data.halos.forEach((h, i) => {
+    tint.setHex(h.color);
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { hp.push(u, v, 0); hc.push(h.x, h.y, h.z); ht.push(tint.r, tint.g, tint.b, h.size); }
+    hi.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('aCenter', new THREE.Float32BufferAttribute(hc, 3)); hg.setAttribute('aTint', new THREE.Float32BufferAttribute(ht, 4)); hg.setIndex(hi);
+  const halos = new THREE.Mesh(hg, look.halo); halos.frustumCulled = false; halos.renderOrder = 5; scene.add(halos);
+  // fireflies
+  const R = rng(9), mp = [], ms = [];
+  for (let i = 0; i < 60; i++) { const a = R() * 6.283, r = 2 + R() * 11; mp.push(Math.sin(a) * r, 0.6 + R() * 6, Math.cos(a) * r); ms.push(R(), R(), R(), R()); }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mg.setAttribute('aSeed', new THREE.Float32BufferAttribute(ms, 4));
+  const motes = new THREE.Points(mg, look.mote); motes.frustumCulled = false; motes.renderOrder = 6; scene.add(motes);
+  // the eight widest light pools
+  const pools = [...data.pools].sort((a, b) => b.r - a.r).slice(0, POOLS), pc = new THREE.Color();
+  pools.forEach((p, i) => { look.U.uPool.value[i].set(p.x, p.y, p.z, p.r); pc.setHex(p.color); look.U.uPoolCol.value[i].set(pc.r, pc.g, pc.b); });
+  const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+  const tris = data.parts.reduce((a, p) => a + p.geometry.userData.tris, 0);
+  return { style, look, data, scene, fx, meshes, hulls, shadows, halos, motes, rt, tris, buildMs: Math.round(performance.now() - t0) };
+}
+const view = (id) => views[id] || (views[id] = makeView(STYLES.find(s => s.id === id)));
+
+function applyFx(v) {
+  const { U, P } = v.look, f = v.fx, on = (k, d = 1) => (k in f ? (f[k] ? d : 0) : 0);
+  U.uPoolK.value = on('pools'); U.uRimK.value = on('rim'); U.uBrushK.value = on('brush'); U.uHatchK.value = on('hatch'); U.uGridK.value = on('grid');
+  U.uSwayK.value = on('sway'); U.uBend.value = on('bend', 0.0013);
+  v.shadows.visible = !!f.shadows; v.halos.visible = !!f.halos; v.motes.visible = !!f.motes;
+  for (const h of v.hulls) h.visible = !!f.outline;
+  v.tilt = on('tilt'); P.uGrainK.value = on('grain', 0.07); P.uWobbleK.value = on('wobble'); P.uPaperK.value = on('paper');
+}
+
+// ---- camera: drag to orbit, pinch or wheel to zoom
+const cam = { t: new THREE.Vector3(0, 1.4, 1.2), dist: 31, yaw: 0.36, pitch: 0.5 }, goal = { t: cam.t.clone(), dist: 31, yaw: 0.36, pitch: 0.5 };
+let focusName = 'all';
+function setFocus(name, snap) {
+  const f = view(current).data.focus[name]; if (!f) return; focusName = name;
+  goal.t.set(...f.t); goal.dist = f.dist; goal.yaw = f.yaw; goal.pitch = f.pitch;
+  if (snap) { cam.t.copy(goal.t); cam.dist = goal.dist; cam.yaw = goal.yaw; cam.pitch = goal.pitch; }
+  for (const b of $('chips').children) b.classList.toggle('on', b.dataset.k === name);
+}
+const ptr = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+canvas.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  if (ptr.size === 1) { goal.yaw -= (e.clientX - p[0]) * 0.006; goal.pitch = THREE.MathUtils.clamp(goal.pitch + (e.clientY - p[1]) * 0.005, 0.06, 1.35); }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) goal.dist = THREE.MathUtils.clamp(goal.dist * pinch / d, 3, 60); pinch = d; }
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { ptr.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); goal.dist = THREE.MathUtils.clamp(goal.dist * Math.exp(e.deltaY * 0.0012), 3, 60); }, { passive: false });
+
+// ---- interface
+let current = STYLES.some(s => s.id === q.get('style')) ? q.get('style') : 'toybox', compare = q.has('compare');
+const FOCUS = [['all', 'Everything'], ['cafe', 'Cafe'], ['spirit', 'Spirit'], ['beast', 'Beast'], ['bot', 'Bot'], ['potions', 'Potions'], ['patrons', 'Patrons'], ['forage', 'Forage']];
+function button(parent, label, fn, k) { const b = document.createElement('button'); b.textContent = label; b.dataset.k = k || ''; b.onclick = fn; parent.appendChild(b); return b; }
+for (const s of STYLES) button($('tabs'), s.name, () => { compare = false; setStyle(s.id); }, s.id);
+button($('tabs'), 'All three', () => { compare = !compare; setStyle(current); }, 'cmp');
+button($('tabs'), 'Notes', () => document.body.classList.add('notes'), 'notes');
+for (const [k, label] of FOCUS) button($('chips'), label, () => setFocus(k), k);
+$('closeNotes').onclick = () => document.body.classList.remove('notes');
+$('foldBtn').onclick = () => document.body.classList.toggle('fold');
+if (q.has('bare')) document.body.classList.add('bare');
+if (q.has('fold') || innerWidth < 761 || innerHeight < 561) document.body.classList.add('fold');
+$('notesBody').innerHTML = NOTES;
+const tags = STYLES.map(s => { const d = document.createElement('div'); d.className = 'tag'; d.textContent = s.name; document.body.appendChild(d); return d; });
+
+function setStyle(id) {
+  current = id; const v = view(id);
+  document.body.classList.toggle('cmp', compare);
+  for (const b of $('tabs').children) b.classList.toggle('on', compare ? b.dataset.k === 'cmp' : b.dataset.k === id);
+  $('blurb').textContent = v.style.blurb;
+  const box = $('fx'); box.textContent = '';
+  for (const [k, name, note] of v.style.fx) {
+    const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), sm = document.createElement('small');
+    i.type = 'checkbox'; i.checked = v.fx[k]; s.textContent = name; sm.textContent = note; s.appendChild(sm); l.append(i, s); l.classList.toggle('on', v.fx[k]);
+    i.onchange = () => { v.fx[k] = i.checked; l.classList.toggle('on', i.checked); applyFx(v); };
+    box.appendChild(l);
+  }
+  applyFx(v); if (compare) for (const s of STYLES) applyFx(view(s.id));
+}
+
+// ---- drawing
+let W = 1, H = 1, last = performance.now(), fps = 60, frames = 0, shown = { draws: 0, tris: 0, px: '', ms: 0 };
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2); W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+}
+addEventListener('resize', resize); resize();
+
+function drawView(v, x, y, w, h, time) {
+  const st = v.style, small = st.pixel ? v.fx.pixel : true, rh = Math.max(64, Math.round(small ? Math.min(h, st.maxH * (compare && !st.pixel ? 0.8 : 1)) : h)), rw = Math.max(64, Math.round(rh * w / h));
+  if (v.rt.width !== rw || v.rt.height !== rh) v.rt.setSize(rw, rh);
+  const f = st.pixel && v.fx.pixel ? THREE.NearestFilter : THREE.LinearFilter;
+  if (v.rt.texture.magFilter !== f) { v.rt.texture.magFilter = v.rt.texture.minFilter = f; v.rt.texture.needsUpdate = true; }
+  const t = v.fx.twos ? Math.floor(time * 8) / 8 : time, { U, P } = v.look;
+  P.uTiltK.value = v.tilt * THREE.MathUtils.clamp(cam.dist / 30, 0.25, 1); U.uTime.value = t; U.uAspect.value = w / h; U.uHullW.value = st.hull * 2 * Math.tan(camera.fov * Math.PI / 360) / rh;
+  for (const m of v.meshes) { const p = m.userData, a = t * 1.7 + p.phase * 6.283; m.position.y = p.y + Math.sin(a) * p.bob + Math.sin(a * 0.55) * p.float; }
+  // frame the scene for this viewport: a narrow column needs the camera further back
+  camera.aspect = w / h; const back = Math.max(1, 1.25 / camera.aspect);
+  const d = cam.dist * back, cp = Math.cos(cam.pitch);
+  camera.position.set(cam.t.x + Math.sin(cam.yaw) * cp * d, cam.t.y + Math.sin(cam.pitch) * d, cam.t.z + Math.cos(cam.yaw) * cp * d);
+  camera.lookAt(cam.t); camera.updateProjectionMatrix();
+  U.uFogNear.value = d + st.fogNear - 31; U.uFogFar.value = d + st.fogFar - 31;   // the haze starts just behind what the camera is looking at
+  renderer.setRenderTarget(v.rt); renderer.setViewport(0, 0, rw, rh); renderer.setScissorTest(false); renderer.clear();
+  renderer.render(v.scene, camera);
+  renderer.setRenderTarget(null); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
+  P.tMap.value = v.rt.texture; P.uRes.value.set(rw, rh); postMesh.material = v.look.post;
+  renderer.render(postScene, postCam);
+  return `${rw} x ${rh}`;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; fps += (1 / Math.max(dt, 0.001) - fps) * 0.05; frames++;
+  const k = 1 - Math.exp(-dt * 7);
+  cam.t.lerp(goal.t, k); cam.dist += (goal.dist - cam.dist) * k; cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k;
+  renderer.info.reset(); renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.clear();
+  const time = now / 1000, t0 = performance.now(); let px = '';
+  if (compare) {
+    const wide = W >= H, n = STYLES.length;
+    STYLES.forEach((s, i) => {
+      const w = wide ? Math.floor(W / n) : W, h = wide ? H : Math.floor(H / n), x = wide ? i * w : 0, y = wide ? 0 : H - (i + 1) * h;
+      drawView(view(s.id), x, y, w - (wide && i < n - 1 ? 2 : 0), h - (!wide && i < n - 1 ? 2 : 0), time);
+      tags[i].style.left = (wide ? (i + 0.5) * (100 / n) : 50) + '%'; tags[i].style.top = wide ? '' : `calc(${(i * 100) / n}% + 8px)`;
+    });
+  } else px = drawView(view(current), 0, 0, W, H, time);
+  shown.ms += (performance.now() - t0 - shown.ms) * 0.1;
+  if (frames % 15 === 0) {
+    const v = view(current);
+    $('stats').innerHTML = `<span>Draw calls</span><b>${renderer.info.render.calls}</b><span>Triangles</span><b>${renderer.info.render.triangles.toLocaleString()}</b><span>Picture drawn</span><b>${px || 'x3'}</b><span>Frames a second</span><b>${Math.round(fps)}</b><span>Script time</span><b>${shown.ms.toFixed(1)} ms</b>`;
+    lab.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, px, fps: Math.round(fps), ms: shown.ms, sceneTris: v.tris, buildMs: v.buildMs };
+  }
+}
+
+const lab = window.__lab = { STYLES, views, view, setStyle: (id) => { compare = false; setStyle(id); }, setFocus, setCompare: (on) => { compare = on; setStyle(current); }, cam, goal, stats: null, get current() { return current; }, get compare() { return compare; },
+  setFx: (id, key, on) => { const v = view(id); v.fx[key] = on; if (id === current) setStyle(id); else applyFx(v); } };
+setStyle(current); setFocus(q.get('focus') || 'all', true);
+requestAnimationFrame(frame);
+lab.ready = true;
+</script>
+</body>
+</html>

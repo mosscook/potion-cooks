@@ -8,6 +8,7 @@
 //   B.line([[0, 0, 0], [1, 1, 0]], 0x8a7a60);  B.glass(new THREE.CircleGeometry(0.3, 8), 0xffa040, { p: [...] });
 //   group.add(B.build());
 import * as THREE from 'three';
+import { PAPER, paperMat, paperHex } from './paper.js';
 
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _v = new THREE.Vector3();
 // t: a Matrix4, an Object3D, or { p: [x,y,z], r: [x,y,z] (radians, XYZ order), s: number | [x,y,z] }
@@ -30,13 +31,15 @@ export function makeBatch() {
   const B = {
     // a solid part with crisp edges (like wire() in assets.js); fill null = lines only
     wire(geo, color, fill = 0x07060a, t, th = 1) {
-      const m = toMatrix(t), e = new THREE.EdgesGeometry(geo, th), p = e.attributes.position;
+      const m = toMatrix(t);
+      if (PAPER.on && fill !== null) { tris(geo, F, paperHex(color, fill), m); return B; }   // paper: the part in its own colour, no edge lines
+      const e = new THREE.EdgesGeometry(geo, th), p = e.attributes.position;
       for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); if (m) _v.applyMatrix4(m); push(L, _v.x, _v.y, _v.z, color); }
       if (fill !== null) tris(geo, F, fill, m);
       return B;
     },
     // a solid fill with no lines at all (dark skins that only hide what is behind them)
-    fill(geo, color, t) { tris(geo, F, color, toMatrix(t)); return B; },
+    fill(geo, color, t) { tris(geo, F, PAPER.on ? paperHex(null, color) : color, toMatrix(t)); return B; },
     // lines only, all edges of a geometry (wireframe look for tiny parts)
     edges(geo, color, t, th = 1) { return B.wire(geo, color, null, t, th); },
     // a glowing pane: additive, see-through (windows, lamp glass, glowing goo)
@@ -54,7 +57,7 @@ export function makeBatch() {
     build({ glassOpacity = 0.55 } = {}) {
       const g = new THREE.Group();
       const geo = A => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); return b; };
-      if (F.p.length) g.add(new THREE.Mesh(geo(F), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+      if (F.p.length) g.add(new THREE.Mesh(geo(F), PAPER.on ? paperMat({ vertexColors: true }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
       if (L.p.length) { const l = new THREE.LineSegments(geo(L), new THREE.LineBasicMaterial({ vertexColors: true })); g.add(l); g.userData.lines = l; }
       if (G.p.length) { const m = new THREE.Mesh(geo(G), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: glassOpacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(m); g.userData.glass = m; }
       return g;

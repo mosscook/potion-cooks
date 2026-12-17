@@ -18,6 +18,7 @@
 // in one draw call. Coordinates: +y up, +z is the spirit's front.
 import * as THREE from 'three';
 import { halo, DRINKS } from './assets.js';
+import { PAPER } from './paper.js';
 import { newFrame, genPrims, seeded, marchSquares, chainLoops } from './flames.js';
 import { HAIR_DEFAULTS, addHair } from './hair.js';
 import { INK_LOD, inkLodFor } from './ink-lod.js';
@@ -213,7 +214,7 @@ export class InkBody {
     if (!edge && o.hairColor != null && o.hairColor >= 0 && F.hairTo > F.hairFrom) for (const lp of this.loops) { if (lp.kind !== 0) continue; lp.hair = new Uint8Array(lp.pts.length);
       lp.pts.forEach((q, n) => { let [x, y] = q; if (o.roil) [x, y] = this.warp(x, y); let best = 1e9, bi = 0; for (let i = 0; i < F.n; i++) { const di = this.cap(i, x, y); if (di < best) { best = di; bi = i; } } lp.hair[n] = bi >= F.hairFrom ? 1 : 0; }); }
     if (!edge) this.tris.length = 0;
-    if (o.dark > 0.5 && !edge) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
+    if ((o.dark > 0.5 || PAPER.on) && !edge) for (const lp of this.loops) if (lp.kind === 0) for (const tri of THREE.ShapeUtils.triangulateShape(lp.pts.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const q of tri) this.tris.push(lp.pts[q][0], lp.pts[q][1]);
     this.lastBoil = -1;
     if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
     return true;
@@ -227,7 +228,7 @@ export class InkBody {
     const ck = (o.crackle ?? 0) * 0.03 * (1 + this.flare + this.startle), yb = this.yb, ht = Math.max(0.05, this.ht), T = this.T;
     const fringe = ck > 0 ? (x, y) => { const h = smooth(0.15, 0.8, (y - yb) / ht); if (h <= 0) return 0;
       const v = 0.6 * Math.sin(y * 41 + x * 13 - T * 23) + 0.4 * Math.sin(y * 67 - x * 29 - T * 37 + 1.3); return v > 0 ? ck * h * v * v * 2.2 : 0; } : null;
-    const tr = traceEdges(Q, this.QG, 0, nq, { seg, fill: o.dark > 0.5, fringe, maxEdge: 0.075, fringeTo: F.hairTo > F.hairFrom ? F.hairFrom : nq }), tint = o.hairColor != null && o.hairColor >= 0;
+    const tr = traceEdges(Q, this.QG, 0, nq, { seg, fill: o.dark > 0.5 || PAPER.on, fringe, maxEdge: 0.075, fringeTo: F.hairTo > F.hairFrom ? F.hairFrom : nq }), tint = o.hairColor != null && o.hairColor >= 0;
     // roil: the same travelling warp the classic trace has, laid over the finished outline
     const un = o.roil ? q => { const w = this.warp(q[0], q[1]); return [2 * q[0] - w[0], 2 * q[1] - w[1]]; } : null;
     this.loops = tr.runs.map(r => ({ kind: 0, pts: un ? r.pts.map(un) : r.pts, closed: false, hair: tint && r.cap >= F.hairFrom && r.cap < F.hairTo ? new Uint8Array(r.pts.length).fill(1) : undefined }));
@@ -406,8 +407,8 @@ export function makeInkSpirit(opts = {}) {
         // onion skins: keep the last few drawn frames, stamped with where the spirit was
         if (o.onion > 0 && lines.n) { hist.unshift({ P: lines.P.slice(0, lines.n * 3), C: lines.C.slice(0, lines.n * 3), n: lines.n, at: root.position.clone(), age: 0 }); hist.length = Math.min(hist.length, Math.round(o.onion)); }
         eye.position.set(B.eye[0], B.eye[1], 0.03); eye.visible = !!o.eye;
-        if (o.dark > 0.5) { const pos = []; for (let i = 0; i < B.tris.length; i += 2) pos.push(B.tris[i], B.tris[i + 1], -0.004); fillG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
-        fill.visible = o.dark > 0.5; }
+        if (o.dark > 0.5 || PAPER.on) { const pos = []; for (let i = 0; i < B.tris.length; i += 2) pos.push(B.tris[i], B.tris[i + 1], -0.004); fillG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
+        fill.visible = o.dark > 0.5 || PAPER.on; if (PAPER.on) fill.material.color.copy(B.pal.outer).multiplyScalar(0.72); }   // paper: the flame is a cut of its own colour, its outline the lighter edge
       if (B.emit(t) || changed) { lines.begin(); const S = B.es.a, Cc = B.ec.a; for (let i = 0, j = 0; i < B.es.n; i += 4, j += 6) { lines.v(S[i], S[i + 1], 0, Cc[j], Cc[j + 1], Cc[j + 2]); lines.v(S[i + 2], S[i + 3], 0, Cc[j + 3], Cc[j + 4], Cc[j + 5]); } lines.end(); }
       // ghosts trail behind in the world and drift up
       ghosts.begin();
@@ -440,7 +441,9 @@ export function makeInkHorde(opts = {}) {
   const root = new THREE.Group(), lines = new LineBuf(lineMat()); root.add(lines.obj);
   // solid black fills for every patron (both looks) in one mesh, pushed back so the lines stay on top and patrons behind are hidden
   const fillG = new THREE.BufferGeometry(); let fillP = new Float32Array(3 * 3000); fillG.setAttribute('position', new THREE.BufferAttribute(fillP, 3).setUsage(THREE.DynamicDrawUsage));
-  const fills = new THREE.Mesh(fillG, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })); fills.frustumCulled = false; fills.renderOrder = -1; root.add(fills);
+  // paper: each patron's cut is its own colour (a colour per vertex, written beside the positions)
+  let fillC = PAPER.on ? new Float32Array(fillP.length) : null; if (fillC) fillG.setAttribute('color', new THREE.BufferAttribute(fillC, 3).setUsage(THREE.DynamicDrawUsage));
+  const fills = new THREE.Mesh(fillG, new THREE.MeshBasicMaterial({ color: PAPER.on ? 0xffffff : 0x000000, vertexColors: PAPER.on, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })); fills.frustumCulled = false; fills.renderOrder = -1; root.add(fills);
   const eyeG = new THREE.BufferGeometry(), eyes = new THREE.Points(eyeG, new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false })); eyes.frustumCulled = false; root.add(eyes);
   let P = [], R = 4; const stats = { ms: 0, lines: 0 };
   const build = () => {
@@ -502,12 +505,14 @@ export function makeInkHorde(opts = {}) {
           lines.v(px + r.x * S[i] + u.x * S[i + 1], lift + r.y * S[i] + u.y * S[i + 1], pz + r.z * S[i] + u.z * S[i + 1], C[j], C[j + 1], C[j + 2]);
           lines.v(px + r.x * S[i + 2] + u.x * S[i + 3], lift + r.y * S[i + 2] + u.y * S[i + 3], pz + r.z * S[i + 2] + u.z * S[i + 3], C[j + 3], C[j + 4], C[j + 5]); }
         // dark fill, same transform as the outline
-        if (B.tris.length) { const T = B.tris; if (fi + T.length * 1.5 > fillP.length) { const nf = new Float32Array(Math.max(fillP.length * 2, fi + T.length * 2)); nf.set(fillP.subarray(0, fi)); fillP = nf; fillG.setAttribute('position', new THREE.BufferAttribute(fillP, 3).setUsage(THREE.DynamicDrawUsage)); }
-          for (let i = 0; i < T.length; i += 2) { fillP[fi++] = px + r.x * T[i] + u.x * T[i + 1]; fillP[fi++] = lift + r.y * T[i] + u.y * T[i + 1]; fillP[fi++] = pz + r.z * T[i] + u.z * T[i + 1]; } }
+        if (B.tris.length) { const T = B.tris; if (fi + T.length * 1.5 > fillP.length) { const nf = new Float32Array(Math.max(fillP.length * 2, fi + T.length * 2)); nf.set(fillP.subarray(0, fi)); fillP = nf; fillG.setAttribute('position', new THREE.BufferAttribute(fillP, 3).setUsage(THREE.DynamicDrawUsage));
+            if (fillC) { const nc = new Float32Array(fillP.length); nc.set(fillC.subarray(0, fi)); fillC = nc; fillG.setAttribute('color', new THREE.BufferAttribute(fillC, 3).setUsage(THREE.DynamicDrawUsage)); } }
+          const pc = B.pal.outer;
+          for (let i = 0; i < T.length; i += 2) { if (fillC) { fillC[fi] = pc.r * 0.72; fillC[fi + 1] = pc.g * 0.72; fillC[fi + 2] = pc.b * 0.72; } fillP[fi++] = px + r.x * T[i] + u.x * T[i + 1]; fillP[fi++] = lift + r.y * T[i] + u.y * T[i + 1]; fillP[fi++] = pz + r.z * T[i] + u.z * T[i + 1]; } }
         const c = B.pal.outer; B.legs((a, bq) => { for (const q of [a, bq]) lines.v(px + q[0] * hc + q[2] * hs, q[1], pz - q[0] * hs + q[2] * hc, c.r, c.g, c.b); });
         E.array[ei++] = px + r.x * B.eye[0] + u.x * B.eye[1]; E.array[ei++] = lift + r.y * B.eye[0] + u.y * B.eye[1]; E.array[ei++] = pz + r.z * B.eye[0] + u.z * B.eye[1];
       }
-      lines.end(); E.needsUpdate = true; eyeG.setDrawRange(0, P.length); fillG.attributes.position.needsUpdate = true; fillG.setDrawRange(0, fi / 3);
+      lines.end(); E.needsUpdate = true; eyeG.setDrawRange(0, P.length); fillG.attributes.position.needsUpdate = true; fillG.setDrawRange(0, fi / 3); if (fillC) fillG.attributes.color.needsUpdate = true;
       stats.ms += (performance.now() - t0 - stats.ms) * 0.05; stats.lines = lines.n / 2;
     },
   };
