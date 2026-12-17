@@ -93,6 +93,7 @@ const P = {
   streak: '<polygon points="12,2.5 14.6,8.6 21,9.2 16.1,13.4 17.6,19.8 12,16.4 6.4,19.8 7.9,13.4 3,9.2 9.4,8.6" class="t"/>',
   rumour: '<path d="M3.5 4.5h17v11h-9l-5 4.5v-4.5h-3z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="2.4"/>',
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
+  trap: '<polygon points="12,2.5 13.8,7.6 18.7,5.3 16.4,10.2 21.5,12 16.4,13.8 18.7,18.7 13.8,16.4 12,21.5 10.2,16.4 5.3,18.7 7.6,13.8 2.5,12 7.6,10.2 5.3,5.3 10.2,7.6"/><polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
   pack: '<path d="M5 9h14l-1.5 12h-11z" class="t"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M5.5 13.5h13"/><path d="M12 13.5v3"/>',
   pantry: '<path d="M2.5 21.5h19M2.5 13h19"/><path d="M5 13V7h4v6M11 13V9h4v4M16.5 13V6h3v7"/><path d="M5.5 21.5v-5.5h5v5.5M13.5 21.5v-4h5v4"/>',

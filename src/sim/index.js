@@ -32,6 +32,7 @@ export * from './sky.js';
 export * from './terrain.js';
 export * from './towers.js';
 export * from './town.js';
+export * from './traps.js';
 export * from './waiter.js';
 export * from './waves.js';
 export * from './world.js';
