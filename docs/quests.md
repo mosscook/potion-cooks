@@ -32,7 +32,7 @@ a crooked stick. They are patron rigs (`content/patrons.js` kinds) that never qu
 | Rules, layout, state | `src/sim/quests.js` (feature order 59; `questsOf(world)` is static, memoised per world, never sent) |
 | Numbers, travellers, lines, trinkets | `src/content/quests.js` (`balance.quests`) |
 | Models: trinkets, camp, wish | `src/art/quests.js` (asset viewer: Forest > Trinket quests) |
-| Client: rigs, bubbles, bag pill, toasts | `src/game/features/quests.js` |
+| Client: rigs, bubbles, bag pill, toasts, Map/minimap marks (`chart()`) | `src/game/features/quests.js` |
 | Guide | `src/learn/pages/quests.md`, `{{quests}}` block, `trinkets` and `traveller` models |
 | Tests | `test/sim/quests.test.js`, `test/browser/quests.test.js` |
 
@@ -41,7 +41,6 @@ The bubble and the bag pill are DOM made by the client feature file itself (`#qu
 
 ## Not done yet
 
-- Travellers on the Map station and minimap (needs the `chart()` hook from the boobytraps PR).
 - Sounds for talking, picking up and swapping.
 - Trinkets that last between runs (a keepsake shelf, or accessories for the spirit maker).
 - New quests each run: the layout and the chain are the same every run, like the burrower tracks.

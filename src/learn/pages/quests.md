@@ -16,7 +16,7 @@ Travellers talk to **the Waiter**. Walk up to one and they speak; there is no bu
 
 They are **shy of the Beast**: when it comes close they duck, curl up or squeak, and won't talk. The Overseer floats too high to chat. So when the Beast spots a lantern camp, call the Waiter over.
 
-Once a traveller has told you what they want, the trinket **turns over their head** until you bring it.
+Once a traveller has told you what they want, the trinket **turns over their head** until you bring it, and they show on the [Map](map-station) and your minimap as a lantern dot that pulses while they wait.
 
 ## Two kinds of quest
 
