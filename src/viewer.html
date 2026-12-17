@@ -221,6 +221,7 @@ import { FLAME_FORMS, FORM_IDS } from './art/flame-forms.js';
 import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 import { makeBrambles, rayToWall } from './sim/brambles.js';
 import { newAvatar } from './sim/avatar.js';
+import { addVines } from './sim/climb.js';
 import { newOverseer } from './sim/overseer.js';
 import { CONTENT } from './content/index.js';
 import { makeTown } from './art/town.js';
@@ -604,13 +605,13 @@ function plantModel(id) {
 V.perch = 'stair';
 const PERCH_VARIANTS = [
   { id: 'stump', name: 'Stump', desc: 'An old cut stump with growth rings and a split across its flat top. Low ones anyone can hop onto.' },
-  { id: 'crag', name: 'Crag', desc: 'A rock column with strata round it and moss on top. Tall ones only the Beast reaches, leaping at the wall and scrambling up: claw scratches up the side that faces the path give it away.' },
-  { id: 'stair', name: 'Stair', desc: 'A stair of stumps anyone can climb, up to a crag only the Beast can scramble up (as on the route). Rare ingredients grow on top.' },
+  { id: 'crag', name: 'Crag', desc: 'A rock column with strata round it and moss on top. Tall ones only the Beast reaches, leaping at the wall and scrambling up: claw scratches up the side that faces the path give it away. A patch of vines down one side is the Waiter\'s way up, hand over hand.' },
+  { id: 'stair', name: 'Stair', desc: 'A stair of stumps anyone can climb, up to a crag only the Beast can scramble up (as on the route); the Waiter climbs the vines from the top stump. Rare ingredients grow on top.' },
 ];
 function perchModel(id) {
   const list = id === 'stump' ? [{ x: 0, z: 0, r: 1.4, h: 1.2, kind: 'stump' }] : id === 'crag' ? [{ x: 0, z: 0, r: 1.8, h: 5.8, kind: 'crag', beastOnly: true }]
     : [{ x: 2.6, z: 1.4, r: 1, h: 1.1, kind: 'stump' }, { x: 1.1, z: 0.4, r: 1.1, h: 2.1, kind: 'stump' }, { x: -0.6, z: -0.7, r: 1.2, h: 3.1, kind: 'stump' }, { x: -2.9, z: -2.1, r: 1.6, h: 5.8, kind: 'crag', beastOnly: true }];
-  const B = makeBatch(); for (const o of list) addPerchBody(B, { ...o, top: o.h, base: 0, rim: 0, beastOnly: !!o.beastOnly, peak: true }); return B.build();
+  const B = makeBatch(); for (const o of addVines(list.map(o => ({ ...o, top: o.h, base: 0, rim: 0, beastOnly: !!o.beastOnly, peak: true })), CB.climb)) addPerchBody(B, o); return B.build();
 }
 
 // ---- a rest hollow (art/hollow.js)
