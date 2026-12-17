@@ -183,7 +183,7 @@ import * as THREE from 'three';
 import { DRINKS, FERAL, DECK_STATIONS, U, postMat, halo, polyline, circlePts, makeRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, makeBeetle, iconEdges, makeSpiritMesh, makeProjectile, makeBot, makeDeck, makeBottle, setBottle, BOTTLE_KINDS,
   BEETLE_STYLES, SPIRIT_STYLES, SPIRIT_STYLE_IDS, FLAME_DEFAULTS, FLAME_RANGES,
-  makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES } from './art/assets.js';
+  makeEmber, emberCustomFrom, EMBER_DEFAULTS, EMBER_PRESETS, EMBER_PRESET_IDS, EMBER_PATTERNS, EMBER_MOVES, EMBER_RANGES, EMBER_TIP_RANGES, HAZE } from './art/assets.js';
 import { makeCafe, makeLauncher, CAFE_OPTIONS, CAFE_DEFAULTS, CRITTER_BUILDERS } from './art/cafe.js';
 import { makeCafeBody } from './art/cafe-beetle.js';
 import { makeCabin } from './art/cabin.js';
@@ -230,14 +230,14 @@ const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-renderer.setClearColor(0x000000, 1);
+renderer.setClearColor(HAZE, 1);
 const rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 const post = postMat(rt.texture, 1);
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x000000, 60, 160);
+scene.fog = new THREE.Fog(HAZE.getHex(), 60, 160);
 const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 500);
 // floor: polar grid
 const floor = new THREE.Group(); scene.add(floor);

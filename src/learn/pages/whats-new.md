@@ -5,6 +5,7 @@ updated: 2026-12-17
 ---
 ## 17 December 2026
 
+- **A new look: cut paper.** The forest, the cafe, the potions and the spirits are now cut from coloured paper under a night-blue sky, in place of glowing lines on black. You see much farther outside, the far forest rolls away over the horizon, and the picture is lighter work for an iPad. Some things are still drawn as lines for now, such as the Beast and the Waiter. To compare with the old look, add `?look=ink` to the address.
 - **Invite an iPad that ended up alone.** Sometimes an iPad on the home Wi-Fi opened a cafe by itself instead of joining the family. Press :invite: **Invite** (by the spirits on the title card, or in the top bar) and send the link by AirDrop or message: opening it puts that iPad in your cafe, and it remembers the family cafe from then on. See [Bringing in an iPad that ended up alone](playing-together#bringing-in-an-ipad-that-ended-up-alone).
 
 ## 16 December 2026

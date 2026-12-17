@@ -26,3 +26,8 @@ URL options: `?style=toybox|papercut|glass`, `?focus=cafe|spirit|beast|bot|potio
 
 To add a style, add an entry to `STYLES` with a fragment shader; to add a model, write a builder in `models.js` and
 place it in `buildScene`. Tests: `test/browser/styles.test.js`.
+
+## What came of it
+
+Papercut (without outlines or hatching, a gentler boil, halos and the rolling world on) was picked for the game.
+See [The paper look](paper-look.md) for how the game draws it.

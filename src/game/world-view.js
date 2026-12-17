@@ -2,6 +2,7 @@
 // cafe-mode dressing, patron spirits, thrown drinks and splashes. It never changes game rules; it only reads
 // state (interpolated between ticks) and reacts to sim events with effects.
 import * as THREE from 'three';
+import { PAPER, HAZE, GL_PAPER, paperUniforms } from '../art/paper.js';
 import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
@@ -49,7 +50,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const TOWN_Z = route.town.z, WATER_Y = world.WATER_Y, CZ = route.creek.z;
   const rnd = world.decorRandom, R = (a, b) => a + (b - a) * rnd();
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x000000, 38, 125);
+  scene.fog = new THREE.Fog(HAZE.getHex(), 38, 125);
 
   // ---------------------------------------------------------------- terrain
   let terrainFill;
@@ -59,8 +60,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const p = geo.attributes.position, n = p.count, sand = new Float32Array(n), wet = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, hgt(x, z)); sand[i] = sandW(x, z); wet[i] = creekBand(z); }
     geo.setAttribute('sand', new THREE.BufferAttribute(sand, 1)); geo.setAttribute('wet', new THREE.BufferAttribute(wet, 1));
-    const V = `attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
-      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+    const V = `uniform float uBend; attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
+      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
     const fillF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time);
         vec3 c = vec3(0.012,0.016,0.022) + m * vec3(0.03,0.045,0.06);
@@ -72,27 +73,37 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         c = mix(c, vec3(0.42,0.34,0.2) * (0.55 + m), vS);
         c = mix(c, vec3(0.1,0.22,0.35) * (0.6 + m), vWet * 0.8);
         gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear, fogFar, vD)), 1.0); }`;
-    terrainFill = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    // paper: the floor is flat sheets (moss, sand, the creek's wet band), with moonlit patches as lighter paper and no grid
+    const paperF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE} ${GL_PAPER}
+      void main(){ float m = step(0.5, moon(vW.xz, time));
+        float pat = step(0.55, vnoise(vW.xz * 0.11)) * 0.5 + step(0.6, vnoise(vW.xz * 0.37 + 9.0)) * 0.5;
+        vec3 c = mix(vec3(0.13,0.42,0.36), vec3(0.17,0.50,0.38), pat);
+        c = mix(c, vec3(0.62,0.55,0.40), step(0.5, vS));
+        c = mix(c, vec3(0.20,0.40,0.56), step(0.5, vWet) * 0.8);
+        c *= 0.86 + 0.24 * m;
+        gl_FragColor = vec4(paperHaze(c * mix(uShade, vec3(1.0), 0.8), vD), 1.0); }`;
+    const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: paperUniforms() }) : null;
+    terrainFill = new THREE.Mesh(geo, fillMat || new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     scene.add(terrainFill);
     const idx = [];
     for (let iz = 0; iz <= gz; iz++) for (let ix = 0; ix <= gx; ix++) { const a = iz * (gx + 1) + ix; if (ix < gx) idx.push(a, a + 1); if (iz < gz) idx.push(a, a + gx + 1); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', p); lg.setAttribute('sand', geo.attributes.sand); lg.setAttribute('wet', geo.attributes.wet); lg.setIndex(idx);
-    scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } })));
+    if (!PAPER.on) scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } })));
   }
   // creek water + log bridge
   {
-    const fill = new THREE.Mesh(new THREE.PlaneGeometry(112, 16), new THREE.MeshBasicMaterial({ color: 0x03101b, transparent: true, opacity: 0.88, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(112, 16), new THREE.MeshBasicMaterial({ color: PAPER.on ? 0x2f6f9e : 0x03101b, transparent: true, opacity: 0.88, depthWrite: false }));
     fill.rotation.x = -Math.PI / 2; fill.position.set(0, WATER_Y - 0.05, CZ); scene.add(fill);
     const pos = [], ph = [];
     for (let k = 0; k < 11; k++) { const z = CZ - 7.5 + k * 1.5; for (let i = 0; i < 56; i++) { const x0 = -56 + i * 2; pos.push(x0, WATER_Y, z, x0 + 2, WATER_Y, z); ph.push(k, k); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
     scene.add(new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
-      vertexShader: `attribute float ph; uniform float time; varying float vD; varying vec3 vW;
+      vertexShader: `attribute float ph; uniform float time, uBend; varying float vD; varying vec3 vW;
         void main(){ vec3 p = position; p.y += sin(p.x*0.35 + time*1.8 + ph*1.7) * 0.09; p.x += sin(time*0.6+ph)*0.6;
-          vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+          vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform float time, fogNear, fogFar; varying float vD; varying vec3 vW; ${GL_NOISE}
         void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.08,0.2,0.32), vec3(0.45,0.75,0.95), m);
-          gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` })));
+          gl_FragColor = vec4(mix(${PAPER.on ? 'vec3(0.106,0.165,0.333)' : 'vec3(0.0)'}, c, 1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` })));
     const log = makeLog(); log.position.set(route.log.x, -0.6, route.log.z); scene.add(log);
   }
   // rocks (placed by the sim's world generator, so collisions match what you see)

@@ -193,7 +193,7 @@ test('the game sizes its 3D view from the canvas box, and ?perf shows the view s
     await page.evaluate(() => { document.getElementById('c').style.height = '600px'; });   // the canvas no longer fills the window
     await page.waitForFunction(() => { const c = document.getElementById('c'), pr = __game.renderer.getPixelRatio(); return c.height === Math.round(600 * pr); }, null, { timeout: 5000 });
     const got = await page.evaluate(() => { const c = document.getElementById('c'), pr = __game.renderer.getPixelRatio(); return { w: c.width / pr, h: c.height / pr, rt: __game.renderHeight }; });
-    assert.deepEqual(got, { w: 1180, h: 600, rt: 560 });
+    assert.deepEqual(got, { w: 1180, h: 600, rt: 480 });   // the paper look draws at most 480 px tall
     await page.waitForFunction(() => /canvas 1180x600 buf \d+x\d+ 3D 1180x600/.test(document.getElementById('perfHud').textContent), null, { timeout: 5000 });   // it updates twice a second
     assert.deepEqual(errors, []);
   } finally { await close(); }

@@ -5,6 +5,7 @@
 // Online (served from /play/, see net.js) the room server runs the same sim: commands go to it instead of the local tick,
 // and its state comes back 10 times a second. The views only ever read state and events, so they work either way.
 import * as THREE from 'three';
+import { PAPER, HAZE, BEND } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
 import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, pickablePlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
@@ -98,7 +99,7 @@ let prev = null;   // last tick's positions, for drawing between ticks
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-renderer.setClearColor(0x000000, 1);
+renderer.setClearColor(HAZE, 1);   // black in the old wireframe look, night blue in paper
 renderer.info.autoReset = false;   // count draw calls over a whole frame (main view, inset, post passes)
 const rtOpts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true };
 const rtMain = new THREE.WebGLRenderTarget(4, 4, rtOpts), rtInset = new THREE.WebGLRenderTarget(4, 4, rtOpts);
@@ -546,12 +547,14 @@ function aimMapCam(B) {
   mapCam.position.set(cx - r.x * 7, B.y + 13, cz - r.z * 7); mapCam.lookAt(cx, world.hgt(cx, cz), cz);
 }
 let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
+const PLOOK = PAPER.on ? CONTENT.looks.outside?.paper || {} : {};
+const RENDER_H = PLOOK.height || 560;   // the 3D picture is drawn at most this tall, then scaled up
 function resize() {
   // size the 3D view from the canvas's own box, not the window: on iPad Safari innerWidth/innerHeight can differ from
   // the page the canvas fills (toolbars, a pinch), and a mismatch stretches or crops the picture
   W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
-  const pxScale = Math.min(1, 560 / H);
+  const pxScale = Math.min(1, RENDER_H / H);
   rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
   const iw = Math.round(clamp(W * 0.24, 180, 300)), ih = Math.round(iw * 0.66);
   const top = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0);
@@ -583,7 +586,7 @@ function nameTags(dt) {
 }
 // outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog); the Overseer, high up,
 // has its own (fog by camera distance would hide the ground it looks down on)
-const FOG = CONTENT.looks.outside?.fog || {};
+const FOG = PLOOK.fog || CONTENT.looks.outside?.fog || {};
 const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 let mainFog = 'inset';   // the fog the main view was last drawn with (tests read it)
 const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m;
@@ -604,6 +607,7 @@ function aimMinimap(B) {
 }
 // the town: one view, no mini view, tilt-shift on (main.js draws it while the game is in phase 'town')
 function renderTown() {
+  BEND.view = 0;
   mainCam = townView.cam; $('cafePin').hidden = true; $('inset').style.display = 'none';
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(townView.scene, townView.cam);
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, W, H);
@@ -622,7 +626,8 @@ function render(B) {
   if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
   mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
-  renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC);
+  BEND.value = BEND.view = mS === outside.scene && !oout.active && !wout.fp ? PLOOK.bend?.[m] || 0 : 0;   // the rolling world, only in views where nobody taps the ground
+  renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC); BEND.value = 0;
   let mainTex = rtMain.texture;
   if (m === 'kite' && kout.pools()) mainTex = lightPools.render(renderer, rtMain, mC, kout.pools());   // only the cafe's light and the kite's own show
   const av = m === 'exit' && chase ? outside.avatarView(PID) : null;

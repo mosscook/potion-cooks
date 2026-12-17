@@ -3,6 +3,7 @@
 // a little adventure-game town (the camera looks north, so the stick's up is north and right is screen right).
 // It only reads state; main.js draws it while the game is in phase 'town'.
 import * as THREE from 'three';
+import { HAZE } from '../art/paper.js';
 import { makeTown } from '../art/town.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeLarvaCafe } from '../art/larva.js';
@@ -15,7 +16,7 @@ export const TOWN_LOOK = { spirit: 1.0, folk: 1.1, plain: 0.85, cafe: 1.4, cam: 
 
 export function makeTownView(world, { looks }) {
   const TN = world.content.balance.town, spots = townSpots(world), L = TOWN_LOOK;
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x000000, ...L.fog);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HAZE.getHex(), ...L.fog);
   const town = makeTown(TN, spots); scene.add(town.root);
   const cam = new THREE.PerspectiveCamera(L.cam.fov, 1, 0.3, 200);
 

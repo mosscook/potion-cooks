@@ -3,6 +3,7 @@
 // dew level move smoothly) and turns taps on jars and moss bulbs into commands.
 import * as THREE from 'three';
 import { halo, wire, polyline, circlePts, makeBottle } from '../art/assets.js';
+import { PAPER, paperMat } from '../art/paper.js';
 import { makeGolem } from '../art/golems.js';
 import { lerp, clamp, ease, TICK } from '../sim/index.js';
 import { inkStep, playerSpirit } from './world-view.js';
@@ -21,7 +22,7 @@ export function makeNookView({ drinks, looks }) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
   const g = new THREE.Group(); scene.add(g);
   // floor planks and the curve of the shell behind
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 24), new THREE.MeshBasicMaterial({ color: 0x07080b })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; g.add(floor);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 24), PAPER.on ? paperMat({ color: 0x4b3f5c }) : new THREE.MeshBasicMaterial({ color: 0x07080b })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; g.add(floor);
   for (let x = -9; x <= 9; x += 1.3) { const zz = Math.sqrt(Math.max(0, 100 - x * x)); g.add(polyline([[x, 0, -zz], [x, 0, Math.min(zz, 5)]], 0x1b2026)); }
   for (const [y, k] of [[0, 1], [2.6, 0.93], [5.2, 0.75], [7.2, 0.5]]) g.add(polyline(arcPts(8.6 * k, y, Math.PI * 1.05, Math.PI * 1.95, 24), y ? 0x4a4438 : 0xd9c9a6));
   for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.05 + 0.9 * i / 8); g.add(polyline([[0, 0, 1], [0.93, 2.6, 1], [0.75, 5.2, 1], [0.5, 7.2, 1]].map(([k, y]) => [Math.cos(a) * 8.6 * k, y, Math.sin(a) * 8.6 * k]), 0x3a3530)); }
