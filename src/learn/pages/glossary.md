@@ -26,7 +26,7 @@ updated: 2026-12-16
 | **Ledger** | The card showing where Glow went since the last wave |
 | **Leash** | How far an avatar can go from the cafe |
 | **Marker** | A point on the Map the steerer walks toward, shown as a gold beacon |
-| **Mind eye** | The white orb inside every spirit's flame: how spirits see |
+| **Mind eye** | The dark spot on the front of every spirit's flame: how spirits see |
 | **Molt** | The cafe shedding its skin to take its new evolution |
 | **Pantry** | The cabin shelves where foraged ingredients wait |
 | **Patron** | A forest spirit the cafe serves. See [Patron kinds](patron-kinds) |

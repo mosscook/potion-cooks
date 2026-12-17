@@ -7,7 +7,7 @@ does not use any of it yet.
 
 | File | What it holds |
 | --- | --- |
-| `src/stylelab/clay.js` | `Clay`: bakes balls, lathes, tubes and slabs into one vertex-coloured geometry per model (one draw call, no textures) |
+| `src/art/clay.js` (re-exported by `src/stylelab/clay.js`) | `Clay`: bakes balls, lathes, tubes and slabs into one vertex-coloured geometry per model (one draw call, no textures) |
 | `src/stylelab/models.js` | The sample models and `buildScene(form)`: the pieces to draw, plus where shadows, halos and light pools go |
 | `src/stylelab/looks.js` | `STYLES` (Toybox, Papercut, Night glass): each one's form, colours, surface shader and effect list; `makeLook` builds its materials |
 | `src/stylelab/notes.js` | The write-up behind the Notes button |

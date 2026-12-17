@@ -1,4 +1,7 @@
-// The Beast avatar: a wolf/feline line frame with the player's ink spirit riding as its head.
+// The Beast avatar: a wolf/feline frame with the player's ink spirit riding as its head.
+// Paper look (Moss 2026-12-17: "sturdier, huskier, more like a fox or wolf with a thicker, fuller tail"): the same
+// bones carry one solid clay body, rebuilt each frame: a deep chest and thick neck, a tucked waist, heavy shoulders
+// and haunches on legs that taper to the ground (no feet), and a full brush of a tail with a pale tip.
 // The spine and tail are one angular line of a few bones (neck, back, tail); scapula and pelvis hang the legs off
 // the shoulders and hips; front and hind legs each have their own Z of three bones, ending at the paw (no toe: Moss
 // 2026-12-15). A few rib hoops give the chest some depth. Proportions follow Moss's skeleton sketch of 2026-12-15.
@@ -13,7 +16,8 @@
 // (viewState.camo > 0) fades the whole frame to a faint shimmer.
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
-import { PAPER, paperMat } from './paper.js';
+import { PAPER } from './paper.js';
+import { ClayBuf, clay } from './claymesh.js';
 
 // Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
@@ -115,15 +119,14 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   const spine = lineBuf(true, 32), legs = lineBuf(false, 192), shadow = lineBuf(true, 40);
   shadow.obj.material.transparent = true; shadow.obj.material.opacity = 0.6;
   root.add(spine.obj, legs.obj, shadow.obj);
-  // paper look: a faceted hide over the back and ribs (five six-sided hoops from the neck to the croup, re-cut each
-  // frame from the same bones). The legs and tail stay sticks, like the spirits' own legs.
-  const HIDE_N = 5, HIDE_K = 6, hideP = new Float32Array(((HIDE_N - 1) * HIDE_K * 2 + HIDE_K * 2) * 9), hideG = new THREE.BufferGeometry();
-  hideG.setAttribute('position', new THREE.BufferAttribute(hideP, 3).setUsage(THREE.DynamicDrawUsage));
-  const hideCol = new THREE.Color(), hide = PAPER.on ? new THREE.Mesh(hideG, paperMat({ color: hideCol })) : null, hoops = Array.from({ length: HIDE_N + 2 }, () => Array.from({ length: HIDE_K }, () => new THREE.Vector3()));
-  if (hide) { hide.frustumCulled = false; root.add(hide); }
+  // paper look: the whole body is one clay mesh re-cut from the bones each frame (drawBody below)
+  const cb = PAPER.on ? new ClayBuf(2048) : null;
+  if (cb) { root.remove(spine.obj, legs.obj, shadow.obj); root.add(cb.mesh); }
   // the tail swing's applicator ball: a low-poly white brew orb on the tail tip (unit size; scaled to the sim's ball)
   const ball = new THREE.Group();   // on the root only while it is out (so a plain run costs no extra draws)
-  { const ico = new THREE.IcosahedronGeometry(1, 1);
+  root.userData.ball = ball;
+  if (cb) { const m = clay(c => c.ball({ color: 0xdfe9ee, top: 0xffffff, glow: [0.35, 0.7], lod: 1.2 }), { own: true }); ball.add(m); ball.userData.core = new THREE.Group(); }   // paper: a ball of white brew
+  else { const ico = new THREE.IcosahedronGeometry(1, 1);
     const fill = new THREE.Mesh(ico, new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
     const core = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.45, 0)), new THREE.LineBasicMaterial({ color: 0xbff7ff, transparent: true, opacity: 0.7 }));
@@ -137,8 +140,9 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     headOff.add(ink.root);
   };
   buildHead();
-  const col = { frame: new THREE.Color(), spirit: new THREE.Color(), tip: new THREE.Color(), shadow: new THREE.Color(0x3a4a52), tmp: new THREE.Color() };
-  const setColors = () => { col.frame.set(o.color); col.spirit.set(o.spirit.color ?? INK_DEFAULTS.color); col.tip.copy(col.frame).multiplyScalar(0.55); hideCol.copy(col.frame).multiplyScalar(0.82); };
+  const col = { frame: new THREE.Color(), spirit: new THREE.Color(), tip: new THREE.Color(), shadow: new THREE.Color(0x3a4a52), tmp: new THREE.Color(), low: new THREE.Color(), pale: new THREE.Color(), sock: new THREE.Color(), belly: new THREE.Color() };
+  const LOW = new THREE.Color(0xb98a5e), WHITE = new THREE.Color(0xffffff), SOCK = new THREE.Color(0x3d2a26), CUT_SHADOW = 0x1a3a4a;
+  const setColors = () => { col.frame.set(o.color); col.spirit.set(o.spirit.color ?? INK_DEFAULTS.color); col.tip.copy(col.frame).multiplyScalar(0.55); col.low.copy(col.frame).lerp(LOW, 0.55); col.pale.copy(col.frame).lerp(WHITE, 0.7); col.sock.copy(col.frame).lerp(SOCK, 0.72); col.belly.copy(col.frame).lerp(WHITE, 0.4); };
   setColors();
 
   // animation state (visual only)
@@ -159,6 +163,56 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     G.off = (G.off || [0, 0, 0, 0]); for (let i = 0; i < 4; i++) G.off[i] = lerp(a.off[i], b.off[i], t);
     for (const id of GAIT_IDS) A.gaitW[id] = 0; A.gaitW[GAIT_IDS[i0]] = 1 - t; A.gaitW[GAIT_IDS[i0 + 1]] = t;
     return g;
+  }
+
+
+  // ---- paper look: the solid body. Everything is in root space, from the bones update() has just placed.
+  const _r = V(), _f = V(), _dn = V(), _c = V(), P3 = v => [v.x, v.y, v.z];
+  // a leg: a heavy upper part (shoulder or haunch) tapering down to a narrow end on the ground, no foot
+  function drawLeg(front, h, J, knee, ankle, paw, girdleTop) {
+    const up = _c.lerpVectors(J, girdleTop, front ? 0.45 : 0.3);   // the upper part starts inside the body
+    cb.grad(0.04 * h, col.sock, 0.6 * h, col.frame);   // dark socks, as on a fox
+    if (front) {
+      cb.capsule(up.x, up.y, up.z, 0.115 * h, knee.x, knee.y, knee.z, 0.062 * h, 6, true, true);
+      cb.thin = true; cb.capsule(knee.x, knee.y, knee.z, 0.058 * h, paw.x, paw.y, paw.z, 0.03 * h, 5, false, false, 0); cb.thin = false;
+    } else {
+      cb.capsule(up.x, up.y, up.z, 0.15 * h, knee.x, knee.y, knee.z, 0.075 * h, 6, true, true);
+      cb.capsule(knee.x, knee.y, knee.z, 0.068 * h, ankle.x, ankle.y, ankle.z, 0.04 * h, 5, false, true);
+      cb.thin = true; cb.capsule(ankle.x, ankle.y, ankle.z, 0.04 * h, paw.x, paw.y, paw.z, 0.028 * h, 5, false, false, 0); cb.thin = false;
+    }
+  }
+  function drawBody(h, sw, breathe, gy, alt) {
+    // the trunk: a loft of hoops from the neck tip to the tail root. [bone point, half width, depth below the back line]
+    const rd = o.ribDepth * h * 1.3 * breathe, k = sw / (0.2 * h);
+    const secs = [[N, 0.04 * h, 0.08 * h], [Nm, 0.13 * h * k, 0.3 * h], [S, 0.215 * h * k, rd], [T, 0.2 * h * k, rd * 0.9], [K, 0.165 * h * k, rd * 0.7], [H, 0.185 * h * k, rd * 0.7]];
+    _r.set(1, 0, 0).applyQuaternion(bodyQ);
+    cb.grad(0.52 * h, col.belly, 0.92 * h, col.frame); cb.open(8);   // pale belly under a coloured back
+   
+    cb.ring(N.x, N.y, N.z, 1, 0, 0, 0, 1, 0, 0);
+    for (let i = 0; i < secs.length; i++) {
+      const [c, w, d] = secs[i], a = secs[Math.max(0, i - 1)][0], b = secs[Math.min(secs.length - 1, i + 1)][0];
+      _f.subVectors(a, b).normalize(); _dn.crossVectors(_f, _r).normalize();   // across the spine, pointing down
+      const top = 0.035 * h; _c.copy(c).addScaledVector(_dn, d / 2 - top);
+      cb.ring(_c.x, _c.y, _c.z, _r.x, _r.y, _r.z, _dn.x, _dn.y, _dn.z, w, d / 2, Math.PI / 8);
+    }
+    // close behind the croup, where the tail leaves
+    _f.subVectors(K, H).normalize(); _dn.crossVectors(_f, _r).normalize(); _c.copy(H).addScaledVector(_f, -0.13 * h).addScaledVector(_dn, 0.12 * h);
+    cb.ring(_c.x, _c.y, _c.z, _r.x, _r.y, _r.z, _dn.x, _dn.y, _dn.z, 0.1 * h, 0.12 * h, Math.PI / 8); cb.ring(_c.x - _f.x * 0.05 * h, _c.y - _f.y * 0.05 * h, _c.z - _f.z * 0.05 * h, 1, 0, 0, 0, 1, 0, 0);
+    // a pale bib on the chest
+    _f.subVectors(S, T).normalize(); _c.copy(S).addScaledVector(_f, 0.12 * h); _c.y -= rd * 0.52;
+    cb.flat(col.pale); cb.ball(_c.x, _c.y, _c.z, 0.15 * h * k, 6, 0.17 * h, 0.13 * h, 3);
+    // the tail: a full brush, thickest past the middle, with a pale tip. Smoothed through the spring chain's points.
+    const pts = []; for (let i = 0; i < TAIL_N; i++) { const a = tailLocal[Math.max(0, i - 1)], b = tailLocal[i], c = tailLocal[i + 1], d = tailLocal[Math.min(TAIL_N, i + 2)];
+      pts.push(P3(b)); pts.push([0.5625 * (b.x + c.x) - 0.0625 * (a.x + d.x), 0.5625 * (b.y + c.y) - 0.0625 * (a.y + d.y), 0.5625 * (b.z + c.z) - 0.0625 * (a.z + d.z)]); }
+    pts.push(P3(tailLocal[TAIL_N]));
+    const n = pts.length, cut = Math.round((n - 1) * 0.7), fat = 0.17 * h * (o.tailFat ?? 1);
+    const rad = u => fat * (0.4 + 0.6 * smooth(0, 0.5, u)) * (1 - 0.82 * smooth(0.62, 1, u));
+    cb.grad(Math.min(pts[0][1], pts[cut][1]) - fat, col.low, Math.max(pts[0][1], pts[cut][1]) + fat, col.frame);
+    cb.tube(pts.slice(0, cut + 1), t => rad(t * cut / (n - 1)), 7, 'open');
+    cb.flat(col.pale, 0.15); cb.tube(pts.slice(cut), t => rad((cut + t * (n - 1 - cut)) / (n - 1)) * 1.03, 7, 'point');
+    // a cut-paper shadow on the ground, smaller the higher the beast is
+    const hs = clamp(1 - alt / (2.2 * h), 0.25, 1), rx = h * 0.34 * hs, rz = o.length * h * 0.66 * hs, y = gy + 0.025;
+    cb.flat(CUT_SHADOW); for (let i = 0; i < 10; i++) { const a0 = i / 10 * TAU, a1 = (i + 1) / 10 * TAU; cb.v(0, y, 0); cb.v(Math.sin(a0) * rx, y, Math.cos(a0) * rz); cb.v(Math.sin(a1) * rx, y, Math.cos(a1) * rz); }
   }
 
   function update(s, dt, t, camera = null, events = []) {
@@ -305,7 +359,8 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     // ---- legs: paws follow the gait cycle on the ground, or take the leap pose in the air.
     // Front: scapula, humerus (elbow points back), forearm; the forearm's end is the paw. Hind: pelvis, femur
     // (knee points forward), tibia, long metatarsal from the hock; the metatarsal's end is the paw. No feet.
-    legs.begin();
+    legs.begin(); if (cb) { cb.begin(); cb.grad(0.42 * h, col.low, 1.02 * h, col.frame); }
+    let pawLow = Infinity;
     const gy = floor - s.y, sweepK = moving * Math.min(duty * strideLen, 1.1 * h), liftH = h * G.lift * moving;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i % 2 === 0 ? 1 : -1, p = legP(i);
@@ -337,6 +392,8 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       if (front) {
         // shoulder -> elbow -> paw: two bones, the forearm ends on the ground
         ik(J, paw, l1, l2, back, knee, tmp2); paw.copy(tmp2);
+        pawLow = Math.min(pawLow, paw.y);
+        if (cb) { drawLeg(true, h, J, knee, null, paw, S); continue; }
         legs.v(S, c); legs.v(J, c); legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(paw, c);
         continue;
       }
@@ -348,22 +405,14 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       ik(J, ankle, l1, l2, fwd, knee, tmp2);
       // if the leg is fully stretched the paw rides along
       tmp.subVectors(tmp2, ankle); paw.add(tmp); ankle.copy(tmp2);
+      pawLow = Math.min(pawLow, paw.y);
+      if (cb) { drawLeg(false, h, J, knee, ankle, paw, H); continue; }
       legs.v(H, c); legs.v(J, c);
       legs.v(J, c); legs.v(knee, c); legs.v(knee, c); legs.v(ankle, c); legs.v(ankle, c); legs.v(paw, c);
     }
     // ---- ribs: hoops hanging down and back from the front of the back, shallower toward the belly
-    const nr = hide ? 0 : Math.round(o.ribs), breathe = 1 + 0.035 * Math.sin(t * 2.2) * (1 - moving * 0.5);
-    if (hide) {
-      // hoops at: mid neck, withers, back, loin, croup  [bone point, half width, depth]
-      const rd = o.ribDepth * h * breathe, secs = [[Nm, sw * 0.5, 0.26 * h], [S, sw * 1.2, rd], [T, sw * 1.12, rd * 0.86], [K, sw * 0.95, rd * 0.62], [H, sw * 0.72, rd * 0.5]];
-      for (let i = 0; i < HIDE_N; i++) { const [c, w, d] = secs[i], R = hoops[i + 1];
-        [[0, 0.04 * h, 0], [w * 0.85, -0.22 * d, -0.06 * d], [w, -0.62 * d, -0.2 * d], [0, -d, -0.34 * d], [-w, -0.62 * d, -0.2 * d], [-w * 0.85, -0.22 * d, -0.06 * d]].forEach(([x, y, z], k) => R[k].set(x, y, z).applyQuaternion(bodyQ).add(c)); }
-      for (let k = 0; k < HIDE_K; k++) { hoops[0][k].copy(N); hoops[HIDE_N + 1][k].copy(H).addScaledVector(tmp.set(0, -0.06 * h, -0.14 * h).applyQuaternion(bodyQ), 1); }   // the neck tip and the tail root close the ends
-      let n = 0; const put = v => { hideP[n++] = v.x; hideP[n++] = v.y; hideP[n++] = v.z; };
-      for (let i = 0; i <= HIDE_N; i++) for (let k = 0; k < HIDE_K; k++) { const a = hoops[i][k], b = hoops[i][(k + 1) % HIDE_K], c = hoops[i + 1][k], d = hoops[i + 1][(k + 1) % HIDE_K];
-        if (i > 0) { put(a); put(c); put(b); } if (i < HIDE_N) { put(b); put(c); put(d); } }
-      hideG.attributes.position.needsUpdate = true; hideG.setDrawRange(0, n / 3);
-    }
+    const nr = cb ? 0 : Math.round(o.ribs), breathe = 1 + 0.035 * Math.sin(t * 2.2) * (1 - moving * 0.5);
+    if (cb) drawBody(h, sw, breathe, gy, alt);
     for (let k = 0; k < nr; k++) {
       const u = (k + 0.5) / nr, q = u * 1.45;
       if (q < 1) B.lerpVectors(S, T, q); else B.lerpVectors(T, K, q - 1);
@@ -377,7 +426,8 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
         legs.v(B, col.tmp); legs.v(r1, col.tmp); legs.v(r1, col.tmp); legs.v(r2, col.tmp); legs.v(r2, col.tmp); legs.v(J, col.tmp);
       }
     }
-    legs.end();
+    legs.end(); if (cb) cb.end();
+    root.userData.pawY = pawLow;   // the lowest paw, in root space (tests check it stands on the ground)
 
     // ---- shadow: a ring on the ground, smaller and dimmer the higher the beast is
     shadow.begin();

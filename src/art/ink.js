@@ -24,6 +24,8 @@ import { HAIR_DEFAULTS, addHair } from './hair.js';
 import { INK_LOD, inkLodFor } from './ink-lod.js';
 import { genForm } from './flame-forms.js';
 import { traceEdges } from './ink-edge.js';
+import { makeClaySpirit, EYE_DARK } from './clay-spirit.js';
+export { EYE_DARK };
 
 // Moss's first pick from the Flame lab (boiling ink), kept as a preset
 const LAB_PICK = { height: 1, width: 0.85, taper: 2.2, lean: 0, hook: 1, licks: 6, lickSize: 0.4, lickLow: 1, lickOut: 1, around: 1, asym: 1, goo: 0.02, core: 0.55,
@@ -219,6 +221,48 @@ export class InkBody {
     if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
     return true;
   }
+  // Paper look: this step's parts as solid tapered capsules in spirit space, no projection and no outline. S holds
+  // ax, ay, az, ar, bx, by, bz, br per part; SK its kind (0 flame, 1 hair, 2 a spark) and SG whether it starts a
+  // new chain. Same clock, physics, climbing licks, hair and sparks as shape(); clay-spirit.js turns them into facets.
+  solid(t) {
+    const o = this.o, fps = this.fpsE ?? o.fps, q = fps >= 60 ? t : Math.floor(t * fps + (this.fpsE !== undefined ? this.lodPh : 0)) / fps;
+    if (q === this.lastQ) return false; this.lastQ = q;
+    const t0 = INK_LOD.on ? performance.now() : 0;
+    const o2 = Object.assign(this.o2, o); o2.flicker = o.flicker * (1 + this.flare * 0.8 + this.startle * 1.5); o2.height = o.height * (1 + this.flare * 0.4);
+    const res = Math.max(4, Math.round(this.resE ?? o.res)); this.res3 = res;
+    o2.spineSeg = res >= 15 ? 5 : res >= 10 ? 4 : 3;
+    const T = Math.floor(this.clock * fps) / fps, F = o.form ? genForm(o2, T, this.F) : genPrims(o2, T, this.F), P = F.P, rB = F.rB, L = F.L;
+    if (!o.form) { F.form = false; F.emit = null; F.coreTo = F.n; }
+    addHair(o2, T, F, { sx: this.d[0], sz: this.d[1], vy: this.ground ? 0 : this.vy });
+    this.T = T;
+    const sy = this.s, sx = 1 / Math.sqrt(Math.max(0.3, sy)), d0 = this.d[0], d1 = this.d[1], rs = Math.sqrt(sx);
+    const S = this.S3 || (this.S3 = new Float32Array(MAXQ * 8)), SK = this.SK || (this.SK = new Uint8Array(MAXQ)), SG = this.SG || (this.SG = new Uint8Array(MAXQ)); let n = 0;
+    const put = (x, y, z, r, at) => { const h = Math.max(0, Math.min(1.3, (y - rB * 0.6) / L)), bb = h * h * L * 0.9; S[at] = (x + d0 * bb) * sx; S[at + 1] = y * sy; S[at + 2] = (z + d1 * bb) * sx; S[at + 3] = r * rs; };
+    this.groups.length = 0; let gid = -1, lick = -1; const nl = Math.max(1, Math.round(o.licks));
+    for (let i = 0; i < F.n && n < MAXQ; i++) {
+      if (F.G[i]) { gid++; if (gid >= 2) lick++; this.groups.push({ id: gid, first: i, end: i, qs: n, qe: n }); }
+      const o8 = i * 8; let ax = P[o8], ay = P[o8 + 1], az = P[o8 + 2], ar = P[o8 + 3], bx = P[o8 + 4], by = P[o8 + 5], bz = P[o8 + 6], br = P[o8 + 7];
+      if (gid >= 2 && o.climb > 0 && i < F.hairFrom && !F.form) {
+        const g = this.groups[gid], base = P[g.first * 8 + 1], ph = ((this.clock * o.climbSpeed * 0.5 + lick / nl + 0.37 * (o.seed % 7)) % 1 + 1) % 1;
+        const sc = Math.max(0.05, 1 + (Math.sin(Math.PI * ph) * 1.15 - 1) * o.climb), dy = (ph - 0.4) * o.climb * L * 0.7, bx0 = P[g.first * 8], bz0 = P[g.first * 8 + 2];
+        ax = bx0 + (ax - bx0) * sc; az = bz0 + (az - bz0) * sc; ay = base + (ay - base) * sc + dy; bx = bx0 + (bx - bx0) * sc; bz = bz0 + (bz - bz0) * sc; by = base + (by - base) * sc + dy; ar *= sc; br *= sc;
+      }
+      const g = this.groups[gid]; g.end = i; g.qe = n + 1;
+      put(ax, ay, az, ar, n * 8); put(bx, by, bz, br, n * 8 + 4); SK[n] = i >= F.hairFrom && i < F.hairTo ? 1 : 0; SG[n] = F.G[i] ? 1 : 0; n++;
+    }
+    for (const bl of this.blobs) { if (n >= MAXQ) break; const r = bl.r0 * 0.6 * Math.pow(Math.max(0, bl.life / bl.max), 0.6);   // sparks read bigger solid than outlined
+      put(bl.x, bl.y, bl.z, r, n * 8); put(bl.x + Math.sin(bl.k * 40 + bl.life * 9) * r * 0.5, bl.y + r * 2.4, bl.z, 0.004, n * 8 + 4); SK[n] = 2; SG[n] = 1; n++; }
+    this.ns = n;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < n; i++) for (const e of [0, 4]) { const j = i * 8 + e, r = S[j + 3]; x0 = Math.min(x0, S[j] - r); x1 = Math.max(x1, S[j] + r); y0 = Math.min(y0, S[j + 1] - r); y1 = Math.max(y1, S[j + 1] + r); }
+    this.bounds = [x0, y0, x1, y1]; this.yb = y0; this.ht = y1 - y0;
+    // the mind eye sits on the front of the belly
+    const E = this.eye3 || (this.eye3 = new Float32Array(4)); put(0, rB * 0.98, 0, rB, 0 + 0 * n); E[0] = S[0]; E[1] = S[1]; E[2] = S[2]; E[3] = S[3];
+    put(P[0], P[1], P[2], P[3], 0);   // (the line above borrowed slot 0: put the belly back)
+    this.eye[0] = E[0]; this.eye[1] = E[1];
+    if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
+    return true;
+  }
   // the outline straight from the parts (ink-edge.js): each part's exact outline, cut where it meets another, plus
   // the inner flame (the body parts again, shrunk about the pivot) and the dark fill
   edges(nq, res, def) {
@@ -383,6 +427,7 @@ const lineMat = (op = 1) => new THREE.LineBasicMaterial({ vertexColors: true, tr
 // space; 0,0 to stand), then e.tick(t, dt, camera). e.jump(), e.act('flare' | 'startle' | 'bow'), e.set({...}) live.
 export function makeInkSpirit(opts = {}) {
   const o = { ...INK_DEFAULTS, ...opts }, B = new InkBody(o);
+  if (PAPER.on) return makeClaySpirit(o, B, { INK_LOD, inkLodFor });   // paper: one solid faceted flame (clay-spirit.js)
   const root = new THREE.Group(), body = new THREE.Group(), bb = new THREE.Group(); root.add(body); body.add(bb); bb.matrixAutoUpdate = false;
   const lines = new LineBuf(lineMat()), ghosts = new LineBuf(lineMat(0.9)), legs = new LineBuf(lineMat()); bb.add(lines.obj, ghosts.obj); root.add(legs.obj);
   const fillG = new THREE.BufferGeometry(), fill = new THREE.Mesh(fillG, new THREE.MeshBasicMaterial({ color: 0x020304, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })); fill.frustumCulled = false; bb.add(fill);

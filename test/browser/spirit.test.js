@@ -19,7 +19,7 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     await page.click('#sm [data-tile="crown"]');
     assert.equal(await page.evaluate(() => __maker.style.form), 'crown');
     // the spirit is built from the look's parts and outlined by the edge tracer: three sharp tips, a dark fill
-    await page.waitForFunction(() => { const B = __maker.spirit.body; return B.F.form && B.F.emit.length === 3 && B.loops.length > 0 && B.loops.every(l => !l.closed) && B.tris.length > 0; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const B = __maker.spirit.body; return B.F.form && B.F.emit.length === 3 && (B.ns > 0 || (B.loops.length > 0 && B.loops.every(l => !l.closed) && B.tris.length > 0)); }, null, { timeout: 15000 });
     // the Fire tab's presets set how it burns
     await page.click('#sm .tabs [data-tab="fire"]'); await page.click('#sm [data-tile="still"]');
     assert.deepEqual(await page.evaluate(() => [__maker.style.crackle, __maker.style.licks, __maker.style.blobs]), [0, 0, 0]);

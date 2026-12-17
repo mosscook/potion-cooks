@@ -8,7 +8,7 @@ updated: 2026-12-16
 
 The forest is full of little flame spirits, the cafe's **patrons**. Each one wants a drink, and its **outline colour** tells you which: orange for Ember, blue for Dew, green for Moss. A feral spirit turns purple.
 
-{{model spirit A plain ink spirit: a boiling flame of ink with a white mind eye at its centre.}}
+{{model spirit A plain spirit: a paper flame with a dark mind eye spot on its front.}}
 
 ## A spirit's night
 

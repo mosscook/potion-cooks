@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { wire, polyline, halo, shellGeo, rimLine, shellLine, makeBeetle, BEETLE_STYLES, SHELL, RIM, LIMB, HULL } from './assets.js';
 import { makeBatch, makeDots } from './batch.js';
 import { makeGlowSac } from './glow-sac.js';
+import { PAPER } from './paper.js';
 const lerp = (a, b, k) => a + (b - a) * k;
 
 const TAU = Math.PI * 2;
@@ -56,7 +57,9 @@ export function lumberAt(phase, moving, lumber = COZY_DEFAULTS.lumber) {
 
 export function makeCafeBeetle(S0 = {}, over = {}) {
   const S = { ...COZY_DEFAULTS, ...S0, ...over };
-  const C = { shell: SHELL, rim: RIM, limb: LIMB, hull: HULL, groove: 0x8f8468, ...(over.colors || {}) };
+  // paper look: the style lab's cafe, a violet shell with cream trim (the wire look's shell is the pale line colour)
+  const C = PAPER.on ? { shell: 0x7c64b8, head: 0x5f4e98, rim: 0xffe6b0, limb: 0x9484cc, hull: HULL, groove: 0x4c3c7c, ...(over.colors || {}) }
+    : { shell: SHELL, rim: RIM, limb: LIMB, hull: HULL, groove: 0x8f8468, ...(over.colors || {}) };
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.rotation.order = 'YXZ'; body.scale.setScalar(S.size);
   const [ex, ey, ez] = S.dome, [px, py, pz] = S.pro, [hx, hy, hz] = S.head, y = S.y;
   const zD = -0.35, zP = zD + ez * 0.98, zH = zP + pz * 0.72 + hz * 0.42, yH = y - 0.04 + S.headLift;
@@ -80,7 +83,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
 
   // ---------------------------------------------------------------- head: an ellipsoid shell that the pilot replaces
   const head = new THREE.Group(); head.position.set(0, yH, zH); body.add(head);
-  const headShell = wire(ellipsoid(hx, hy, hz, 10, 7), C.shell, C.hull); head.add(headShell);
+  const headShell = wire(ellipsoid(hx, hy, hz, 10, 7), C.head ?? C.shell, C.hull); head.add(headShell);
   const headMats = [headShell.userData.lines.material, headShell.userData.fill.material]; headMats.forEach(m => { m.transparent = true; });
   // the dung beetle's toothed shovel lip under the head, and clubbed antennae
   const lip = []; for (let i = 0; i <= 10; i++) { const a = -0.95 + 1.9 * i / 10, r = i % 2 ? 0.9 : 1.02; lip.push([Math.sin(a) * hx * r, -hy * 0.55, Math.cos(a) * hz * r + 0.05]); }
@@ -103,7 +106,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const conduitMat = new THREE.LineBasicMaterial({ color: TEAL, transparent: true, opacity: 0.8 });
   for (const s of [-1, 1]) {
     const pts = []; for (let i = 0; i <= 12; i++) { const u = -0.95 + i / 12 * 0.95, ux = s * 0.22, uy = Math.sqrt(Math.max(0, 1 - ux * ux - u * u)); pts.push(new THREE.Vector3(ux * ex * 1.03, y + uy * ey * 1.03 + 0.02, zD + u * ez * 1.02)); }
-    body.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), conduitMat));
+    const cl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), conduitMat); cl.userData.stripW = 0.045; body.add(cl);
   }
 
   // ---------------------------------------------------------------- counter bay on the right flank (-x)
@@ -130,6 +133,11 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   // scalloped awning over the bay
   const awY = wy + WH * 0.62, aw = [];
   for (let i = 0; i <= 8; i++) { const z = wz - WL / 2 - 0.12 + (WL + 0.24) * i / 8; aw.push([wx - 0.42, awY - (i % 2 ? 0.1 : 0), z]); }
+  if (PAPER.on) for (let i = 0; i < 8; i++) {   // paper: a striped cloth awning, coral and cream
+    const z0 = aw[i][2], z1 = aw[i + 1][2], q = new THREE.BufferGeometry();
+    q.setAttribute('position', new THREE.Float32BufferAttribute([wx - 0.04, awY + 0.22, z0, wx - 0.04, awY + 0.22, z1, wx - 0.42, aw[i + 1][1], z1, wx - 0.42, aw[i][1], z0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
+    B.fill(q, i % 2 ? 0xfff0d2 : 0xff8f7a);
+  }
   B.line(aw, WARM).line([[wx - 0.04, awY + 0.22, wz - WL / 2 - 0.12], [wx - 0.42, awY, wz - WL / 2 - 0.12], [wx - 0.42, awY, wz + WL / 2 + 0.12], [wx - 0.04, awY + 0.22, wz + WL / 2 + 0.12]], WARM);
   for (let i = 0; i <= 8; i += 2) { const z = wz - WL / 2 - 0.12 + (WL + 0.24) * i / 8; B.line([[wx - 0.04, awY + 0.22, z], [wx - 0.42, awY, z]], 0xfff1cc); }
   // hanging cup sign beside the window
@@ -262,6 +270,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   const LEGS = 6, SEG = 3, legPos = new Float32Array(LEGS * SEG * 6);
   const legGeo = new THREE.BufferGeometry(); legGeo.setAttribute('position', new THREE.BufferAttribute(legPos, 3));
   const legs = new THREE.LineSegments(legGeo, new THREE.LineBasicMaterial({ color: C.limb })); legs.frustumCulled = false; body.add(legs);
+  legs.userData.stripW = 0.1;   // paper look: sturdy strip legs
   const HZ = [zP - 0.05, zD + 0.25, zD - 0.65], belly = y - ey * 0.38;
   const lr = S.legReach;
   // [hip, knee, ankle, foot] for leg k on side s, open (walking) and tucked (cafe open)

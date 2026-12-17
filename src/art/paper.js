@@ -7,7 +7,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 // shared clock and haze distances for every shader (the game sets them each frame; see assets.js)
-export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 } };
+export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 }, viewH: { value: 480 } };   // viewH: pixel height of the picture being drawn (set for every scene, see halos.js)
 
 // A page can also opt out as a whole with <html data-look="ink"> (the landing diorama keeps its own looks for now);
 // ?look=paper or ?look=ink in the URL wins over that.
@@ -33,7 +33,7 @@ vec3 paperLit(vec3 base, vec3 w, float glow) {
 }
 vec3 paperHaze(vec3 c, float d) { return mix(c, uHaze, floor(smoothstep(fogNear, fogFar, d) * 4.0 + 0.5) / 4.0); }
 `;
-export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND });
+export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND, uViewH: U.viewH });
 
 // The rolling world: far things sink away as if the forest floor curved, a little planet under the beetle. One
 // number, set by the game before each view is drawn (0 = flat: the cabin, maps, and any view you tap the ground in,
@@ -54,14 +54,18 @@ if (PAPER.on) {
   };
 }
 
+// "Painted from below": a part is a shade darker and cooler at its foot than at its top (the style lab's clay models
+// bake this into their vertex colours; parts made from plain geometries get it from their height here).
+export const GRAD_LOW = [0.64, 0.66, 0.84], GRAD_TOP = [1.08, 1.06, 1.0];
 const VERT = /* glsl */`
-uniform float uBend;
-varying vec3 vW; varying float vD;
+uniform float uBend; uniform vec2 uGrad;
+varying vec3 vW; varying float vD, vL;
 #ifdef USE_COLOR
 varying vec3 vC;
 #endif
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z;
+  vL = uGrad.y > uGrad.x ? clamp((position.y - uGrad.x) / (uGrad.y - uGrad.x), 0.0, 1.0) : -1.0;
 #ifdef USE_COLOR
   vC = color;
 #endif
@@ -69,7 +73,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 uniform vec3 uCol; uniform float uGlow, uOp;
-varying vec3 vW; varying float vD;
+varying vec3 vW; varying float vD, vL;
 #ifdef USE_COLOR
 varying vec3 vC;
 #endif
@@ -79,6 +83,7 @@ void main() {
 #ifdef USE_COLOR
   base *= vC;
 #endif
+  if (vL >= 0.0) base *= mix(vec3(${GRAD_LOW.join(', ')}), vec3(${GRAD_TOP.join(', ')}), floor(vL * 5.0 + 0.5) / 5.0);
   gl_FragColor = vec4(paperHaze(paperLit(base, vW, uGlow), vD), uOp);
 }`;
 
@@ -92,9 +97,10 @@ export function paperHex(line, fill) {
 }
 // A paper surface. color: a hex, or a THREE.Color to share (change it and the paper changes: wire() shares the line
 // material's colour so code that recolours a part's lines still recolours the part). glow: 0..1, lit from inside.
-export function paperMat({ color = 0xffffff, vertexColors = false, glow = 0, opacity = 1, side = THREE.DoubleSide } = {}) {
+// grad: [y0, y1] in the part's own space paints it darker at y0 than at y1 (see GRAD_LOW).
+export function paperMat({ color = 0xffffff, vertexColors = false, glow = 0, opacity = 1, side = THREE.DoubleSide, grad = null } = {}) {
   const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, vertexColors, side, transparent: opacity < 1, depthWrite: opacity >= 1,
-    uniforms: { ...paperUniforms(), uCol: { value: color.isColor ? color : new THREE.Color(color) }, uGlow: { value: glow }, uOp: { value: opacity } } });
+    uniforms: { ...paperUniforms(), uCol: { value: color.isColor ? color : new THREE.Color(color) }, uGlow: { value: glow }, uOp: { value: opacity }, uGrad: { value: new THREE.Vector2(grad ? grad[0] : 0, grad ? grad[1] : 0) } } });
   // code written for the wire look recolours and fades a part through material.color and material.opacity
   m.color = m.uniforms.uCol.value;
   Object.defineProperty(m, 'opacity', { get: () => m.uniforms.uOp.value, set: v => { m.uniforms.uOp.value = v; } });

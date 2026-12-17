@@ -17,6 +17,8 @@ import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 import { DRINKS, WHITE, FERAL } from '../content/drinks.js';
 import { PATRONS } from '../content/patrons.js';
 import { LOOKS } from '../content/looks.js';
+import { PAPER, paperMat } from './paper.js';
+import { ClayBuf } from './claymesh.js';
 
 export const DRINK_COLORS = { ...Object.fromEntries(DRINKS.map(d => [d.id, d.color])), white: WHITE.color };
 // the favourite: the first drink with the highest taste weight; it sets the outline colour
@@ -57,6 +59,32 @@ class Lines {
   end() { this.g.attributes.position.needsUpdate = true; this.g.attributes.color.needsUpdate = true; this.g.setDrawRange(0, this.n); }
 }
 
+// Paper look: the same drawing calls make solid paper instead of lines. A line becomes a thin three-sided stick (stick
+// legs stay sticks); the rigs add real surfaces where a suit has them (shell plates, wings, a stump) with the calls
+// below. One mesh per buffer, as before.
+const _sc = new THREE.Color();
+class Solid {
+  constructor() { this.buf = new ClayBuf(768); this.obj = this.buf.mesh; this.solid = true; this.r = 0.016; this.pv = null; }
+  begin() { this.buf.begin(); this.pv = null; }
+  end() { this.buf.end(); }
+  col(c, k = 1, glow = 0) { this.buf.flat(_sc.copy(c).multiplyScalar(k), glow); return this; }
+  v(x, y, z, c, k = 1) { const p = this.pv; if (!p) { this.pv = [x, y, z]; return; } this.pv = null; this.col(c, k); this.buf.stick(p, [x, y, z], this.r * (0.6 + 0.4 * Math.min(1, k))); }
+  seg(a, b, c, k = 1, kb = k) { this.col(c, (k + kb) / 2); this.buf.stick([a.x, a.y, a.z], [b.x, b.y, b.z], this.r * (0.6 + 0.4 * Math.min(1, k)), this.r * (0.6 + 0.4 * Math.min(1, kb))); }
+  poly(pts, c, closed = false, k = 1) { const n = pts.length; for (let i = 0; i < (closed ? n : n - 1); i++) this.seg(pts[i], pts[(i + 1) % n], c, k); }
+  // ---- surfaces (Vector3 lists)
+  // a tapering pipe through points: radius number, [r0, r1] or s => r
+  tube(pts, radius, c, k = 1, sides = 4, glow = 0) { this.col(c, k, glow); this.buf.tube(pts.map(p => [p.x, p.y, p.z]), radius, sides, 'point'); }
+  // a flat polygon (a wing, a lid): a fan from its first point
+  fan(pts, c, k = 1, glow = 0) { this.col(c, k, glow); const b = this.buf, a = pts[0]; for (let i = 1; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1]; b.v(a.x, a.y, a.z); b.v(p.x, p.y, p.z); b.v(q.x, q.y, q.z); } }
+  // a band of facets between two rows of points (rows the same length); closed: the rows are rings
+  band(A, B, c, k = 1, closed = false, glow = 0) { this.col(c, k, glow); const b = this.buf, n = A.length;
+    for (let i = 0; i < (closed ? n : n - 1); i++) { const a0 = A[i], a1 = A[(i + 1) % n], b0 = B[i], b1 = B[(i + 1) % n]; b.v(a0.x, a0.y, a0.z); b.v(a1.x, a1.y, a1.z); b.v(b0.x, b0.y, b0.z); b.v(a1.x, a1.y, a1.z); b.v(b1.x, b1.y, b1.z); b.v(b0.x, b0.y, b0.z); } }
+  // a cone from a ring of points to one point (a tail, a cap)
+  cone(R, tip, c, k = 1, glow = 0) { this.col(c, k, glow); const b = this.buf, n = R.length; for (let i = 0; i < n; i++) { const p = R[i], q = R[(i + 1) % n]; b.v(p.x, p.y, p.z); b.v(q.x, q.y, q.z); b.v(tip.x, tip.y, tip.z); } }
+  // a cut-paper shadow on the ground
+  disc(x, z, r, c, k = 1, y = 0.02, n = 9) { this.col(c, k); const b = this.buf; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU; b.v(x, y, z); b.v(x + Math.cos(a0) * r, y, z + Math.sin(a0) * r); b.v(x + Math.cos(a1) * r, y, z + Math.sin(a1) * r); } }
+}
+
 // two-bone leg: knee between hip H and end F with bone lengths a, b, bent toward pole
 const _d = new V3(), _pp = new V3();
 function ik(H, F, a, b, pole, out) {
@@ -88,9 +116,10 @@ class Feet {
 }
 // a ground ring (shadows, shock waves) in root space
 function ring(lines, x, z, r, c, k = 1, n = 12, y = 0.006) {
+  if (lines.solid && c === SHADOW) { lines.disc(x, z, r, PAPER_SHADOW, 1); return; }
   for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; lines.v(x + Math.cos(a) * r, y, z + Math.sin(a) * r, c, k); lines.v(x + Math.cos(b) * r, y, z + Math.sin(b) * r, c, k); }
 }
-const SHADOW = new THREE.Color(0x2a3a44);
+const SHADOW = new THREE.Color(0x2a3a44), PAPER_SHADOW = new THREE.Color(0x1a3a4a);
 
 // ---------------------------------------------------------------- the rigs, one per kind
 const RIGS = {
@@ -110,7 +139,8 @@ const RIGS = {
         for (let i = 0; i < 3; i++) { P.length = 0; const sd = i - 1;
           for (let j = 0; j <= 8; j++) { const s = j / 8, wv = Math.sin(t * 2.6 - j * 0.9 + i * 2.1);
             P.push(new V3(sd * (0.06 + 0.16 * s) + 0.09 * s * wv, hover + 0.1 - s * (hover - 0.05) * (1 - k * 0.45), -s * (0.12 + k * 0.75) + 0.06 * s * Math.cos(t * 1.9 + j * 0.7 + i))); }
-          for (let j = 0; j < 8; j++) bl.seg(P[j], P[j + 1], col, 1 - j / 8 * 0.85, 1 - (j + 1) / 8 * 0.85); }
+          if (bl.solid) bl.tube(P, s => 0.05 * (1 - s) + 0.008, col, 0.95, 4, 0.2);   // paper: curls of smoke, thick at the belly and thinning away
+          else for (let j = 0; j < 8; j++) bl.seg(P[j], P[j + 1], col, 1 - j / 8 * 0.85, 1 - (j + 1) / 8 * 0.85); }
         ring(rl, S.pos.x, S.pos.z, 0.2 / (1 + hover * 0.6), SHADOW, 0.7, 10);
       },
     };
@@ -261,8 +291,13 @@ const RIGS = {
           for (let j = 0; j < ARC; j++) { const q = j / (ARC - 1) * Math.PI; pts[i][j].copy(P).addScaledVector(X, Math.cos(q) * w).addScaledVector(U, Math.sin(q) * h - 0.08 * dip * (1 - Math.sin(q))); spin(pts[i][j]); }
         }
         const fc = frame, dim = 0.55;
+        if (bl.solid) {   // paper: banded plates, each a step lighter than the next, closed at the brow and the tail
+          for (let i = 0; i < N - 1; i++) bl.band(pts[i], pts[i + 1], fc, i % 2 ? 1.08 : 0.86);
+          bl.fan(pts[0], fc, 0.7); bl.fan(pts[N - 1], fc, 0.7);
+        } else {
         for (let i = 0; i < N; i++) bl.poly(pts[i], fc, false, i === N - 1 ? 1 : 0.9);
         for (const j of [0, 2, 4, 6, 8]) for (let i = 0; i < N - 1; i++) bl.seg(pts[i][j], pts[i + 1][j], fc, j === 4 ? 0.8 : dim);
+        }
         // head: out the front, tucked into the middle of the ball when curled
         const k = ease(cu); S.drag = 1 - k; sp.g.position.set(0, lerp(0.06, cy - 0.17, k), lerp(zc + Ls / 2 + 0.16, zc, k)); sp.g.scale.setScalar(lerp(0.72, 0.5, k));
         // three pairs of short legs under the plates, rippling front to back; they fold away as it curls
@@ -301,6 +336,7 @@ const RIGS = {
         // wings: outline plus a few veins, hind wings lag the fore wings
         for (const sx of [1, -1]) {
           for (const [W, V, bt] of [[FORE, FV, beta], [HIND, HV, beta2]]) {
+            if (bl.solid) { bl.fan(W.map(a => wingPt(a[0], a[1], sx, bt, new V3())), fc, W === FORE ? 1 : 0.8); continue; }   // paper: the wing is a cut sheet
             for (let i = 0; i < W.length; i++) { const a = W[i], b = W[(i + 1) % W.length]; wingPt(a[0], a[1], sx, bt, A); wingPt(b[0], b[1], sx, bt, B); bl.seg(A, B, fc); }
             for (const v of V) { wingPt(v[0], v[1], sx, bt, A); wingPt(v[2], v[3], sx, bt, B); bl.seg(A, B, fc, 0.45); }
           }
@@ -313,9 +349,15 @@ const RIGS = {
         }
         // body: thorax and a segmented abdomen that sways a little
         RINGS.forEach(([z, r], i) => { const ox = i > 1 ? 0.05 * Math.sin(t * 3 - i * 0.7) * (i - 1) / 4 : 0;
-          for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; hex[i][j].set(ox + Math.cos(a) * r, Math.sin(a) * r * 0.9, z); } bl.poly(hex[i], fc, true, 0.8); });
+          for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; hex[i][j].set(ox + Math.cos(a) * r, Math.sin(a) * r * 0.9, z); } if (!bl.solid) bl.poly(hex[i], fc, true, 0.8); });
+        const tail = hex[RINGS.length - 1]; A.set(tail[0].x * 0.3, 0, -0.85);
+        if (bl.solid) {   // paper: a furry thorax and a banded abdomen, pointed at the tail
+          for (let i = 0; i < RINGS.length - 1; i++) bl.band(hex[i], hex[i + 1], fc, i < 2 ? 0.95 : i % 2 ? 0.62 : 0.78, true);
+          bl.cone(tail, A, fc, 0.6); B.set(0, 0, 0.32); bl.cone(hex[0], B, fc, 0.9);
+        } else {
         for (const j of [0, 1.5, 3, 4.5]) for (let i = 0; i < RINGS.length - 1; i++) { const a = hex[i][Math.floor(j)], b = hex[i + 1][Math.floor(j)]; bl.seg(a, b, fc, 0.6); }
-        const tail = hex[RINGS.length - 1]; A.set(tail[0].x * 0.3, 0, -0.85); for (const j of [0, 3]) bl.seg(tail[j], A, fc, 0.6);
+        for (const j of [0, 3]) bl.seg(tail[j], A, fc, 0.6);
+        }
         // fuzzy collar
         for (let j = 0; j < 8; j++) { const a = j / 8 * TAU; A.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.24); B.set(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.27); bl.seg(A, B, fc, 0.5); }
         ring(rl, S.pos.x, S.pos.z, 0.5 / (1 + alt * 0.5), SHADOW, 1, 12);
@@ -332,7 +374,8 @@ const RIGS = {
     { const pos = []; for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = [vx(i), Y0, vz(i)], b = [vx(j), Y0, vz(j)], ta = [vx(i), TOP[i * 2], vz(i)], tb = [vx(j), TOP[j * 2], vz(j)], m = [(vx(i) + vx(j)) / 2, TOP[i * 2 + 1], (vz(i) + vz(j)) / 2];
         pos.push(...a, ...b, ...tb, ...a, ...tb, ...m, ...a, ...m, ...ta); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      body.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))); }
+      body.add(new THREE.Mesh(g, PAPER.on ? paperMat({ color: new THREE.Color(look.frame).multiplyScalar(0.62) })   // paper: bark
+        : new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))); }
     const sp = c.mk({}, 1.1), moss = new THREE.Color(look.moss), ANG = [0.785, -0.785, 2.356, -2.356], feet = new Feet([0, 1, 1, 0]);
     const rim = i => new V3((i % 2 ? (vx(i >> 1) + vx(((i >> 1) + 1) % N)) / 2 : vx(i >> 1)), TOP[i], (i % 2 ? (vz(i >> 1) + vz(((i >> 1) + 1) % N)) / 2 : vz(i >> 1)));
     const RIM = Array.from({ length: N * 2 }, (_, i) => rim(i)), BOT = Array.from({ length: N }, (_, i) => new V3(vx(i), Y0, vz(i)));
@@ -355,8 +398,9 @@ const RIGS = {
         if (landed) { bob = -0.05; roll = (feet.last ? 1 : -1) * 0.05; }
         const fc = frame;
         // stump: bottom ring, jagged rim, inner rim, bark lines, a knot and two cracks
-        bl.poly(BOT, fc, true, 0.8); bl.poly(RIM, fc, true); bl.poly(INNER, fc, true, 0.45);
-        for (let i = 0; i < N; i++) { bl.seg(BOT[i], RIM[i * 2], fc, 0.85); bl.seg(RIM[i * 2], INNER[i * 2], fc, 0.45); }
+        if (bl.solid) bl.band(RIM, INNER, fc, 1.05, true);   // paper: the pale cut wood of the rim
+        else { bl.poly(BOT, fc, true, 0.8); bl.poly(RIM, fc, true); bl.poly(INNER, fc, true, 0.45);
+        for (let i = 0; i < N; i++) { bl.seg(BOT[i], RIM[i * 2], fc, 0.85); bl.seg(RIM[i * 2], INNER[i * 2], fc, 0.45); } }
         for (const i of [1, 4]) { const a = BOT[i], b = BOT[(i + 1) % N], ra = RIM[i * 2 + 1]; A.set((a.x + b.x) / 2, Y0 + 0.05, (a.z + b.z) / 2);
           for (let j = 1; j <= 4; j++) { B.set(lerp(A.x, ra.x, j / 4) + (j % 2 ? 0.04 : -0.04) * Math.cos(i), Y0 + (ra.y - Y0) * j / 4.6, lerp(A.z, ra.z, j / 4)); bl.seg(A, B, fc, 0.5); A.copy(B); } }
         for (let j = 0; j < 8; j++) { const a = j / 8 * TAU, b = (j + 1) / 8 * TAU, fz = (R[0] + R[N - 1]) / 2 * Math.cos(Math.PI / N) + 0.01; A.set(Math.cos(a) * 0.07, 0.85 + Math.sin(a) * 0.1, fz); B.set(Math.cos(b) * 0.07, 0.85 + Math.sin(b) * 0.1, fz); bl.seg(A, B, fc, 0.6); }
@@ -368,6 +412,7 @@ const RIGS = {
         feet.L.forEach((f, i) => { H.set(Math.sin(ANG[i]) * 0.45, Y0 + 0.08, Math.cos(ANG[i]) * 0.45).applyMatrix4(body.matrix);
           pole.set(f.p.x - H.x, 0, f.p.z - H.z).normalize(); pole.y = 0.8; ik(H, f.p, 0.55, 0.78, pole, K);
           off.set(-(f.p.z - H.z), 0, f.p.x - H.x).normalize().multiplyScalar(0.035);
+          if (rl.solid) { rl.tube([H, K, f.p], [0.075, 0.02], fc, 0.7, 5); return; }   // paper: one thick root
           for (const s of [1, -1]) { A.copy(H).addScaledVector(off, s); B.copy(K).addScaledVector(off, s * 0.7); rl.seg(A, B, fc); A.copy(f.p).addScaledVector(off, s * 0.3); rl.seg(B, A, fc, 0.85); } });
         // stomp shock rings
         for (let i = waves.length - 1; i >= 0; i--) { waves[i] += dt / 0.9; const w = waves[i]; if (w >= 1) { waves.splice(i, 1); continue; }
@@ -470,9 +515,11 @@ const RIGS = {
           top[j].set(sw + Math.cos(a) * 0.1, -0.28, 0.05 + Math.sin(a) * 0.1);
           mid[j].set(sw * 1.3 + Math.cos(a) * 0.19, -0.46, 0.05 + Math.sin(a) * 0.19);
           bot[j].set(sw * 1.6 + Math.cos(a) * 0.12, -0.66, 0.05 + Math.sin(a) * 0.12); }
-        bl.poly(top, lamp, true, 0.9); bl.poly(mid, lamp, true); bl.poly(bot, lamp, true, 0.9);
+        A.set(sw * 1.7, -0.76, 0.05);
+        if (bl.solid) { B.set(sw, -0.24, 0.05); bl.cone(top, B, lamp, 0.7); bl.band(top, mid, lamp, 0.95, true, 0.45); bl.band(mid, bot, lamp, 0.8, true, 0.6); bl.cone(bot, A, lamp, 0.65, 0.3); }   // paper: a glowing paper lantern
+        else { bl.poly(top, lamp, true, 0.9); bl.poly(mid, lamp, true); bl.poly(bot, lamp, true, 0.9);
         for (let j = 0; j < 6; j++) { bl.seg(top[j], mid[j], lamp, 0.8); bl.seg(mid[j], bot[j], lamp, 0.8); bl.seg(top[j], mid[(j + 1) % 6], lamp, 0.35); }
-        A.set(sw * 1.7, -0.76, 0.05); for (let j = 0; j < 6; j += 2) bl.seg(bot[j], A, lamp, 0.6);
+        for (let j = 0; j < 6; j += 2) bl.seg(bot[j], A, lamp, 0.6); }
         glow.g.position.set(sw * 1.3, -0.56, 0.05);
       },
     };
@@ -483,7 +530,7 @@ const RIGS = {
 export function makePatron(kind = 'drifter', opts = {}) {
   const def = PATRONS.find(p => p.id === kind) || PATRONS[0], look = PATRON_LOOKS[def.id] || {}, fav = favouriteOf(def);
   const root = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'YXZ'; root.add(body); root.name = 'patron:' + def.id;
-  const bl = new Lines(), rl = new Lines(); body.add(bl.obj); root.add(rl.obj);
+  const bl = PAPER.on ? new Solid() : new Lines(), rl = PAPER.on ? new Solid() : new Lines(); body.add(bl.obj); root.add(rl.obj);
   const S = { pos: new V3(opts.x || 0, 0, opts.z || 0), vel: new THREE.Vector2(), want: new THREE.Vector2(), heading: opts.heading || 0, speed: 0, turn: 0, mood: 'crave', seed: opts.seed ?? 1, drag: 1, ext: false, o: {} };
   const frame = new THREE.Color(look.frame ?? 0xffffff), spirits = [];
   const c = { def, look, S, root, body, bl, rl, frame,

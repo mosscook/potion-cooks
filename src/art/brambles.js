@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { halo } from './assets.js';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
+import { PAPER } from './paper.js';
 
 const VINE = 0x8a62a8, VINE_DIM = 0x4e3a5e, CREST = 0xb48ad8, LEAF = 0x2c2240, THORN = 0xc8a0e0, BERRY = 0xb0305e, HEDGE_FILL = 0x020103, FLOOR = 0x000000;
 export const HEDGE_H = 1.5;   // drawn height: twice a spirit, low enough for the chase camera to see over the maze
@@ -109,7 +110,9 @@ const MOOD = {
   stun: { eye: 0xffffff, fan: 0xffffff, op: 0 },
 };
 export const SHADOW_INK = { ...INK_DEFAULTS, color: 0xa478e8, heat: 0.05, height: 0.42, width: 1.05, taper: 2.6, licks: 7, lickSize: 0.7, flicker: 2.2, sway: 1.6, speed: 0.9,
-  roil: 0.6, climb: 0.5, blobs: 1.1, blobRise: 2.2, core: 0, glow: 0, fps: 10, legs: true, move: 'tentacles', legLen: 0.45, eye: true };
+  roil: 0.6, climb: 0.5, blobs: 1.1, blobRise: 2.2, core: 0, glow: 0, fps: 10, legs: true, move: 'tentacles', legLen: 0.45, eye: true,
+  // paper: a cut of dark violet paper burning up to lilac, its mind eye a glowing ember in its mood's colour (a black spot would not show on it)
+  ...(PAPER.on ? { color: 0x45358a, tip: 0xb48cf0, eyeColor: 0xa03a80, eyeGlow: 1, halo: 0.12 } : {}) };
 const FAN_N = 14;
 
 // a shadow spirit: ink body (scale k) on dangling smoky tendrils, and a sight fan the sim's sight rules match
@@ -119,6 +122,7 @@ export function makeShadowSpirit(seed, k = 0.75) {
   const aura = halo(MOOD.patrol.fan, 1.8 * k / 0.75, 0.4); aura.position.y = 0.5 * k / 0.75; g.add(aura);   // a dim glow, so it shows on the black floor
   const mats = [];
   let eye = null; e.root.traverse(o => { if (o.material) mats.push(o.material); if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') eye = o; });
+  eye = e.eye ?? eye;
   // the fan: a fill (additive, faint) and its outline, rebuilt from ray lengths each frame (local to the shadow)
   const fpos = new Float32Array((FAN_N + 1) * 3 * 3), lpos = new Float32Array((FAN_N + 2) * 2 * 3);
   const fillGeo = new THREE.BufferGeometry(); fillGeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
@@ -132,7 +136,7 @@ export function makeShadowSpirit(seed, k = 0.75) {
     // st: the sim state; rays: FAN_N + 1 ray lengths from -half to +half (world units), half: the cone's half angle
     set(st) {
       const m = MOOD[st] || MOOD.patrol; if (st === mood) return; mood = st;
-      if (eye) eye.material.color.setHex(m.eye);
+      if (eye) { eye.material.color.setHex(m.eye); e.body.lastQ = -1; }
       aura.material.color.setHex(st === 'stun' ? 0xffffff : m.fan); aura.material.opacity = st === 'chase' ? 0.6 : 0.4;
       fill.material.color.setHex(m.fan); outline.material.color.setHex(m.fan); outline.material.opacity = m.op; fill.material.opacity = m.op * 0.06;
       if (st === 'chase') e.act('startle'); if (st === 'stun') e.act('flare');

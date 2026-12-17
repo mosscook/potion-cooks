@@ -13,7 +13,11 @@ export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared uniforms: the clock, and where custom line shaders fade to black (match scene.fog; the game tightens
 // them outside, see makeWorldView().setFog)
 import { U, PAPER, HAZE, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
+import { Halo, hookHalos } from './halos.js';
+import { hookStrips } from './strips.js';
+import { clay, M, PAL, mix } from './claymesh.js';
 export { U, PAPER, HAZE };
+if (PAPER.on) { hookHalos(); hookStrips(); }
 
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -72,6 +76,7 @@ export const haloTex = (() => {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 })();
 export function halo(color, size, op = 0.5) {
+  if (PAPER.on) return new Halo(color, size, op);   // paper: a tissue disc, all of a scene's halos in one draw (halos.js)
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.scale.set(size, size, 1); return s;
 }
@@ -83,7 +88,9 @@ export function wire(geo, color, fill = 0x030406, opts = {}) {
     const l = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: paperHex(color, opts.add ? color : fill), transparent: opts.lo !== undefined, opacity: opts.lo ?? 1 }));
     l.layers.set(31); g.add(l); g.userData.lines = l;
     if (fill !== null) {
-      const m = new THREE.Mesh(geo, paperMat({ color: l.material.color, glow: opts.add ? 0.85 : 0, opacity: opts.add ? 0.8 : 1 }));
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox, tall = bb.max.y - bb.min.y;
+      const m = new THREE.Mesh(geo, paperMat({ color: l.material.color, glow: opts.add ? 0.85 : 0, opacity: opts.add ? 0.8 : 1, grad: !opts.add && opts.grad !== false && tall > 1e-3 ? [bb.min.y, bb.max.y] : null }));
       g.add(m); g.userData.fill = m;
     } else { l.geometry = new THREE.EdgesGeometry(geo, opts.th ?? 1); l.layers.set(0); }   // a part that was lines only stays a line drawing
     return g;
@@ -118,10 +125,29 @@ export function label(text, color) {
 export function makeRock(r, seed = 0) {
   const g = new THREE.IcosahedronGeometry(1, 0); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.78 + 0.44 * Math.abs(Math.sin(x * 12.9 + y * 7.3 + z * 3.1 + r + seed)); p.setXYZ(i, x * k, y * k * 0.72, z * k); }
-  g.scale(r, r, r); return wire(g, 0x8b9cab, 0x05070a);
+  g.scale(r, r, r);
+  if (PAPER.on) {   // a clay stone: dark at the foot, pale on top, with a pad of moss on the bigger ones
+    const m = clay(c => { c.add(g, { color: mix(PAL.rock, 0x3a3a5c, 0.35), top: PAL.rockTop });
+      if (r > 0.6) c.ball({ m: M(r * 0.12, r * 0.5, -r * 0.08, 0, seed, 0, r * 0.52, r * 0.2, r * 0.44), color: PAL.mossDark, top: PAL.moss, dome: 0.2, lod: 0.5 }); });
+    const w = new THREE.Group(); w.add(m); w.userData.fill = m; return w;
+  }
+  return wire(g, 0x8b9cab, 0x05070a);
 }
 export function makeMushroom(s, capColor, house) {
   const g = new THREE.Group();
+  if (PAPER.on) {   // clay: a pale stalk, a glowing cap with spots (the style lab's puffcap), its halo, a lit door on a house
+    const hi = mix(capColor, 0xffffff, 0.45);
+    g.add(clay(c => {
+      c.lathe([[0.62 * s, 0], [0.47 * s, 0.7 * s], [0.42 * s, 1.5 * s], [0.5 * s, 2.0 * s]], { color: mix(PAL.stem, capColor, 0.35), top: PAL.stem, glow: 0.08, sides: 6 });
+      c.ball({ m: M(0, 1.95 * s, 0, 0, 0.3, 0, 1.6 * s, 1.15 * s, 1.6 * s), dome: 0.1, color: capColor, top: hi, glow: [0.22, 0.5], lod: s > 2 ? 1.7 : 1 });
+      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4, r = 0.95 * s; c.ball({ m: M(Math.cos(a) * r, 1.95 * s + 1.15 * s * Math.sqrt(1 - (r / (1.6 * s)) ** 2) - 0.02 * s, Math.sin(a) * r, 0, 0, 0, 0.2 * s, 0.09 * s, 0.2 * s), color: 0xfff6e0, glow: 0.9, lod: 0.3 }); }
+      if (house) { c.slab(0.5 * s, 0.62 * s, 0.08 * s, { m: M(0, 1.1 * s, 0.46 * s), color: 0xffa040, top: PAL.window, glow: 1 });
+        c.slab(0.66 * s, 0.08 * s, 0.14 * s, { m: M(0, 1.45 * s, 0.47 * s), color: PAL.wood, top: PAL.woodTop }); }
+    }));
+    const h = halo(capColor, 4 * s, 0.25); h.position.y = 2.6 * s; g.add(h);
+    if (house) { const hw = halo(0xffb050, 2.4 * s, 0.4); hw.position.set(0, 1.1 * s, 0.6 * s); g.add(hw); }
+    return g;
+  }
   const st = wire(new THREE.CylinderGeometry(0.45 * s, 0.6 * s, 2.0 * s, 5), 0xb7c4d6, 0x06070a); st.position.y = 1.0 * s; g.add(st);
   const cg = new THREE.SphereGeometry(1.6 * s, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2); cg.scale(1, 0.75, 1);
   const cap = wire(cg, capColor, capColor, { fo: 0.1, add: true }); cap.position.y = 1.9 * s; g.add(cap);
@@ -135,6 +161,16 @@ export function makeMushroom(s, capColor, house) {
 // the fallen log used as a creek bridge: 23 long along z, centred on the origin
 export function makeLog() {
   const g = new THREE.Group();
+  if (PAPER.on) {   // clay: bark dark below and warm on top, pale cut ends, a few knots and a patch of moss
+    g.add(clay(c => {
+      c.at(M(0, 0, -11.5, Math.PI / 2, 0, 0), () => c.cyl(1.25, 1.15, { m: M(0, 0, 0, 0, 0, 0, 1, 23, 1), color: PAL.bark, top: PAL.barkTop, sides: 7 }));
+      for (const z of [-11.52, 11.52]) c.at(M(0, 0, z, Math.PI / 2, 0, 0), () => c.cyl(0.95, 0.95, { m: M(0, -0.02, 0, 0, 0, 0, 1, 0.04, 1), color: PAL.woodTop, top: PAL.cream, sides: 7 }));
+      for (const [x, z, k] of [[0.7, -6, 0.3], [-0.8, 2.5, 0.26], [0.6, 7.5, 0.22]]) c.ball({ m: M(x, 0.75, z, 0, 0, 0, k, k * 0.6, k), color: PAL.bark, top: PAL.barkTop, lod: 0.5 });
+      c.ball({ m: M(0.1, 1.02, -2.2, 0, 0.5, 0, 0.8, 0.16, 1.9), color: PAL.mossDark, top: PAL.moss, dome: 0.2, lod: 0.5 });
+      c.ball({ m: M(-0.2, 1.0, 6.2, 0, 0.2, 0, 0.6, 0.14, 1.2), color: PAL.mossDark, top: PAL.moss, dome: 0.2, lod: 0.5 });
+    }));
+    return g;
+  }
   const lg = new THREE.CylinderGeometry(1.15, 1.25, 23, 7, 5); lg.rotateX(Math.PI / 2);
   g.add(wire(lg, 0x9a7a5a, 0x0a0705));
   for (const z of [-11.4, 11.4]) { const r = polyline(circlePts(1.2, 7).map(([x, y, zz]) => [x, zz, 0]), 0xbfa07a, { loop: true }); r.position.z = z; g.add(r); }
@@ -143,6 +179,16 @@ export function makeLog() {
 // a town lantern on a post, 2.2 tall
 export function makeLantern() {
   const g = new THREE.Group();
+  if (PAPER.on) {   // clay: a wooden post with a foot, a glowing paper lamp under a little cap, its halo
+    g.add(clay(c => {
+      c.tube([[0, 0, 0], [0, 1.95, 0]], [0.07, 0.045], { color: PAL.bark, top: PAL.barkTop, sides: 4 });
+      c.cyl(0.16, 0.1, { m: M(0, 0, 0, 0, 0, 0, 1, 0.12, 1), color: PAL.bark, top: PAL.barkTop, sides: 5 });
+      c.ball({ m: M(0, 2.2, 0, 0, 0, 0, 0.25, 0.3, 0.25), color: 0xffb050, top: 0xfff0c0, glow: [0.8, 1] });
+      c.cyl(0.3, 0.04, { m: M(0, 2.42, 0, 0, 0, 0, 1, 0.16, 1), color: PAL.wood, top: PAL.woodTop, sides: 6 });
+    }));
+    const h = halo(0xffb050, 2.2, 0.5); h.position.y = 2.2; g.add(h);
+    return g;
+  }
   const lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.25, 0), new THREE.MeshBasicMaterial({ color: 0xffd27a })); lamp.position.y = 2.2; g.add(lamp);
   const h = halo(0xffb050, 2.2, 0.5); h.position.y = 2.2; g.add(h);
   g.add(polyline([[0, 2.2, 0], [0, 0, 0]], 0x6a5a48));
