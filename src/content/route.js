@@ -5,6 +5,10 @@ export const ROUTE = {
     spirits: [[-10, 418], [-4, 424], [5, 416], [12, 428], [-16, 432], [2, 436]] },
   halfWidth: 31, length: 445,
   start: { x: 0, z: 8, h: 0 },
+  // where avatars may go at all, whatever their leash (sim.js keepInBounds): |x| up to `x` (just past the rock wall at
+  // the valley's sides, before its banks climb steeply) and z between z[0] (a little behind the glade) and z[1] (the
+  // end of the drawn ground)
+  bounds: { x: 34, z: [-20, 445] },
   // the Lantern Glade (sim/glade.js): a safe ring of lantern mushrooms round the start, its gate on the far (north) side
   glade: { x: 0, z: 7, r: 11 },
   // Navigator's safe path

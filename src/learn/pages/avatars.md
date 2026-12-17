@@ -28,7 +28,7 @@ Any number of players can be outside at once. You keep the avatar you picked unt
 
 :leave: **Leave** only works near the hatch (within 4). Out in the forest it is dimmed, so walk back to the cafe first. The cafe walks on without you, so keep an eye on where it is.
 
-You can't wander forever: each avatar has a **leash** and stays within reach of the cafe (60 for the walkers, 34 for the Overseer).
+You can't wander forever: each avatar has a **leash** and stays within reach of the cafe (its distance is in the table above). If the cafe walks off while you are at the end of it, you get pulled along. The valley's sides hold you in too: past the rocks at the edges the banks get too steep, and the ground ends a little behind the glade.
 
 ## Outside is dark
 
