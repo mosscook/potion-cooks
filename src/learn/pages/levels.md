@@ -25,6 +25,7 @@ Tap it to open your level card. Each stat has a row with its points so far and a
 - **Keen** lets a scouting Beast clear more fog on the map, and lets the Waiter lock on from farther away.
 - **Spark** refills the Waiter's white brew tank faster and recharges the Beast's camouflage and rolling orb sooner.
 - **Hands** makes you quicker at the stations: the launcher reloads sooner, and the brewing games give you wider windows.
+- **Swim** teaches your Waiter a fast front crawl in the creek's deep water, in place of a slow dog paddle. More points swim faster. See [Swimming](waiter#swimming).
 
 > [!tip] Split the jobs
-> Talk about who does what before spending. A Beast scout wants **Keen** and **Swift**, a forager wants **Pockets**, the Waiter likes **Spark**, and whoever stays inside brewing and launching wants **Hands**. See [Family roles](family-roles).
+> Talk about who does what before spending. A Beast scout wants **Keen** and **Swift**, a forager wants **Pockets**, the Waiter likes **Spark** (and **Swim** on a route with water), and whoever stays inside brewing and launching wants **Hands**. See [Family roles](family-roles).

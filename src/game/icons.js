@@ -75,6 +75,8 @@ const P = {
   rest: '<polygon points="13,3 8.5,5.5 6.5,10.5 7.5,15.5 11.5,19.5 16.5,20 20.5,17.5 15,16 11.5,12.5 11,7.5" class="t"/><path d="M16 4h4l-4 4h4" stroke-width="1.6"/>',
   lock: '<path d="M5 11h14v10H5z"/><path d="M8 11V7.5L10 4h4l2 3.5V11"/><path d="M12 14.5v3"/>',
   legs: '<path d="M5 4l4 6.5L6 20M12 4l4 6.5-3 9.5M19 4l-1.5 6.5L20 20"/>',
+  // a swimmer's head and stroking arm over two ripples (the Swim level stat)
+  swim: '<polygon points="15.5,4 18.5,5.5 18.5,8.5 15.5,10 12.5,8.5 12.5,5.5" class="t"/><path d="M3.5 12.5l4.5-3.5 4 3"/><path d="M2 16c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/><path d="M2 20.5c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/>',
   sac: '<path d="M12 3c4.2 4.2 7 8 7 11.5a7 7 0 0 1-14 0C5 11 7.8 7.2 12 3z" class="t"/><path d="M8 15.5h8"/>',
   shell: '<path d="M3 17.5C3 11 7 6 12 6s9 5 9 11.5z" class="t"/><path d="M12 6v11.5M3 17.5h18M7 9.5l2.5 8M17 9.5l-2.5 8"/>',
   kitchen: '<path d="M3 20.5h18M3 12h18"/><path d="M6 12V8h3v4M14 12V6.5h3V12M7 20.5v-5h3v5M15 20.5v-4h3v4"/>',

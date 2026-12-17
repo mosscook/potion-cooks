@@ -127,6 +127,8 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       cv.x += (lockP.x - v.x) * 0.3 - Math.cos(chase.yaw) * 0.55; cv.z += (lockP.z - v.z) * 0.3 + Math.sin(chase.yaw) * 0.55; cv.vx = cv.vz = 0;
       lk = { x: 0, y: bowNow || bombHeld ? 0 : lookIn.y };
     }
+    // on the vines (sim/climb.js) the view swings round behind, looking at the wall: the stick toward it climbs
+    if ((av.cling || av.climb) && !locked && Math.abs(lk.x) < 0.05) chase.yaw += angDiff(chase.yaw, v.heading) * damp(2.4, dt);
     const fresh = !chase.inited;
     chase.update(dt, cv, lk, { x: 0, y: 0 }, topSpeed(cfg));
     if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
@@ -159,9 +161,12 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       reticle.set(true, r, state, k);
     } else reticle.set(false);
     btns.els.lock.classList.toggle('on', av.lock != null); btns.els.lock.classList.toggle('ready', av.lock == null && av.soft != null);
-    for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', av.brew < bc.cost && Bw.phase !== 'draw');
+    // hands full: on the vines or swimming in deep water (sim/climb.js, sim/swim.js) the weapons wait
+    const busy = !!(av.cling || av.climb || av.swim === 'paddle' || av.swim === 'crawl');
+    for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', busy || (av.brew < bc.cost && Bw.phase !== 'draw'));
+    btns.els.mace.classList.toggle('dim', busy);
     const bph = av.bomb?.phase || 'none';
-    btns.els.bomb.classList.toggle('on', bph !== 'none'); btns.els.bomb.classList.toggle('dim', bph === 'none' && av.brew < (cfg.bomb?.cost ?? 0));
+    btns.els.bomb.classList.toggle('on', bph !== 'none'); btns.els.bomb.classList.toggle('dim', busy || (bph === 'none' && av.brew < (cfg.bomb?.cost ?? 0)));
     return true;
   };
   o.camPos = () => camera.position;
