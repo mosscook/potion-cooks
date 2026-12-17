@@ -49,6 +49,60 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
 - The speaker button in the top bar, next to the route (or **M**), mutes; it is remembered in `localStorage`.
 - `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
   short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
+- Nothing piles up: `render()` returns `free()` and, on a live context, unhooks every node it made once the
+  sound's tail has rung out. Before this, each sound stayed wired to the bus and each echo left its feedback
+  loop running for good, so a long session (four players' worth of events) slowly made the iPad stutter.
+- The game player shares its reverb and echo (`sharedFx`): one convolver per room size (snapped to 0.25 s) and
+  one echo loop per time/feedback setting, instead of building a convolver (an impulse-response FFT on the main thread)
+  for every sound. Offline renders and the generator page keep their own exact fx.
+  `test/audio/sfx-cleanup.test.js` plays 20 minutes of events on a fake graph and checks it stays small.
+
+## Sound in the world
+
+- **Where a sound comes from** (`src/game/sound-place.js`, pure, tested in Node): `sourceOf(e, S, myPid)` finds a
+  sim event's place: its x/z, its spirit (`sid`, shadows too), its boss (`bid`), the other player who made it, or the
+  cafe for cafe events. Your own moves, cafe-wide moments and hearsay (`rumour`) have no place and play centred as before.
+  `hear(src, listener)` gives level (full within `near`, then near/distance, gone past `far`), pan (left/right of the
+  way you face) and whether it is out in the world. Heads-up events (`waveWarn`, `boss`) stay loud from their side.
+  Numbers: `HEARING` in `src/content/ambience.js`.
+- **The listener** (`listenerNow` in main.js): your avatar or kite when you are out, else the beetle; facing the way
+  the outside camera looks (the beetle's way in cabin views). In a cabin view the sfx player's outside bus closes a
+  lowpass (`setMuffle`), so the world (and the ambience) sounds through the walls; sounds on the cafe don't.
+- **Night forest ambience** (`src/audio/ambience.js`): six always-running beds (wind, leaves, crickets, creek
+  water, the brambles' drone, the glade's tinkle) baked once into short loops, with levels from `bedLevels()` for
+  where you are (glade, creek, brambles, sand zones and height, data in `AMBIENCE`), panned toward the creek /
+  brambles / glade; plus a call (owl, night bird, frog, twig, chime...) every few seconds from the place you are in.
+  Town has its own quiet set under the music.
+- **Footfalls**: the beetle thuds at each footfall of its stride (`B.phase` passing a multiple of pi), splashing in
+  the creek and hushing on the sand, sometimes with a creak; felt unmuffled aboard, heard from the beetle outside.
+- `test/audio/sound-place.test.js` (places, hearing, zones, recipes) and `test/browser/sound-space.test.js`.
+
+## Run music and warning sounds
+
+- **Night Walk** (`SONGS.night`, `MUSIC_FOR.play`/`won`/`lost`) is an adaptive song: `song.moods` drops layers by mood
+  (calm: piano + kalimba; busy: + bass, brushes, hats; wild: + kick, woodblock, musical saw). `musicMood(S, MOOD)`
+  (game/sound-place.js) picks it: boss / swarm wave / `wildFerals` ferals near the cafe = wild; rush hour, a wave
+  warning, any feral near, or `busyImpatient` patrons on the shell = busy. The client steps up at once and back down
+  after `MOOD.hold` seconds; the scheduler is a bar ahead, so the next bar follows. `arrange(song, bar, seed, mood)`.
+- **Stings** (`song.stings`): short phrases over the top from the next beat: `boss` on a boss arriving, `cleared` on
+  `bossWon` / `waveCleared`, `won` reaching town. `music.sting(id)`; the generator page's Music tab has mood and
+  sting buttons for the run song.
+- **Warning sounds** (`game/sound-tells.js`, `TELLS` in content/ambience.js): a patron in line low on patience
+  grumbles, faster and higher as it runs out (closest two only); a craving spirit growls once as it nears feral; the
+  nearest sky treasure within reach twinkles every few seconds while you are outside. All placed through `hear()`.
+
+## Shadows, ducking and voices
+
+- **Bramble shadows** (`sound-tells.js`, `TELLS.shadow`): on foot (not aboard, not on the kite) within `near` of an
+  awake shadow, a heartbeat in your head speeds up as it gets closer, and the shadow whispers from where it is.
+  Near the brambles (`TELLS.loud`) your own rolls and hard landings play louder: that is the noise shadows hear.
+- **Ducking**: `BIG` in game/sound.js lists the big moments (feral, boss, wave warning, wave, rush, feral hit, a
+  boss won, a cleared wave, won/lost, molts, stomps) and how long they hold. They play straight to the sfx bus, and
+  `sfx.duck()` turns the `small` bus (every other sound, the ambience) and the music bus down for that long.
+- **A voice per spirit** (`src/game/spirit-voice.js`): `voiceOf(styleCode)` derives pitch (bigger, taller flames
+  are lower), vowels (the base look), timbre (how it moves) and wobble (flicker); `say()` makes a few gibberish
+  syllables, rising for a hello or question. `SPEAKS` in game/sound.js: a spirit speaks when it joins, pings the
+  map, rings the bell, pauses or boards. Poking your spirit in the spirit maker (`onPoke`) makes it talk.
 
 ## Changing the bank
 

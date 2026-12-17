@@ -125,36 +125,37 @@ function glideTo(param, t0, notes, L, scale = 1) {
     param.exponentialRampToValueAtTime(clamp(hz(last.m + g) * scale, 10, 22000), t0 + last.t + last.len);
   }
 }
-function vibrato(ctx, L, targets, t0, t1) {
+function vibrato(ctx, L, targets, t0, t1, N) {
   if (!L.vib || !(L.vib.depth > 0) || !(L.vib.rate > 0)) return;
-  const lfo = ctx.createOscillator(), g = ctx.createGain();
+  const lfo = ctx.createOscillator(), g = ctx.createGain(); N.push(lfo, g);
   lfo.frequency.value = L.vib.rate; g.gain.value = L.vib.depth * 100;   // depth in semitones -> cents
   lfo.connect(g); for (const p of targets) g.connect(p);
   lfo.start(t0); lfo.stop(t1);
 }
 
-function renderTone(ctx, L, r, out, t0) {
+// Each layer renderer pushes every node it makes onto N, so the sound can be unhooked once it is over.
+function renderTone(ctx, L, r, out, t0, N) {
   const dur = layerDur(L, r), notes = grid(L, dur), end = t0 + dur + 0.05;
-  const amp = ctx.createGain(); amp.gain.value = 0; amp.connect(out);
+  const amp = ctx.createGain(); amp.gain.value = 0; amp.connect(out); N.push(amp);
   for (const n of notes) env(amp.gain, t0 + n.t, n.len, L.level, L.env);
   const spread = num(L.detune, 0), oscs = spread > 0 ? [-spread, spread] : [0];
   for (const d of oscs) {
-    const o = ctx.createOscillator(); o.type = L.wave; o.detune.value = d;
+    const o = ctx.createOscillator(); o.type = L.wave; o.detune.value = d; N.push(o);
     glideTo(o.frequency, t0, notes, L);
-    vibrato(ctx, L, [o.detune], t0, end);
+    vibrato(ctx, L, [o.detune], t0, end, N);
     if (L.fm && L.fm.index > 0) {   // a sine modulator a ratio above: bells, glass, warble
-      const m = ctx.createOscillator(), mg = ctx.createGain();
+      const m = ctx.createOscillator(), mg = ctx.createGain(); N.push(m, mg);
       glideTo(m.frequency, t0, notes, L, L.fm.ratio);
       const base = hz(L.pitch) * L.fm.index;
       for (const n of notes) { mg.gain.setValueAtTime(base, t0 + n.t); mg.gain.setTargetAtTime(base * 0.02, t0 + n.t, Math.max(0.005, num(L.fm.decay, 0.2))); }
       m.connect(mg); mg.connect(o.frequency); m.start(t0); m.stop(end);
     }
-    const g = ctx.createGain(); g.gain.value = 1 / oscs.length; o.connect(g); g.connect(amp);
+    const g = ctx.createGain(); g.gain.value = 1 / oscs.length; o.connect(g); g.connect(amp); N.push(g);
     o.start(t0); o.stop(end);
   }
   return end;
 }
-function renderNoise(ctx, L, r, out, t0) {
+function renderNoise(ctx, L, r, out, t0, N) {
   const dur = layerDur(L, r), end = t0 + dur + 0.05;
   const src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx, L.color); src.loop = true;
   const f = ctx.createBiquadFilter(); f.type = L.filter; f.Q.value = num(L.q, 1);
@@ -163,62 +164,110 @@ function renderNoise(ctx, L, r, out, t0) {
   // a band of noise is much quieter than the whole: make it up, more for narrower bands
   const makeup = L.filter === 'bandpass' ? 1.5 + num(L.q, 1) * 0.6 : 1;
   const amp = ctx.createGain(); amp.gain.value = 0; env(amp.gain, t0, dur, L.level * makeup, L.env);
-  src.connect(f); f.connect(amp); amp.connect(out);
+  src.connect(f); f.connect(amp); amp.connect(out); N.push(src, f, amp);
   src.start(t0, (L.freq * 0.37) % 1.5); src.stop(end);   // a different stretch of the noise per sound
   return end;
 }
-function renderVoice(ctx, L, r, out, t0) {
+function renderVoice(ctx, L, r, out, t0, N) {
   const dur = layerDur(L, r), notes = grid(L, dur), end = t0 + dur + 0.05;
-  const o = ctx.createOscillator(); o.type = L.wave;
+  const o = ctx.createOscillator(); o.type = L.wave; N.push(o);
   glideTo(o.frequency, t0, notes, L);
-  vibrato(ctx, L, [o.detune], t0, end);
-  const amp = ctx.createGain(); amp.gain.value = 0;
+  vibrato(ctx, L, [o.detune], t0, end, N);
+  const amp = ctx.createGain(); amp.gain.value = 0; N.push(amp);
   for (const n of notes) env(amp.gain, t0 + n.t, n.len, L.level, L.env);
-  const bands = [0, 1].map(k => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = k ? 9 : 6; o.connect(b); b.connect(amp); return b; });
+  const bands = [0, 1].map(k => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = k ? 9 : 6; o.connect(b); b.connect(amp); N.push(b); return b; });
   notes.forEach((n, i) => {
     const v = VOWELS[L.vowels[i % L.vowels.length]];
     bands.forEach((b, k) => b.frequency.setTargetAtTime(v[k] * (1 + (L.pitch - 60) / 120), t0 + n.t, 0.02));
   });
-  const lift = ctx.createGain(); lift.gain.value = 3.2; amp.connect(lift); lift.connect(out);
+  const lift = ctx.createGain(); lift.gain.value = 3.2; amp.connect(lift); lift.connect(out); N.push(lift);
   o.start(t0); o.stop(end);
   return end;
 }
 const RENDER = { tone: renderTone, noise: renderNoise, voice: renderVoice };
 
-// Schedule a recipe on ctx into `dest` at time `when`. opts: { pitch (semitones), vol, pan, rate (time stretch) }.
-// Returns { end } (context time when it falls silent) and the output node, so callers can stop it early.
+// Schedule a recipe on ctx into `dest` at time `when`. opts: { pitch (semitones), vol, pan, rate (time stretch),
+// fx (shared reverb/echo from sharedFx(): one convolver per room size instead of one per sound) }.
+// Returns { end, out, nodes, free }: end is the context time when it falls silent, out its output node, and free()
+// unhooks every node it made. On a live context free() runs by itself once the sound is over: a sound left
+// hooked up (worse, an echo's feedback loop) keeps costing the audio thread forever, which is how a long
+// session slowly began to stutter.
 export function render(ctx, recipe, dest = ctx.destination, when = ctx.currentTime, opts = {}) {
   const r = opts.pitch || opts.rate ? reshape(recipe, opts) : recipe;
-  const t0 = when + 0.005;
-  const sum = ctx.createGain();
+  const t0 = when + 0.005, N = [], fx = opts.fx;
+  const sum = ctx.createGain(); N.push(sum);
   let node = sum;
   if (r.wobble && r.wobble.depth > 0 && r.wobble.rate > 0) {   // tremolo
-    const w = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    const w = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); N.push(w, lfo, lg);
     w.gain.value = 1 - r.wobble.depth / 2; lfo.frequency.value = r.wobble.rate; lg.gain.value = r.wobble.depth / 2;
     lfo.connect(lg); lg.connect(w.gain); lfo.start(t0); lfo.stop(t0 + length(r));
     node.connect(w); node = w;
   }
-  if (r.crush > 0.02) { const s = ctx.createWaveShaper(); s.curve = crushCurve(ctx, r.crush); node.connect(s); node = s; }
-  const master = ctx.createGain(); master.gain.value = num(r.gain, 0.8) * num(opts.vol, 1);
+  if (r.crush > 0.02) { const s = ctx.createWaveShaper(); s.curve = crushCurve(ctx, r.crush); node.connect(s); node = s; N.push(s); }
+  const master = ctx.createGain(); master.gain.value = num(r.gain, 0.8) * num(opts.vol, 1); N.push(master);
   node.connect(master);
   let out = master;
-  if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); master.connect(p); out = p; }
+  if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); master.connect(p); out = p; N.push(p); }
   out.connect(dest);
   if (r.echo && r.echo.mix > 0) {
-    const d = ctx.createDelay(1.5), fb = ctx.createGain(), wet = ctx.createGain(), tone = ctx.createBiquadFilter();
-    d.delayTime.value = r.echo.time; fb.gain.value = r.echo.fb; wet.gain.value = r.echo.mix; tone.type = 'lowpass'; tone.frequency.value = 3200;
-    out.connect(d); d.connect(tone); tone.connect(fb); fb.connect(d); tone.connect(wet); wet.connect(dest);
+    const wet = ctx.createGain(); wet.gain.value = r.echo.mix; N.push(wet);
+    if (fx) { out.connect(wet); wet.connect(fx.echo(r.echo.time, r.echo.fb)); }   // the mix is linear, so sending it first sounds the same
+    else {
+      const d = ctx.createDelay(1.5), fb = ctx.createGain(), tone = ctx.createBiquadFilter(); N.push(d, fb, tone);
+      d.delayTime.value = r.echo.time; fb.gain.value = r.echo.fb; tone.type = 'lowpass'; tone.frequency.value = 3200;
+      out.connect(d); d.connect(tone); tone.connect(fb); fb.connect(d); tone.connect(wet); wet.connect(dest);
+    }
   }
   if (r.verb && r.verb.mix > 0) {
-    const cv = ctx.createConvolver(), wet = ctx.createGain();
-    cv.buffer = verbBuffer(ctx, r.verb.size); wet.gain.value = r.verb.mix;
-    out.connect(cv); cv.connect(wet); wet.connect(dest);
+    const wet = ctx.createGain(); wet.gain.value = r.verb.mix; N.push(wet);
+    if (fx) { out.connect(wet); wet.connect(fx.verb(r.verb.size)); }
+    else {
+      const cv = ctx.createConvolver(); N.push(cv);
+      cv.buffer = verbBuffer(ctx, r.verb.size);
+      out.connect(cv); cv.connect(wet); wet.connect(dest);
+    }
   }
   for (const L of r.layers) {
-    const p = L.pan ? (() => { const s = ctx.createStereoPanner(); s.pan.value = L.pan; s.connect(sum); return s; })() : sum;
-    RENDER[L.type](ctx, L, r, p, t0 + num(L.at, 0));
+    const p = L.pan ? (() => { const s = ctx.createStereoPanner(); s.pan.value = L.pan; s.connect(sum); N.push(s); return s; })() : sum;
+    RENDER[L.type](ctx, L, r, p, t0 + num(L.at, 0), N);
   }
-  return { end: t0 + length(r), out };
+  // with shared fx nothing of this sound's own has a tail: it is over when its layers are
+  const end = fx ? t0 + Math.max(...r.layers.map(L => num(L.at, 0) + layerDur(L, r))) + 0.06 : t0 + length(r);
+  let freed = false;
+  const free = () => { if (freed) return; freed = true; for (const n of N) { try { n.disconnect(); } catch {} } N.length = 0; };
+  if (!ctx.startRendering && opts.autoFree !== false) {   // live context: unhook once the tail has rung out
+    const later = () => { if (freed) return; if (ctx.state === 'closed' || ctx.currentTime >= end) free(); else setTimeout(later, Math.max(50, (end - ctx.currentTime) * 1000 + 50)); };
+    setTimeout(later, Math.max(50, (end - ctx.currentTime) * 1000 + 50));
+  }
+  return { end, out, nodes: N, free };
+}
+
+// Shared reverb and echo for a live player: render(..., { fx }) sends into these instead of building a
+// convolver (and its impulse-response FFT, done on the main thread) and an echo feedback loop for every sound.
+// Room sizes snap to quarter seconds, so a whole bank needs only a handful of convolvers; echoes (cheap) keep
+// their own time and feedback, one loop per setting.
+export function sharedFx(ctx, dest) {
+  const verbs = new Map(), echoes = new Map();
+  return {
+    verb(size) {
+      const s = clamp(Math.round(size * 4) / 4, 0.25, 5), key = s.toFixed(2);
+      let cv = verbs.get(key);
+      if (!cv) { cv = ctx.createConvolver(); cv.buffer = verbBuffer(ctx, s); cv.connect(dest); verbs.set(key, cv); }
+      return cv;
+    },
+    echo(time, fb) {
+      const t = clamp(Math.round(time * 1000) / 1000, 0.01, 1), f = clamp(Math.round(fb * 100) / 100, 0, 0.9), key = `${t}|${f}`;
+      let e = echoes.get(key);
+      if (!e) {
+        const d = ctx.createDelay(1.5), g = ctx.createGain(), tone = ctx.createBiquadFilter();
+        d.delayTime.value = t; g.gain.value = f; tone.type = 'lowpass'; tone.frequency.value = 3200;
+        d.connect(tone); tone.connect(g); g.connect(d); tone.connect(dest);
+        echoes.set(key, e = d);
+      }
+      return e;
+    },
+    get size() { return verbs.size + echoes.size; },
+  };
 }
 
 // a copy shifted in pitch (semitones) and stretched in time (rate > 1 = slower)
@@ -243,12 +292,14 @@ export async function renderOffline(recipe, sampleRate = 22050, opts) {
 }
 
 // ------------------------------------------------------------------ a player for the game
-// createSfx({ bank }) -> { unlock, play(name|recipe, opts), volume, muted, ctx }
+// createSfx({ bank }) -> { unlock, play(name|recipe, opts), volume, muted, ctx, outside, setMuffle(0..1) }
+// play opts: render()'s (pitch, vol, pan) plus outside: true to send it through the outside bus, which a lowpass
+// muffles while you are in the cabin (setMuffle(1)); the forest ambience plays into `outside` too.
 // iPad Safari starts audio only from a touch: call unlock() from the first pointerdown/touchend (it is
 // also hooked automatically on the first pointerdown, touchend and keydown). Voices are capped and each
 // name has a short cooldown, so a rush-hour crowd does not stack 14 copies of the same chirp.
 export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume = 0.8 } = {}) {
-  let ctx = null, bus = null, muted = false, vol = volume;
+  let ctx = null, bus = null, fx = null, out = null, outLp = null, fxOut = null, small = null, musicBus = null, muffle = 0, muted = false, vol = volume;
   const live = [], lastAt = {};
   function ensure() {
     if (ctx) return ctx;
@@ -256,7 +307,30 @@ export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume =
     ctx = new AC(); bus = ctx.createGain(); bus.gain.value = muted ? 0 : vol;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;
     bus.connect(comp); comp.connect(ctx.destination);
+    // everyday sounds go through `small`, which duck() turns down for a moment so a big one cuts through;
+    // big ones (play opts big: true) go straight to the bus. The music has its own bus, ducked the same way.
+    small = ctx.createGain(); small.connect(bus);
+    musicBus = ctx.createGain(); musicBus.connect(ctx.destination);
+    fx = sharedFx(ctx, small);
+    // the outside world: through a lowpass that closes while you are in the cabin
+    outLp = ctx.createBiquadFilter(); outLp.type = 'lowpass'; outLp.Q.value = 0.4; outLp.connect(small);
+    out = ctx.createGain(); out.connect(outLp); fxOut = sharedFx(ctx, outLp);
+    applyMuffle(0);
     return ctx;
+  }
+  const MUFFLE_HZ = [18000, 620];
+  function applyMuffle(tc) {
+    if (!out) return;
+    const hz = MUFFLE_HZ[0] * (MUFFLE_HZ[1] / MUFFLE_HZ[0]) ** muffle, t = ctx.currentTime;
+    if (tc > 0) { outLp.frequency.setTargetAtTime(hz, t, tc); out.gain.setTargetAtTime(1 - muffle * 0.45, t, tc); }
+    else { outLp.frequency.value = hz; out.gain.value = 1 - muffle * 0.45; }
+  }
+  let fxBig = null; const bigFx = () => (fxBig ??= sharedFx(ctx, bus));
+  // turn everything but the big sounds down to `depth` for `hold` seconds, then ease back
+  function duck(depth = 0.45, hold = 0.6) {
+    if (!small) return;
+    const t = ctx.currentTime;
+    for (const g of [small.gain, musicBus.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(depth, t, 0.03); g.setTargetAtTime(1, t + hold, 0.35); }
   }
   function unlock() {
     const c = ensure(); if (!c) return;
@@ -273,15 +347,20 @@ export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume =
     const key = typeof what === 'string' ? what : '';
     if (key && c.currentTime - (lastAt[key] ?? -9) < num(r.cooldown, cooldown)) return null;
     if (key) lastAt[key] = c.currentTime;
-    while (live.length && live[0].end < c.currentTime) live.shift();
-    if (live.length >= maxVoices) { const old = live.shift(); try { old.out.disconnect(); } catch {} }
+    for (let i = live.length - 1; i >= 0; i--) if (live[i].end < c.currentTime) live.splice(i, 1);
+    if (live.length >= maxVoices) live.shift().free();   // the oldest makes way
     const vary = num(r.vary, 0), pitch = num(opts.pitch, 0) + (vary ? (Math.random() * 2 - 1) * vary : 0);
-    const v = render(c, r, bus, c.currentTime, { ...opts, pitch });
+    const dest = opts.big ? bus : opts.outside ? out : small;
+    const v = render(c, r, dest, c.currentTime, { ...opts, pitch, fx: opts.big ? bigFx() : opts.outside ? fxOut : fx });
     live.push(v);
     return v;
   }
   return {
-    unlock, play, get ctx() { return ctx; }, bank,
+    unlock, play, duck, get ctx() { return ctx; }, get bus() { return bus; }, get outside() { return out; }, get musicBus() { return musicBus; }, bank,
+    get ducked() { return small ? small.gain.value : 1; },
+    // 0 = out in the open, 1 = inside the cabin (outside sounds dull and quieter); eases over ~0.25 s
+    setMuffle(m) { m = clamp(+m || 0, 0, 1); if (Math.abs(m - muffle) < 0.005) return; muffle = m; applyMuffle(0.08); },
+    get muffle() { return muffle; }, get fx() { return fx; }, get voices() { return live.filter(v => v.nodes.length).length; },
     get volume() { return vol; }, set volume(v) { vol = clamp(v, 0, 1); if (bus) bus.gain.value = muted ? 0 : vol; },
     get muted() { return muted; }, set muted(m) { muted = !!m; if (bus) bus.gain.value = muted ? 0 : vol; },
   };
