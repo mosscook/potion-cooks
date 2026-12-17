@@ -31,7 +31,7 @@ export const BEAST_DEFAULTS = {
   head: 1.4,       // spirit size
   legBend: 1,    // leg bone length: longer bones fold into a deeper Z
   legs: 0.56,     // how long the legs are (1 = the long legs of the first line frame; shorter stands lower and reads chibi)
-  ears: 1,        // the two ruff points that stand up behind the head (0 = none)
+  ears: 1,        // size of the two ears on the collar behind the head (0 = none)
   stance: 0.2,     // half the width of shoulders and hips (legs hang from there)
   ribs: 3,          // rib hoops each side
   ribDepth: 0.4,   // chest depth below the back, as a share of height
@@ -51,7 +51,7 @@ export const BEAST_DEFAULTS = {
 // [min, max, step, label, group]
 export const BEAST_RANGES = {
   height: [0.6, 1.6, 0.05, 'Height', 'Body'], length: [0.8, 2, 0.05, 'Length', 'Body'], neck: [0.2, 0.9, 0.05, 'Neck', 'Body'],
-  neckUp: [0, 1.4, 0.05, 'Neck angle', 'Body'], head: [0.5, 2, 0.05, 'Head size', 'Body'], legBend: [0.95, 1.4, 0.01, 'Leg Z', 'Body'], legs: [0.6, 1, 0.02, 'Leg length', 'Body'], ears: [0, 1.6, 0.05, 'Ears', 'Body'],
+  neckUp: [0, 1.4, 0.05, 'Neck angle', 'Body'], head: [0.5, 2, 0.05, 'Head size', 'Body'], legBend: [0.95, 1.4, 0.01, 'Leg Z', 'Body'], legs: [0.4, 1, 0.02, 'Leg length', 'Body'], ears: [0, 1.6, 0.05, 'Ears', 'Body'],
   stance: [0.04, 0.35, 0.01, 'Stance', 'Body'], ribs: [0, 8, 1, 'Ribs', 'Body'], ribDepth: [0, 0.7, 0.02, 'Rib depth', 'Body'], arch: [-0.1, 0.25, 0.01, 'Back arch', 'Body'],
   stride: [0.6, 1.6, 0.05, 'Stride', 'Motion'], bob: [0, 2, 0.05, 'Bob', 'Motion'], flex: [0, 2, 0.05, 'Spine flex', 'Motion'],
   bank: [0, 2, 0.05, 'Banking', 'Motion'], sway: [0, 3, 0.05, 'Walk sway', 'Motion'], reach: [0, 2, 0.05, 'Leap reach', 'Motion'],
@@ -300,7 +300,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const legP = i => frac(ph + G.off[i]);
     const load = (i, j) => { let l = 0; for (const k of [i, j]) { const p = legP(k); if (p < duty) l += Math.sin(Math.PI * p / duty); } return l; };
     const meanLoad = 4 * duty / Math.PI, bobA = G.bob * o.bob * h * lg * moving * (1 - A.air);
-    const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq - 0.2 * h * brace, yH = h * 1.02 - crouch * 0.8 - 0.15 * h * (1 - lg) - bobA * (load(2, 3) - meanLoad) + A.sq + 0.03 * h * brace;
+    const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq * lg - 0.2 * h * brace, yH = h * 1.02 - crouch * 0.8 - 0.15 * h * (1 - lg) - bobA * (load(2, 3) - meanLoad) + A.sq * lg + 0.03 * h * brace;
     // back: withers S -> mid back T -> loin K -> croup H, a few straight bones
     S.set(0, yS, L / 2); H.set(0, yH, -L / 2);
     const arch = (o.arch + 0.2 * flexWave + A.air * lerp(0.08, key(lf, LEAP_F, LEAP.arch) * o.reach * 0.5, lpw) + 0.06 * landW) * h - (G.crouch > 0.1 ? 0.04 * h : 0);
