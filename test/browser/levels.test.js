@@ -25,7 +25,7 @@ test('the Level pill shows the team level and my points; the card spends them on
     assert.equal(await page.$eval('#lvlBox', b => b.classList.contains('ready')), true, 'it pulses while I have points');
     await page.click('#lvlBox');
     await page.waitForFunction(() => !document.getElementById('lvlCard').hidden, null, { timeout: 15000 });
-    assert.equal(await page.$$eval('#lvlList [data-train]', b => b.length), 5);
+    assert.equal(await page.$$eval('#lvlList [data-train]', b => b.length), await page.evaluate(() => __game.CONTENT.balance.levels.stats.length), 'one row per stat');
     await page.click('#lvlList [data-train="swift"]');
     await page.waitForFunction(() => (__game.S.levels.by[__game.pid]?.swift | 0) === 1, null, { timeout: 15000 });
     await page.click('#lvlList [data-train="swift"]');

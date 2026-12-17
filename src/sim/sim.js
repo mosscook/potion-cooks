@@ -17,6 +17,8 @@ import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { stepBeast } from './beast.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
+import { climbBefore } from './climb.js';
+import { swimBefore } from './swim.js';
 import { packCfg, matchingIngredient } from './forage.js';
 import { newOverseer, stepOverseer } from './overseer.js';
 import { newKite, stepKite, kiteAnchor } from './kite.js';
@@ -760,7 +762,10 @@ function waiterStep(S, world, p, cfg, dt, targets, groundAt, ev, predict = false
     if (t.act === 'lock' && t.id != null) { inp.lockId = t.id; continue; }
     w.held[t.act] = false; inp[t.act] = true;
   }
-  avatarHits(S, world, p, stepWaiter(w, cfg, inp, dt, { targets, groundAt }), ev, predict);
+  // vines (sim/climb.js) and the creek (sim/swim.js) wrap its own step: they set its input, speed and floor, and finish it
+  const vine = climbBefore(world, w, cfg, inp, dt), wet = vine ? null : swimBefore(S, world, p, w, cfg, inp, groundAt), wrap = vine || wet;
+  const evs = stepWaiter(w, wet?.cfg || cfg, wrap?.inp || inp, dt, { targets, groundAt: wet?.groundAt || groundAt });
+  avatarHits(S, world, p, wrap ? wrap.after(evs) : evs, ev, predict);
 }
 // an avatar step's events: hits land (a feature's own target, else a white-brew hit on the spirit) and go out as 'av'
 // events (the Waiter's mace, arrows and bombs; the Beast's tail ball)
@@ -777,7 +782,7 @@ function avatarHits(S, world, p, evs, ev, predict) {
     if (AV_EVENTS.has(e.type)) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
   }
 }
-const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail']);
+const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail', 'grab', 'mantle', 'letGo', 'splash']);
 // the first feature whose hit hook takes this hit: its answer (true or 'silent'), else false
 function featureHit(S, world, e, p, ev) {
   for (const f of HOOKS.hit) { const r = f.hit(S, world, e, p, ev, API); if (r) return r; }

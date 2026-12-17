@@ -1,8 +1,8 @@
 ---
 summary: The Waiter avatar: feeding spirits white brew with a mace, a bow and bombs, and winning energy from the forest.
 status: live
-code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js
-updated: 2026-12-16
+code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js, src/sim/climb.js, src/sim/swim.js
+updated: 2026-12-17
 ---
 ## A waiter on foot
 
@@ -47,6 +47,27 @@ Without sliding, it works as before: locked on, it lands on that spirit; otherwi
 ## The tank
 
 The white brew tank on the Waiter's back refills slowly by itself. Arrows cost a little, bombs a lot, the mace nothing. Glowing shrubs, nectar hives and cracked stones out in the forest top it up, and give the cafe Glow too. See [Shrubs, hives and cracked stones](energy-caches).
+
+## Climbing vines
+
+The Beast leaps at a tall stump or crag and claws its way up. The Waiter has its own way: every high place only the Beast can scramble up has a **patch of vines** down one side, and the Waiter climbs them hand over hand.
+
+- Walk (or jump) into the vines while pushing toward the wall, and the Waiter grabs on.
+- Push the move stick **toward the wall** to climb, **away** to climb back down, and **sideways** to shimmy along the patch.
+- At the top it pulls itself over the lip onto the top.
+- Press **Jump** to kick off the wall. The double jump is still there after the kick.
+
+While it climbs, its hands are full: the mace, bow and bomb wait until it is off the wall. The view swings round behind it so it faces the wall.
+
+{{waiter-climb}}
+
+## Swimming
+
+In the creek the Waiter wades through the shallows, a little slower than it walks. Where the water is deep it floats with its head and your spirit above the surface. Without practice it **dog-paddles**, slowly. Spend a [level point](levels) on :swim: **Swim** and it swims a **front crawl** instead, faster than it runs; more points make it faster still. Swim is your own: the rest of the family's Waiters still paddle until they learn it too.
+
+In deep water its hands are busy swimming, so the mace, bow and bomb wait until it is out (the lock-on still works). Jump hops up out of the water.
+
+{{waiter-swim}}
 
 ## Foraging
 

@@ -7,10 +7,11 @@ import { makeRandom } from './rng.js';
 import { placePlants } from './forage.js';
 import { placeCaches } from './caches.js';
 import { makePerches, standAt } from './perches.js';
+import { addVines } from './climb.js';
 import { makeBrambles, inPatch } from './brambles.js';
 
 export function makeWorld(content) {
-  const route = content.route, T = makeTerrain(route), perches = makePerches(route, T, content.balance.forage?.high);
+  const route = content.route, T = makeTerrain(route), perches = addVines(makePerches(route, T, content.balance.forage?.high), content.balance.climb);   // vines up the Beast-only ones (sim/climb.js)
   const rnd = makeRandom(route.worldSeed), R = (a, b) => a + (b - a) * rnd();
   const rocks = [];   // every rock, for drawing: { x, z, r, rot, collide }
   const add = (x, z, r, collide = true) => rocks.push({ x, z, r, rot: R(0, 6.28), collide });

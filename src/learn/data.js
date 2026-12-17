@@ -105,7 +105,7 @@ export const BLOCKS = {
       table(['Growth from', 'Amount'], [['A patron leaves content', `+${G.content}`], ['A brew that used an ingredient', `+${G.ingredient}`], ['A cleared swarm wave', `+${G.wave}`], ['First time standing on a Beast-only top', `+${G.find}`]]);
   },
 
-  // spirit levels (content/levels.js): the XP table, the level costs, and the five stats
+  // spirit levels (content/levels.js): the XP table, the level costs, and the stats
   levels() {
     const L = B.levels, X = L.xp, need = k => L.need.first + L.need.step * (k - 1);
     let tot = 0; const at = [2, 3, 5, 8, 10].map(lv => { tot = 0; for (let k = 1; k < lv; k++) tot += need(k); return [`Level ${lv}`, `${tot} XP`]; });
@@ -215,6 +215,19 @@ export const BLOCKS = {
   'beast-reach'() {
     const F = B.forage, r = F.runReach?.beast || 0;
     return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)]]);
+  },
+
+  // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
+  'waiter-climb'() {
+    const K = B.climb;
+    return facts([['Where', 'a patch of vines down one side of every Beast-only stump and crag, facing the step below it on a climb'],
+      ['Climbing', `${n(K.speed)} a second up or down, ${n(K.shimmy)} a second sideways along the patch`],
+      ['Kick off', `Jump springs ${n(K.kickUp)} up and away from the wall, with the double jump still to come`]]);
+  },
+  'waiter-swim'() {
+    const W = B.swim, top = C.avatars.waiter.maxSpeed * (C.avatars.waiter.speedScale ?? 1), sw = B.levels.stats.find(s => s.id === 'swim');
+    return table(['In the creek', 'Speed', 'Compared with running'], [['Wading in the shallows', n(top * W.wadeSpeed), pct(W.wadeSpeed)], ['Dog paddle (deep water)', n(top * W.paddle), pct(W.paddle)],
+      ...Array.from({ length: sw?.max || 0 }, (_, k) => [`Front crawl, ${ic('swim', sw.c)} Swim ${k + 1}`, n(top * (W.crawl + W.perRank * k)), pct(W.crawl + W.perRank * k)])]);
   },
 
   glade() {
