@@ -207,7 +207,7 @@ void main() {
   vec2 uv = vUv, px = 1.0 / uRes;
   if (uWobbleK > 0.0) {                       // hand-cut edges that boil a few times a second
     float t = floor(uTime * 6.0);
-    uv += (vec2(vnoise(uv * uRes / 14.0 + t * 7.0), vnoise(uv * uRes / 14.0 + 40.0 - t * 5.0)) - 0.5) * px * 3.2 * uWobbleK;
+    uv += (vec2(vnoise(uv * uRes / 14.0 + t * 7.0), vnoise(uv * uRes / 14.0 + 40.0 - t * 5.0)) - 0.5) * px * 1.4 * uWobbleK;
   }
   vec3 col = texture2D(tMap, uv).rgb;
   float blur = smoothstep(0.1, 0.5, abs(uv.y - 0.47)) * uTiltK;   // tilt-shift: sharp band across the middle, soft above and below
@@ -258,8 +258,8 @@ export const STYLES = [
     sun: [0.5, 0.75, 0.42], shade: 0x5c68b4, light: 0xffffff, rim: 0, fog: 0x1b2a55, fogNear: 30, fogFar: 60, ink: 0x161236,
     sky: { kind: 1, top: 0x182452, low: 0x2a3f7a, glow: 0x1d3a5e }, shadowCol: 0x161236, haloGain: 1, moteSize: 90, sat: 1.14, vig: 0.45,
     fx: [
-      ['outline', 'Ink outline', 'Each model drawn a second time, slightly swollen and dark. Doubles the draw calls of what it outlines, still tiny.', 1],
-      ['hatch', 'Hatched shadow', 'Diagonal print lines inside the shadow tone, from the pixel position. Almost free.', 1],
+      ['outline', 'Ink outline', 'Each model drawn a second time, slightly swollen and dark. Doubles the draw calls of what it outlines, still tiny.', 0],
+      ['hatch', 'Hatched shadow', 'Diagonal print lines inside the shadow tone, from the pixel position. Almost free.', 0],
       ['pools', 'Lantern discs', 'Light pools with hard edges, like discs of lighter paper.', 1],
       ['shadows', 'Cut shadows', 'Hard dark discs under each thing. One draw call.', 1],
       ['halos', 'Tissue halos', 'Flat see-through discs round lights. One draw call.', 0],
