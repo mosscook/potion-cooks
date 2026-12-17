@@ -14,6 +14,7 @@
 // Commands (town only): talk { npc }, buy { item }, board { on }. Walking is the ordinary stick command: stepPlayer
 // (sim.js) calls stepWalker in town, so a client predicts its own spirit there as on the deck.
 // Events: talk { pid, npc, line, shop }, bought { pid, item, level, price, shop }, cantAfford { pid, item },
+//         needsFirst { pid, item, needs } (an item that needs another one first: content/town.js needs),
 //         soldOut { pid, item }, boarded { pid, on, all }, setOff (everyone is aboard: start the next run).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
@@ -138,7 +139,8 @@ function talk(S, world, p, id, ev) {
 function buy(S, world, p, item, ev) {
   if (!inTown(S) || !S.prog || p.tw?.board) return;
   const shop = shopOfItem(world, item); if (!shop || shopNear(S, world, p) !== shop.id) return;
-  const price = nextPrice(world, S.prog, item);
+  const price = nextPrice(world, S.prog, item), need = itemDef(world, item)?.needs;
+  if (need && !owned(S.prog, need)) { ev.push({ type: 'needsFirst', pid: p.id, item, needs: need }); return; }   // e.g. the Buddy wings need the Buddy basket
   if (price == null) { ev.push({ type: 'soldOut', pid: p.id, item }); return; }
   if ((S.prog.pebbles | 0) < price) { ev.push({ type: 'cantAfford', pid: p.id, item, price }); return; }
   S.prog.pebbles -= price; S.prog.town = { ...S.prog.town, [item]: owned(S.prog, item) + 1 };

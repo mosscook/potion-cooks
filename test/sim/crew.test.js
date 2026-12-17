@@ -8,7 +8,7 @@ import { CONTENT } from '../../src/content/index.js';
 import { makeWorld, newSave, reveal, ripe, hollows, pathX, launchorPick, breworPick, right, queue, TICK } from '../../src/sim/index.js';
 
 const CW = CONTENT.balance.crew, N = CW.nav;
-const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, glow: { start: 400, max: 400 }, bosses: { list: [] } } };   // (a coiled Thornback would hold the cafe)
+const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999, nests: { poke: -99 } }, frenzy: { on: false }, glow: { start: 400, max: 400 }, bosses: { list: [] } } };   // (a coiled Thornback would hold the cafe; a cafe walking past a swarm nest would wake it)
 function crew(o = {}, bots = ['nav']) {
   const g = setup({ over: quiet, progress: ALL_BOTS, ...o });
   for (const b of bots) g.S.cafe.bots[b] = true;

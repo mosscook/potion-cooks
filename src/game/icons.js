@@ -74,6 +74,8 @@ const P = {
   rest: '<polygon points="13,3 8.5,5.5 6.5,10.5 7.5,15.5 11.5,19.5 16.5,20 20.5,17.5 15,16 11.5,12.5 11,7.5" class="t"/><path d="M16 4h4l-4 4h4" stroke-width="1.6"/>',
   lock: '<path d="M5 11h14v10H5z"/><path d="M8 11V7.5L10 4h4l2 3.5V11"/><path d="M12 14.5v3"/>',
   legs: '<path d="M5 4l4 6.5L6 20M12 4l4 6.5-3 9.5M19 4l-1.5 6.5L20 20"/>',
+  // a swimmer's head and stroking arm over two ripples (the Swim level stat)
+  swim: '<polygon points="15.5,4 18.5,5.5 18.5,8.5 15.5,10 12.5,8.5 12.5,5.5" class="t"/><path d="M3.5 12.5l4.5-3.5 4 3"/><path d="M2 16c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/><path d="M2 20.5c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/>',
   sac: '<path d="M12 3c4.2 4.2 7 8 7 11.5a7 7 0 0 1-14 0C5 11 7.8 7.2 12 3z" class="t"/><path d="M8 15.5h8"/>',
   shell: '<path d="M3 17.5C3 11 7 6 12 6s9 5 9 11.5z" class="t"/><path d="M12 6v11.5M3 17.5h18M7 9.5l2.5 8M17 9.5l-2.5 8"/>',
   kitchen: '<path d="M3 20.5h18M3 12h18"/><path d="M6 12V8h3v4M14 12V6.5h3V12M7 20.5v-5h3v5M15 20.5v-4h3v4"/>',
@@ -102,6 +104,8 @@ const P = {
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
   trap: '<polygon points="12,2.5 13.8,7.6 18.7,5.3 16.4,10.2 21.5,12 16.4,13.8 18.7,18.7 13.8,16.4 12,21.5 10.2,16.4 5.3,18.7 7.6,13.8 2.5,12 7.6,10.2 5.3,5.3 10.2,7.6"/><polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
+  // the Waiter's buddy (its floating mind eye) with a basket under it: the buddy ferry (sim/ferry.js)
+  buddy: '<circle cx="12" cy="7.5" r="3.5" class="t"/><path d="M8.5 6.5C6 4 3.5 4.5 2.5 6.5c1.5 1.5 3.5 2 6 1.5M15.5 6.5C18 4 20.5 4.5 21.5 6.5c-1.5 1.5-3.5 2-6 1.5"/><path d="M10 11l-2 4.5M14 11l2 4.5"/><path d="M6.5 15.5h11l-1.5 5.5h-8z" class="t"/>',
   pack: '<path d="M5 9h14l-1.5 12h-11z" class="t"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M5.5 13.5h13"/><path d="M12 13.5v3"/>',
   pantry: '<path d="M2.5 21.5h19M2.5 13h19"/><path d="M5 13V7h4v6M11 13V9h4v4M16.5 13V6h3v7"/><path d="M5.5 21.5v-5.5h5v5.5M13.5 21.5v-4h5v4"/>',
   emberberry: '<path d="M12 2.5v6M12 8.5L7 12M12 8.5l5 3.5M12 4.5l4-1.5"/><polygon points="7,12 9.6,14.6 7,17.2 4.4,14.6" class="t"/><polygon points="17,12 19.6,14.6 17,17.2 14.4,14.6" class="t"/><polygon points="12,15.5 14.8,18.3 12,21.1 9.2,18.3" class="t"/>',

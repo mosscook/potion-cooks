@@ -13,7 +13,7 @@ import { sourceOf, hear, zonesAt, bedLevels, callZone, musicMood } from './sound
 import { makeTells } from './sound-tells.js';
 import { voiceOf, say as sayRecipe } from './spirit-voice.js';
 // big moments: they cut through, turning everything else (and the music) down for a moment
-const BIG = { feral: 0.7, boss: 1.2, waveWarn: 0.9, wave: 0.8, rush: 0.8, feralHit: 0.45, bossWon: 1, waveCleared: 0.8, won: 1.2, lost: 1.2, molted: 1, metamorphosed: 1, stomp: 0.5 };
+const BIG = { feral: 0.7, frenzy: 1, boss: 1.2, waveWarn: 0.9, wave: 0.8, rush: 0.8, feralHit: 0.45, bossWon: 1, waveCleared: 0.8, won: 1.2, lost: 1.2, molted: 1, metamorphosed: 1, stomp: 0.5 };
 // a spirit speaks up in its own voice (spirit-voice.js) when it does these: ask = a rising hello / question
 const SPEAKS = { joined: { words: 3, ask: true }, marked: { words: 2, ask: true }, bell: { words: 2 }, pause: { words: 2 }, boarded: { words: 3, ask: true } };
 // big moments that get a musical sting over the run music (song.stings)
@@ -88,6 +88,7 @@ export function makeSound({ bank = SOUNDS } = {}) {
       say(S.players[who].look, { ...sp, src: who === myPid ? null : (S && L ? sourceOf({ type: 'x', pid: who }, S, myPid) : null) });
     if (e.type === 'av') {
       if (!mine && !AV_SHARED.has(e.act)) return;
+      if (e.act === 'splash') { sfx.play(AMBIENT_SOUNDS.stepWater, { vol: Math.min(1, 0.6 + (e.impact || 0) / 12) }); return; }   // into deep water (sim/swim.js)
       if (!ROUTE[e.act]) return;
       let vol = e.act === 'land' ? Math.min(1, 0.35 + (e.impact || 0) / 18) : e.act === 'loose' ? 0.6 + 0.4 * (e.power || 0) : 1;
       // near the brambles your rolls and hard landings ring out: that is what the shadows hear

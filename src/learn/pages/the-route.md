@@ -2,7 +2,7 @@
 summary: The first route, from the Lantern Glade to Mushroom Hollow, and everything along it.
 status: live
 code: src/content/route.js, src/sim/world.js, src/sim/terrain.js, src/sim/glade.js
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 ## One long corridor
 

@@ -7,7 +7,8 @@
 //   xp: team XP for each of these events, whoever did it (one bar for the whole family)
 //     served: a patron served full (content) · calmed: a feral calmed back to craving · brewed: a brew finished ·
 //     harvested: a plant picked outside · found: a Beast-only high place reached · cache: an energy cache opened ·
-//     sky: a sky treasure caught · waveCleared: a swarm wave beaten · bossWon: a boss won over
+//     sky: a sky treasure caught · waveCleared: a swarm wave beaten · frenzyCalmed: a whole frenzy pack calmed ·
+//     bossWon: a boss won over
 //   need: XP from level n to n + 1 is first + step x (n - 1): 10, 15, 20, 25... (level 5 at 70 XP, level 8 at 175)
 //   maxLevel: the highest level in a run; perLevel: points each player gets per level gained
 //   stats: what a point buys, one rank at a time, up to max ranks. Each rank adds `per` to the stat's number:
@@ -16,9 +17,11 @@
 //     keen   x how far you see: the fog a Beast uncovers, the Waiter's lock-on reach
 //     spark  x the Waiter's white brew tank refill; the Beast's camouflage recharge goes faster by the same share
 //     hands  x how fast your hands are at the stations: the launcher reloads sooner, brewing windows are wider
+//     swim   the Waiter's front crawl in deep water (Moss, 2026-12-17: a swimming upgrade): the first rank swaps the slow dog
+//            paddle for the crawl, each rank after adds speed (content/swim.js, sim/swim.js). per is one rank
 //   icon: its icon in the game (src/game/icons.js); c: its colour on the level card
 export const LEVELS = {
-  xp: { served: 2, calmed: 2, brewed: 1, harvested: 1, found: 4, cache: 2, sky: 2, waveCleared: 8, bossWon: 20 },
+  xp: { served: 2, calmed: 2, brewed: 1, harvested: 1, found: 4, cache: 2, sky: 2, waveCleared: 8, frenzyCalmed: 4, bossWon: 20 },
   need: { first: 10, step: 5 },
   maxLevel: 20,
   perLevel: 1,
@@ -28,5 +31,6 @@ export const LEVELS = {
     { id: 'keen',    name: 'Keen',    icon: 'map',    c: '#c08aff', max: 5, per: 0.15, desc: 'See and lock on 15% farther' },
     { id: 'spark',   name: 'Spark',   icon: 'glow',   c: '#ffcf6b', max: 5, per: 0.2,  desc: 'Tank and camo refill 20% faster' },
     { id: 'hands',   name: 'Hands',   icon: 'stir',   c: '#b6f08c', max: 5, per: 0.12, desc: 'Reload and brew 12% easier' },
+    { id: 'swim',    name: 'Swim',    icon: 'swim',   c: '#8fd0ff', max: 3, per: 1,    desc: 'Waiter swims a fast crawl' },
   ],
 };

@@ -116,12 +116,24 @@ swapping outside, and Leave only works back at the hatch (`balance.avatar.return
   the spirit (a slam counts twice), like the launcher's white brew. The Waiter's own events go out as `av` events
   (with `act` and `pid`) for its art. `src/game/waiter-out.js` runs the game side: the buttons laid out around the
   game's sticks, aim, tap-a-spirit-to-lock, and the chase / lock / first-person camera.
+- Vines and water wrap the Waiter's own step in `sim.js` (`waiterStep`): `climbBefore` (`src/sim/climb.js`) grabs a
+  vine patch (`world.perches[i].vine`, put on every Beast-only perch by `addVines`), climbs, shimmies, kicks off or
+  starts the pull over the lip (the scripted `av.climb`, like the Beast's scramble); while it clings the Waiter steps
+  with its sticks and weapons let go, then is pinned back on the wall. `swimBefore` (`src/sim/swim.js`) hands the step
+  the creek's speed (wade, paddle, or the crawl from the `swim` level stat) and a floor at the surface where the water
+  is deep, and keeps the weapons down while it swims. State: `av.cling`, `av.regrab`, `av.swim`, `av.waterY`.
+  Numbers: `balance.climb`, `balance.swim`. Art poses in `src/art/waiter.js` (climb, mantle, paddle, crawl, ripples).
 
 The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it at an altitude over the ground (no
 collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at
 the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/towers.js` draw them, and
 `src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
-replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave.
+replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave. Each wave
+hatches from a swarm nest along the route (`nestsOf(world)`: static spots from the route, not in the state; the state
+only keeps which nests have hatched, the next one, and a preview of the coming wave that its pods show, drawn by
+`src/art/nest.js` and `src/game/features/waves.js`). Spirits out of a nest carry `hunt` (they head for the cafe from any
+distance); frenzies (`src/sim/frenzy.js`, `S.frenzy`) are small hunting feral packs that also carry `boost` (a speed
+factor) while they run in. Neither clock runs before the cafe first leaves the Lantern Glade, or while it is back in it.
 
 ## The Kite
 
@@ -203,6 +215,11 @@ many runs; the family's save keeps what lasts.
   walks to the nearest ripe plant within `balance.foragor.reach` that the family has scouted (the map's fog is lifted
   there; never on a perch top or in a thicket), picks it and brings it to the pantry, for a little Glow a trip. It
   hurries home when the cafe walks on. Drawn by `game/features/foragor.js` (`art/foragor.js`).
+- `src/sim/ferry.js` (feature `ferry`): the Waiter's buddy (its floating mind eye) ferries what the Waiter picks to the
+  pantry, once the family owns the Buddy basket from Auntie Loop's shop (`content/town.js`; Buddy wings: faster,
+  Bigger basket: more a trip; an item's `needs` names the one it waits for). State `S.ferry.by[pid]` for a buddy on a
+  trip; `devFerry` gives it to testers (the ?dev button). Drawn by `game/features/ferry.js` through the Waiter art's
+  `setFerry`.
 
 ## The town
 

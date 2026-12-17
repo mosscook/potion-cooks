@@ -7,6 +7,9 @@
 // The spirit's mind eye does not sit in the head: it floats beside the frame like a little fairy and flies over the
 // targeted spirit (api.fairy, a world-space group the caller adds to the scene).
 // Everything here is visual: it reads the waiter's sim state (src/sim/waiter.js) and animates procedurally.
+// On a vine patch (s.cling, sim/climb.js) it faces the wall and climbs hand over hand, feet pushing below; pulling over
+// the lip (s.climb) its hands are on the top. In the creek (s.swim, sim/swim.js) it wades, dog-paddles with its head up,
+// or swims a front crawl lying along the surface, arms wheeling over and legs fluttering; ripples ring it at the surface.
 //
 //   const w = makeWaiter(opts, CONTENT.avatars.waiter);  scene.add(w.root, w.fairy);
 //   each frame: w.update(view, dt, t, camera, events, { soft, lock })   // soft / lock: { x, y, z } of those targets or null
@@ -124,8 +127,9 @@ export function makeWaiter(opts = {}, move = null) {
   const setColors = () => { col.frame.set(o.color); col.metal.set(o.metal); col.brew.set(o.brew); col.dim.copy(col.frame).multiplyScalar(0.6); col.string.copy(col.metal).multiplyScalar(0.7); col.spirit.set(o.spirit.color); };
   setColors();
 
-  const A = { pack: [], packKey: "", phase: 0, spd: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, bombK: 0, lob: -1, hitFlash: 0, loose: -1, prevPhase: 'idle',
-    fairy: new THREE.Vector3(), fairyV: new THREE.Vector3(), fairyInit: false, fTrail: [], orbTrail: [], fp: false, mark: 0 };
+  const A = { pack: [], packKey: "", ferry: null, ferryKey: '', ferryC: [], phase: 0, spd: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, bombK: 0, lob: -1, hitFlash: 0, loose: -1, prevPhase: 'idle',
+    fairy: new THREE.Vector3(), fairyV: new THREE.Vector3(), fairyInit: false, fTrail: [], orbTrail: [], fp: false, mark: 0,
+    clK: 0, clPh: 0, lipY: 0, swK: 0, crK: 0, swPh: 0, wetK: 0 };
   const V = () => new THREE.Vector3();
   const hub = V(), hipL = V(), hipR = V(), foot = V(), knee = V(), end = V(), sh = V(), elbow = V(), hand1 = V(), hand2 = V(), G = V(), D = V(), head = V(),
     tmp = V(), tmp2 = V(), F = V(), Rt = V(), U = V(), Ub = V(), P = V(), N = V(), T1 = V(), T2 = V(), E = V(), q1 = V(), q2 = V(), wv = V();
@@ -168,6 +172,50 @@ export function makeWaiter(opts = {}, move = null) {
     }
   };
 
+  // ---- climbing: hands go up the vines in turn (each holds while the body rises past it, then reaches up again), feet
+  // push below; pulling over the lip, both hands are on the top. In root space (body units), the wall just ahead.
+  const WALL = 0.27;
+  function climbHand(i, out) {
+    const q = frac(A.clPh + i * 0.5), side = i === 0 ? 1 : -1, span = 0.34, top = hub.y + 0.5;
+    const y = q < 0.5 ? top - span * (q / 0.5) : top - span + span * smooth(0, 1, (q - 0.5) / 0.5);
+    out.set(side * 0.1, y, WALL - (q >= 0.5 ? 0.06 * Math.sin(Math.PI * (q - 0.5) / 0.5) : 0));
+    return mantling ? out.set(side * 0.12, A.lipY + 0.02, WALL + 0.06) : out;
+  }
+  function climbFoot(i, side, out) {
+    const q = frac(A.clPh + i * 0.5 + 0.25), span = 0.3, top = hub.y - 0.3;
+    const y = q < 0.5 ? top - span * (q / 0.5) : top - span + span * smooth(0, 1, (q - 0.5) / 0.5);
+    out.set(side * o.stance * 1.4, Math.max(0, y), WALL - 0.04 - (q >= 0.5 ? 0.07 * Math.sin(Math.PI * (q - 0.5) / 0.5) : 0));
+    return mantling ? out.set(side * o.stance * 1.2, hub.y - 0.22, WALL - 0.08) : out;
+  }
+  let mantling = false;
+  // ---- swimming: the crawl wheels each arm over in turn (a reach ahead, a pull down and back under the body) with the
+  // legs fluttering behind; the paddle churns small circles in front with the head held up and the legs cycling below.
+  // Hands in upper-body space (they lean with the body), feet in root space.
+  function swimHand(i, out) {
+    const side = i === 0 ? 1 : -1, th = (A.swPh + i * 0.5) * TAU;
+    const cx = side * 0.13, cy = 0.1 + 0.32 * Math.cos(th), cz = 0.02 + 0.34 * Math.sin(th);   // crawl: a wheel along the body
+    const px = side * (0.12 + 0.03 * Math.cos(th * 2)), py = -0.06 + 0.07 * Math.sin(th * 2), pz = 0.24 + 0.08 * Math.cos(th * 2);   // paddle
+    const k = A.crK;
+    return up(out, lerp(px, cx, k), lerp(py, cy, k), lerp(pz, cz, k));
+  }
+  function swimFoot(i, side, out) {
+    const f = Math.sin((A.swPh * 3 + i * 0.5) * TAU), b = (A.swPh * 2 + i * 0.5) * TAU, k = A.crK;
+    // crawl: trailing out behind along the surface; paddle: cycling under the body
+    return out.set(side * o.stance * lerp(1.2, 1.1, k), lerp(hub.y - 0.46 + 0.07 * Math.sin(b), hub.y - 0.16 + 0.05 * f, k), lerp(0.05 + 0.08 * Math.cos(b), -0.6, k));
+  }
+  // ripples at the surface (shadow buffer, root space): two wobbling rings, and a wake behind when it moves
+  function ripples(y, t, sp) {
+    const c = col.tmp.copy(col.frame).multiplyScalar(0.55);
+    for (const [r0, ph] of [[0.3, 0], [0.48, 1.7]]) {
+      const rr = r0 + 0.04 * Math.sin(t * 2.2 + ph); let p0 = null;
+      for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, w = 1 + 0.06 * Math.sin(a * 3 + t * 3 + ph); const p = q1.set(Math.sin(a) * rr * w, y, Math.cos(a) * rr * w * 1.15); if (p0) shadow.seg(p0, p, c); p0 = (p0 || V()).copy(p); }
+    }
+    if (sp > 0.4) {   // a V of wake behind, longer the faster it goes
+      const L = Math.min(1.6, 0.4 + sp * 0.25), spread = 0.45;
+      for (const sd of [1, -1]) shadow.seg(q1.set(sd * 0.12, y, -0.15), q2.set(sd * L * spread, y, -0.15 - L), c);
+    }
+  }
+
   function update(s, dt, t, camera = null, events = [], world = {}) {
     dt = Math.min(dt, 0.1);
     const cfg = move || {}, M = cfg.mace, ks = cfg.speedScale ?? 1, top = (cfg.maxSpeed || 5) * ks;
@@ -192,6 +240,16 @@ export function makeWaiter(opts = {}, move = null) {
     A.air += ((s.ground ? 0 : 1) - A.air) * damp(s.ground ? 20 : 12, dt);
     A.sqv += (-90 * A.sq - 2 * Math.sqrt(90) * 0.5 * A.sqv) * dt; A.sq += A.sqv * dt; A.sq = clamp(A.sq, -0.3, 0.25);
     A.bowK += ((s.mode === 'bow' ? 1 : 0) - A.bowK) * damp(14, dt);
+    // climbing (on the vines, or pulling over the lip) and swimming (floating in deep water) blend in their own poses
+    const climbing = !!(s.cling || s.climb), swimming = s.swim === 'paddle' || s.swim === 'crawl';
+    A.clK += ((climbing ? 1 : 0) - A.clK) * damp(climbing ? 16 : 9, dt);
+    if (s.cling) A.clPh = s.cling.ph || 0;
+    if (s.climb) A.lipY = (s.climb.y1 - s.y) / K;
+    mantling = !!s.climb;
+    A.swK += ((swimming ? 1 : 0) - A.swK) * damp(8, dt);
+    A.crK += ((s.swim === 'crawl' ? 1 : 0) - A.crK) * damp(5, dt);
+    A.wetK += ((s.swim ? 1 : 0) - A.wetK) * damp(6, dt);
+    if (swimming) A.swPh = frac(A.swPh + dt * lerp(0.9 + sp * 0.35, 0.55 + sp * 0.1, A.crK));
     // steps: the stride grows with speed (a run bounds along in long strides with a moment in the air between them) and
     // follows a smoothed speed, so a change of pace never snaps the feet. In body lengths: a small frame takes quicker steps.
     A.spd += (sp - A.spd) * damp(9, dt);
@@ -201,7 +259,9 @@ export function makeWaiter(opts = {}, move = null) {
     // lean: forward with speed and acceleration, sideways into turns
     const leanF = clamp((lz / top) * 0.22 + clamp((s.accel || 0) * 0.004, -0.08, 0.1), -0.25, 0.3) * o.lean * (1 - A.bowK * 0.8);
     const leanS = clamp(-(s.yawRate || 0) * run * 0.05, -0.25, 0.25) * o.lean - (lx / top) * 0.15 * o.lean;
-    A.lean += (leanF - A.lean) * damp(10, dt); A.bank += (leanS - A.bank) * damp(10, dt);
+    const leanW = lerp(lerp(leanF, 0.22, A.swK), 1.05, A.swK * A.crK);
+    const leanC = lerp(leanW, s.climb ? 0.4 : 0.12, A.clK);
+    A.lean += (leanC - A.lean) * damp(10, dt); A.bank += (lerp(leanS, leanS * 0.3, Math.max(A.clK, A.swK)) - A.bank) * damp(10, dt);
 
     root.position.set(s.x, s.y, s.z); root.rotation.y = s.heading;
     // ---- pivot: front flip on an air jump, a tucked roll for a roll dash (about the waist)
@@ -226,6 +286,8 @@ export function makeWaiter(opts = {}, move = null) {
     const wave = 0.5 + 0.5 * Math.cos(TAU * 2 * (A.phase - duty / 2));
     const hubY = hubRest * (1 - 0.07 * A.run * moving) - bobA * wave + A.sq * 0.4 - tuck * hubRest * 0.35 - A.air * 0.02;
     hub.set(-lx * 0.004 + Math.cos(TAU * (A.phase - duty / 2)) * o.stance * 0.18 * moving * (1 - A.air), hubY, lz * 0.01);
+    if (A.clK > 0.001) hub.set(lerp(hub.x, 0, A.clK), lerp(hub.y, hubRest * 0.95, A.clK), lerp(hub.z, -0.04, A.clK));
+    if (A.swK > 0.001) hub.y = lerp(hub.y, hubRest + Math.sin(A.swPh * TAU * 2) * 0.012, A.swK);
     eul.set(A.lean, 0, A.bank, 'YXZ'); qLean.setFromEuler(eul);
 
     lines.begin();
@@ -253,6 +315,8 @@ export function makeWaiter(opts = {}, move = null) {
       foot.set(fx2, lerp(fy, airY, A.air), lerp(fz, (i ? -0.06 : 0.1), A.air));
       if (tuck > 0) foot.lerp(tmp.set(side * o.stance, hub.y - o.leg * 0.55, 0.12), tuck);
       foot.y = Math.max(foot.y, 0);
+      if (A.swK > 0.001) foot.lerp(swimFoot(i, side, tmp), A.swK);
+      if (A.clK > 0.001) foot.lerp(climbFoot(i, side, tmp), A.clK);
       ik(hip, foot, o.leg, o.leg * 1.02, KNEE, knee, end);
       lines.seg(hip, knee, c); lines.seg(knee, end, c);
     }
@@ -316,6 +380,8 @@ export function makeWaiter(opts = {}, move = null) {
       const k = smooth(0, 1, A.bombK);
       hand1.lerp(tmp.set(BC.x + 0.085, BC.y - 0.07, BC.z), k); h2.lerp(tmp.set(BC.x - 0.085, BC.y - 0.07, BC.z), k);
     }
+    if (A.swK > 0.001) { hand1.lerp(swimHand(0, tmp), A.swK); h2.lerp(swimHand(1, tmp), A.swK); }
+    if (A.clK > 0.001) { hand1.lerp(climbHand(0, tmp), A.clK); h2.lerp(climbHand(1, tmp), A.clK); }
     bombM.visible = holding && A.lob < 0; if (bombM.visible) { bombM.position.set(BC.x, BC.y - 0.21, BC.z); bombM.rotation.set(-bch * 0.3, 0, 0); }
     // arms: both sprout from the hub, elbows out and down
     for (let i = 0; i < 2; i++) {
@@ -328,7 +394,7 @@ export function makeWaiter(opts = {}, move = null) {
 
     // ---- the mace: in hand, or slung on the back while the bow is out
     const backMaceG = up(V(), 0.13, 0.02, -0.22), backMaceD = dirOf(V(), -2.6, 1.1);
-    const sling = smooth(0.3, 0.7, Math.max(bk, A.bombK));   // slung on the back while the bow or a bomb is in hand
+    const sling = smooth(0.3, 0.7, Math.max(bk, A.bombK, A.clK, A.swK));   // slung on the back while the bow or a bomb is in hand, climbing or swimming
     const mG = V().lerpVectors(G, backMaceG, sling), mD = V().copy(D).lerp(backMaceD, sling).normalize();
     tmp.copy(mG).addScaledVector(mD, -0.08); head.copy(mG).addScaledVector(mD, handleL);
     lines.seg(tmp, head, col.metal);
@@ -422,15 +488,17 @@ export function makeWaiter(opts = {}, move = null) {
     const airUp = Math.max(0, s.y - A.groundY), hs = clamp(1 - airUp / 2.5, 0.3, 1), rr = 0.2 * hs;
     col.tmp.copy(col.shadow).multiplyScalar(hs);
     let p0 = null;
-    for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU; const p = V().set(Math.sin(a) * rr, (0.01 - airUp) / K, Math.cos(a) * rr * 1.2); if (p0) shadow.seg(p0, p, col.tmp); p0 = p; }
+    if (!s.swim && !s.cling) for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU; const p = V().set(Math.sin(a) * rr, (0.01 - airUp) / K, Math.cos(a) * rr * 1.2); if (p0) shadow.seg(p0, p, col.tmp); p0 = p; }
+    if (s.swim && Number.isFinite(s.waterY)) ripples((s.waterY - s.y) / K + 0.005, t, sp);
     shadow.end();
 
     // ---- fairy (world space): over the shoulder, darting to the soft target, hovering over the locked one
     root.updateMatrixWorld(true);
     const eyeW = api.eye(wv);
     const lockP = world.lock, softP = world.soft;
-    const want = V();
-    if (lockP) want.set(lockP.x, lockP.y + 0.32 + Math.sin(t * 3) * 0.03, lockP.z);
+    const want = V(), away = A.ferry;   // away: the buddy is flying the Waiter's pickings home (sim/ferry.js, api.setFerry)
+    if (away) want.set(away.x, away.y + Math.sin(t * 5) * 0.03, away.z);
+    else if (lockP) want.set(lockP.x, lockP.y + 0.32 + Math.sin(t * 3) * 0.03, lockP.z);
     else {
       // behind and above the right shoulder, drifting in a lazy loop
       want.set(-0.24 + Math.sin(t * 1.3) * 0.04, o.eyeUp * 0.4 + 0.28 + Math.sin(t * 2.1) * 0.035, -0.14 + Math.cos(t * 1.1) * 0.04).multiplyScalar(K).applyAxisAngle(tmp.set(0, 1, 0), s.heading);
@@ -441,11 +509,14 @@ export function makeWaiter(opts = {}, move = null) {
     if (!A.fairyInit) { A.fairy.copy(want); A.fairyInit = true; }
     // a springy flight: quick, with a little overshoot
     tmp.subVectors(want, A.fairy);
-    A.fairyV.addScaledVector(tmp, (lockP ? 220 : 140) * dt).multiplyScalar(Math.exp(-dt * (lockP ? 16 : 12)));
+    const snappy = lockP || away;
+    A.fairyV.addScaledVector(tmp, (snappy ? 220 : 140) * dt).multiplyScalar(Math.exp(-dt * (snappy ? 16 : 12)));
     A.fairy.addScaledVector(A.fairyV, dt);
     fOrb.position.copy(A.fairy); fGlow.position.copy(A.fairy);
     const pulse = 1 + 0.25 * Math.sin(t * (lockP ? 10 : 4));
-    fGlow.scale.setScalar(0.3 * pulse * (lockP ? 1.3 : 1) * Math.sqrt(K)); fOrb.scale.setScalar(Math.sqrt(K));
+    // flying off alone it grows with its distance from the camera, so it still reads far away, like a firefly
+    const far = away && camera ? Math.max(1, A.fairy.distanceTo(camera.position) / 5) : 1;
+    fGlow.scale.setScalar(0.3 * pulse * (away ? 1.6 * far : lockP ? 1.3 : 1) * Math.sqrt(K)); fOrb.scale.setScalar(Math.sqrt(K) * (away ? 2.4 * far : 1));
     A.fTrail.unshift(A.fairy.clone()); if (A.fTrail.length > 12) A.fTrail.length = 12;
     fx.begin();
     for (let i = 1; i < A.fTrail.length; i++) { col.tmp.setScalar(0.7 * (1 - i / A.fTrail.length)); fx.seg(A.fTrail[i - 1], A.fTrail[i], col.tmp); }
@@ -454,10 +525,23 @@ export function makeWaiter(opts = {}, move = null) {
       // locked: three bright triangle ticks circle the spirit, and a faint tether back to the spirit's head
       col.mark.setRGB(1, 0.95, 0.75);
       drawTri(lockP, 0.36 - 0.04 * Math.sin(t * 6), lockP.y, t * 1.6, col.mark, 1);
-      const n = 10; for (let i = 0; i < n; i += 2) { q1.lerpVectors(eyeW, A.fairy, i / n); q2.lerpVectors(eyeW, A.fairy, (i + 1) / n); col.tmp.setScalar(0.18); fx.seg(q1, q2, col.tmp); }
+      if (!away) { const n = 10; for (let i = 0; i < n; i += 2) { q1.lerpVectors(eyeW, A.fairy, i / n); q2.lerpVectors(eyeW, A.fairy, (i + 1) / n); col.tmp.setScalar(0.18); fx.seg(q1, q2, col.tmp); } }
     } else if (softP) {
       col.mark.setScalar(0.35);
       drawTri(softP, 0.42, softP.y, t * 0.6, col.mark, 0.8);
+    }
+    // ferrying: a little basket hangs under the buddy on two threads, with a bundle per ingredient it carries
+    if (away) {
+      const w = 0.08 * far, d = 0.09 * far, by = A.fairy.y - d, cx = A.fairy.x, cz = A.fairy.z, h = s.heading, ux = Math.cos(h) * w, uz = -Math.sin(h) * w;
+      col.tmp.setScalar(0.55);
+      fx.seg(A.fairy, q1.set(cx - ux, by, cz - uz), col.tmp); fx.seg(A.fairy, q2.set(cx + ux, by, cz + uz), col.tmp);
+      let p0 = null; for (let i = 0; i <= 6; i++) { const u = i / 6 * 2 - 1, p = new THREE.Vector3(cx + ux * u, by - (1 - u * u) * 0.05 * far, cz + uz * u); if (p0) fx.seg(p0, p, col.tmp); p0 = p; }
+      fx.seg(q1.set(cx - ux, by, cz - uz), q2.set(cx + ux, by, cz + uz), col.tmp);
+      A.ferryC.forEach((c, i) => {
+        const u = A.ferryC.length === 1 ? 0 : (i / (A.ferryC.length - 1) * 2 - 1) * 0.6, r = 0.026 * far, x = cx + ux * u, z = cz + uz * u, y = by - (0.012 - (i % 2) * 0.01) * far;
+        const T = q1.set(x, y + r, z).clone(), Bt = q2.set(x, y - r, z).clone();
+        for (const e of [[x - r, y, z], [x + r, y, z], [x, y, z - r], [x, y, z + r]]) { const E = new THREE.Vector3(...e); fx.seg(T, E, c); fx.seg(Bt, E, c); }
+      });
     }
     // the bomb's arc while it is held: dashes to where it will land, and the splash ring there
     if (holding && cfg.bomb) {
@@ -482,6 +566,12 @@ export function makeWaiter(opts = {}, move = null) {
     get fairyPos() { return A.fairy; },
     setFirstPerson(on) { A.fp = !!on; },
     // what it carries in its forage sling, as colours in order (sim/forage.js player.pack)
+    // the buddy away ferrying (sim/ferry.js): where it is (world point) and the colours of what it carries; null = home
+    setFerry(f = null) {
+      if (!f) { A.ferry = null; return; }
+      A.ferry = A.ferry || { x: 0, y: 0, z: 0 }; A.ferry.x = f.x; A.ferry.y = f.y; A.ferry.z = f.z;
+      const k = (f.colors || []).join(','); if (k !== A.ferryKey) { A.ferryKey = k; A.ferryC = (f.colors || []).map(c => new THREE.Color(c)); }
+    },
     setPack(colors = []) { const k = colors.join(','); if (k === A.packKey) return; A.packKey = k; A.pack = colors.map(c => new THREE.Color(c)); },
     set(patch = {}) {
       const sp = patch.spirit; Object.assign(o, patch); if (sp) o.spirit = { ...o.spirit, ...sp };
