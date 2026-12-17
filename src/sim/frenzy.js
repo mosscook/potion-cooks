@@ -48,7 +48,7 @@ export function stepFrenzy(S, world, dt, ev, api) {
     }
     return;
   }
-  if (S.glade?.in) return;   // the night waits in the glade (sim/glade.js)
+  if (S.glade?.in || S.lobby) return;   // the night waits in the glade (sim/glade.js), and never comes to the practice lobby
   const W = S.waves, nearTown = B.z > world.route.town.z - world.content.balance.crowds.notWithin;
   X.t = Math.max(0, X.t - dt);
   if (X.t > 0 || nearTown || W?.warn || W?.active || S.bosses?.list?.length) return;

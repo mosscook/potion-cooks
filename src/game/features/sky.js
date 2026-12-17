@@ -19,7 +19,7 @@ export const client = {
     function sync(S, I, dt, time) {
       const B = I.beetle, T = S.sky; if (!T) return;
       for (let k = 0; k < list.length; k++) {
-        const it = list[k], near = Math.abs(it.z - B.z) < NEAR && Math.abs(it.x - B.x) < NEAR; let v = views.get(k);
+        const it = list[k], near = Math.abs(it.z - B.z) < NEAR && Math.abs(it.x - B.x) < NEAR && !(it.yard && !S.lobby); let v = views.get(k);
         if (T[k] && v && !v.done) { v.update(time, dt); continue; }   // just caught: let its flash play out
         if (T[k] || !near) { if (v) { scene.remove(v.root); v.dispose(); views.delete(k); } continue; }
         if (!v) { v = makeSkyTreasure(it.kind, it.tower); scene.add(v.root); views.set(k, v); }

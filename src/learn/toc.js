@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: 'start', title: 'Start here', icon: 'play', blurb: 'What the game is, your first night, playing as a family, controls.', pages: [
     ['welcome', 'Welcome to Potion Cooks', 'spirit'],
     ['first-night', 'Your first night', 'play'],
+    ['practice-lobby', 'The practice lobby', 'practice'],
     ['the-run', 'How a run works', 'mushroom'],
     ['playing-together', 'Playing together', 'crew'],
     ['watching', 'Watching the family play', 'watch'],

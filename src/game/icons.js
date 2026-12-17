@@ -27,6 +27,12 @@ const P = {
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  // ---- the practice lobby (game/lobby.js): the Learn guide, the practice switches, the tutorial
+  learn: '<path d="M12 6.5C9.5 4.5 6 4 2.5 4.5v14c3.5-.5 7 0 9.5 2 2.5-2 6-2.5 9.5-2v-14C18 4 14.5 4.5 12 6.5z"/><path d="M12 6.5v14"/><path d="M5 8.5c1.6-.2 3.2 0 4.6.6M5 12c1.6-.2 3.2 0 4.6.6M14.4 9.1c1.4-.6 3-.8 4.6-.6" stroke-opacity=".55"/>',
+  practice: '<path d="M3 6.5h18M3 12h18M3 17.5h18" stroke-opacity=".45"/><polygon points="8,4 10.5,6.5 8,9 5.5,6.5" class="f"/><polygon points="15.5,9.5 18,12 15.5,14.5 13,12" class="f"/><polygon points="10,15 12.5,17.5 10,20 7.5,17.5" class="f"/>',
+  tutor: '<polygon points="12,2.5 21.5,12 12,21.5 2.5,12"/><path d="M9.6 9.6c.4-1.6 1.6-2.4 3-2.2 1.6.3 2.4 1.8 1.6 3.2-.6 1.1-2.2 1.5-2.2 3.1"/><polygon points="12,15.8 13.2,17 12,18.2 10.8,17" class="f"/>',
+  start: '<polygon points="12,3 19.8,7.5 19.8,16.5 12,21 4.2,16.5 4.2,7.5"/><path d="M10 7.5v9M10 7.5l5.5 2.2L10 12" />',
+  larva: '<path d="M4 16c0-3 2-4.5 4-4.5s2.5 1.5 4 1.5 2-3 4-3 4 1.5 4 4.5-2 4-8 4-8-.5-8-2.5z"/><path d="M8 11.5v6M12 13v5.5M16 10.5v7.5" stroke-opacity=".45"/><polygon points="18.5,12 19.5,13 18.5,14 17.5,13" class="f"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',   // spend a level point (game/levels-ui.js)
   sound: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16 9.5l1.5 2.5-1.5 2.5M19 6.5l2.5 5.5-2.5 5.5"/>',
   mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',

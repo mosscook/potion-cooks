@@ -143,7 +143,7 @@ export function stepWaves(S, world, dt, ev, hooks) {
   }
   if (X.n >= W.count) { X.next = -1; X.preview = null; return; }   // this map's waves are done
   // the clock waits for the run to set off, and while the cafe is back in the glade
-  if (S.glade?.in) return;
+  if (S.glade?.in || S.lobby) return;   // (the practice lobby, sim/lobby.js, never gets a wave)
   X.armed = true;
   // the nest the next wave will come from (fixed once the warning is out), and what it will bring
   if (!X.warn) X.next = nests.length ? nextNest(S, world) : -1;

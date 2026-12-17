@@ -22,7 +22,7 @@ if (PAPER.on) { hookHalos(); hookStrips(); }
 // ---------------------------------------------------------------- post: crisp low-res lines, tilt-shift, grain, vignette
 const POST_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const POST_F = `
-uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float tilt; uniform float focus;
+uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float tilt; uniform float focus; uniform float day;
 varying vec2 vUv;
 float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -47,7 +47,8 @@ void main(){
 #ifdef PAPER
   vec2 fp = gl_FragCoord.xy; float fib = vn(fp * vec2(0.9, 0.12)) * 0.5 + vn(fp * 0.45) * 0.5;   // paper fibres and tooth
   c *= 1.0 - (fib - 0.5) * 0.09; c += (h21(fp) - 0.5) * 0.03;
-  vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55;
+  vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55 * (1.0 - day * 0.6);
+  c = mix(c, c * 1.1 + 0.035, day);   // full daylight (art/paper.js setDaylight)
 #else
   c += (h21(floor(vUv * res) + fract(time * 7.13) * 91.7) - 0.5) * 0.075;
   vec2 q = (vUv - 0.5) * vec2(1.15, 1.0);
@@ -57,7 +58,7 @@ void main(){
 }`;
 export function postMat(tex, tilt) {
   return new THREE.ShaderMaterial({ vertexShader: POST_V, fragmentShader: POST_F, depthTest: false, depthWrite: false, defines: PAPER.on ? { PAPER: 1 } : {},
-    uniforms: { tDiffuse: { value: tex }, res: { value: new THREE.Vector2(4, 4) }, time: U.time, tilt: { value: tilt }, focus: { value: 0.45 } } });
+    uniforms: { tDiffuse: { value: tex }, res: { value: new THREE.Vector2(4, 4) }, time: U.time, tilt: { value: tilt }, focus: { value: 0.45 }, day: U.day } });
 }
 
 // ---------------------------------------------------------------- helpers

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 // shared clock and haze distances for every shader (the game sets them each frame; see assets.js)
-export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 }, viewH: { value: 480 } };   // viewH: pixel height of the picture being drawn (set for every scene, see halos.js)
+export const U = { time: { value: 0 }, fogNear: { value: 38 }, fogFar: { value: 125 }, viewH: { value: 480 }, day: { value: 0 } };   // day: 0 night .. 1 full daylight (setDaylight)   // viewH: pixel height of the picture being drawn (set for every scene, see halos.js)
 
 // A page can also opt out as a whole with <html data-look="ink"> (the landing diorama keeps its own looks for now);
 // ?look=paper or ?look=ink in the URL wins over that.
@@ -34,6 +34,19 @@ vec3 paperLit(vec3 base, vec3 w, float glow) {
 vec3 paperHaze(vec3 c, float d) { return mix(c, uHaze, floor(smoothstep(fogNear, fogFar, d) * 4.0 + 0.5) / 4.0); }
 `;
 export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND, uViewH: U.viewH });
+
+// Full daylight (Moss 2026-12-17: the practice lobby is lit as by day): the haze and the sky turn a pale morning blue,
+// the one shadow tone lifts, and the post pass brightens a little (U.day). k: 0 night .. 1 day. HAZE changes in place:
+// whoever copied it (the renderer's clear colour, a scene's fog) copies it again when daylight() says it changed.
+export const DAY = { fog: 0xc7dcea, shade: 0xb4bcdf };
+const NIGHT_FOG = new THREE.Color(PAPER.fog), DAY_FOG = new THREE.Color(DAY.fog), NIGHT_SHADE = PAPER.shade.clone(), DAY_SHADE = new THREE.Color(DAY.shade);
+export function setDaylight(k) {
+  k = Math.max(0, Math.min(1, k)); if (!PAPER.on || Math.abs(k - U.day.value) < 1e-4) return false;
+  U.day.value = k;
+  HAZE.copy(NIGHT_FOG).lerp(DAY_FOG, k); PU.uHaze.value.set(HAZE.r, HAZE.g, HAZE.b);
+  const sh = NIGHT_SHADE.clone().lerp(DAY_SHADE, k); PU.uShade.value.set(sh.r, sh.g, sh.b);
+  return true;
+}
 
 // The rolling world: far things sink away as if the forest floor curved, a little planet under the beetle. One
 // number, set by the game before each view is drawn (0 = flat: the cabin, maps, and any view you tap the ground in,

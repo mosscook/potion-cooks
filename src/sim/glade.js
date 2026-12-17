@@ -49,7 +49,9 @@ export function stepGlade(S, world, dt, ev, api) {
       if (C.glow >= cap - 1e-6 && !g.full) { g.full = true; ev.push({ type: 'gladeFull' }); }
     }
   }
-  // the ring keeps spirits out: anyone inside is set back just past the lanterns, and a feral calms down first
+  // the ring keeps spirits out: anyone inside is set back just past the lanterns, and a feral calms down first.
+  // Not in the practice lobby (sim/lobby.js): there the glade is where friendly patrons come to be served.
+  if (S.lobby) return;
   const edge = G.r + P.ward;
   for (const s of S.spirits) {
     if (s.decor || !KEPT_OUT.has(s.state)) continue;
@@ -67,5 +69,5 @@ export const feature = {
   live: true,
   init: (world, S) => ({ in: inGlade(world, S.beetle.x, S.beetle.z), still: 0, full: false, out: 0 }),
   step: stepGlade,
-  notice: (S, world) => (S.glade?.in ? 0 : 1),   // nothing notices a cafe in the glade
+  notice: (S, world) => (S.glade?.in && !S.lobby ? 0 : 1),   // nothing notices a cafe in the glade (but the practice lobby's patrons do: sim/lobby.js)
 };

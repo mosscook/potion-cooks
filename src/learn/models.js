@@ -31,6 +31,7 @@ import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
 import { nestModel, podModel } from '../art/nest.js';
+import { makeStartPad, makeWardrobe } from '../art/lobby.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
@@ -180,6 +181,10 @@ function nest() {   // a swarm nest with the next wave's pods (sim/waves.js nest
   g.add(pods);
   return { obj: g, view: { zoom: 0.9, phi: 1.1 }, tick(t) { pods.scale.setScalar(1 + 0.04 * Math.sin(t * 2.2)); } };
 }
+function lobby() {   // the practice lobby's start pad (counting down) and wardrobe side by side (art/lobby.js)
+  const pad = makeStartPad(1.8), w = makeWardrobe(1.3), g = group(pad.g, w.g); pad.g.position.x = -2.2; w.g.position.x = 2.4; w.g.rotation.y = -0.4;
+  return { obj: g, spin: false, view: { zoom: 0.85, phi: 1.1, theta: 0.2 }, tick(t, dt) { const c = t % 6; pad.set(c < 3 ? 0 : (c - 3) / 3, c < 3 ? Math.ceil(c) : 2, 2, t); w.tick(t, true, dt); } };
+}
 function logo() {
   const l = makeLogo({ layout: 'row' }), w = group(l.root); w.position.y = l.height / 2 + 0.4;
   return { obj: w, floor: false, spin: false, box: new THREE.Box3(new THREE.Vector3(-l.width / 2, 0.4, -0.3), new THREE.Vector3(l.width / 2, l.height + 0.4, 0.3)), view: { zoom: 0.8, phi: 1.45, theta: 0 }, tick(t, dt) { l.tick(t, dt); } };
@@ -201,7 +206,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, nest, logo,
+  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage
