@@ -110,3 +110,19 @@ export function callZone(zones, town = false) {
   for (const id of ['glade', 'bramble', 'creek', 'sand']) if ((zones[id] || 0) > w) { best = id; w = zones[id]; }
   return best;
 }
+
+// --------------------------------------------------------------- the run's music mood (content/music.js MOOD)
+// 'calm' | 'busy' | 'wild' from what is going on: a boss or a swarm wave is wild, so is a pack of ferals near the
+// cafe; rush hour, a wave on its way, any feral close by or a grumbling line is busy.
+export function musicMood(S, M) {
+  if (!S || S.phase !== 'play') return 'calm';
+  if (S.bosses?.list?.length || S.waves?.active) return 'wild';
+  const B = S.beetle; let ferals = 0, imp = 0;
+  for (const s of S.spirits || []) {
+    if (s.state === 'feral' && Math.hypot(s.x - B.x, s.z - B.z) < M.near) ferals++;
+    else if (s.state === 'impatient') imp++;
+  }
+  if (ferals >= M.wildFerals) return 'wild';
+  if (S.crowd?.rush || S.waves?.warn || ferals > 0 || imp >= M.busyImpatient) return 'busy';
+  return 'calm';
+}

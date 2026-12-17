@@ -77,6 +77,20 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
   the creek and hushing on the sand, sometimes with a creak; felt unmuffled aboard, heard from the beetle outside.
 - `test/audio/sound-place.test.js` (places, hearing, zones, recipes) and `test/browser/sound-space.test.js`.
 
+## Run music and warning sounds
+
+- **Night Walk** (`SONGS.night`, `MUSIC_FOR.play`/`won`/`lost`) is an adaptive song: `song.moods` drops layers by mood
+  (calm: piano + kalimba; busy: + bass, brushes, hats; wild: + kick, woodblock, musical saw). `musicMood(S, MOOD)`
+  (game/sound-place.js) picks it: boss / swarm wave / `wildFerals` ferals near the cafe = wild; rush hour, a wave
+  warning, any feral near, or `busyImpatient` patrons on the shell = busy. The client steps up at once and back down
+  after `MOOD.hold` seconds; the scheduler is a bar ahead, so the next bar follows. `arrange(song, bar, seed, mood)`.
+- **Stings** (`song.stings`): short phrases over the top from the next beat: `boss` on a boss arriving, `cleared` on
+  `bossWon` / `waveCleared`, `won` reaching town. `music.sting(id)`; the generator page's Music tab has mood and
+  sting buttons for the run song.
+- **Warning sounds** (`game/sound-tells.js`, `TELLS` in content/ambience.js): a patron in line low on patience
+  grumbles, faster and higher as it runs out (closest two only); a craving spirit growls once as it nears feral; the
+  nearest sky treasure within reach twinkles every few seconds while you are outside. All placed through `hear()`.
+
 ## Changing the bank
 
 On the generator page, **Game sounds** lists each event: Play it, tap its name to edit it, or **Use mine** to

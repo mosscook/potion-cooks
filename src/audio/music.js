@@ -25,10 +25,11 @@ export function place(song, bar) {
 
 const BASS_DEG = { R: 0, 5: 7, O: 12, b: 10 };
 // the notes of one bar: pure, so tests can read the arrangement without audio
-export function arrange(song, bar, seed = 1) {
+// mood (optional): one of song.moods ({ drop: [...], tok }) for adaptive songs: more layers drop out when it is calm
+export function arrange(song, bar, seed = 1, mood = null) {
   const at = place(song, bar), P = song.parts[at.part], E = at.entry, chord = P.chords[at.inPart];
   const r = rng(seed * 9973 + bar * 131 + 7);
-  const drop = new Set([...(E.drop || []), ...(at.last ? E.dropLast || [] : [])]);
+  const drop = new Set([...(E.drop || []), ...(at.last ? E.dropLast || [] : []), ...(mood?.drop || [])]);
   const alt = at.inPart % 2, notes = [];
   const add = (step, inst, note, len, vel) => notes.push({ step, inst, note, len, vel: Math.round(vel * 100) / 100 });
   if (!drop.has('keys')) for (const [s, len, vel] of song.comp[alt]) for (const n of chord.keys) add(s, 'keys', n, len, vel * (0.9 + r() * 0.2));
@@ -37,7 +38,8 @@ export function arrange(song, bar, seed = 1) {
     for (const [s, d, len, vel] of song.bass[alt]) add(s, 'bass', d === 'A' ? next.bass - 1 : chord.bass + BASS_DEG[d], len, vel);
   }
   if (!drop.has('drums')) for (const inst of ['kick', 'snare', 'hat', 'tok']) {
-    if (inst === 'tok' && !E.tok) continue;
+    if (inst === 'tok' && !E.tok && !mood?.tok) continue;
+    if (drop.has(inst)) continue;
     const pat = song.drums[inst][alt];
     for (let s = 0; s < 16; s++) {
       const c = pat[s];
@@ -172,19 +174,20 @@ function build(ctx, song, dest = ctx.destination) {
 
 function scheduleBar(c, bar, t0) {
   const { song, ctx, fx } = c, step = 60 / song.bpm / 4, swing = (song.swing - 0.5) * 2 * step;
-  const { notes } = arrange(song, bar, c.seed);
+  const { notes } = arrange(song, bar, c.seed, c.mood ? song.moods?.[c.mood] : null);
   for (const n of notes) {
     const t = t0 + n.step * step + (n.step % 2 ? swing : 0);
     INST[n.inst](ctx, c.bus, t, n.note, n.len * step, n.vel, fx);
   }
 }
 // a whole pass of a song (intro + form by default) rendered offline: for tests and for listening outside the game
-export async function renderSongOffline(song, { bars = introBars(song) + formBars(song), sampleRate = 44100, seed = 1, volume = 0.7 } = {}) {
+// mood: an adaptive song's mood (song.moods), or a function bar -> mood to change it along the way
+export async function renderSongOffline(song, { bars = introBars(song) + formBars(song), sampleRate = 44100, seed = 1, volume = 0.7, mood = null } = {}) {
   const barLen = 240 / song.bpm, secs = bars * barLen + 2.5;
   const ctx = new OfflineAudioContext(2, Math.ceil(secs * sampleRate), sampleRate);
   const chain = build(ctx, song); chain.out.gain.value = volume;
   const c = { ...chain, song, ctx, seed };
-  for (let b = 0; b < bars; b++) scheduleBar(c, b, 0.1 + b * barLen);
+  for (let b = 0; b < bars; b++) { c.mood = typeof mood === 'function' ? mood(b) : mood; scheduleBar(c, b, 0.1 + b * barLen); }
   const C = song.critters, r = rng(seed);
   if (C) for (let t = 4; t < secs - 3; t += C.every[0] + r() * (C.every[1] - C.every[0])) {
     const s = C.sounds[Math.floor(r() * C.sounds.length)];
@@ -195,7 +198,7 @@ export async function renderSongOffline(song, { bars = introBars(song) + formBar
 }
 
 export function createMusic({ ctx: getCtx, dest: getDest, volume = 0.7 } = {}) {
-  let cur = null, vol = volume, muted = false, timer = null;
+  let cur = null, vol = volume, muted = false, timer = null, moodWant = null;
   const level = () => (muted ? 0 : vol);
 
   function play(song, { seed = 1, fade = 1.5 } = {}) {
@@ -203,7 +206,7 @@ export function createMusic({ ctx: getCtx, dest: getDest, volume = 0.7 } = {}) {
     if (cur && cur.song === song) { cur.out.gain.cancelScheduledValues(ctx.currentTime); cur.out.gain.setTargetAtTime(level(), ctx.currentTime, fade / 3); cur.stopping = false; return true; }
     if (cur) stop(0.6);
     const chain = build(ctx, song, getDest?.() || ctx.destination);
-    cur = { ...chain, song, ctx, seed, bar: 0, next: ctx.currentTime + 0.15, stopping: false, critterAt: ctx.currentTime + 4, crit: (song.critters?.sounds || []).map(c => generate(c.kind, c.seed, c.mood)) };
+    cur = { ...chain, song, ctx, seed, mood: song.moods ? moodWant || 'calm' : null, bar: 0, next: ctx.currentTime + 0.15, stopping: false, critterAt: ctx.currentTime + 4, crit: (song.critters?.sounds || []).map(c => generate(c.kind, c.seed, c.mood)) };
     chain.out.gain.setTargetAtTime(level(), ctx.currentTime, fade / 3);
     tick(); timer ??= setInterval(tick, 200);
     return true;
@@ -228,9 +231,19 @@ export function createMusic({ ctx: getCtx, dest: getDest, volume = 0.7 } = {}) {
     c.out.gain.cancelScheduledValues(now); c.out.gain.setTargetAtTime(0, now, Math.max(0.01, fade / 4));
     setTimeout(() => { for (const o of c.osc) try { o.stop(); } catch {} try { c.out.disconnect(); } catch {} }, fade * 1000 + 200);
   }
+  // adaptive songs (song.moods): the next bar scheduled plays in this mood
+  function setMood(m) { moodWant = m; if (cur?.song.moods?.[m]) cur.mood = m; }
+  // a short phrase over the top (song.stings[id]), from the next beat; false when the song has none
+  function sting(id) {
+    const S = cur?.song.stings?.[id]; if (!S) return false;
+    const { ctx, song, fx } = cur, step = 60 / song.bpm / 4, beat = step * 4, now = ctx.currentTime;
+    const t0 = Math.max(now + 0.05, cur.next - Math.floor((cur.next - now) / beat) * beat);   // the next beat on the bar grid
+    for (const [st, inst, note, len, vel] of S) INST[inst](ctx, cur.bus, t0 + st * step, note, len * step, vel, fx);
+    return true;
+  }
   function setLevel() { if (cur) cur.out.gain.setTargetAtTime(level(), cur.ctx.currentTime, 0.2); }
   return {
-    play, stop,
+    play, stop, setMood, sting, get mood() { return cur?.mood || null; },
     get playing() { return cur?.song || null; },
     get bar() { return cur ? cur.bar : 0; },
     // what is sounding now: { part, chord } (the scheduler runs a bar ahead)

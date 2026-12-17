@@ -38,12 +38,13 @@ test('sound: game events play, someone else\'s moves do not, and mute sticks', a
   } finally { await close(); }
 });
 
-test('sound: town music plays in Mushroom Hollow, stops for the run and with mute; town moments are your own', async () => {
+test('sound: run music on a run, town music in Mushroom Hollow, back to the run music; mute stops it; town moments are your own', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo');
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');   // unlocks audio
-    assert.equal(await page.evaluate(() => __game.sound.music.playing), null, 'no music on a run');
+    await page.waitForFunction(() => __game.sound.music.playing?.name === 'Night Walk', null, { timeout: 15000 });   // the run's song
+    assert.equal(await page.evaluate(() => __game.sound.music.mood), 'calm', 'the run starts calm, in the glade');
     await page.evaluate(() => __game.goTown());
     await page.waitForFunction(() => __game.S.phase === 'town' && __game.sound.music.playing?.name === 'Mushroom Hollow', null, { timeout: 15000 });
     await page.waitForFunction(() => __game.sound.music.bar >= 1, null, { timeout: 15000 });   // the scheduler is running
@@ -62,7 +63,7 @@ test('sound: town music plays in Mushroom Hollow, stops for the run and with mut
     await page.click('#bTownSound');
     await page.waitForFunction(() => __game.sound.music.playing?.name === 'Mushroom Hollow', null, { timeout: 5000 });
     await page.evaluate(() => __game.startGame());
-    await page.waitForFunction(() => __game.S.phase === 'play' && __game.sound.music.playing === null, null, { timeout: 15000 });
+    await page.waitForFunction(() => __game.S.phase === 'play' && __game.sound.music.playing?.name === 'Night Walk', null, { timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

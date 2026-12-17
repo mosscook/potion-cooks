@@ -46,6 +46,17 @@ export const AMBIENCE = {
   steps: { every: Math.PI, minSpeed: 0.25, vol: 0.5, creak: 0.22 },
 };
 
+// Warning sounds (game/sound-tells.js): hear trouble coming before you see it.
+//   grumble: a patron in line with under `below` seconds of patience grumbles every every[1]..every[0] seconds (more
+//   often as it runs out), up to `rise` semitones higher; only the `most` closest ones.
+//   growl: once, as a craving spirit's need falls under `below` (it turns feral at 0).
+//   sky: the nearest sky treasure within `within` twinkles every every[0]..every[1] seconds (when you are outside).
+export const TELLS = {
+  grumble: { below: 8, every: [0.9, 3.2], rise: 7, most: 2 },
+  growl: { below: 14 },
+  sky: { within: 34, every: [3, 5] },
+};
+
 // The ambience's one-off recipes (same recipe format as content/sounds.js, see audio/sfx.js).
 export const AMBIENT_SOUNDS = {
   owl: { dur: 1.1, gain: 0.06, vary: 1.5, layers: [{ type: 'voice', wave: 'sine', pitch: 64, notes: [0, -2, 0], step: 0.32, vowels: 'uuo', glide: -1, env: { a: 0.06, hold: 0.4 }, level: 0.6, vib: { rate: 5, depth: 0.15 } }], verb: { size: 2.2, mix: 0.35 } },
@@ -60,5 +71,9 @@ export const AMBIENT_SOUNDS = {
   step: { dur: 0.22, gain: 0.32, vary: 1.5, cooldown: 0.12, layers: [{ type: 'tone', wave: 'sine', pitch: 33, glide: -6, env: { a: 0.004, hold: 0.05 }, level: 0.8 }, { type: 'noise', color: 'brown', filter: 'lowpass', freq: 380, freqEnd: 120, env: { a: 0.002, hold: 0 }, level: 0.5, dur: 0.16 }] },
   stepWater: { dur: 0.3, gain: 1, vary: 2, cooldown: 0.12, layers: [{ type: 'noise', color: 'pink', filter: 'bandpass', freq: 900, freqEnd: 2600, q: 1.6, env: { a: 0.005, hold: 0.1 }, level: 0.55 }, { type: 'tone', wave: 'sine', pitch: 62, glide: 10, env: { a: 0.003, hold: 0 }, level: 0.25, dur: 0.12, at: 0.04 }] },
   stepSand: { dur: 0.24, gain: 0.7, vary: 1.5, cooldown: 0.12, layers: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 3400, freqEnd: 1800, q: 0.9, env: { a: 0.02, hold: 0.1 }, level: 0.35 }, { type: 'tone', wave: 'sine', pitch: 34, glide: -5, env: { a: 0.004, hold: 0 }, level: 0.4, dur: 0.15 }] },
+  // warnings: an impatient grumble (pitched up as patience runs out), a hungry growl, a sky treasure's twinkle
+  grumble: { dur: 0.45, gain: 0.5, vary: 1, cooldown: 0.25, layers: [{ type: 'voice', wave: 'sawtooth', pitch: 55, notes: [0, -1, 1, -2], step: 0.09, vowels: 'oau', env: { a: 0.02, hold: 0.5 }, level: 0.3, vib: { rate: 9, depth: 0.3 } }] },
+  growl: { dur: 0.8, gain: 0.5, vary: 1.5, cooldown: 0.4, layers: [{ type: 'voice', wave: 'sawtooth', pitch: 41, notes: [0, 1, -1], step: 0.22, glide: -3, vowels: 'aou', env: { a: 0.08, hold: 0.5 }, level: 0.45, vib: { rate: 26, depth: 0.5 } }, { type: 'noise', color: 'brown', filter: 'lowpass', freq: 420, freqEnd: 200, env: { a: 0.1, hold: 0.4 }, level: 0.35 }], crush: 0.35 },
+  skyTwinkle: { dur: 0.9, gain: 0.5, vary: 2, cooldown: 1, layers: [{ type: 'tone', wave: 'sine', pitch: 96, notes: [0, 4, 7, 12], step: 0.07, env: { a: 0.003, hold: 0 }, level: 0.4, fm: { ratio: 2.7, index: 0.3, decay: 0.2 } }], verb: { size: 1.8, mix: 0.35 }, echo: { time: 0.18, fb: 0.35, mix: 0.25 } },
   creak: { dur: 0.5, gain: 0.35, vary: 3, cooldown: 0.4, layers: [{ type: 'tone', wave: 'sawtooth', pitch: 52, notes: [0, 1, 0, 2, 1], step: 0.07, glide: 2, env: { a: 0.03, hold: 0.5 }, level: 0.25, vib: { rate: 22, depth: 0.4 } }, { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1300, q: 6, env: { a: 0.05, hold: 0.4 }, level: 0.15 }] },
 };

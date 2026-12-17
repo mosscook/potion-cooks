@@ -6,10 +6,13 @@
 import { createSfx } from '../audio/sfx.js';
 import { SOUNDS, SOUND_EVENTS } from '../content/sounds.js';
 import { createMusic } from '../audio/music.js';
-import { SONGS, MUSIC_FOR } from '../content/music.js';
+import { SONGS, MUSIC_FOR, MOOD } from '../content/music.js';
 import { createAmbience } from '../audio/ambience.js';
-import { HEARING, AMBIENCE, AMBIENT_SOUNDS } from '../content/ambience.js';
-import { sourceOf, hear, zonesAt, bedLevels, callZone } from './sound-place.js';
+import { HEARING, AMBIENCE, AMBIENT_SOUNDS, TELLS } from '../content/ambience.js';
+import { sourceOf, hear, zonesAt, bedLevels, callZone, musicMood } from './sound-place.js';
+import { makeTells } from './sound-tells.js';
+// big moments that get a musical sting over the run music (song.stings)
+const STINGS = { boss: 'boss', bossWon: 'cleared', waveCleared: 'cleared', won: 'won' };
 
 const KEY = 'potioncooks.muted';
 // sim event type -> bank id
@@ -71,6 +74,7 @@ export function makeSound({ bank = SOUNDS } = {}) {
       return play(ROUTE[e.act], { vol, pitch: e.act === 'hit' && e.power >= 1.4 ? -3 : 0 });
     }
     if (e.type === 'brewStep') { if (mine) play(e.good ? 'brewStep' : 'nope', e.good ? { pitch: (e.presses || 1) * 2 - 2 } : {}); return; }
+    if (STINGS[e.type]) music.sting(STINGS[e.type]);
     const id = ROUTE[e.type]; if (!id) return;
     if ((e.pid || e.by) && !mine && PERSONAL.has(id)) return;   // someone else's own business
     if (e.type === 'pause') return play(id, { pitch: e.on ? 0 : 5 });   // unpausing rings a bit higher
@@ -87,9 +91,21 @@ export function makeSound({ bank = SOUNDS } = {}) {
   const amb = createAmbience({ ctx: () => sfx.ctx, dest: () => sfx.outside, sounds: AMBIENT_SOUNDS, config: AMBIENCE });
   let stepAt = null, lastZones = null, lastLevels = null, lastCall = null;
   const calls = [];
+  const tells = makeTells(TELLS);
+  let mood = 'calm', moodHold = 0, lastT = 0;
   function frame(S, listener, world) {
     lastS = S; L = S?.phase === 'play' ? listener : null;
     if (!sfx.ctx || sfx.ctx.state !== 'running' || muted) return;
+    const now = sfx.ctx.currentTime, dt = Math.min(0.25, Math.max(0, now - lastT)); lastT = now;
+    // the run music's mood: up at once, back down a step only after it has been quieter for a while
+    const want = musicMood(S, MOOD), rank = { calm: 0, busy: 1, wild: 2 };
+    if (rank[want] >= rank[mood]) { mood = want; moodHold = MOOD.hold; }
+    else if ((moodHold -= dt) <= 0) { mood = want; moodHold = MOOD.hold; }
+    music.setMood(mood);
+    for (const t of tells.step(S, world, dt, L)) {
+      const h = hear(t.src, L, S, HEARING); heard.push({ id: t.id, ...h }); if (heard.length > 50) heard.shift();
+      if (h.vol > 0) sfx.play(AMBIENT_SOUNDS[t.id], { vol: t.vol * h.vol, pan: h.pan, outside: h.outside, pitch: t.pitch });
+    }
     const town = S?.phase === 'town';
     sfx.setMuffle(L?.inside ? 1 : 0);
     const zones = L && world ? zonesAt(world, L, AMBIENCE.zones) : { dirs: {} };
@@ -118,5 +134,5 @@ export function makeSound({ bank = SOUNDS } = {}) {
   }
 
   return { onEvent, play, frame, setMuted, setMusicFor, get muted() { return muted; }, sfx, music, played, heard, amb, calls,
-    get listener() { return L; }, get zones() { return lastZones; }, get levels() { return lastLevels; }, get lastCall() { return lastCall; } };
+    get listener() { return L; }, get mood() { return mood; }, get zones() { return lastZones; }, get levels() { return lastLevels; }, get lastCall() { return lastCall; } };
 }
