@@ -10,6 +10,7 @@
 // Players at the Map station set a marker by tapping visited ground ('mark') and take one away ('unmark').
 // The whole grid is a few hundred small numbers, so it travels with the rest of the state.
 import { clamp } from './math.js';
+import { statBonus } from './levels.js';
 
 const DEFAULTS = { cell: 3, beetleSight: 9, beastSight: 16, marks: 6, reach: 6, near: 2.5 };
 export const mapCfg = world => ({ ...DEFAULTS, ...(world.content.balance.map || {}) });
@@ -64,7 +65,7 @@ export function stepMap(S, world, ev = []) {
   if (!S.map) return;
   const M = mapCfg(world), B = S.beetle;
   reveal(S, world, B.x, B.z, M.beetleSight);
-  for (const p of Object.values(S.players)) if (p.mode === 'exit' && p.av?.kind === 'beast') reveal(S, world, p.av.x, p.av.z, M.beastSight);
+  for (const p of Object.values(S.players)) if (p.mode === 'exit' && p.av?.kind === 'beast') reveal(S, world, p.av.x, p.av.z, M.beastSight * (1 + statBonus(S, world, p.id, 'keen')));   // Keen sees farther (sim/levels.js)
   const m = S.map.marks[0];
   if (m && Math.hypot(m.x - B.x, m.z - B.z) < M.reach) { S.map.marks.shift(); ev.push({ type: 'markReached', x: m.x, z: m.z, left: S.map.marks.length }); }
 }

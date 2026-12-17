@@ -14,6 +14,7 @@
 import { clamp } from './math.js';
 import { makeRandom } from './rng.js';
 import { topSpeed } from './avatar.js';
+import { statBonus } from './levels.js';
 
 const frac = v => v - Math.floor(v);
 
@@ -106,8 +107,9 @@ export function stepForage(S, world, dt) {
 }
 // the avatars that forage (balance.forage.avatars): the Beast, and the Waiter with its sling (Moss, 2026-12-16)
 export const forages = (world, kind) => (world.content.balance.forage?.avatars || ['beast']).includes(kind);
-// pack slots: balance.forage.pack, plus the bigger packs bought in town (sim/town.js, through S.cafe.stats.pack)
-export const packSize = (S, world) => S.cafe?.stats?.pack ?? world.content.balance.forage.pack;
+// pack slots: balance.forage.pack, plus the bigger packs bought in town (sim/town.js, through S.cafe.stats.pack), plus
+// player pid's own Pockets (sim/levels.js)
+export const packSize = (S, world, pid) => (S.cafe?.stats?.pack ?? world.content.balance.forage.pack) + (pid != null ? statBonus(S, world, pid, 'pockets') : 0);
 // how far an avatar can reach to pick: pickReach, plus balance.forage.runReach[kind] at full speed (a running Beast
 // snatches plants as it streaks past: fly-by harvesting, Moss 2026-12-16)
 export function pickReach(world, av) {
@@ -123,7 +125,7 @@ export function harvest(S, world, p, ev) {
   const reach = pickReach(world, p.av), k = nearestPlant(S, world, p.av.x, p.av.z, reach, true, p.av.y);
   p.pack ??= [];
   if (k < 0) { const u = nearestPlant(S, world, p.av.x, p.av.z, reach, false, p.av.y); if (u >= 0) ev.push({ type: 'notRipe', pid: p.id, ing: world.plants[u].g, plant: u }); return; }
-  if (p.pack.length >= packSize(S, world)) { ev.push({ type: 'packFull', pid: p.id }); return; }
+  if (p.pack.length >= packSize(S, world, p.id)) { ev.push({ type: 'packFull', pid: p.id }); return; }
   const pl = world.plants[k], g = world.content.ingredients[pl.g];
   S.forage.plants[k] = g.regrow; p.pack.push(pl.g);
   ev.push({ type: 'harvested', pid: p.id, ing: pl.g, plant: k, x: pl.x, y: pl.y, z: pl.z, n: p.pack.length });

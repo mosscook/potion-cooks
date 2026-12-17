@@ -18,6 +18,7 @@
 //   av.camo = seconds left, av.camoCD = recharge left. Events camo { pid } (on), camoOff { pid }, camoReady { pid }.
 import { clamp, angDiff } from './math.js';
 import { stepAvatar } from './avatar.js';
+import { levelCfg } from './levels.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (v, to, step) => v < to ? Math.min(to, v + step) : Math.max(to, v - step);
@@ -95,9 +96,9 @@ const beastsOut = S => Object.values(S.players).filter(p => p.mode === 'exit' &&
 export const feature = {
   id: 'beast', order: 61, live: true,
   step(S, world, dt, ev) {
-    const cfg = world.content.avatars.beast; if (!cfg?.camo) return;
+    if (!world.content.avatars.beast?.camo) return;
     for (const p of beastsOut(S)) {
-      const r = stepCamo(p.av, cfg, dt);
+      const r = stepCamo(p.av, levelCfg(S, world, p, world.content.avatars.beast), dt);   // Spark recharges it sooner (sim/levels.js)
       if (r === 'off') ev.push({ type: 'camoOff', pid: p.id });
       else if (r === 'ready') ev.push({ type: 'camoReady', pid: p.id });
     }

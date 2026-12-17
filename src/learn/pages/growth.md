@@ -14,7 +14,7 @@ The costs rise with every evolution, so a normal run earns one or two. Getting m
 
 {{molt-costs}}
 
-Growth resets at the start of each run; evolutions don't.
+Growth resets at the start of each run; evolutions don't. (The same things also fill the team XP bar that levels up each spirit: see [Spirit levels](levels).)
 
 ## Picking and molting
 

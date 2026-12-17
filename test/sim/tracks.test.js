@@ -100,7 +100,7 @@ test('half-dug earth falls back in when you walk off; a dug stash is buried agai
 test('with a full pack, what does not fit waits in the hole for the next pack with room', () => {
   const g = setup({ over: quiet, players: ['p1', 'p2'] }), list = tracksOf(g.world), k = list.findIndex(t => t.items.length >= 2);
   const p = onStash(g, 'beast', k);
-  p.pack = Array(packSize(g.S, g.world) - 1).fill(0);   // one slot left
+  p.pack = Array(packSize(g.S, g.world, p.id) - 1).fill(0);   // one slot left
   const ev = g.run(g.secs(TK.dig.beast + 0.3)).find(e => e.type === 'trackDug');
   assert.equal(ev.items.length, 1); assert.equal(ev.left, list[k].items.length - 1);
   assert.equal(g.S.tracks.left[k].length, list[k].items.length - 1);

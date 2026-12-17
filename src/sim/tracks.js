@@ -138,7 +138,7 @@ export function stashUnder(world, av) {
 // move what fits from `items` into player p's pack; returns what went in (the rest stays in `items`)
 function intoPack(S, world, p, items) {
   p.pack ??= [];
-  const room = Math.max(0, packSize(S, world) - p.pack.length), took = items.splice(0, room);
+  const room = Math.max(0, packSize(S, world, p.id) - p.pack.length), took = items.splice(0, room);
   p.pack.push(...took);
   return took;
 }
@@ -150,7 +150,7 @@ export function stepTracks(S, world, dt, ev, api) {
     const av = p.av; if (p.mode !== 'exit' || !av || !forages(world, av.kind) || !C.dig[av.kind] || av.climb) continue;
     const k = stashUnder(world, av); if (k < 0) continue;
     if (T.cold[k] > 0) {   // an open hole: pick up what the last digger had no room for
-      if (T.left[k].length && (p.pack?.length ?? 0) < packSize(S, world)) { const items = intoPack(S, world, p, T.left[k]); ev.push({ type: 'trackLoot', k, items, pid: p.id }); }
+      if (T.left[k].length && (p.pack?.length ?? 0) < packSize(S, world, p.id)) { const items = intoPack(S, world, p, T.left[k]); ev.push({ type: 'trackLoot', k, items, pid: p.id }); }
       continue;
     }
     const r = 1 / C.dig[av.kind], cur = rate.get(k);
