@@ -25,6 +25,7 @@ import { wavesOn } from './waves.js';
 import { stepWalker, inTown } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
+import { levelCfg, handsOf } from './levels.js';
 import { navigate as crewNavigate, dozing, servorPick, servorOrder, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
@@ -351,7 +352,7 @@ function startBrew(S, world, p, i, ev) {
   if (C.rack.length >= stats(S, world).rack) { ev.push({ type: 'rackFull', pid: p.id }); return; }
   if (C.glow < B.brew.cost + B.brew.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   addGlow(S, -B.brew.cost, 'brew');
-  C.brew = newBrew(S, i, p.id, B.brew);
+  C.brew = newBrew(S, i, p.id, B.brew, handsOf(S, world, p.id));   // quick Hands get wider windows (sim/levels.js)
   const ing = useIngredient(S, world, i); if (ing >= 0) C.brew.ing = ing;
   ev.push({ type: 'brewStart', i, pid: p.id, ...(ing >= 0 && { ing }) });
 }
@@ -387,7 +388,7 @@ function fire(S, world, p, x, z, ev) {
   const i = p.ammo, L = world.content.balance.launch;
   if (i === world.content.whiteAmmo && S.cafe.glow < L.white.glow + L.white.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   if (!launchDrink(S, world, i, x, z, p.id)) { ev.push({ type: 'noAmmo', i, pid: p.id }); return; }
-  p.fireCD = L.cooldown; if (!isAmmo(S, world, i)) p.ammo = world.content.whiteAmmo;   // out of that colour: back to white
+  p.fireCD = L.cooldown / handsOf(S, world, p.id); if (!isAmmo(S, world, i)) p.ammo = world.content.whiteAmmo;   // out of that colour: back to white
   ev.push({ type: 'launched', i, by: p.id });
 }
 
@@ -694,7 +695,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
-  const cfg = packCfg(world, world.content.avatars[av.kind], p.pack?.length || 0);   // a loaded pack slows the avatar
+  const cfg = packCfg(world, levelCfg(S, world, p, world.content.avatars[av.kind]), p.pack?.length || 0);   // the player's level stats (sim/levels.js); a loaded pack slows the avatar
   const targets = waiter || av.tail || p.avIn?.tail ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
@@ -720,7 +721,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
 }
 // the Overseer floats over everything (no rocks, no perch walls) on its own shorter leash round the cafe
 function stepOverseerOut(S, world, p, dt) {
-  const av = p.av, cfg = world.content.avatars.overseer, B = S.beetle, h = p.avIn || {};
+  const av = p.av, cfg = levelCfg(S, world, p, world.content.avatars.overseer), B = S.beetle, h = p.avIn || {};
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     stepOverseer(av, cfg, h, dt / n, world.hgt);
     for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)

@@ -105,6 +105,16 @@ export const BLOCKS = {
       table(['Growth from', 'Amount'], [['A patron leaves content', `+${G.content}`], ['A brew that used an ingredient', `+${G.ingredient}`], ['A cleared swarm wave', `+${G.wave}`], ['First time standing on a Beast-only top', `+${G.find}`]]);
   },
 
+  // spirit levels (content/levels.js): the XP table, the level costs, and the five stats
+  levels() {
+    const L = B.levels, X = L.xp, need = k => L.need.first + L.need.step * (k - 1);
+    let tot = 0; const at = [2, 3, 5, 8, 10].map(lv => { tot = 0; for (let k = 1; k < lv; k++) tot += need(k); return [`Level ${lv}`, `${tot} XP`]; });
+    return table(['Team XP from', 'Amount'], [['A patron served full', `+${X.served}`], ['A feral calmed', `+${X.calmed}`], ['A brew finished', `+${X.brewed}`], ['A plant picked', `+${X.harvested}`],
+      ['A shrub, hive or cracked stone paying out', `+${X.cache}`], ['A sky treasure caught', `+${X.sky}`], ['First time on a Beast-only top', `+${X.found}`], ['A swarm wave cleared', `+${X.waveCleared}`], ['A boss won over', `+${X.bossWon}`]]) +
+      table(['Reaching', 'Team XP in all'], at.concat([['Highest', `Level ${L.maxLevel}`]])) +
+      table(['Stat', 'Each point', 'Most points'], L.stats.map(s => [`${ic(s.icon, s.c)} <b>${esc(s.name)}</b>`, esc(s.desc), s.max]));
+  },
+
   stages() {
     const beetle = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage.pantry, locked: [] };
     const rows = Object.entries(C.stages).map(([id, s]) => { const v = { ...beetle, ...s }; return [`<b>${esc(s.name)}</b>${s.start ? ' <small>(new families)</small>' : ''}`, n(v.steer), v.glowMax, v.rack, v.pantry, (v.locked || []).length ? v.locked.map(cap).join(', ') : 'none', s.tier]; });

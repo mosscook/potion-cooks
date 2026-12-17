@@ -207,7 +207,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // ---- foraging: my avatar's pack while outside, and the pantry shelves whenever they hold something
     const forager = m === 'exit' && !!av && forages(world, av), pack = me.pack || [];
     $('packBox').hidden = !forager;
-    const packN = packSize(S, world), packKey = forager ? pack.join(',') + '/' + packN : '';
+    const packN = packSize(S, world, me.id), packKey = forager ? pack.join(',') + '/' + packN : '';
     if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: packN }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
     const pantry = C.pantry || [], pKey = m === 'title' ? '' : pantry.join(',');
     $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0);
