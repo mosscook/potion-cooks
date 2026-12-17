@@ -1,7 +1,7 @@
 // The Worker's routes (worker/index.js), run in Node with a fake asset layer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../../worker/routes.js';
+import worker, { v6Net } from '../../worker/routes.js';
 
 // stand-in for Cloudflare's HTMLRewriter: records the attributes set on <html>
 globalThis.HTMLRewriter = class {
@@ -73,4 +73,26 @@ test('named rooms ignore case; bad room paths are 404', async () => {
   assert.deepEqual(e.calls, ['code:ABCD', 'code:ABCD']);
   assert.equal((await worker.fetch(ws('/room/a/ws'), e)).status, 404);
   assert.equal((await worker.fetch(ws('/room/../ws'), e)).status, 404);
+});
+
+// IPv6 by its /64 however the address is written (Moss 2026-12-17: a joiner landed in a cafe by itself)
+test('an IPv6 home network is one cafe whatever way its addresses are written', async () => {
+  const e = roomsEnv();
+  for (const ip of ['2001:db8::5', '2001:db8:0:0:1::5', '2001:0DB8:0000:0000:abcd:1:2:3', '2001:db8:0:1::5']) await worker.fetch(ws('/room/here/ws', ip), e);
+  const [a, b, c, d] = e.calls;
+  assert.equal(a, b); assert.equal(a, c); assert.notEqual(a, d);
+  assert.equal(v6Net('fe80::1%en0'), 'fe80:0:0:0'); assert.equal(v6Net('2001:db8:1:2:3:4:5:6'), '2001:db8:1:2');
+});
+
+// /join/ID/ws: a family invite, or the family cafe a device remembers, reaches the room by its id as a player
+test('family invites reach the room by its id; bad ids are 404', async () => {
+  const calls = [], e = { ...env, ROOMS: {
+    idFromString: s => { if (!s.startsWith('a')) throw new TypeError('Invalid Durable Object ID'); return { id: s }; },
+    get: id => ({ fetch: async req => { const u = new URL(req.url); calls.push([id.id, u.pathname, u.searchParams.get('key'), u.searchParams.get('me')]); return new Response('room'); } }),
+    getByName: () => { throw new Error('not by name'); } } };
+  const id = 'a'.repeat(64);
+  assert.equal(await (await worker.fetch(ws(`/join/${id}/ws?key=k123456789012&me=tok12345678`), e)).text(), 'room');
+  assert.deepEqual(calls, [[id, `/join/${id}/ws`, 'k123456789012', 'tok12345678']]);
+  assert.equal((await worker.fetch(ws(`/join/${'b'.repeat(64)}/ws`), e)).status, 404);
+  assert.equal((await worker.fetch(new Request(`https://potioncooks.com/join/${id}/ws`), e)).status, 426);
 });

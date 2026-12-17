@@ -295,6 +295,9 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #roomLine{display:flex;gap:8px;color:var(--teal);min-height:28px;align-items:center}
 #roomLine .ic{width:28px;height:28px;opacity:.3}#roomLine .ic.on{opacity:1}
 #roomLine.wait .ic{animation:p2 .9s infinite}
+#roomRow{display:flex;gap:14px;align-items:center}
+#bInvite,#bInviteCard{width:56px;height:56px;color:var(--teal);border-color:var(--teal);pointer-events:auto;flex:none}
+#bInvite .ic,#bInviteCard .ic{width:50%;height:50%}
 .stats{display:flex;gap:34px}
 .stats div{display:flex;align-items:center;gap:8px;font:600 34px "Pixelify Sans",system-ui}
 .stats .ic{width:34px;height:34px}
@@ -378,7 +381,7 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
   <h1>Spirit Cafe</h1>
   <div class="gorow"><button class="btn go" id="bStart" aria-label="Start" data-icon="play"></button><button class="btn" id="bSpirit" aria-label="My spirit" data-icon="spirit"></button><button class="btn" id="bEvoTree" aria-label="Evolutions" data-icon="grow" hidden></button></div>
   <div id="saveLine" hidden></div>
-  <div id="roomLine" hidden></div>
+  <div id="roomRow"><div id="roomLine" hidden></div></div>
 </div></div>
 <button class="btn" id="bKeys" aria-label="Keyboard keys" data-icon="keys"></button>
 <div id="keysCard" hidden>

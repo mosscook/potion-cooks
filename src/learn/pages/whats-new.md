@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-16
+updated: 2026-12-17
 ---
+## 17 December 2026
+
+- **Invite an iPad that ended up alone.** Sometimes an iPad on the home Wi-Fi opened a cafe by itself instead of joining the family. Press :invite: **Invite** (by the spirits on the title card, or in the top bar) and send the link by AirDrop or message: opening it puts that iPad in your cafe, and it remembers the family cafe from then on. See [Bringing in an iPad that ended up alone](playing-together#bringing-in-an-ipad-that-ended-up-alone).
+
 ## 16 December 2026
 
 - **Base looks for your spirit.** The spirit maker opens on eleven clear flame shapes, from Drop, Tulip and Crown to Bun, Ears and Cloud, with sharp tips and round buns that hold still while the edge crackles. A new **Fire** tab sets how it burns, from Still to Wild. Looks saved before keep their colours, hair and moves and take the Drop shape. See [Base looks](spirit-maker#base-looks).
