@@ -19,7 +19,7 @@ const HEARSAY = new Set(['rumour', 'bossRumour']);
 // heads-up events whose place says which way trouble is coming: heard from that side however far
 const CUES = new Set(['waveWarn', 'boss']);
 // things that happen in or on the cafe itself, though the event names no place
-const AT_CAFE = new Set(['brewed', 'bot', 'cafeOpen', 'cafeClosed', 'forageIn', 'moltStart', 'molted', 'metaStart', 'metamorphosed',
+const AT_CAFE = new Set(['brewed', 'bot', 'cafeOpen', 'cafeClosed', 'forageIn', 'ferried', 'moltStart', 'molted', 'metaStart', 'metamorphosed',
   'metaStopped', 'growthReady', 'metaReady', 'bell', 'empty', 'marked', 'unmarked']);
 
 function spiritAt(S, sid) {
