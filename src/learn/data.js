@@ -125,7 +125,7 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
@@ -159,6 +159,13 @@ export const BLOCKS = {
     for (let k = 1; k <= W.count; k++) rows.push([k, n(W.b0 * W.growth ** (k - 1)), `+${W.bounty + W.perWave * k}`]);
     return table(['Wave', 'Spirit budget', 'Bounty'], rows) + facts([['First wave', `after ${W.first} s`], ['Then', `every ${W.every[0]} to ${W.every[1]} s`], ['Warning', `${W.warn} s, with the side it comes from`], ['Clear it within', `${W.maxTime} s, or it passes with no bounty`], ['Savings bonus', `${pct(W.interest)} of the Glow you hold, up to ${W.interestMax}`]]) +
       table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
+  },
+
+  tracks() {
+    const K = B.tracks, n = Object.values(K.kinds).reduce((a, k) => a + k.weight, 0), NAME = { short: 'Short', winding: 'Winding', long: 'Long' };
+    return table(['Trail', 'Length', 'Glow', 'Ingredients', 'One of them rare', 'On the route'], Object.entries(K.kinds).map(([id, k]) => [
+      `${ic('treasure', '#ffd98a')} ${NAME[id] || cap(id)}`, `${k.len[0]} to ${k.len[1]}`, `+${k.glow}`, k.items, k.rare ? `${pct(k.rare)} of the time` : 'no', `about ${Math.round(K.count * k.weight / n)} of ${K.count}`])) +
+      facts([['Prints show', `within ${K.see} of the Beast or the Waiter, clearest within ${K.fade}`], ['Prints you passed', `fade over ${K.linger} s`], ['Dig', `stand on the mound: the Beast takes ${sec(K.dig.beast)}, the Waiter ${sec(K.dig.waiter)}`], ['Walk off half way', 'the earth falls back in'], ['Buried again', `${Math.round(K.renew / 60)} minutes after it is dug`]]);
   },
 
   caches() {
