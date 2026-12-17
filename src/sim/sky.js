@@ -15,6 +15,7 @@
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { makeRandom } from './rng.js';
 import { addPebbles } from './growth.js';
+import { yardSky } from './yard.js';
 
 const PLACED = new WeakMap();
 const SEED_TOWERS = ['sprinkler', 'snare', 'lure', 'glowcap'];
@@ -35,6 +36,7 @@ export function skyOf(world) {
     if (kind === 'seed') it.tower = SEED_TOWERS[seeds++ % SEED_TOWERS.length];
     out.push(it);
   }
+  out.push(...yardSky(world.content));   // the practice yard's puffs over the glade (sim/yard.js)
   return out;
 }
 // where treasure `it` is at run time `time`: a slow figure of eight on the breeze, bobbing a little

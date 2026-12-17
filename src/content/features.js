@@ -10,6 +10,7 @@ export { FORAGOR as foragor } from './foragor.js';
 export { GLADE as glade } from './glade.js';
 export { GROWTH as growth, PEBBLES as pebbles } from './growth.js';
 export { KITE as kite } from './kite.js';
+export { LOBBY as lobby } from './lobby.js';
 export { MAP as map } from './map.js';
 export { METAMORPH as metamorph } from './metamorph.js';
 export { REST as rest } from './rest.js';

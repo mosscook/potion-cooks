@@ -8,6 +8,7 @@ import { placePlants } from './forage.js';
 import { placeCaches } from './caches.js';
 import { makePerches, standAt } from './perches.js';
 import { makeBrambles, inPatch } from './brambles.js';
+import { yardPlants, yardCaches } from './yard.js';
 
 export function makeWorld(content) {
   const route = content.route, T = makeTerrain(route), perches = makePerches(route, T, content.balance.forage?.high);
@@ -36,6 +37,7 @@ export function makeWorld(content) {
   const patrons = Object.fromEntries((content.patrons || []).map(p => [p.id, p]));   // patron kinds by id
   const plants = placePlants(content, T, rocks, perches, brambles);   // ingredient plants (sim/forage.js), from their own generator
   const caches = placeCaches(content, T, rocks, perches, plants, brambles);   // the Waiter's energy: shrubs, hives, cracks (sim/caches.js)
+  plants.push(...yardPlants(content, T)); caches.push(...yardCaches(content, T));   // the practice yard round the glade, last so nothing above moves (sim/yard.js)
   const P = content.balance.perch || { stepUp: 0.3, edge: 0.15, pad: 0.35 };
   // the surface something at height y stands on at (x, z): the ground, or a perch top it is up on
   const surfaceAt = (x, z, y) => standAt(perches, T, P, x, z, y);

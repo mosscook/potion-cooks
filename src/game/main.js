@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { PAPER, HAZE, BEND } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, pickablePlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, pickablePlant, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby } from '../sim/index.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -39,6 +39,7 @@ import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDevToggles } from './dev.js';
 import { makePause } from './pause.js';
+import { makeLobbyHud, hazeTo } from './lobby.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -51,9 +52,15 @@ const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.fera
 // ---------------------------------------------------------------- game state + commands
 let S, me, pending = [], seed = (Math.random() * 2 ** 31) | 0;
 const send = cmd => { if (WATCH && !(PID && WATCH_SENDS.includes(cmd.type))) return; if (!net) { pending.push({ pid: PID, ...cmd }); return; } pred.input(cmd, net.openSeq); net.cmd(cmd); };
-// playing alone, runs start from the save in this browser (online, the room has the family's save)
+// the practice lobby page (potioncooks.com/, which the Worker marks data-lobby; ?lobby locally): the game opens on a
+// practice run in the glade (sim/lobby.js) instead of the spirit maker, and the start pad there starts the run
+const LOBBY_PAGE = document.documentElement.hasAttribute('data-lobby') || /[?&]lobby\b/.test(location.search);
+// playing alone, runs start from the save in this browser (online, the room has the family's save). phase 'lobby': the
+// practice lobby, a run in phase 'play' with S.lobby set
 function newRun(phase) {
-  S = newGame(world, { seed: seed++, phase, progress: loadSave(world) }); pending = []; prev = null;
+  const lobby = phase === 'lobby';
+  S = newGame(world, { seed: seed++, phase: lobby ? 'play' : phase, progress: loadSave(world) }); pending = []; prev = null;
+  if (lobby) makeLobby(S, world);
   if (WATCH) { me = WATCH_ME; return; }
   me = addPlayer(S, world, PID); sendMe();
 }
@@ -135,6 +142,8 @@ const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSo
 const invite = ROOM && !WATCH ? makeInvite({ row: $('hudRow'), before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
+// the practice lobby's screen: logo, Learn, practice switches, tutorial, countdown, the mirror, daylight (lobby.js)
+const lobbyHud = makeLobbyHud({ world, send, toast: ui.toast, row: $('hudRow2'), before: $('hudRow2').firstChild, onWardrobe: () => openMaker(false) });
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -387,12 +396,13 @@ function pollGamepad(dt) {
 let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
-  if (!net) { const why = saveMoment(evs); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep
+  if (!net && !S.lobby) { const why = saveMoment(evs); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep (practice never changes it)
   let setOff = false;
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me);
-    if (e.type === 'setOff' && !net) setOff = true;   // everyone boarded in town: the next run (online the room starts it)
+    if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = true;   // everyone boarded in town, or stood on the lobby's start pad: the run (online the room starts it)
+    lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
     sound.onEvent(e, PID, S);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
@@ -751,7 +761,8 @@ function frame(now) {
   sound.frame(S, listenerNow(I, m), world);   // positional sound, the cabin's muffle, the forest ambience, footfalls
   nav.sync(S, dt, outCam, m === 'steer' || m === 'map', W, H, m === 'steer');   // the steerer follows the next marker; the planner sees it in the mini view
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
-  renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); }   // the spirit maker draws over everything
+  if (lobbyHud.frame(S, me, dt, { maker: !!maker })) hazeTo(renderer, [outside.scene, deck.scene, nook.scene, mapView.scene]);   // daylight in the lobby (art/paper.js)
+  renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); lobbyHud.drawLogo(renderer, H, dt); }   // the spirit maker draws over everything
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
@@ -768,13 +779,16 @@ async function openMaker(first) {
   let openSpiritMaker;
   try { ({ openSpiritMaker } = await import('./spirit-maker.js')); } catch (err) { console.warn('spirit maker', err); maker = null; $('overlay').classList.remove('off'); return; }
   if (first) ui.hideOverlay();
+  lobbyHud.tutorial.onEvent({ type: 'maker', open: true }, PID);
   maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onPoke: code => { sound.sfx.unlock(); sound.say(code, { words: 2 + Math.floor(Math.random() * 3), ask: Math.random() < 0.5 }); }, onClose: (code, name) => {
-    maker = null; makerFirst = false; myLook = code; myName = name; sendMe();
+    maker = null; makerFirst = false; myLook = code; myName = name; sendMe(); lobbyHud.tutorial.onEvent({ type: 'maker', open: false }, PID);
     if (first) { if (S.phase === 'play') { ui.hideOverlay(); ui.sync(S, me); } else startGame(); }
   } });
 }
 $('bSpirit').addEventListener('click', () => openMaker(false));
-ui.hideOverlay(); if (!WATCH) openMaker(true);
+ui.hideOverlay();
+if (LOBBY_PAGE && !WATCH) { if (!onlinePossible() || !ROOM) { newRun('lobby'); ui.sync(S, me); } }   // the lobby (online: once the room says hello)
+else if (!WATCH) openMaker(true);
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
 
@@ -787,7 +801,8 @@ function setupRoom() {
   backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
     watch: WATCH, family: FAMILY,
-    onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide(); },
+    onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide();
+      if (LOBBY_PAGE && PID && !WATCH && S.phase !== 'play' && S.phase !== 'town') net.lobby(); },   // the lobby page: practise until everyone is on the start pad (the family's run, if one is on, just takes us in)
     onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); rememberFamily(); },
     onLink: l => { share?.setLink(l); invite?.setLink(l); roomLink = l; rememberFamily(); },
     onStatus: st => {
@@ -825,7 +840,7 @@ window.__game = {
   get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, inkLod: INK_LOD, wout, bout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
-  get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
+  get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
   sound, send, stepTicks, gamepad, pause, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),

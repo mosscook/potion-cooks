@@ -82,6 +82,7 @@ export const grown = (S, k) => (S.forage?.plants[k] ?? 0) <= 0;
 // ripe: grown back, inside its window of the night, and lit if it needs moonlight
 export function ripe(S, world, k) {
   if (!grown(S, k)) return false;
+  if (S.lobby) return true;   // the practice lobby is in full daylight: everything grown is ripe (sim/lobby.js)
   const g = world.content.ingredients[world.plants[k].g], n = nightAt(S, world);
   if (n < g.ripe[0] || n > g.ripe[1]) return false;
   return !g.moonlit || beamOn(S, world, k);

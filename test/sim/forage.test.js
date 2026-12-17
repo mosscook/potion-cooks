@@ -24,8 +24,9 @@ function ripePlant(g, id) {
 test('every growing ingredient has plants on open ground along the route, the same on every machine', () => {
   const a = makeWorld(CONTENT), b = makeWorld(CONTENT);
   assert.deepEqual(a.plants, b.plants);
-  for (const [gi, g] of ING.entries()) assert.equal(a.plants.filter(p => p.g === gi).length, g.count, g.id);
-  for (const p of a.plants) {
+  const route = a.plants.filter(p => !p.yard);   // (the practice yard's round the glade: test/sim/lobby.test.js)
+  for (const [gi, g] of ING.entries()) assert.equal(route.filter(p => p.g === gi).length, g.count, g.id);
+  for (const p of route) {
     assert.ok(Math.abs(p.x) < 27 && p.z > a.route.start.z && p.z < a.route.town.z, 'inside the corridor');
     if (ING[p.g].habitat === 'high') { assert.ok(a.perches.some(o => Math.abs(o.top - p.y) < 1e-9 && Math.hypot(o.x - p.x, o.z - p.z) < o.r), 'up on a perch'); continue; }
     for (const o of a.colliders) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r, 'not inside a rock or a perch');
