@@ -78,6 +78,7 @@ export function makeMapView(world, { looks }) {
   }
   // ingredient plants: a small diamond each, in the ingredient's colour (where to forage)
   for (const p of world.plants || []) {
+    if (p.yard) continue;   // the practice yard (sim/yard.js) is only there in the lobby
     const c = ING[p.g]?.color ?? 0xffffff, r = 0.7;
     B.line([[p.x + r, y0, p.z], [p.x, y0, p.z + r], [p.x - r, y0, p.z], [p.x, y0, p.z - r]], c, { loop: true });
   }

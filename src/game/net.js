@@ -4,7 +4,8 @@
 // Online play needs the site's server, so it only happens where the page is served from /play/ (potioncooks.com,
 // a Cloudflare preview, or `wrangler dev`), not in the artifact or a plain static server. There, every iPad on the
 // same Wi-Fi joins the same cafe ('here'); ?room=CODE picks a named room instead, and ?solo plays alone.
-export const onlinePossible = () => /\/play(\/|$)/.test(location.pathname);
+// online at /play/, and on potioncooks.com/ itself, the practice lobby (the Worker marks that page data-lobby)
+export const onlinePossible = () => /\/play(\/|$)/.test(location.pathname) || document.documentElement.hasAttribute('data-lobby');
 export function roomFromUrl() {
   const q = new URLSearchParams(location.search), c = q.get('room');
   if (q.has('solo')) return null;
@@ -100,6 +101,7 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     get openSeq() { return seq + 1; },
     start: () => raw({ t: 'start' }),
     town: () => raw({ t: 'town' }),
+    lobby: () => raw({ t: 'lobby' }),   // the practice lobby (potioncooks.com/), when no run is on
     // answer hello's `back`: true = back where you were, false = stay on the ship
     back: spot => raw({ t: 'back', spot: !!spot }),
     // a watcher flies a kite (on) or lands it (worker/room-core.js)

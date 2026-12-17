@@ -10,6 +10,7 @@
 //
 // The Waiter hits them like spirits (cacheTargets gives them as hit spheres, never lockable); cacheHit says what a hit does.
 import { makeRandom, rand } from './rng.js';
+import { yardOff } from './yard.js';
 
 // ---------------------------------------------------------------- where they are (world building)
 // T = terrain functions, rocks = every rock from world.js, plants = ingredient plants and brambles = bramble patches
@@ -76,7 +77,7 @@ export function cacheCenter(world, k) {
 // a spent shrub still rustles.
 export function cacheTargets(S, world, x, z, reach, out = []) {
   (world.caches || []).forEach((c, k) => {
-    if (Math.abs(c.x - x) > reach || Math.abs(c.z - z) > reach) return;
+    if (Math.abs(c.x - x) > reach || Math.abs(c.z - z) > reach || yardOff(S, c)) return;
     const t = S.caches?.[k] ?? 0; if (t < 0 || (c.kind === 'hive' && t > 0)) return;
     const m = cacheCenter(world, k);
     out.push({ id: 'c' + k, x: m.x, y: c.y, z: m.z, r: m.r, h: m.y - c.y, nolock: true });
@@ -89,7 +90,7 @@ export const cacheIndex = id => typeof id === 'string' && id[0] === 'c' ? +id.sl
 // time) | { act: 'clank' } (a crack wants a bomb) | null (nothing there)
 export function cacheHit(S, world, k, by, roll) {
   const c = world.caches[k], C = c && world.content.balance.caches[c.kind], T = S.caches;
-  if (!C || !T || T[k] < 0) return null;
+  if (!C || !T || T[k] < 0 || yardOff(S, c)) return null;
   const pay = regrow => { T[k] = regrow; return { act: 'energy', glow: C.glow, brew: C.brew }; };
   if (c.kind === 'shrub') {
     if (by === 'arrow' || by === 'squirt' || T[k] > 0 || roll() >= C.chance) return { act: 'rustle' };   // a whack shakes it; an arrow or a squirt (the bulb squeezer) only rustles it
