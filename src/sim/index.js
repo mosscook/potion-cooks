@@ -23,6 +23,7 @@ export * from './lobby.js';
 export * from './map.js';
 export * from './math.js';
 export * from './metamorph.js';
+export * from './orb.js';
 export * from './orders.js';
 export * from './overseer.js';
 export * from './patrons.js';

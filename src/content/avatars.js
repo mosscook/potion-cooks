@@ -19,29 +19,37 @@ export const AVATARS = {
     ],
     maxSpeed: 10,
     // multiplies every ground speed and speed change above (curve, gait thresholds, max speed, accel/brake,
-    // leap boost). Turning, grip and jump heights are not scaled. Moss's tuning: 0.8 (2026-12-15).
-    speedScale: 0.8,
+    // leap boost). Turning, grip and jump heights are not scaled. Moss's tuning: 0.8 (2026-12-15); 0.6 since Moss
+    // found the half-size game Beast too fast to handle (2026-12-17): a gallop is 6 units/s, not 8.
+    speedScale: 0.6,
     accel: 15,          // speeding up, at a standstill...
-    accelTop: 5,        // ...and at top speed: gallop takes about a second to build
-    brake: 22,          // slowing down, at low speed...
-    brakeTop: 10,       // ...and at top speed: momentum carries a galloping beast
-    turnSlow: 10,       // max turn rate (rad/s) when slow: pivots almost on the spot
-    turnFast: 0.6,      // max turn rate at top speed: wide arcs
-    turnGain: 13,       // how hard it turns toward the stick (rad/s per rad of error)
-    yawAccel: 45,       // how fast the turn rate itself can change
+    accelTop: 7,        // ...and at top speed: gallop takes about a second to build
+    brake: 26,          // slowing down, at low speed...
+    brakeTop: 16,       // ...and at top speed: a galloping beast still carries on a little
+    turnSlow: 9,        // max turn rate (rad/s) when slow: pivots almost on the spot
+    turnFast: 2.2,      // max turn rate at top speed: about a 3-unit arc at a gallop (was 0.6, a 13-unit arc: too hard to handle)
+    turnGain: 11,       // how hard it turns toward the stick (rad/s per rad of error)
+    yawAccel: 40,       // how fast the turn rate itself can change
     reverseSlow: 0.3,   // speed kept (share) while turning fully around
     gripSlow: 22,       // how fast sideways slide dies out, slow...
-    gripFast: 25,        // ...and fast (a little drift in hard turns at a gallop)
+    gripFast: 18,       // ...and fast (a little drift in hard turns at a gallop)
+    // jumps (reworked 2026-12-17, Moss: "satisfying gravity and control precision"). The apex heights are exact (the
+    // perch and scramble heights are built on them); a jump rises fast, hangs a moment at the top while the button is
+    // held, then falls faster than it rose, capped at maxFall. A tap still gives a decent hop (the cut waits cutAfter).
     gravity: 30,
-    fallGravity: 1.45,  // gravity multiplier while falling: snappy arcs
-    cutGravity: 2.4,    // gravity multiplier while rising with the jump button let go: short hops
+    fallGravity: 1.6,   // gravity multiplier while falling: snappy arcs
+    cutGravity: 2.6,    // gravity multiplier while rising with the jump button let go: short hops...
+    cutAfter: 0.08,     // ...but only after this many seconds of rising, so a quick tap is not a stumble
+    apexBand: 2.2,      // within this vertical speed of the top (units/s) of a held jump...
+    apexGravity: 0.55,  // ...gravity eases to this share: a short hang to line up the landing
+    maxFall: 15,        // fastest fall (units/s)
     jumpHeight: 1.0,    // apex height from a stand...
     jumpHeightRun: 1.8, // ...and from a full gallop (Moss had 3; dampened on Moss's ask 2026-12-16)
     leapBoost: 1.8,     // extra forward speed on a running jump (was 4, same ask)
-    airControl: 0,   // share of ground acceleration available in the air
-    airTurn: 0.3,       // share of turn rate available in the air
-    coyote: 0.1,        // seconds after running off an edge when jump still works
-    jumpBuffer: 0.12,   // seconds a jump press waits for the ground
+    airControl: 0.4,    // share of ground acceleration available in the air: steer a landing, or let go to stop short (was 0)
+    airTurn: 0.45,      // share of turn rate available in the air
+    coyote: 0.12,       // seconds after running off an edge when jump still works
+    jumpBuffer: 0.14,   // seconds a jump press waits for the ground
     landSlow: 0.12,     // share of speed lost on the hardest landing
     // scramble (Moss, 2026-12-16: places only the Beast can reach): in the air, facing a wall whose top is within
     // reach of its feet, it claws up onto the top. reach 2 + jumpHeight 1.0 = 3.0 from a stand, 3.8 from a gallop.
@@ -58,11 +66,16 @@ export const AVATARS = {
     //   dead zone; swivel / swivelMax: how hard and how fast (rad/s) the body turns to keep the tail behind it
     //   hitSpeed: ball speed (units/s) that counts as a hit; hardSpeed: a hit this fast counts twice; again: seconds
     //   before the same spirit can be hit again; whoosh: ball speed that makes the swing sound
-    tail: { grow: 0.3, shrink: 0.2, ready: 0.7, root: 14, reach: 0.78, ball: 0.17, height: 0.2, dead: 0.25, pull: 110, drag: 7.5,
+    tail: { grow: 0.3, shrink: 0.2, ready: 0.7, root: 14, reach: 0.78, ball: 0.1, height: 0.2, dead: 0.25, pull: 110, drag: 7.5,
       spin: 13, swivel: 12, swivelMax: 14, hitSpeed: 2.2, hardSpeed: 6.5, again: 0.45, whoosh: 4.2 },
     // camouflage (Moss, 2026-12-16; sim/beast.js): a short burst in which no spirit can see, hear or catch the Beast
     // (the bramble shadows included); time = seconds it lasts, recharge = seconds after it ends before it can be used again
     camo: { time: 3, recharge: 6 },
+    // rolling orb (Moss, 2026-12-17; sim/orb.js): a big white brew orb set rolling in a straight line where the Beast
+    // looks. It rolls `dist` units at `speed` (easing off over the last `ease` share), bursts on a rock or a perch wall,
+    // and gives every patron it rolls through `hits` white-brew hits (each spirit once). r = its radius; front = how far
+    // ahead of the Beast it starts; reload = seconds before the next one.
+    orb: { reload: 10, speed: 7, dist: 12, ease: 0.25, r: 0.42, front: 0.7, hits: 2 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.

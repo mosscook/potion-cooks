@@ -313,7 +313,9 @@ const shellTop = (S, world) => stats(S, world).shellTop ?? world.cafe.shellTop;
 const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHit(...a), isLive, beetleToWorld, workerAt, queue,
   drinkHit: (...a) => drinkHit(...a), takeDrink: (...a) => takeDrink(...a),   // a drink splashes a spirit; take one off the rack
   spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
-  opened: (S, world, ev) => navCrowd(S, world, 'rush', ev) };               // the Navigator opens up for a rush
+  opened: (S, world, ev) => navCrowd(S, world, 'rush', ev),               // the Navigator opens up for a rush
+  targets: (S, world, at) => avatarTargets(S, world, at),                  // what an avatar's hit could land on near at { x, z }
+  avatarHits: (S, world, p, evs, ev) => avatarHits(S, world, p, evs, ev) };   // land player p's hit events (as the Waiter's and the tail's)
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
 // (o: more for the served event, e.g. aimed: handed to that patron at the window)
 function makeContent(S, world, s, tip, how, by, ev, o = null) {

@@ -244,7 +244,20 @@ export const BLOCKS = {
   },
   'beast-reach'() {
     const F = B.forage, r = F.runReach?.beast || 0;
-    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)]]);
+    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)],
+      ['Harvest on the run', `the button shows ${sec(F.ahead)} early, and a tap waits up to ${sec(F.snatch)} for the plant to come into reach`]]);
+  },
+  'beast-move'() {
+    const A = C.avatars.beast, top = A.maxSpeed * A.speedScale;
+    return facts([['Top speed', `${n(top)} a second at a full gallop`], ['Turning at a gallop', `curves round on a circle about ${n(2 * top / A.turnFast, 0)} across`],
+      ['Jump', `${n(A.jumpHeight)} high from a stand, ${n(A.jumpHeightRun)} from a full gallop`],
+      ['In the air', 'it hangs a moment at the top while you hold Jump, then falls faster than it rose; let go early for a short hop'],
+      ['Air steering', `${Math.round(A.airControl * 100)}% of its grip on the ground: nudge a landing, or let go of the stick to stop short`]]);
+  },
+  'beast-orb'() {
+    const O = C.avatars.beast.orb;
+    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
+      ['Stops', 'at the end of its roll, or on a rock or a high place wall'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
@@ -348,7 +361,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
