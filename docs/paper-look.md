@@ -73,8 +73,11 @@ What is built this way:
   front of the body. There is no white orb any more. Shadow spirits keep a dim ember eye, because a black spot does
   not show on their dark bodies.
 - **Patron suits and bosses**: shells, wings, bark and the lantern hive are surfaces; legs are sticks.
-- **The Beast**: one clay body re-cut from its bones each frame. A deep chest, strong haunches, dark socks, a pale
-  belly and a full brush tail with a pale tip.
+- **The Beast**: one clay body re-cut from its bones each frame, compact and chibi: a round trunk that hangs below
+  the back line and swallows the upper legs, short sturdy legs in dark socks, a pale collar with two ears tipped in
+  the spirit's colour, and a brush tail ending in a tuft of white brew (the tuft is what swells into the tail
+  swing's ball). Its **cargo pack** is a clay saddle (blanket, girth strap, flank baskets, bedroll) that sits on
+  `anim.saddle`, a point on the back the Beast updates each frame, so it rides the spine.
 - **Forage plants and their fruit, rocks, mushrooms, the log bridge, town lanterns**: clay.
 - **The cafe beetle and the bots**: the same shapes in the style lab's colours (violet shell, cream trim, a striped
   awning; cool grey stone), with sturdy strip legs and limbs.
@@ -87,6 +90,6 @@ the shared one must never be faded.
 ## Not converted yet
 
 These still use their wire-look shapes, drawn as painted parts and paper strips instead of new clay models: the
-Waiter and its gear, the Overseer balloon, the Kite, the cargo pack, towers, sky treasures, hollows, bramble
+Waiter and its gear, the Overseer balloon, the Kite, towers, sky treasures, hollows, bramble
 hedges, perches, caches, the glade, the town's stalls, the cabin interior and the larva and cocoon stages. The logo
 and the Waiter's floating mind eye keep their white orb. The landing diorama keeps the wire look.

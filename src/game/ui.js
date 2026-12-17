@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, pickablePlant, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -32,7 +32,10 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   let restOn = false;
   $('bRest').addEventListener('click', () => send({ type: 'rest', on: !restOn }));
   $('bLeave').addEventListener('click', () => send({ type: 'leave' }));
-  $('bHarvest').addEventListener('click', () => send({ type: 'harvest' }));
+  // on pointerdown, not click: Safari drops the click of a tap made while the other thumb holds the move stick (so a
+  // running Beast could never harvest, Moss 2026-12-17); click stays for keyboards and the gamepad's synthetic presses
+  $('bHarvest').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); send({ type: 'harvest' }); });
+  $('bHarvest').addEventListener('click', e => { if (e.detail === 0) send({ type: 'harvest' }); });
   // the cafe grows: tap the Growth bar (or the title card's / town's grow button) for the evolution card. It shows the
   // whole tree any time, so the family can look ahead and plan (Moss, 2026-12-16); when the bar is full, tapping an
   // evolution it can take molts into it at the next stop. Any other node just shows what it does and what it needs.
@@ -70,7 +73,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   }
   const SIDE = { ahead: 'ahead', behind: 'behind', left: 'on the left', right: 'on the right' };
   // the ripe plant my Beast could pick right now (ingredient index), or -1
-  const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? pickablePlant(S, world, me.av) : -1;
+  const harvestable = (S, me) => me.mode === 'exit' && me.av && forages(world, me.av.kind) ? plantAhead(S, world, me.av) : -1;
 
   function toast(msg, color = '#e9f3f1') {
     const box = $('toasts'); const d = document.createElement('div'); d.textContent = msg; d.style.color = color; box.prepend(d);

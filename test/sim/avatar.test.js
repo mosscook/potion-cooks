@@ -45,7 +45,12 @@ test('steering: tight turns when slow, wide arcs at a gallop', () => {
   const turnTime = m => { const a = newAvatar(); run(a, secs(3), fwd(m)); let n = 0; while (a.heading < Math.PI / 2 - 0.05 && n < 600) { stepAvatar(a, B, { x: m, z: 0 }); n++; } return n / AVATAR_HZ; };
   const tw = turnTime(0.4), tg = turnTime(1);
   assert.ok(tw < 0.4, `walk turns in ${tw.toFixed(2)} s`);
-  assert.ok(tg > tw * 2, `gallop turns slower (${tg.toFixed(2)} s)`);
+  assert.ok(tg > tw * 1.4, `gallop turns slower (${tg.toFixed(2)} s)`);
+  // ...but not so wide that it can't be steered round the forest (Moss 2026-12-17: too hard to handle): a quarter turn
+  // at a full gallop (in the game's speed scale) takes under 4 units
+  const G = CONTENT.avatars.beast, a = newAvatar(); run(a, secs(3), fwd(1), G); const x0 = a.x, z0 = a.z; let n = 0;
+  while (a.heading < Math.PI / 2 - 0.05 && n < 600) { stepAvatar(a, G, { x: 1, z: 0 }); n++; }
+  assert.ok(Math.hypot(a.x - x0, a.z - z0) < 4, `quarter turn at a gallop in ${Math.hypot(a.x - x0, a.z - z0).toFixed(2)} units`);
   // pivots almost on the spot from a stand
   const p = newAvatar(); const ev = run(p, secs(0.5), { x: 0, z: -0.25 });
   assert.ok(Math.abs(Math.abs(p.heading) - Math.PI) < 0.2, 'turned round'); assert.ok(Math.hypot(p.x, p.z) < 0.5, 'without travelling far'); void ev;
@@ -70,11 +75,43 @@ test('jump: leaves the ground, lands, and a running leap goes higher and further
 test('jump: let go early for a short hop; a press just before landing still jumps', () => {
   const a = newAvatar(); run(a, 1, { jump: true }); let top = 0;
   for (let i = 0; i < 200 && !a.ground; i++) { stepAvatar(a, B, {}); top = Math.max(top, a.y); }
-  assert.ok(top < B.jumpHeight * 0.6, `short hop peaks at ${top.toFixed(2)}`);
+  assert.ok(top < B.jumpHeight * 0.7, `short hop peaks at ${top.toFixed(2)}`);
+  assert.ok(top > B.jumpHeight * 0.45, `even a quick tap clears something (${top.toFixed(2)})`);
   const b = newAvatar(); run(b, 1, { jump: true }); run(b, 5, {});
   while (b.y > 0.15) stepAvatar(b, B, {});
   const ev = run(b, secs(0.15), { jump: true });
   assert.equal(ev.filter(e => e.type === 'jump').length, 1, 'buffered press fires on landing');
+});
+
+test('jump feel: exact apex heights, a hang at the top while held, a faster fall capped at maxFall', () => {
+  // the apex is where the numbers say (perches and scrambles are built on it), standing and at a full gallop
+  for (const m of [0, 1]) {
+    const a = newAvatar(); run(a, secs(3), fwd(m)); run(a, 1, { ...fwd(m), jump: true }); let top = 0;
+    while (!a.ground) { stepAvatar(a, B, { ...fwd(m), jump: true }); top = Math.max(top, a.y); }
+    const want = m ? B.jumpHeightRun : B.jumpHeight;
+    assert.ok(Math.abs(top - want) < 0.04, `peaks at ${top.toFixed(3)} (want ${want})`);
+  }
+  // falling is quicker than rising
+  const a = newAvatar(); run(a, 1, { jump: true }); let up = 1;
+  while (a.vy > 0) { stepAvatar(a, B, { jump: true }); up++; }
+  let down = 0; while (!a.ground) { stepAvatar(a, B, { jump: true }); down++; }
+  assert.ok(down < up, `rises in ${up} steps, falls in ${down}`);
+  // the hang: near the top a held jump moves slower than it would under plain gravity
+  const b = newAvatar(); run(b, 1, { jump: true }); while (b.vy > B.apexBand * 0.5) stepAvatar(b, B, { jump: true });
+  const v0 = b.vy; stepAvatar(b, B, { jump: true }); assert.ok(v0 - b.vy < B.gravity * AVATAR_DT * 0.9, 'gravity eases at the apex');
+  // a long fall tops out at maxFall
+  const c = newAvatar('beast', { y: 40 }); c.ground = false; for (let i = 0; i < secs(3); i++) stepAvatar(c, B, {});
+  assert.ok(c.ground || -c.vy <= B.maxFall + 1e-9);
+  const d = newAvatar('beast', { y: 400 }); d.ground = false; let vmax = 0; for (let i = 0; i < secs(4); i++) { stepAvatar(d, B, {}); vmax = Math.max(vmax, -d.vy); }
+  assert.equal(vmax, B.maxFall);
+});
+
+test('air control: a running leap can be nudged sideways, and letting go of the stick stops it shorter', () => {
+  const leap = input => { const a = newAvatar(); run(a, secs(3), fwd(1)); const z0 = a.z; run(a, 1, { ...fwd(1), jump: true }); while (!a.ground) stepAvatar(a, B, input(a)); return { z: a.z - z0, x: a.x }; };
+  const full = leap(() => ({ ...fwd(1), jump: true })), short = leap(() => ({ jump: true })), side = leap(() => ({ x: 0.7, z: 0.7, jump: true }));
+  assert.ok(short.z < full.z - 0.4, `let go: ${short.z.toFixed(2)} of ${full.z.toFixed(2)} units`);
+  assert.ok(short.z > full.z * 0.6, 'but it still carries its momentum');
+  assert.ok(side.x > 0.2, `nudged ${side.x.toFixed(2)} units sideways`);
 });
 
 test('steering is weak in the air', () => {

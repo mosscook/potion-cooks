@@ -705,7 +705,7 @@ const GOLEMS = {
 const BOT_IDS = [...GOLEM_IDS, 'forage'];
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
-    desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
+    desc: 'A compact little fox-wolf your spirit rides as its head: a round body on short sturdy legs, a pale collar with two ears, a brush tail tipped with white brew. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
     build() { startPlay('beast'); return new THREE.Group(); } },
   { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
     desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
@@ -714,7 +714,7 @@ const ASSETS = [
     desc: 'A little hot air balloon: your spirit rides in a thimble carriage and its flame fills the orb balloon above, glowing through in your colour. A single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
     build: () => overseerModel(), ctl: () => [toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
   { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
-    desc: 'Two line-frame panniers slung either side of the Beast\'s spine with a strap over the back, and one glowing bundle per ingredient it carries, filling left, right, left, right. Shown at game size.',
+    desc: 'A saddle blanket strapped under the Beast\'s belly, a basket on each flank and a bedroll across the top, with one glowing bundle per ingredient it carries, filling left, right, left, right. It sits on the Beast\'s saddle point, so it rides the back as the Beast moves. Shown at game size.',
     build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
   { id: 'kite', group: 'Avatars', name: 'Kite', fn: 'makeKite({ spirit })', zoom: 0.8, ref: false,
     desc: 'Your spirit flying as a little diamond kite on a string tied to the cafe\'s back: nearly flat, nose a little up, the spirit riding where the spars cross. It dips and banks with its drift, a tail of bows streams behind, and the string sags when slack.',

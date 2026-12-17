@@ -29,7 +29,7 @@ export const LEVELS = {
     { id: 'swift',   name: 'Swift',   icon: 'legs',   c: '#7fe0d0', max: 5, per: 0.08, desc: '8% faster outside' },
     { id: 'pockets', name: 'Pockets', icon: 'pack',   c: '#ffc070', max: 4, per: 1,    desc: 'Carry 1 more' },
     { id: 'keen',    name: 'Keen',    icon: 'map',    c: '#c08aff', max: 5, per: 0.15, desc: 'See and lock on 15% farther' },
-    { id: 'spark',   name: 'Spark',   icon: 'glow',   c: '#ffcf6b', max: 5, per: 0.2,  desc: 'Tank and camo refill 20% faster' },
+    { id: 'spark',   name: 'Spark',   icon: 'glow',   c: '#ffcf6b', max: 5, per: 0.2,  desc: 'Tank, camo and orb refill 20% faster' },
     { id: 'hands',   name: 'Hands',   icon: 'stir',   c: '#b6f08c', max: 5, per: 0.12, desc: 'Reload and brew 12% easier' },
     { id: 'swim',    name: 'Swim',    icon: 'swim',   c: '#8fd0ff', max: 3, per: 1,    desc: 'Waiter swims a fast crawl' },
   ],
