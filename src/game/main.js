@@ -393,7 +393,7 @@ function onEvents(evs) {
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me);
     if (e.type === 'setOff' && !net) setOff = true;   // everyone boarded in town: the next run (online the room starts it)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
-    sound.onEvent(e, PID);
+    sound.onEvent(e, PID, S);
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
@@ -650,6 +650,20 @@ function render(B) {
   $('inset').style.display = m === 'title' ? 'none' : '';
 }
 
+// ---------------------------------------------------------------- where you hear from (game/sound.js)
+// your avatar (or kite) out in the world, else the beetle you ride; facing the way the outside camera looks, or the
+// beetle's way when the view is in the cabin; inside: a cabin view (the outside world is muffled)
+const _fwd = new THREE.Vector3();
+function listenerNow(I, m) {
+  if (!S || S.phase !== 'play') return null;
+  const B = I.beetle, wv = following() ? watchView : null, av = !wv && me?.av ? me.av : null;
+  const outView = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut);
+  const p = av ? { x: av.x, y: av.y ?? world.hgt(av.x, av.z), z: av.z } : { x: B.x, y: (B.y || 0) + 1.5, z: B.z };
+  let fx = Math.sin(B.h), fz = Math.cos(B.h);
+  if (outView) { outCam.getWorldDirection(_fwd); const n = Math.hypot(_fwd.x, _fwd.z); if (n > 0.05) { fx = _fwd.x / n; fz = _fwd.z / n; } }
+  return { ...p, fx, fz, inside: !outView && m !== 'title', aboard: !av, kite: av?.kind === 'kite', ground: world.hgt(p.x, p.z) };
+}
+
 // ---------------------------------------------------------------- loop
 function startGame() {
   if (maker?.close) { const first = makerFirst; maker.close(true); if (first) return; }   // Play from the maker goes in with its look
@@ -729,6 +743,7 @@ function frame(now) {
   }
   $('bRecenter').hidden = !(m === 'map' && mapView.panned);
   updateCameras(dt, I.beetle);
+  sound.frame(S, listenerNow(I, m), world);   // positional sound, the cabin's muffle, the forest ambience, footfalls
   nav.sync(S, dt, outCam, m === 'steer' || m === 'map', W, H, m === 'steer');   // the steerer follows the next marker; the planner sees it in the mini view
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); }   // the spirit maker draws over everything
@@ -748,7 +763,7 @@ async function openMaker(first) {
   let openSpiritMaker;
   try { ({ openSpiritMaker } = await import('./spirit-maker.js')); } catch (err) { console.warn('spirit maker', err); maker = null; $('overlay').classList.remove('off'); return; }
   if (first) ui.hideOverlay();
-  maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onClose: (code, name) => {
+  maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onPoke: code => { sound.sfx.unlock(); sound.say(code, { words: 2 + Math.floor(Math.random() * 3), ask: Math.random() < 0.5 }); }, onClose: (code, name) => {
     maker = null; makerFirst = false; myLook = code; myName = name; sendMe();
     if (first) { if (S.phase === 'play') { ui.hideOverlay(); ui.sync(S, me); } else startGame(); }
   } });

@@ -317,8 +317,13 @@ function panel() {
   } else if (S.tab === 'music') {
     const where = id => Object.keys(MUSIC_FOR).filter(k => MUSIC_FOR[k] === id).join(', ');
     P.innerHTML = `<p class="note">The game's music, played live like the sounds: no audio files. It loops.</p>`
-      + Object.entries(SONGS).map(([id, s]) => `<div class="item"><span class="nm">${esc(s.name)}<small>${esc(s.about)}${where(id) ? ` · plays in: ${esc(where(id))}` : ''} · ${s.bpm} bpm</small><small class="now" data-now="${esc(id)}"></small></span><button data-song="${esc(id)}">${music.playing === s ? 'Stop' : 'Play'}</button></div>`).join('');
+      + Object.entries(SONGS).map(([id, s]) => `<div class="item"><span class="nm">${esc(s.name)}<small>${esc(s.about)}${where(id) ? ` · plays in: ${esc(where(id))}` : ''} · ${s.bpm} bpm</small><small class="now" data-now="${esc(id)}"></small></span><button data-song="${esc(id)}">${music.playing === s ? 'Stop' : 'Play'}</button></div>`
+        // adaptive songs: try each mood (the game picks one from what is going on) and the stings
+        + (music.playing === s && s.moods ? `<div class="item"><span class="nm"><small>Mood</small></span>${Object.keys(s.moods).map(m => `<button data-mood="${esc(m)}" class="${music.mood === m ? 'on' : ''}">${esc(m)}</button>`).join('')}</div>` : '')
+        + (music.playing === s && s.stings ? `<div class="item"><span class="nm"><small>Stings</small></span>${Object.keys(s.stings).map(k => `<button data-sting="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : '')).join('');
     P.onclick = e => {
+      const m = e.target.closest('[data-mood]'); if (m) { music.setMood(m.dataset.mood); setTimeout(panel, 50); return; }
+      const st = e.target.closest('[data-sting]'); if (st) { music.sting(st.dataset.sting); return; }
       const b = e.target.closest('[data-song]'); if (!b) return;
       const s = SONGS[b.dataset.song];
       if (music.playing === s) music.stop(); else { const c = audio(); if (!c) return; if (c.state !== 'running') c.resume().then(() => music.play(s)).catch(() => {}); else music.play(s); }

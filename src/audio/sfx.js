@@ -292,12 +292,14 @@ export async function renderOffline(recipe, sampleRate = 22050, opts) {
 }
 
 // ------------------------------------------------------------------ a player for the game
-// createSfx({ bank }) -> { unlock, play(name|recipe, opts), volume, muted, ctx }
+// createSfx({ bank }) -> { unlock, play(name|recipe, opts), volume, muted, ctx, outside, setMuffle(0..1) }
+// play opts: render()'s (pitch, vol, pan) plus outside: true to send it through the outside bus, which a lowpass
+// muffles while you are in the cabin (setMuffle(1)); the forest ambience plays into `outside` too.
 // iPad Safari starts audio only from a touch: call unlock() from the first pointerdown/touchend (it is
 // also hooked automatically on the first pointerdown, touchend and keydown). Voices are capped and each
 // name has a short cooldown, so a rush-hour crowd does not stack 14 copies of the same chirp.
 export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume = 0.8 } = {}) {
-  let ctx = null, bus = null, fx = null, muted = false, vol = volume;
+  let ctx = null, bus = null, fx = null, out = null, outLp = null, fxOut = null, small = null, musicBus = null, muffle = 0, muted = false, vol = volume;
   const live = [], lastAt = {};
   function ensure() {
     if (ctx) return ctx;
@@ -305,8 +307,30 @@ export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume =
     ctx = new AC(); bus = ctx.createGain(); bus.gain.value = muted ? 0 : vol;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;
     bus.connect(comp); comp.connect(ctx.destination);
-    fx = sharedFx(ctx, bus);
+    // everyday sounds go through `small`, which duck() turns down for a moment so a big one cuts through;
+    // big ones (play opts big: true) go straight to the bus. The music has its own bus, ducked the same way.
+    small = ctx.createGain(); small.connect(bus);
+    musicBus = ctx.createGain(); musicBus.connect(ctx.destination);
+    fx = sharedFx(ctx, small);
+    // the outside world: through a lowpass that closes while you are in the cabin
+    outLp = ctx.createBiquadFilter(); outLp.type = 'lowpass'; outLp.Q.value = 0.4; outLp.connect(small);
+    out = ctx.createGain(); out.connect(outLp); fxOut = sharedFx(ctx, outLp);
+    applyMuffle(0);
     return ctx;
+  }
+  const MUFFLE_HZ = [18000, 620];
+  function applyMuffle(tc) {
+    if (!out) return;
+    const hz = MUFFLE_HZ[0] * (MUFFLE_HZ[1] / MUFFLE_HZ[0]) ** muffle, t = ctx.currentTime;
+    if (tc > 0) { outLp.frequency.setTargetAtTime(hz, t, tc); out.gain.setTargetAtTime(1 - muffle * 0.45, t, tc); }
+    else { outLp.frequency.value = hz; out.gain.value = 1 - muffle * 0.45; }
+  }
+  let fxBig = null; const bigFx = () => (fxBig ??= sharedFx(ctx, bus));
+  // turn everything but the big sounds down to `depth` for `hold` seconds, then ease back
+  function duck(depth = 0.45, hold = 0.6) {
+    if (!small) return;
+    const t = ctx.currentTime;
+    for (const g of [small.gain, musicBus.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(depth, t, 0.03); g.setTargetAtTime(1, t + hold, 0.35); }
   }
   function unlock() {
     const c = ensure(); if (!c) return;
@@ -326,12 +350,17 @@ export function createSfx({ bank = {}, maxVoices = 12, cooldown = 0.05, volume =
     for (let i = live.length - 1; i >= 0; i--) if (live[i].end < c.currentTime) live.splice(i, 1);
     if (live.length >= maxVoices) live.shift().free();   // the oldest makes way
     const vary = num(r.vary, 0), pitch = num(opts.pitch, 0) + (vary ? (Math.random() * 2 - 1) * vary : 0);
-    const v = render(c, r, bus, c.currentTime, { ...opts, pitch, fx });
+    const dest = opts.big ? bus : opts.outside ? out : small;
+    const v = render(c, r, dest, c.currentTime, { ...opts, pitch, fx: opts.big ? bigFx() : opts.outside ? fxOut : fx });
     live.push(v);
     return v;
   }
   return {
-    unlock, play, get ctx() { return ctx; }, bank, get fx() { return fx; }, get voices() { return live.filter(v => v.nodes.length).length; },
+    unlock, play, duck, get ctx() { return ctx; }, get bus() { return bus; }, get outside() { return out; }, get musicBus() { return musicBus; }, bank,
+    get ducked() { return small ? small.gain.value : 1; },
+    // 0 = out in the open, 1 = inside the cabin (outside sounds dull and quieter); eases over ~0.25 s
+    setMuffle(m) { m = clamp(+m || 0, 0, 1); if (Math.abs(m - muffle) < 0.005) return; muffle = m; applyMuffle(0.08); },
+    get muffle() { return muffle; }, get fx() { return fx; }, get voices() { return live.filter(v => v.nodes.length).length; },
     get volume() { return vol; }, set volume(v) { vol = clamp(v, 0, 1); if (bus) bus.gain.value = muted ? 0 : vol; },
     get muted() { return muted; }, set muted(m) { muted = !!m; if (bus) bus.gain.value = muted ? 0 : vol; },
   };
