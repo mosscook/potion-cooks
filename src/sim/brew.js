@@ -6,19 +6,21 @@
 import { clamp } from './math.js';
 import { rand } from './rng.js';
 
-export function newBrew(S, type, by, B) {
+// ease: the brewer's Hands (sim/levels.js handsOf; 1 = none): wider stir arcs and pour bands, bulbs ripe for longer
+export function newBrew(S, type, by, B, ease = 1) {
   const b = { type, by, hits: 0, presses: 0, t: 0, done: false };
-  if (type === 0) { const c = B.stir; b.a = rand(S) * 6.28; b.speed = c.speed; b.w = c.width; b.zone = b.a + Math.PI * (0.7 + rand(S) * 0.6); }
+  if (ease > 1) b.ease = ease;
+  if (type === 0) { const c = B.stir; b.a = rand(S) * 6.28; b.speed = c.speed; b.w = c.width * ease; b.zone = b.a + Math.PI * (0.7 + rand(S) * 0.6); }
   if (type === 1) { const c = B.pour; b.level = c.start; b.rate = c.rate; b.hold = false; newBand(S, b, c); }
   if (type === 2) {
     const c = B.pick, slots = c.slots.map(a => [a, rand(S)]).sort((p, q) => p[1] - q[1]).slice(0, 3).map(p => p[0]);
-    b.spores = slots.map((a, k) => ({ a: a + (rand(S) - 0.5) * 0.2, born: c.first + k * c.every, grow: c.grow, ripe: c.ripe - k * c.ripeShrink, wilt: c.wilt, res: null, rt: 0 }));
+    b.spores = slots.map((a, k) => ({ a: a + (rand(S) - 0.5) * 0.2, born: c.first + k * c.every, grow: c.grow, ripe: (c.ripe - k * c.ripeShrink) * ease, wilt: c.wilt, res: null, rt: 0 }));
   }
   return b;
 }
 function newBand(S, b, c) {
   const lo = clamp(Math.max(b.level + c.bandAbove, c.bands[b.presses] + rand(S) * c.bandJitter), 0, 0.84);
-  b.band = [lo, Math.min(0.96, lo + c.bandW - b.presses * c.bandShrink)];
+  b.band = [lo, Math.min(0.96, lo + (c.bandW - b.presses * c.bandShrink) * (b.ease || 1))];
 }
 // record one action; returns the result event
 function result(b, good, kind) { b.presses++; if (good) b.hits++; if (b.presses >= 3) b.done = true; return { type: 'brewStep', game: b.type, good, kind, presses: b.presses, hits: b.hits }; }
@@ -26,7 +28,7 @@ function result(b, good, kind) { b.presses++; if (good) b.hits++; if (b.presses 
 // Ember: tap
 export function stirTap(S, b, B) {
   const c = B.stir, off = ((b.a - b.zone) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), hit = off <= b.w;
-  b.speed *= c.speedUp; b.zone = b.a + Math.PI * (0.6 + rand(S) * 0.8); b.w = Math.max(c.minWidth, b.w - c.narrow);
+  b.speed *= c.speedUp; b.zone = b.a + Math.PI * (0.6 + rand(S) * 0.8); b.w = Math.max(c.minWidth * (b.ease || 1), b.w - c.narrow);
   return result(b, hit, hit ? 'perfectStir' : 'sloppyStir');
 }
 // Dew: press and release

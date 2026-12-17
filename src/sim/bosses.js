@@ -36,7 +36,7 @@
 import { clamp, angDiff } from './math.js';
 import { rand, range, pick } from './rng.js';
 import { addGrowth, addPebbles, stationLocked } from './growth.js';
-import { pantryCount, newPantry, forages } from './forage.js';
+import { pantryCount, newPantry, forages, packSize } from './forage.js';
 
 const K = world => world.content.balance.bosses;
 const TAU = Math.PI * 2;
@@ -277,7 +277,7 @@ function pickSprigs(S, world, p, ev) {
   const F = world.content.balance.forage;
   for (let i = X.sprigs.length - 1; i >= 0; i--) {
     const sp = X.sprigs[i]; if (Math.hypot(sp.x - p.av.x, sp.z - p.av.z) > F.pickReach) continue;
-    p.pack ??= []; if (p.pack.length >= F.pack) { if (!p.sprigFullSaid) { ev.push({ type: 'packFull', pid: p.id }); p.sprigFullSaid = 1; } return; }
+    p.pack ??= []; if (p.pack.length >= packSize(S, world, p.id)) { if (!p.sprigFullSaid) { ev.push({ type: 'packFull', pid: p.id }); p.sprigFullSaid = 1; } return; }
     const g = ingIndex(world, sp.ing); if (g < 0) continue;
     p.pack.push(g); X.sprigs.splice(i, 1); delete p.sprigFullSaid;
     ev.push({ type: 'sprigPicked', pid: p.id, ing: g, n: p.pack.length, x: sp.x, z: sp.z });
