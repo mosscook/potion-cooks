@@ -39,6 +39,7 @@ import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDevToggles } from './dev.js';
 import { makePause } from './pause.js';
+import { makeLevelsUI } from './levels-ui.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
 const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions);
@@ -135,6 +136,7 @@ const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSo
 const invite = ROOM && !WATCH ? makeInvite({ row: $('hudRow'), before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
 const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
 const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
+const levels = makeLevelsUI({ world, send, row: $('hudRow2') });   // the team's level and my own stat points (levels-ui.js)
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -358,7 +360,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -715,7 +717,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
-  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); backCard?.sync();
+  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); levels.sync(S, me); backCard?.sync();
   sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
@@ -826,7 +828,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; },
-  sound, send, stepTicks, gamepad, pause, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
+  sound, send, stepTicks, gamepad, pause, levels, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)

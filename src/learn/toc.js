@@ -51,6 +51,7 @@ export const SECTIONS = [
   { id: 'growth', title: 'Glow and growth', icon: 'glow', blurb: 'The shared Glow meter, and how the cafe grows up over many runs.', pages: [
     ['glow', 'Glow', 'glow'],
     ['growth', 'Growth, molts and evolutions', 'grow'],
+    ['levels', 'Spirit levels', 'spirit'],
     ['life-stages', 'Life stages: larva to beetle', 'rest'],
     ['pebbles', 'Pebbles and the family save', 'pebble'],
   ] },

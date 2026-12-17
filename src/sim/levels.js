@@ -7,7 +7,7 @@
 //   S.levels  { xp (toward the next level), lvl (the team's level, from 1), by: { pid: { stat id: ranks } } }
 //
 // A registered feature (sim/features.js): it steps after Growth (order 91) and reads this tick's events for XP.
-// Command: train { stat }: spend one of your points on a rank of that stat (works while paused too).
+// Commands: train { stat }: spend one of your points on a rank of that stat (works while paused too); devLevel (testers).
 // Events: levelUp { lvl, pts } (the whole team), trained { pid, stat, rank }.
 //
 // Where the stats bite (each asks this file, by player):
@@ -96,5 +96,8 @@ export const feature = {
   commands: {
     train: { doc: 'stat: spend one of your level points on a rank of that stat (content/levels.js; sim/levels.js)', frozen: true,
       run: (S, world, p, c, ev) => trainCommand(S, world, p, c.stat, ev) },
+    // for testers (the ?dev page's button on the level card, game/levels-ui.js): fill the bar to the next level
+    devLevel: { doc: 'tester: the team gains enough XP for the next level (sim/levels.js)',
+      run: (S, world, p, c, ev) => { if (S.levels) addXp(S, world, levelNeed(world, S.levels.lvl) - S.levels.xp, ev); } },
   },
 };
