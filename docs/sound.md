@@ -91,6 +91,19 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
   grumbles, faster and higher as it runs out (closest two only); a craving spirit growls once as it nears feral; the
   nearest sky treasure within reach twinkles every few seconds while you are outside. All placed through `hear()`.
 
+## Shadows, ducking and voices
+
+- **Bramble shadows** (`sound-tells.js`, `TELLS.shadow`): on foot (not aboard, not on the kite) within `near` of an
+  awake shadow, a heartbeat in your head speeds up as it gets closer, and the shadow whispers from where it is.
+  Near the brambles (`TELLS.loud`) your own rolls and hard landings play louder: that is the noise shadows hear.
+- **Ducking**: `BIG` in game/sound.js lists the big moments (feral, boss, wave warning, wave, rush, feral hit, a
+  boss won, a cleared wave, won/lost, molts, stomps) and how long they hold. They play straight to the sfx bus, and
+  `sfx.duck()` turns the `small` bus (every other sound, the ambience) and the music bus down for that long.
+- **A voice per spirit** (`src/game/spirit-voice.js`): `voiceOf(styleCode)` derives pitch (bigger, taller flames
+  are lower), vowels (the base look), timbre (how it moves) and wobble (flicker); `say()` makes a few gibberish
+  syllables, rising for a hello or question. `SPEAKS` in game/sound.js: a spirit speaks when it joins, pings the
+  map, rings the bell, pauses or boards. Poking your spirit in the spirit maker (`onPoke`) makes it talk.
+
 ## Changing the bank
 
 On the generator page, **Game sounds** lists each event: Play it, tap its name to edit it, or **Use mine** to

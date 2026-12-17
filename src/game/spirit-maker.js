@@ -110,7 +110,8 @@ const CSS = `
 // code: the style to start from (default: this device's saved style); name: the player's name (default: saved).
 // onClose(code, name) runs when the player taps
 // the close button (closeLabel, default 'Done'); without onClose there is no close button. playHref adds a Play link.
-export function openSpiritMaker({ parent = document.body, code = savedStyleCode(), name = savedName(), onClose = null, closeLabel = 'Done', playHref = null } = {}) {
+// onPoke(code): your spirit was poked (tapped, hopped, flared, bowed): the game has it say something in its own voice
+export function openSpiritMaker({ parent = document.body, code = savedStyleCode(), name = savedName(), onClose = null, closeLabel = 'Done', playHref = null, onPoke = null } = {}) {
   if (!document.getElementById('sm-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'sm-css', textContent: CSS }));
   const el = document.createElement('div'); el.id = 'sm';
   el.innerHTML = `<canvas></canvas>
@@ -229,6 +230,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     if (b.dataset.kept) { const s = decodeStyle(keptStyles()[+b.dataset.kept]); if (s) { apply(s); toast('Wearing it'); spirit.jump(0.8); } return; }
     if (b.dataset.unkeep) { const l = keptStyles(); l.splice(+b.dataset.unkeep, 1); setKeptStyles(l); refresh(true); return; }
     const a = b.dataset.a;
+    if (a === 'hop' || a === 'flare' || a === 'bow' || a === 'random') onPoke?.(codeNow(), a);
     if (a === 'hop') spirit.jump(1);
     else if (a === 'flare') spirit.act('flare');
     else if (a === 'bow') spirit.act('bow');
@@ -268,7 +270,7 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
   let drag = null, baseHeading = 0, idleT = 0;
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, h: baseHeading, moved: false }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true; if (drag.moved) { baseHeading = drag.h + dx * 0.012; idleT = 3; } });
-  const up = () => { if (drag && !drag.moved) { if (!spirit.jump(0.7)) spirit.act('flare'); } drag = null; };
+  const up = () => { if (drag && !drag.moved) { if (!spirit.jump(0.7)) spirit.act('flare'); onPoke?.(codeNow(), 'tap'); } drag = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => { drag = null; });
 
   // ---------------------------------------------------------------- loop

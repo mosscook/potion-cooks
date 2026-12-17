@@ -51,10 +51,16 @@ export const AMBIENCE = {
 //   often as it runs out), up to `rise` semitones higher; only the `most` closest ones.
 //   growl: once, as a craving spirit's need falls under `below` (it turns feral at 0).
 //   sky: the nearest sky treasure within `within` twinkles every every[0]..every[1] seconds (when you are outside).
+//   shadow: on foot within `near` of an awake bramble shadow: a heartbeat every beat[0] (at the edge) .. beat[1]
+//   (right on you) seconds, and a whisper from the shadow every whisper[0..1] seconds.
+//   loud: your own rolls and hard landings near the brambles (zone over `near`) play this much louder: they are
+//   what the shadows hear (content/brambles.js hear.fast).
 export const TELLS = {
   grumble: { below: 8, every: [0.9, 3.2], rise: 7, most: 2 },
   growl: { below: 14 },
   sky: { within: 34, every: [3, 5] },
+  shadow: { near: 14, beat: [1.1, 0.42], whisper: [2.5, 5] },
+  loud: { near: 0.3, boost: 1.7 },
 };
 
 // The ambience's one-off recipes (same recipe format as content/sounds.js, see audio/sfx.js).
@@ -75,5 +81,7 @@ export const AMBIENT_SOUNDS = {
   grumble: { dur: 0.45, gain: 0.5, vary: 1, cooldown: 0.25, layers: [{ type: 'voice', wave: 'sawtooth', pitch: 55, notes: [0, -1, 1, -2], step: 0.09, vowels: 'oau', env: { a: 0.02, hold: 0.5 }, level: 0.3, vib: { rate: 9, depth: 0.3 } }] },
   growl: { dur: 0.8, gain: 0.5, vary: 1.5, cooldown: 0.4, layers: [{ type: 'voice', wave: 'sawtooth', pitch: 41, notes: [0, 1, -1], step: 0.22, glide: -3, vowels: 'aou', env: { a: 0.08, hold: 0.5 }, level: 0.45, vib: { rate: 26, depth: 0.5 } }, { type: 'noise', color: 'brown', filter: 'lowpass', freq: 420, freqEnd: 200, env: { a: 0.1, hold: 0.4 }, level: 0.35 }], crush: 0.35 },
   skyTwinkle: { dur: 0.9, gain: 0.5, vary: 2, cooldown: 1, layers: [{ type: 'tone', wave: 'sine', pitch: 96, notes: [0, 4, 7, 12], step: 0.07, env: { a: 0.003, hold: 0 }, level: 0.4, fm: { ratio: 2.7, index: 0.3, decay: 0.2 } }], verb: { size: 1.8, mix: 0.35 }, echo: { time: 0.18, fb: 0.35, mix: 0.25 } },
+  heartbeat: { dur: 0.42, gain: 0.8, vary: 0, cooldown: 0.3, layers: [{ type: 'tone', wave: 'sine', pitch: 31, glide: -4, env: { a: 0.005, hold: 0.1 }, level: 0.9, dur: 0.14 }, { type: 'tone', wave: 'sine', pitch: 29, glide: -4, env: { a: 0.005, hold: 0.1 }, level: 0.65, dur: 0.16, at: 0.19 }] },
+  shadowWhisper: { dur: 1.3, gain: 0.9, vary: 2, cooldown: 1, layers: [{ type: 'noise', color: 'white', filter: 'bandpass', freq: 2600, freqEnd: 1700, q: 3, env: { a: 0.25, hold: 0.3 }, level: 0.5 }, { type: 'voice', wave: 'sawtooth', pitch: 57, notes: [0, -1, 2, -2, 0], step: 0.2, vowels: 'iyei', env: { a: 0.15, hold: 0.4 }, level: 0.06 }], verb: { size: 1.4, mix: 0.3 }, wobble: { rate: 5, depth: 0.4 } },
   creak: { dur: 0.5, gain: 0.35, vary: 3, cooldown: 0.4, layers: [{ type: 'tone', wave: 'sawtooth', pitch: 52, notes: [0, 1, 0, 2, 1], step: 0.07, glide: 2, env: { a: 0.03, hold: 0.5 }, level: 0.25, vib: { rate: 22, depth: 0.4 } }, { type: 'noise', color: 'pink', filter: 'bandpass', freq: 1300, q: 6, env: { a: 0.05, hold: 0.4 }, level: 0.15 }] },
 };

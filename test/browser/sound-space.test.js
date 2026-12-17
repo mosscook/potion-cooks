@@ -34,6 +34,18 @@ test('sound space: listener, glade ambience, cabin muffle, placed events', async
     assert.equal(heard[0].id, 'splash'); assert.ok(heard[0].pan > 0.5 && heard[0].vol < 0.5 && heard[0].outside, JSON.stringify(heard[0]));
     assert.equal(heard[1].vol, 0, 'across the map: not played');
     assert.ok(heard[2].vol >= 0.7 && heard[2].pan < -0.5, 'a wave warning is loud, from its side');
+    // a big moment ducks the rest for a moment; a spirit pinging the map says something in its own voice
+    const big = await page.evaluate(async () => {
+      const g = __game, s = g.S.spirits.find(o => !o.decor), n = g.sound.said.length;
+      g.sound.onEvent({ type: 'feral', sid: s.id, kind: s.kind }, g.pid, g.S);
+      await new Promise(r => setTimeout(r, 150));
+      const ducked = g.sound.sfx.ducked;
+      g.sound.onEvent({ type: 'marked', pid: g.pid, n: 1, x: 0, z: 40 }, g.pid, g.S);
+      return { ducked, said: g.sound.said.length - n, music: g.sound.music.playing?.name, mood: g.sound.mood };
+    });
+    assert.ok(big.ducked < 0.8, `ducked to ${big.ducked}`);
+    assert.equal(big.said, 1, 'the map ping is said aloud');
+    assert.equal(big.music, 'Night Walk');
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

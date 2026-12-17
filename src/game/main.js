@@ -661,7 +661,7 @@ function listenerNow(I, m) {
   const p = av ? { x: av.x, y: av.y ?? world.hgt(av.x, av.z), z: av.z } : { x: B.x, y: (B.y || 0) + 1.5, z: B.z };
   let fx = Math.sin(B.h), fz = Math.cos(B.h);
   if (outView) { outCam.getWorldDirection(_fwd); const n = Math.hypot(_fwd.x, _fwd.z); if (n > 0.05) { fx = _fwd.x / n; fz = _fwd.z / n; } }
-  return { ...p, fx, fz, inside: !outView && m !== 'title', aboard: !av, ground: world.hgt(p.x, p.z) };
+  return { ...p, fx, fz, inside: !outView && m !== 'title', aboard: !av, kite: av?.kind === 'kite', ground: world.hgt(p.x, p.z) };
 }
 
 // ---------------------------------------------------------------- loop
@@ -763,7 +763,7 @@ async function openMaker(first) {
   let openSpiritMaker;
   try { ({ openSpiritMaker } = await import('./spirit-maker.js')); } catch (err) { console.warn('spirit maker', err); maker = null; $('overlay').classList.remove('off'); return; }
   if (first) ui.hideOverlay();
-  maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onClose: (code, name) => {
+  maker = openSpiritMaker({ code: myLook, name: myName, closeLabel: first ? 'Play ▶' : 'Done ✓', onPoke: code => { sound.sfx.unlock(); sound.say(code, { words: 2 + Math.floor(Math.random() * 3), ask: Math.random() < 0.5 }); }, onClose: (code, name) => {
     maker = null; makerFirst = false; myLook = code; myName = name; sendMe();
     if (first) { if (S.phase === 'play') { ui.hideOverlay(); ui.sync(S, me); } else startGame(); }
   } });
