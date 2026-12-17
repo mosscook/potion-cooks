@@ -31,6 +31,7 @@ import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeTrinket, makeCamp, makeWish, TRINKET_IDS } from '../art/quests.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
+import { makeStartPad, makeWardrobe } from '../art/lobby.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
@@ -190,6 +191,10 @@ function glade() {   // the Lantern Glade on flat ground (sim/glade.js), seen fr
   const BB = makeBatch(); addGlade(BB, { x: 0, z: 0, r: 11 }, () => 0);
   return { obj: BB.build({ glassOpacity: 0.7 }), floor: false, spin: false, view: { zoom: 0.62, phi: 0.95, theta: 0.5 }, tick() {} };
 }
+function lobby() {   // the practice lobby's start pad (counting down) and wardrobe side by side (art/lobby.js)
+  const pad = makeStartPad(1.8), w = makeWardrobe(1.3), g = group(pad.g, w.g); pad.g.position.x = -2.2; w.g.position.x = 2.4; w.g.rotation.y = -0.4;
+  return { obj: g, spin: false, view: { zoom: 0.85, phi: 1.1, theta: 0.2 }, tick(t, dt) { const c = t % 6; pad.set(c < 3 ? 0 : (c - 3) / 3, c < 3 ? Math.ceil(c) : 2, 2, t); w.tick(t, true, dt); } };
+}
 function logo() {
   const l = makeLogo({ layout: 'row' }), w = group(l.root); w.position.y = l.height / 2 + 0.4;
   return { obj: w, floor: false, spin: false, box: new THREE.Box3(new THREE.Vector3(-l.width / 2, 0.4, -0.3), new THREE.Vector3(l.width / 2, l.height + 0.4, 0.3)), view: { zoom: 0.8, phi: 1.45, theta: 0 }, tick(t, dt) { l.tick(t, dt); } };
@@ -211,7 +216,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, logo,
+  sky, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

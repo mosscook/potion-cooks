@@ -36,10 +36,12 @@ test('one iPad pauses the cafe for both, the other carries on', async () => {
   try {
     await A.page.waitForFunction(() => Object.keys(__game.S.players).length === 2, null, { timeout: 5000 });
     await g(A, () => __game.startGame());
-    for (const o of [A, B]) await o.page.waitForFunction(() => { document.querySelector('#sm [data-a="close"]')?.click(); return !__game.maker && !document.getElementById('sm'); }, null, { timeout: 15000 });   // past the spirit maker
-    await B.page.waitForFunction(() => __game.S.phase === 'play' && !document.getElementById('bPause').hidden, null, { timeout: 8000 });
+    // past the spirit maker. Two game pages beside wrangler on a CI runner draw slowly since the paper models (PR 81): the
+    // maker can take over 15 s to close there, so wait longer and poll on a timer, not on animation frames
+    for (const o of [A, B]) await o.page.waitForFunction(() => { document.querySelector('#sm [data-a="close"]')?.click(); return !__game.maker && !document.getElementById('sm'); }, null, { timeout: 45000, polling: 250 });
+    await B.page.waitForFunction(() => __game.S.phase === 'play' && !document.getElementById('bPause').hidden, null, { timeout: 15000, polling: 250 });
     await A.page.click('#bPause');
-    await B.page.waitForFunction(() => __game.S.pause.on && !document.getElementById('pauseVeil').hidden && document.getElementById('bPause').classList.contains('paused'), null, { timeout: 8000 });
+    await B.page.waitForFunction(() => __game.S.pause.on && !document.getElementById('pauseVeil').hidden && document.getElementById('bPause').classList.contains('paused'), null, { timeout: 15000, polling: 250 });
     const t = await g(B, () => __game.S.tick);
     await B.page.waitForTimeout(700);
     assert.equal(await g(B, () => __game.S.tick), t, 'the room stands still');
@@ -49,7 +51,7 @@ test('one iPad pauses the cafe for both, the other carries on', async () => {
     assert.equal(await g(B, () => __game.me.az), z0);
     await g(B, () => __game.send({ type: 'stick', x: 0, y: 0 }));
     await B.page.click('#bPause');
-    await A.page.waitForFunction(t => !__game.S.pause.on && document.getElementById('pauseVeil').hidden && __game.S.tick > t, t, { timeout: 8000 });
+    await A.page.waitForFunction(t => !__game.S.pause.on && document.getElementById('pauseVeil').hidden && __game.S.tick > t, t, { timeout: 15000, polling: 250 });
     assert.deepEqual([...A.errors, ...B.errors], []);
   } finally { await A.close(); await B.close(); }
 });

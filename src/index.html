@@ -323,6 +323,42 @@ body.kiting #watchBar>:not(#wKite){display:none}body.kiting #watchBar{left:var(-
 body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{left:calc(var(--L) + 70px)}
 #bWatch{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
 #bWatch .ic{width:46%;height:46%}#bWatch.watched{color:var(--teal);border-color:var(--teal)}
+/* ---- the practice lobby (game/lobby.js, sim/lobby.js): the logo top left (drawn into this box), the HUD beside it and
+   Leave under it, the Learn / practice / tutorial buttons, the big countdown, the practice card and the tutorial */
+#lobbyLogo{position:fixed;left:var(--L);top:var(--T);width:214px;height:58px;pointer-events:none}
+body.lobby #hud{left:calc(var(--L) + 226px)}
+body.lobby #bLeave{top:calc(var(--T) + 68px)}
+body.lobby #route,body.lobby #waveBox{display:none!important}
+.lobbyBtn{width:56px;height:56px;color:var(--teal);border-color:var(--teal);pointer-events:auto;flex:none;text-decoration:none}
+.lobbyBtn .ic{width:50%;height:50%}
+#bLearn{color:var(--glow);border-color:var(--glow)}
+#bPractice{color:#b6f08c;border-color:#b6f08c}
+#lobbyCount{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;font:600 150px/1 "Pixelify Sans",system-ui;color:var(--glow);
+  text-shadow:0 0 6px #000,0 0 30px rgba(255,207,107,.7)}
+#lobbyCount.tick{animation:cnt .9s ease-out}
+@keyframes cnt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}25%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:.85}}
+#practiceCard,#tutorCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:18px;
+  background:rgba(5,8,10,.94);border:2px solid #b6f08c;width:max-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box}
+#tutorCard{border-color:var(--teal)}
+#bPracticeClose,#bTutorClose{position:absolute;right:12px;top:12px;width:48px;height:48px;color:var(--dim);border-color:var(--line)}
+#practiceList{display:flex;flex-direction:column;gap:12px;margin-right:60px}
+.prow{display:flex;gap:14px;align-items:center}
+.prow .plab{width:30px;height:30px;flex:none;color:var(--dim)}
+.prow .pcell{display:flex;flex-wrap:wrap;gap:10px;max-width:min(640px,calc(100vw - 120px))}
+.sw{width:64px;height:64px;color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,transparent);opacity:.6;border-radius:18px}
+.sw .ic{width:52%;height:52%}
+.sw.on{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 24%,rgba(6,10,12,.6));box-shadow:0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
+#practiceInfo{min-height:44px;padding-top:8px;border-top:1px solid var(--line)}
+#practiceInfo b{display:block;font:600 17px "Pixelify Sans",system-ui}#practiceInfo small{display:block;color:var(--ink);font-size:14px}
+#tutorList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:min(680px,calc(100vw - 52px));margin-top:56px}
+.lesson{width:auto;height:auto;min-height:104px;border-radius:16px;flex-direction:column;gap:6px;padding:10px;color:var(--teal);border-color:color-mix(in srgb,var(--teal) 45%,transparent)}
+.lesson .ic{width:32px;height:32px}.lesson b{font:600 16px "Pixelify Sans",system-ui;color:var(--ink)}
+.lesson .dots{display:flex;gap:5px}.lesson .dots i{width:9px;height:9px;border-radius:50%;border:2px solid currentColor}.lesson .dots i.on{background:currentColor}
+.lesson.done{color:#b6f08c}.lesson.active{border-color:var(--teal);box-shadow:0 0 14px rgba(127,224,208,.5)}
+#tutorChip{position:fixed;left:50%;top:calc(var(--T) + 128px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;max-width:min(460px,40vw);
+  padding:6px 14px 6px 8px;border-radius:16px;background:rgba(5,8,10,.85);border:2px solid var(--teal);color:var(--ink);font:15px/1.25 system-ui,sans-serif;text-align:left;cursor:pointer}
+#tutorChip .ic{width:30px;height:30px;flex:none;color:var(--teal)}#tutorChip small{display:block;color:var(--teal);font:600 13px "Pixelify Sans",system-ui}
+body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 @keyframes p2{50%{opacity:.35}}
 @media (max-width:900px){#route{display:none}}
 @media (prefers-reduced-motion:reduce){#avPick .btn.sel,#bLeave.nope,#bPause.paused,#act.ready,#alerts span.blink,#roomLine.wait .ic{animation:none}}
@@ -363,6 +399,11 @@ body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{lef
 <div id="ledger" hidden aria-live="polite"></div>
 <div id="evoCard" hidden role="dialog" aria-label="Evolutions"><div id="evoHead"></div><div id="evoList"></div><div id="evoInfo"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
 <div id="backCard" hidden role="dialog" aria-label="Back in the cafe"></div>
+<div id="lobbyLogo" hidden aria-label="Potion Cooks"></div>
+<div id="lobbyCount" hidden aria-live="polite"></div>
+<button id="tutorChip" hidden aria-label="Tutorial step"></button>
+<div id="practiceCard" hidden role="dialog" aria-label="Practice switches"><div id="practiceList"></div><div id="practiceInfo"></div><button class="btn" id="bPracticeClose" aria-label="Close" data-icon="close"></button></div>
+<div id="tutorCard" hidden role="dialog" aria-label="Tutorial"><div id="tutorList"></div><button class="btn" id="bTutorClose" aria-label="Close" data-icon="close"></button></div>
 <div id="drinks" hidden></div>
 <button class="btn" id="bFire" aria-label="Fire" hidden data-icon="fire"></button>
 <div id="botBrew" hidden></div>

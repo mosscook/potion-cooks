@@ -3,10 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { v6Net } from '../../worker/routes.js';
 
-// stand-in for Cloudflare's HTMLRewriter: records the attributes set on <html>
+// stand-in for Cloudflare's HTMLRewriter: records the attributes set on <html> and the text put in <title>
 globalThis.HTMLRewriter = class {
-  on(sel, h) { this.sel = sel; this.h = h; return this; }
-  transform(res) { const attrs = {}; this.h.element({ setAttribute: (k, v) => { attrs[k] = v; } }); res.attrs = attrs; return res; }
+  hs = [];
+  on(sel, h) { this.hs.push([sel, h]); return this; }
+  transform(res) {
+    const attrs = {}; let title;
+    for (const [sel, h] of this.hs) h.element({ setAttribute: (k, v) => { if (sel === 'html') attrs[k] = v; }, setInnerContent: t => { if (sel === 'title') title = t; } });
+    res.attrs = attrs; res.title = title; return res;
+  }
 };
 
 // mimics the asset layer: files served by path, /index.html and /diorama.html tidied up by redirect
@@ -19,10 +24,13 @@ const env = { ASSETS: { fetch: async (req) => {
 } } };
 const get = path => worker.fetch(new Request('https://potioncooks.com' + path), env);
 
-test('/ is the diorama, marked as the landing page', async () => {
+// potioncooks.com/ is the practice lobby (Moss 2026-12-17): the game, marked so it opens on the lobby
+test('/ is the game marked as the practice lobby', async () => {
   const res = await get('/');
-  assert.equal(await res.text(), 'diorama page');
-  assert.deepEqual(res.attrs, { 'data-landing': '' });
+  assert.equal(await res.text(), 'game page');
+  assert.deepEqual(res.attrs, { 'data-lobby': '' });
+  assert.equal(res.title, 'Potion Cooks');
+  assert.equal(await (await get('/game/main.js')).text(), 'main', "the game's modules load from / too");
 });
 
 test('/play redirects to /play/', async () => {
