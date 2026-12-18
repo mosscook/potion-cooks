@@ -45,7 +45,8 @@ test('waiter kit: pick a brew and the squeezer from the picker; holding the butt
     const c = await page.evaluate(() => { const r = document.querySelector('.wp-btn.mace').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     const ids = new Set();
     await page.mouse.move(c.x, c.y); await page.mouse.down();
-    for (let i = 0; i < 40 && ids.size < 3; i++) { for (const id of await page.evaluate(() => __game.me.av.drops.map(d => d.id))) ids.add(id); await page.waitForTimeout(50); }
+    // up to ~6 s: on the slow CI runner the sim runs below real time, so 2 s saw only 2 squirts there
+    for (let i = 0; i < 120 && ids.size < 3; i++) { for (const id of await page.evaluate(() => __game.me.av.drops.map(d => d.id))) ids.add(id); await page.waitForTimeout(50); }
     await page.mouse.up();
     assert.ok(ids.size >= 3, `held, it keeps squirting (${ids.size} squirts seen)`);
     await page.keyboard.press('Digit4');

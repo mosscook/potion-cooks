@@ -17,6 +17,7 @@ export { LEVELS as levels } from './levels.js';
 export { LOBBY as lobby } from './lobby.js';
 export { MAP as map } from './map.js';
 export { METAMORPH as metamorph } from './metamorph.js';
+export { QUESTS as quests } from './quests.js';
 export { REST as rest } from './rest.js';
 export { ORDERS as orders, REGULARS as regulars, LINGER as linger } from './serve.js';
 export { SKY as sky } from './sky.js';

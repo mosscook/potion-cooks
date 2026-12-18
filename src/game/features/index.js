@@ -36,6 +36,7 @@ export { client as map } from './map.js';
 export { client as metamorph } from './metamorph.js';
 export { client as orb } from './orb.js';
 export { client as pause } from './pause.js';
+export { client as quests } from './quests.js';
 export { client as rest } from './rest.js';
 export { client as serve } from './serve.js';
 export { client as sky } from './sky.js';

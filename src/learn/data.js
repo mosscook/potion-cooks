@@ -162,6 +162,16 @@ export const BLOCKS = {
       table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
   },
 
+  // the trinket quests' travellers in route order (content/quests.js), and every trinket
+  quests() {
+    const Q = B.quests, T = Q.trinkets, PN = Object.fromEntries(C.patrons.map(p => [p.id, p.name])), tn = t => t ? esc(T[t]?.name || t) : '';
+    const what = q => q.type === 'find' ? `Find their lost ${tn(q.trinket).toLowerCase()}` : q.type === 'trade' ? `Bring a ${tn(q.wants).toLowerCase()}` : 'Buys any trinket nobody else still wants';
+    const pays = q => [q.type === 'buy' ? 'its worth in pebbles' : '', q.glow ? `+${q.glow}${q.type === 'buy' ? ' each' : ''}` : '', q.pebbles ? `${q.pebbles} pebble${q.pebbles > 1 ? 's' : ''}` : '', q.gives ? `a ${tn(q.gives).toLowerCase()}` : ''].filter(Boolean).join(', ');
+    return table(['Traveller', 'Along the way', 'Wants', 'Gives'], Q.folk.map(d => [`${ic('talk')} ${esc(d.name)}<br><small>${esc(PN[d.kind] || d.kind)}</small>`, `${pct(d.at)} of the way`, what(d.quest), pays(d.quest)])) +
+      table(['Trinket', 'Curio pays'], Object.values(T).map(t => [esc(t.name), `${t.worth} pebble${t.worth > 1 ? 's' : ''}`])) +
+      facts([['They talk', `when the Waiter comes within ${Q.talk} m`], ['Again', `after you walk ${Q.leave} m off and come back`], ['Shy of the Beast', `within ${Q.shy} m`], ['Trinkets glint', `within ${Q.see} m of the Beast or the Waiter; ${Q.seek} m once their owner has asked for them`], ['Pick one up', 'stand on it'], ['The family bag', `${Q.bag} trinkets, and one a traveller is waiting for always fits`], ['Each traveller helped', `+${Q.xp} team XP`], ['Loose trinkets', `${Q.loose.length} more along the route`]]);
+  },
+
   // swarm nests (sim/waves.js nestsOf): how many, and the rules for when the next one hatches
   nests() {
     const N = B.waves.nests;

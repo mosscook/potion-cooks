@@ -30,6 +30,7 @@ export * from './patrons.js';
 export * from './pause.js';
 export * from './perches.js';
 export * from './progress.js';
+export * from './quests.js';
 export * from './regulars.js';
 export * from './rest.js';
 export * from './rng.js';

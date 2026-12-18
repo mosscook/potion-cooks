@@ -99,6 +99,10 @@ The little light that floats by the Waiter's shoulder is its **buddy**, the spir
 
 {{ferry}}
 
+## Travellers
+
+Friendly travellers camp beside the path, and the Waiter is the one they talk to: walk up and they speak. They ask for lost trinkets or swap one for another, and pay in Glow, pebbles and trinkets. See [Travellers and trinkets](quests).
+
 ## Against shadows
 
 A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed outruns a chasing shadow. See [Bramble mazes](brambles).
