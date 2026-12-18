@@ -147,15 +147,21 @@ export const AVATARS = {
     // tank each, one squirt every `rate` s. height: where the jet leaves (body units, times scale).
     squeezer: { range: 3.4, speed: 10, gravity: 9, pitch: 0.12, rate: 0.26, cost: 0.03, hitPad: 0.25, height: 0.55, life: 1 },
   },
-  // The Overseer (tower defense, Moss 2026-12-16): a little hot air balloon. The spirit's flame fills the orb balloon,
-  // it rides in a thimble carriage, and a single-line pincher claw lowers from it to place, repair, upgrade and salvage
-  // towers. It floats out of every spirit's reach, with no jump and no attacks: the stick glides it, slow to start and
-  // slow to stop.
-  // altitude = height above the ground it floats at; rise = how fast it settles to that height; leash = how far from
-  // the cafe it may fly (closer than the walkers: it works the ground around the stopped cafe).
+  // The UFO (tower defense; the Overseer until Moss renamed it 2026-12-18, id 'overseer'). Two forms that morph into
+  // each other (sim/overseer.js, art/overseer.js), `morph` seconds from one to the other:
+  //   tower  a cloud UFO, the form it steps out as: floats at `altitude` over the ground and glides in 2D, slow to
+  //          start and slow to stop; a single-line pincher claw lowers from it to place, repair, upgrade and salvage
+  //          towers. rise = how fast it settles to its height; leash = how far from the cafe it works (closer than the
+  //          walkers); a UFO morphed out past it drifts back in at glide.pull.
+  //   glide  a glider-bird-blimp for travel: flies anywhere and up and down. speed, accel, drag, turn: times the UFO's
+  //          (so the Swift level stat speeds both); climb = top climb/dive speed; floor / ceiling = lowest / highest
+  //          it flies over the ground (the vertical limit); leash = the walkers' leash.
+  // It floats out of every spirit's reach in both forms, with no jump and no attacks.
   overseer: {
-    name: 'Overseer',
-    desc: 'A hot air balloon: the spirit rides in a thimble, its flame lifts the orb, and a pincher claw lowers to place and tend towers.',
+    name: 'UFO',
+    desc: 'A little cloud UFO that morphs into a glider-bird-blimp: glide anywhere to travel and scout, then morph back to drop and tend towers with its pincher claw.',
     maxSpeed: 7.5, accel: 2.6, drag: 1.6, turn: 3.2, altitude: 6.5, rise: 1.6, bob: 0.18, leash: 50, scale: 1,
+    morph: 1.1,
+    glide: { speed: 1.6, accel: 0.8, drag: 0.5, turn: 0.75, climb: 5, floor: 2.2, ceiling: 26, leash: 90, pull: 6 },
   },
 };

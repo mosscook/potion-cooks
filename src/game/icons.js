@@ -37,6 +37,10 @@ const P = {
   sound: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16 9.5l1.5 2.5-1.5 2.5M19 6.5l2.5 5.5-2.5 5.5"/>',
   mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   pin: '<path d="M12 22c-4-5-6.5-8.4-6.5-12a6.5 6.5 0 0 1 13 0c0 3.6-2.5 7-6.5 12z"/><polygon points="12,6.5 14.5,9.5 12,12.5 9.5,9.5" class="f"/>',
+  // ---- the Overseer's waymarks (sim/waymarks.js): a star for something good, a warning, a trail
+  star: '<polygon points="12,2.5 14.2,9.8 21.5,12 14.2,14.2 12,21.5 9.8,14.2 2.5,12 9.8,9.8" class="t"/><path d="M18.5 3.5v3M17 5h3"/>',
+  warn: '<polygon points="12,2.5 22,20.5 2,20.5"/><path d="M12 9v5.5"/><path d="M12 17v.5"/>',
+  trail: '<path d="M3 20.5c3.5 0 4-4 7.5-4s3-5 6.5-6" stroke-dasharray="1.8 2.2"/><polygon points="16,6 21.5,8.5 17.5,13" class="f"/><circle cx="3" cy="20.5" r="1.4" class="f"/>',
   center: '<polygon points="12,6 15.5,9 16,15 12,18.5 8,15 8.5,9"/><path d="M12 2v3M12 19v3M2 12h4M18 12h4"/>',
   // ---- watching (spectators, watch.js): pick who to follow, how the camera follows, inside or out; share the watch link
   watch: '<path d="M2 12l5-5.5h10L22 12l-5 5.5H7z"/><polygon points="12,8.5 15,12 12,15.5 9,12" class="f"/>',
@@ -57,8 +61,9 @@ const P = {
   orb: '<circle cx="14.5" cy="12" r="7" class="t"/><path d="M11 8.8a4.6 4.6 0 0 1 5.6-.9" stroke-opacity=".6"/><path d="M2 21.5h20"/><path d="M1.5 9h3.5M1 12.5h3.5M2 16h3" stroke-dasharray="1.6 1.6"/>',   // the Beast's rolling orb
   camo: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12" stroke-dasharray="2.2 2.6"/><path d="M9.5 13.5h5" stroke-opacity=".45"/>',   // the Beast's camouflage
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
-  overseer: '<circle cx="12" cy="8.5" r="6.5" class="t"/><path d="M12 2v13M7.5 4l4.5 11M16.5 4L12 15"/><path d="M9.5 15.5h5l-.6 2.5h-3.8z"/><path d="M12 18v2.5M10.5 22l1.5-1.5 1.5 1.5"/>',
-  // ---- the Overseer's towers and what it does with them; swarm waves; the Glow ledger
+  overseer: '<polygon points="2.5,12.5 6,10 18,10 21.5,12.5 18,15 6,15" class="t"/><polygon points="8.5,10 10,6.5 14,6.5 15.5,10"/><path d="M2.5 12.5h19" stroke-opacity=".45"/><polygon points="12,7.4 13,8.6 12,9.8 11,8.6" class="f"/><path d="M9 15l-2.2 6.5M15 15l2.2 6.5" stroke-dasharray="1.6 1.8"/>',   // the UFO (id overseer)
+  glider: '<polygon points="3,13 7.5,10.5 16.5,10.5 21.5,12.5 16.5,14.8 7.5,14.8" class="t"/><polygon points="10,10.5 12.5,3.5 15.5,4.2 14.5,10.5"/><path d="M3 13L1.8 9l3.6 2.3"/><polygon points="17.6,9 18.6,10.2 17.6,11.4 16.6,10.2" class="f"/><path d="M5 18.5h4M11 20h5" stroke-dasharray="1.6 1.8"/>',   // the UFO's travel glider (the morph button)
+  // ---- the UFO's towers and what it does with them; swarm waves; the Glow ledger
   sprinkler: '<path d="M5.5 21.5h13l-1-5h-11z"/><path d="M7.5 16.5l.5-5.5h8l.5 5.5"/><path d="M12 11V8l5-3.5"/><path d="M19.5 2.5l1.2-1M20.5 6h2M19 8.5l1.2 1.2"/>',
   snare: '<circle cx="8" cy="15.5" r="3.6" class="t"/><circle cx="15.5" cy="13.5" r="4.6" class="t"/><circle cx="11.5" cy="7" r="2.2"/><circle cx="18.5" cy="5.5" r="1.4"/><path d="M2 21.5h20"/>',
   lure: '<path d="M6 21.5c0-6 1-11 5-15.5 1.6-1.8 3.6-2.5 5.5-2"/><path d="M16.5 4v3"/><circle cx="16.5" cy="9.5" r="2.5" class="t"/><circle cx="16.5" cy="14" r="2"/><path d="M3 21.5h7"/>',
@@ -104,6 +109,9 @@ const P = {
   rumour: '<path d="M3.5 4.5h17v11h-9l-5 4.5v-4.5h-3z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="2.4"/>',
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
   trap: '<polygon points="12,2.5 13.8,7.6 18.7,5.3 16.4,10.2 21.5,12 16.4,13.8 18.7,18.7 13.8,16.4 12,21.5 10.2,16.4 5.3,18.7 7.6,13.8 2.5,12 7.6,10.2 5.3,5.3 10.2,7.6"/><polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/>',
+  // a thistle mine floating on its down (sim/mines.js), and the Overseer's sleepy brew bottle with its z (sim/sleepy.js)
+  mine: '<path d="M12 9.5V6M12 6L8 2.5M12 6l4-3.5M12 6V2"/><polygon points="12,9.5 15.5,11 17,14.5 15.5,18 12,19.5 8.5,18 7,14.5 8.5,11" class="t"/><path d="M12 19.5V22M17 14.5h3M4 14.5h3M15.5 18l2 2M8.5 18l-2 2M15.5 11l2-1.5M8.5 11l-2-1.5"/>',
+  sleepy: '<g transform="translate(-2 -1)"><path d="M8 9h5v2l2.5 2.5V22h-10v-8.5L8 11z" class="t"/><path d="M8.5 9V7.5h4V9"/></g><path d="M16 3h5l-5 5h5"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
   // the Waiter's buddy (its floating mind eye) with a basket under it: the buddy ferry (sim/ferry.js)
   buddy: '<circle cx="12" cy="7.5" r="3.5" class="t"/><path d="M8.5 6.5C6 4 3.5 4.5 2.5 6.5c1.5 1.5 3.5 2 6 1.5M15.5 6.5C18 4 20.5 4.5 21.5 6.5c-1.5 1.5-3.5 2-6 1.5"/><path d="M10 11l-2 4.5M14 11l2 4.5"/><path d="M6.5 15.5h11l-1.5 5.5h-8z" class="t"/>',

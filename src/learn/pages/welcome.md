@@ -42,7 +42,7 @@ Inside the cafe there are **stations**, and each player works one at a time:
 | :launch: Launch | Throw drinks at spirits beyond the window |
 | :map: Map | Plan the route on a chart |
 | :automate: Automate | Switch the stone golem bots on and off |
-| :exit: Exit | Step outside as the Beast, the Waiter or the Overseer |
+| :exit: Exit | Step outside as the Beast, the Waiter or the UFO |
 | :kite: Kite | Float up on a string and look around |
 
 The fun is in splitting these between you and calling out what you see. See [Family roles](family-roles) for ways to share them.

@@ -285,7 +285,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const headInk = (code, base) => { const { legs, ...o } = playerInk(looks, code); return { ...base, ...o }; };
   function makeAvatarArt(kind, code) {
     const cfg = world.content.avatars[kind];
-    if (kind === 'overseer') {   // the floating seed spirit (art/overseer.js); its ring marks the ground under it
+    if (kind === 'overseer') {   // the UFO and its travel glider (art/overseer.js); the UFO's ring marks the ground under it
       const ink = headInk(code, OVERSEER_DEFAULTS.spirit), art = makeOverseer({ spirit: ink }, cfg); art.setRing(ink.color);
       scene.add(art.root);
       return { kind, art, remove() { scene.remove(art.root); art.dispose(); } };
@@ -334,7 +334,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         const beforeD = new Map((P.drops || []).map(r => [r.id, r])); dropsView.length = 0;
         for (const r of C.drops || []) { const q = beforeD.get(r.id); dropsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt, bombsView, dropsView);
-      } else if (v.kind === 'overseer') v.art.update(w, dt, t, cam, hgt(w.x, w.z));
+      } else if (v.kind === 'overseer') { w.morph = (P.morph ?? 1) + ((C.morph ?? 1) - (P.morph ?? 1)) * a; w.form = C.form; v.art.update(w, dt, t, cam, hgt(w.x, w.z)); }   // glider <-> UFO (art/overseer.js)
       else {
         // the Beast's tail swing and camouflage (sim/beast.js): the ball's angle and growth between ticks too
         const pt = P.tail, ct = C.tail; w.camo = C.camo || 0; w.ride = C.ride || null;   // (curled up in its rolling orb: sim/orb.js)

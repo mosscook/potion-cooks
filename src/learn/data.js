@@ -126,7 +126,7 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Sky treasure puff (Overseer)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Shooting down a floating mine (Waiter)', `+${B.mines.bounty}`], ['Sky treasure puff (UFO)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
@@ -153,6 +153,15 @@ export const BLOCKS = {
       card('Pebble seed', 'pebble', '#d9c9a8', `<p>A winged maple seed carrying a pebble for the family save.</p>` + facts([['Gives', `${K.kinds.pebble.pebbles} pebbles`], ['How many', share('pebble')]])),
       card('Tower seed', 'treasure', '#9ff5e6', `<p>A tower seed in a bubble, tinted for the tower it grows into: a free level 1 tower in the kit.</p>` + facts([['Gives', 'a sprinkler, snare, lure or glowcap, free'], ['How many', share('seed')]])),
     ]) + facts([['Height', `${K.height[0]} to ${K.height[1]} above the ground`], ['Catch', `glide within ${K.pick} of one`], ['Each run', 'they are all back']]);
+  },
+
+  // floating mines and the Overseer's sleepy brew (content/mines.js, content/sleepy.js)
+  mines() {
+    const M = B.mines, Z = B.sleepy;
+    return grid([
+      card('Floating mine', 'mine', '#ff5a4a', `<p>A thistle mine drifting up where the UFO flies. It creeps toward a nearby UFO, slower than the UFO glides.</p>` + facts([['Bursts on the UFO', `−${M.glow} Glow, sent reeling for ${sec(M.daze)}`], ['Shot down by the Waiter', `+${M.bounty} Glow`], ['On the route', `${M.count}, ${M.guard} of them guarding sky treasures`]])),
+      card('Sleepy brew', 'sleepy', '#eaf6ff', `<p>Soothing white brew the UFO drops. Every patron in the splash dozes off where it stands.</p>` + facts([['Splash', `${Z.radius} across the ground from where it lands`], ['Dozes', `${sec(Z.sleep)} (Old Hollow ${sec(Z.sleep * Z.sleepK.hollow)}, striders ${sec(Z.sleep * Z.sleepK.strider)})`], ['Bottles', `carries ${Z.carry}, brews one every ${sec(Z.refill)}`], ['After waking', `can't doze again for ${sec(Z.resist)}`]])),
+    ]) + facts([['A mine creeps', `toward a UFO within ${M.sense}, at ${M.creep} a second, up to ${M.roam} from its spot`], ['Spotted from', `${M.spot} away on foot, ${M.spotAir} from the UFO or the Kite`]]);
   },
 
   waves() {
@@ -209,12 +218,12 @@ export const BLOCKS = {
 
   // boobytraps (content/traps.js): who each catches, who clears it and how
   traps() {
-    const T = B.traps, K = T.kinds, AV = { beast: 'Beast', waiter: 'Waiter', overseer: 'Overseer' };
+    const T = B.traps, K = T.kinds, AV = { beast: 'Beast', waiter: 'Waiter', overseer: 'UFO' };
     const how = { tangleroot: 'a mace whack, an arrow or a bomb', tripsilk: `hover over it for ${sec(K.tripsilk.wind)}`, burrshot: 'a tail swing' };
     const NAME = { tangleroot: ['Tangleroot', '#ffa64d'], tripsilk: ['Tripsilk', '#a8ecff'], burrshot: ['Burrshot', '#ff7ab8'] };
     return table(['Trap', 'Catches', 'Cleared by', 'Holds you', 'Costs', 'On the route'], Object.entries(K).map(([id, k]) => [
       `${ic('trap', NAME[id][1])} ${NAME[id][0]}`, `${ic(k.catches)} ${AV[k.catches]}`, `${ic(k.clearedBy)} ${AV[k.clearedBy]}: ${how[id]}`, sec(k.hold), `${k.glow} Glow`, k.count])) +
-      facts([['Spotted from', `${T.spot} away on foot, ${T.spotAir} from the Overseer or the Kite`], ['Clearing one', `+${T.bounty} Glow, gone for the run`], ['Sprung', `sets itself again after ${sec(T.rearm)}`]]);
+      facts([['Spotted from', `${T.spot} away on foot, ${T.spotAir} from the UFO or the Kite`], ['Clearing one', `+${T.bounty} Glow, gone for the run`], ['Sprung', `sets itself again after ${sec(T.rearm)}`]]);
   },
 
   // the bosses (content/bosses.js): where each turns up, what it wants, what it pays
@@ -324,14 +333,14 @@ export const BLOCKS = {
 
   avatars() {
     const A = C.avatars;
-    return table(['', 'Beast', 'Waiter', 'Overseer'], [
-      ['Moves', 'Heavy momentum, five gaits', 'Nimble, double jump, roll', 'Glides above it all'],
+    return table(['', 'Beast', 'Waiter', 'UFO'], [
+      ['Moves', 'Heavy momentum, five gaits', 'Nimble, double jump, roll', 'Floats above it all; morphs into a glider that flies anywhere, up and down'],
       ['Jump', `${A.beast.jumpHeight} standing, ${A.beast.jumpHeightRun} running, scrambles up walls`, `${A.waiter.jumpHeight}, plus a double jump`, 'no need'],
       ['Scouts the map', `yes, ${B.map.beastSight} around it`, 'no', 'no'],
       ['Forages', B.forage.avatars.includes('beast') ? 'yes, cargo pack' : 'no', B.forage.avatars.includes('waiter') ? 'yes, a sling' : 'no', 'no'],
       ['Helps spirits', 'white brew tail ball', 'white brew mace, bow and bombs', 'builds towers'],
       ['Can be caught', 'by shadow spirits (not while camouflaged)', 'by shadow spirits', 'never'],
-      ['Leash (how far from the cafe)', `${B.avatar.leash}`, `${B.avatar.leash}`, `${A.overseer.leash}`],
+      ['Leash (how far from the cafe)', `${B.avatar.leash}`, `${B.avatar.leash}`, `${A.overseer.leash} (the glider ${A.overseer.glide.leash})`],
     ]);
   },
 
@@ -372,7 +381,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
@@ -389,7 +398,7 @@ export const BLOCKS = {
 
   // the game controller's buttons (src/game/gamepad.js PAD_GUIDE)
   pad() {
-    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Beast|Waiter|Overseer|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
+    return table(['Button', 'Does'], PAD_GUIDE.map(([k, v]) => [/^(Beast|Waiter|UFO|Cards)$/.test(k) ? `<b>${esc(k)}</b>` : `<kbd>${esc(k)}</kbd>`, esc(v)]));
   },
 };
 

@@ -20,7 +20,7 @@ The :spirit: **Level** pill in the top bar shows the family's level and how full
 
 Tap it to open your level card. Each stat has a row with its points so far and a **+** that spends one. The card only ever shows your own spirit: someone else's Swift doesn't make you faster. It opens any time in a run, even while the game is paused, so you can plan ahead.
 
-- **Swift** makes your avatar faster outside: the Beast, the Waiter and the Overseer's balloon.
+- **Swift** makes your avatar faster outside: the Beast, the Waiter and the UFO.
 - **Pockets** lets your Beast or Waiter carry more ingredients before heading back to the hatch.
 - **Keen** lets a scouting Beast clear more fog on the map, and lets the Waiter lock on from farther away.
 - **Spark** refills the Waiter's white brew tank faster and recharges the Beast's camouflage and rolling orb sooner.

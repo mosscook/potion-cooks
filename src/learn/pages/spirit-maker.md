@@ -68,7 +68,7 @@ Your look fits in a short **style code** that starts with `PC1-`. Copy it from t
 
 ## Where your spirit shows up
 
-Everywhere: walking the deck, at the brew nook, riding as the beetle's head when you steer, in the launcher seat, and as the head of your Beast, Waiter or Overseer. Online, everyone sees everyone's own spirit, and rooms remember your look between runs.
+Everywhere: walking the deck, at the brew nook, riding as the beetle's head when you steer, in the launcher seat, and as the head of your Beast, Waiter or UFO. Online, everyone sees everyone's own spirit, and rooms remember your look between runs.
 
 > [!kids] No eyes
 > Spirits don't have eyes. The dark spot on the front of your flame is its **mind eye**: that's how it sees.
