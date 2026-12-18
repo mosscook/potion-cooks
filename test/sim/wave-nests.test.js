@@ -79,16 +79,19 @@ test('a due wave waits in a far nest until the cafe comes near, but not for ever
   assert.ok(h.S.waves.warn, 'it comes anyway');
 });
 
-test('walking right up to the next nest wakes it early; its spirits march to the cafe from far away', () => {
+test('only the cafe wakes the next nest early, never an avatar; its spirits march to the cafe from far away', () => {
   const g = setup({ over: quiet() }), nests = nestsOf(g.world), o = nests[1];
   spentBefore(g, 1); at(g, o.x - 20, o.z - 25); g.run(1); assert.equal(g.S.waves.next, 1);
   assert.ok(g.S.waves.t > W.warn + 30);
   g.cmd('avatarKind', { kind: 'beast' }); g.cmd('enter', { station: 'exit' });
   const av = g.S.players.p1.av; Object.assign(av, { x: o.x + 1, z: o.z, vx: 0, vz: 0 });
+  assert.ok(!types(g.run(g.secs(2))).includes('nestPoked'), 'a Beast standing on the nest leaves it be');
+  assert.ok(!g.S.waves.warn && g.S.waves.t > W.warn);
+  g.cmd('leave'); at(g, o.x - 1, o.z - o.r - 2);   // the cafe walks right up to it
   const poked = g.run(1).find(e => e.type === 'nestPoked');
-  assert.ok(poked); assert.equal(poked.pid, 'p1'); assert.equal(poked.nest, 1);
+  assert.ok(poked); assert.equal(poked.nest, 1);
   assert.ok(g.S.waves.warn && g.S.waves.t <= W.warn);
-  g.cmd('leave'); at(g, o.x - 20, o.z - 25);
+  at(g, o.x - 20, o.z - 25);
   g.run(g.secs(W.warn + W.over + 1));
   const B = g.S.beetle, ws = g.S.spirits.filter(s => s.wave === 1), d0 = Math.hypot(o.x - B.x, o.z - B.z);
   assert.ok(ws.length && ws.every(s => s.hunt));

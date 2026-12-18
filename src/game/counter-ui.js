@@ -129,7 +129,7 @@ export function makeCounterUI({ world, send, camera, outside, deck, mapView, dri
   let drag = null, eatClick = false;
   drinksEl.addEventListener('pointerdown', e => {
     if (mode !== 'counter' || drag) return;
-    const b = e.target.closest('.drink'); if (!b || b.disabled || b.hidden) return;
+    const b = e.target.closest('.drink'); if (!b || b.disabled || b.hidden || b.classList.contains('empty')) return;   // (an empty one asks the brewer instead)
     drag = { id: e.pointerId, i: +b.dataset.i, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, sid: null, held: 0 };
     try { b.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests */ }
   }, true);

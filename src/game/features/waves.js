@@ -26,7 +26,7 @@ export const client = {
   id: 'waves',
   toasts: {
     nestRipe: (e, me, ui) => ui.toast(`Wave ${e.n} waits in its nest`, VIOLET_CSS),
-    nestPoked: (e, me, ui) => ui.toast(e.pid && me && e.pid === me.id ? `You woke wave ${e.n}!` : `Wave ${e.n} woken`, GOLD),
+    nestPoked: (e, me, ui) => ui.toast(`Wave ${e.n} woken`, GOLD),
   },
   // the nests on the Map chart: under the fog (drawn before it, renderOrder 3), so only scouted ones show; a warned one
   // goes over it (only the parts take a renderOrder: a group's renderOrder sorts its whole subtree after the fog)

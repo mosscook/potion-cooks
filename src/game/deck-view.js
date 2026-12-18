@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeCabin } from '../art/cabin.js';
 import { setBottle } from '../art/assets.js';
-import { lerp, ease, clamp, nearPad } from '../sim/index.js';
+import { lerp, ease, clamp, nearPad, workerAt } from '../sim/index.js';
 import { playerSpirit } from './world-view.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
@@ -39,16 +39,19 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
       ink.e.tick(t, dt, cam);
     }
     for (const [id, a] of avatars) if (!S.players[id]) { root.remove(a.holder); avatars.delete(id); }
-    // bots walk to their station's bot spot when switched on, back to their bay when off
+    // bots walk to their station's bot spot when switched on, back to their bay when off. A person at the station
+    // supersedes its bot (Moss, 2026-12-18): it steps back from its spot and watches them, idle. Brew is shared: the
+    // Brewor keeps to its side of the cauldron while a person brews on the other.
     for (const b of BOTS) {
       const bot = bots[b.id]; if (!bot) continue; const on = C.bots[b.id], post = on ? cabin.posts[b.station]?.bot : null;
-      const [x, , z] = post ? post.p : on ? [b.deck[0], 0, b.deck[1]] : [b.bay[0], 0, b.bay[1]], k = ease(2, dt);
+      const aside = post && b.station !== 'brew' && workerAt(S, b.station) ? stepAside(cabin.posts[b.station]) : null, spot = aside || post;
+      const [x, , z] = spot ? spot.p : on ? [b.deck[0], 0, b.deck[1]] : [b.bay[0], 0, b.bay[1]], k = ease(2, dt);
       bot.position.x = lerp(bot.position.x, x, k); bot.position.z = lerp(bot.position.z, z, k);
       const far = Math.hypot(x - bot.position.x, z - bot.position.z) > 0.3;   // still walking there: face the way it goes
-      const yaw = far ? Math.atan2(x - bot.position.x, z - bot.position.z) : post ? post.face : Math.PI;
+      const yaw = far ? Math.atan2(x - bot.position.x, z - bot.position.z) : spot ? spot.face : Math.PI;
       bot.rotation.y += Math.atan2(Math.sin(yaw - bot.rotation.y), Math.cos(yaw - bot.rotation.y)) * ease(4, dt);
       bot.position.y = far ? Math.abs(Math.sin(t * 6)) * 0.05 : 0;
-      const working = b.id === 'brew' ? !!C.botBrew : on;
+      const working = !aside && (b.id === 'brew' ? !!C.botBrew : on);
       bot.userData.act(t, working, b.id === 'lob' && C.lobAim > 0 ? 1 - C.lobAim / world.bot.lob.aimTime : 0);
     }
     // rack bottles and cauldron colour
@@ -61,6 +64,11 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }
     for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
+  }
+  // a superseded bot's spot: a step back from its post, away from the person's spot, facing them
+  function stepAside(P) {
+    const [bx, , bz] = P.bot.p, [sx, , sz] = P.spirit.p, d = Math.hypot(bx - sx, bz - sz) || 1, u = (bx - sx) / d, w = (bz - sz) / d;
+    return { p: [bx + u * 0.9, 0, bz + w * 0.9], face: Math.atan2(-u, -w) };
   }
   // spot k of n round the plan table, spread over its near side, facing the middle
   function roundTable(k, n) {

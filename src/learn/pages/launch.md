@@ -2,7 +2,7 @@
 summary: Throwing drinks at spirits beyond the window, aiming by looking, and the basic white brew.
 status: live
 code: src/sim/sim.js, src/game/main.js, src/content/balance.js
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 ## The launcher
 
@@ -21,7 +21,7 @@ Press :fire: **Fire** (hold to keep throwing), [[Space]], or tap the view.
 
 ## Loads
 
-Your loads sit on an arc around the Fire button: the three rack drinks and **White**. Pick one before you throw. Rack drinks come off the rack.
+Your loads sit on an arc around the Fire button: the three rack drinks and **White**. Pick one before you throw. Rack drinks come off the rack. A load the rack has run out of is dim: tap it to ask the brewer for more (see [When the rack runs out](brewing#when-the-rack-runs-out)).
 
 A drink lands with a splash, so you don't need a perfect hit. A spirit that wanted it is served:
 

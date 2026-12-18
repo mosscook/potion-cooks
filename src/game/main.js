@@ -268,7 +268,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyE' || e.code === 'Enter') send({ type: 'use' });
   else if (e.code === 'KeyQ' || (e.code === 'Escape' && !lockedHere() && performance.now() - unlockedAt > 250)) send({ type: 'leave' });   // Esc that frees the mouse doesn't also leave
   else if (e.code === 'Space') { e.preventDefault(); if (me.mode === 'launch') { fireNow(); fireRep = FIRE_EVERY; } else if (me.mode !== 'exit') brewPress(); }
-  else if (/^Digit[1-5]$/.test(e.code)) send({ type: 'drink', i: +e.code.slice(5) - 1 });
+  else if (/^Digit[1-5]$/.test(e.code)) { const i = +e.code.slice(5) - 1;   // an empty one at the Counter or Launcher asks the brewer (sim/asks.js)
+    send({ type: $('drinks').querySelector(`.drink[data-i="${i}"]`)?.classList.contains('empty') ? 'ask' : 'drink', i }); }
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') holdOff(); });
 addEventListener('blur', () => { keys.clear(); holdOff(); });
@@ -755,7 +756,7 @@ function frame(now) {
   if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
   else { outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
   townUI.frame(S, me, dt, W, H);
-  if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew && !S.cafe.botBrew, alpha, dt); }
+  if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
   if (m === 'exit' && me.av) mapView.sync(S, I, dt, W / H, me);   // the minimap draws the same chart, marks and fog
   if (m === 'map') {
     const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick

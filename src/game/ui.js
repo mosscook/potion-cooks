@@ -9,6 +9,7 @@ import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button i
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
+import { FROM as ASK_FROM } from './features/asks.js';
 
 const $ = id => document.getElementById(id);
 const GREY = '#8ea3a6';
@@ -27,8 +28,9 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
   // the white brew (launcher only) comes first; coloured drinks keep their indices
   drinksEl.innerHTML = [[WHITE_I, WHITE], ...DRINKS.map((d, i) => [i, d])].map(([i, d]) =>
-    `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span><span class="ing"></span></button>`).join('');
-  drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: 'drink', i: +b.dataset.i }); });
+    `<button class="btn drink" data-i="${i}" aria-label="${d.name}" style="--c:${d.css}">${bottle(d)}<span class="n"></span><span class="ing"></span><span class="ask"></span></button>`).join('');
+  // a drink the rack has run out of, tapped at the Counter or the Launcher, asks the Brew station for it (sim/asks.js)
+  drinksEl.addEventListener('click', e => { const b = e.target.closest('.drink'); if (b) send({ type: b.classList.contains('empty') ? 'ask' : 'drink', i: +b.dataset.i }); });
   $('act').addEventListener('click', () => send({ type: 'use' }));
   let restOn = false;
   $('bRest').addEventListener('click', () => send({ type: 'rest', on: !restOn }));
@@ -111,7 +113,6 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       case 'driftedOff': if (e.startled) toast('Drifted off', GREY); break;
       case 'nobodyWants': toast(`Nobody wants ${d.name}`, d.css); break;
       case 'outOf': case 'noAmmo': toast(`No ${d.name}`, d.css); break;
-      case 'cauldronBusy': toast('Brewor is brewing', '#c49bff'); break;
       case 'rackFull': toast('Rack full'); break;
       case 'lowGlow': toast('Low Glow', '#ff7a7a'); break;
       case 'whiteHit': if (e.by === me?.id) toast(`${e.hits}/${e.of}`, WHITE.css); break;
@@ -208,6 +209,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       waiting && chip('wait', '#ffc070', waiting, false, 'At the window'),
       imp && chip('sip', '#ff7a7a', imp, true, 'Sipping Glow'),
       craving && chip('crave', '#9ff5e6', craving, false, 'Craving'),
+      ...(S.asks || []).map(a => `<span class="ask" style="color:${DRINKS[a.i].css}" aria-label="${ASK_FROM[a.from] || 'Someone'} needs ${DRINKS[a.i].name}">${icon(a.from)}${bottle(DRINKS[a.i])}</span>`),
       C.ferals && chip('feral', '#c08aff', C.ferals, true, 'Feral'),
       !C.open && !C.bots.nav && !steering && Math.abs(B.speed) < 0.2 && chip('stopped', GREY, '', false, 'Nobody steering'),
     ].filter(Boolean).join('');
@@ -226,7 +228,9 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (hKey !== lastHarvest) { hb.innerHTML = hg ? icon(hg.id) : ''; if (hg) { hb.style.setProperty('--c', hg.css); hb.setAttribute('aria-label', `Harvest ${hg.name}`); } hb.classList.toggle('full', pack.length >= packN); lastHarvest = hKey; }
     // ---- controls
     $('bLeave').hidden = !play || m === 'deck';
-    $('bLeave').disabled = m === 'exit' && !nearHatch(S, world, me);   // outside, you climb back in only at the hatch
+    const homeIn = m === 'exit' && nearHatch(S, world, me);   // outside, you climb back in only at the hatch (its halo: features/hatch.js)
+    $('bLeave').disabled = m === 'exit' && !homeIn;
+    $('bLeave').classList.toggle('home', homeIn);   // ...and there Leave lights up, big and glowing, as the way in
     $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town'));
     $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
@@ -245,18 +249,24 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew && !C.botBrew);
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew)   // the Brewor's batch in its own pot doesn't stop you;
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
     drinksEl.querySelectorAll('.drink').forEach(b => {
-      const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i);
+      const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i), ask = !white && S.asks?.find(a => a.i === i);
       b.hidden = white && m !== 'launch';
       b.querySelector('.n').textContent = m === 'brew' ? BREW_COST : white ? '' : n;
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
       const ingEl = b.querySelector('.ing'), gk = m === 'brew' && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
       if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
-      b.disabled = m === 'counter' ? n === 0 || shut : m === 'launch' ? n === 0 : C.glow < BREW_COST;
+      // run out at the Counter or Launcher: still tappable, to ask the brewer for it (dim, with a bell once asked);
+      // at Brew, an asked drink pulses and shows which station wants it
+      const empty = (m === 'counter' || m === 'launch') && n === 0;
+      b.classList.toggle('empty', empty); b.classList.toggle('asked', !!ask && empty); b.classList.toggle('wanted', !!ask && m === 'brew');
+      const askEl = b.querySelector('.ask'), aKey = ask ? (m === 'brew' ? ask.from : empty ? 'bell' : '') : '';
+      if (askEl.dataset.k !== aKey) { askEl.innerHTML = aKey ? icon(aKey) : ''; askEl.dataset.k = aKey; }
+      b.disabled = m === 'counter' ? !empty && shut : m === 'launch' ? false : C.glow < BREW_COST;
       if (m === 'launch' && !b.hidden) { const [a, r] = LAUNCH_ARC[k++], rad = a * Math.PI / 180; b.style.left = 58 + Math.sin(rad) * r + 'px'; b.style.top = 280 - 58 - Math.cos(rad) * r + 'px'; }
       else b.style.left = b.style.top = '';
     });
