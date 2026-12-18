@@ -15,6 +15,7 @@ import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { stepBeast } from './beast.js';
+import { unroll } from './orb.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { climbBefore } from './climb.js';
@@ -717,7 +718,8 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
       continue;
     }
     if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
-    else avatarHits(S, world, p, stepBeast(av, cfg, p.avIn || {}, dt / n, groundAt, targets), ev, predict);   // runs, or roots and swings its tail (sim/beast.js)
+    else avatarHits(S, world, p, stepBeast(av, cfg, p.avIn || {}, dt / n, groundAt, targets), ev, predict);   // runs, or roots and swings its tail, or rolls in its orb (sim/beast.js)
+    const rx = av.x, rz = av.z;   // curled up in its orb: anything below that pushes it off its line stops the roll (sim/orb.js)
     for (const o of world.rockColliders || world.colliders) {
       const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
       if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
@@ -725,11 +727,15 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
     for (const f of HOOKS.avatarMoved) f.avatarMoved(S, world, av, API);   // e.g. bramble hedges
     if (perches.length) {
       perchWalls(perches, PC, av);
-      const e = SC && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
+      const e = SC && !av.ride && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
     }
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
     keepInBounds(world, av);
+    if (av.ride && Math.hypot(av.x - rx, av.z - rz) > 0.01) {
+      const o = !predict && S.orb?.list.find(q => q.id === av.ride.id); if (o) o.rock = true;
+      unroll(av, cfg, 'rock');
+    }
     if (!av.climb && av.y < groundAt(av.x, av.z)) av.y = groundAt(av.x, av.z);
   }
   if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties

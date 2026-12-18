@@ -38,7 +38,7 @@ A ball moving fast enough is a **white brew hit** on any spirit it swings throug
 
 ## Rolling orb
 
-**Orb** (the button above Camo, [[R]], or RB or RT on a controller) sets a big white brew **orb rolling** the way you are looking. It rolls in a straight line through the crowd, and every spirit in its path takes two white brew hits, so line up a queue of patrons or a pack of ferals and bowl it down the middle. It bursts at the end of its roll, or early if it hits a rock. Then it takes **10 seconds to reload**: the ring round the button fills back up.
+**Orb** (the button above Camo, [[R]], or RB or RT on a controller) curls the Beast up inside a big white brew **orb** and sends it **rolling** the way you are looking, faster than a gallop. The camera keeps its direction and follows along. It rolls in a straight line through the crowd, and every spirit in its path takes two white brew hits, so line up a queue of patrons or a pack of ferals and bowl straight down the middle. The stick does nothing on the way, but **Jump** pops you out early. At the end of its roll, or as soon as it bumps a rock, a high place wall or a hedge, the orb bursts and the Beast uncurls with a little hop. Then it takes **10 seconds to reload**: the ring round the button fills back up.
 
 {{beast-orb}}
 

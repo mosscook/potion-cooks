@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { newAvatar, stepAvatar, speedForStick, topSpeed, AVATAR_DT } from '../sim/avatar.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -119,7 +120,9 @@ export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled bac
   // toward the edge, so holding the stick to one side runs a straight line across the view instead of spiralling
   // round as the camera chases the heading (0: always follow)
   // overAt(x, z): true where the camera should rise for a view from above (inside a bramble maze), easing in and out
-  const c = { yaw: 0, pitch, dist, tilt, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0, over: 0 };
+  // v.ride (the Beast curled up in its rolling orb, sim/orb.js): the view never turns by itself (Moss 2026-12-18: "Don't
+  // rotate the player view though! Just follow it with some motion easing"); it trails the orb and eases back in
+  const c = { yaw: 0, pitch, dist, tilt, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0, over: 0, ride: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
     const h = c.height, sp = Math.hypot(v.vx, v.vz), sp01 = clamp(sp / maxSpeed, 0, 1), S = c.speed;
     // the speed look builds mostly at the fast end, and eases so a stumble does not jolt the view
@@ -129,10 +132,13 @@ export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled bac
     c.yaw -= lx * 3.2 * dt + mouse.x * 0.006; c.pitch = clamp(c.pitch + ly * 1.8 * dt + mouse.y * 0.004, -0.15, 1.25);
     mouse.x = mouse.y = 0;
     c.idle = (Math.abs(lx) + Math.abs(ly) > 0.02) ? 0 : c.idle + dt;
-    if (c.follow && c.idle > 0.8 && sp > 2) { const d = angDiff(c.yaw, v.heading); c.yaw += d * dt * 1.4 * sp01 * (followCone ? clamp(1 - Math.abs(d) / followCone, 0, 1) : 1); }
-    const tx = v.x + v.vx * 0.12, ty = v.y + h * 1.05, tz = v.z + v.vz * 0.12;
+    c.ride += ((v.ride ? 1 : 0) - c.ride) * damp(v.ride ? 8 : 2, dt);
+    if (c.follow && c.idle > 0.8 && sp > 2 && c.ride < 0.05) { const d = angDiff(c.yaw, v.heading); c.yaw += d * dt * 1.4 * sp01 * (followCone ? clamp(1 - Math.abs(d) / followCone, 0, 1) : 1); }
+    // (riding: a softer follow, and a lead that cancels its lag at a steady roll, so the start and the stop are eased
+    // but the orb stays in the middle of the view)
+    const kr = lerp(14, 6, c.ride), lead = lerp(0.12, 1 / kr, c.ride), tx = v.x + v.vx * lead, ty = v.y + h * 1.05, tz = v.z + v.vz * lead;
     if (!c.inited) { c.focus.set(tx, ty, tz); c.yaw = v.heading; c.inited = true; }
-    const kh = damp(14, dt), kv = damp(v.ground ? 10 : 5, dt);
+    const kh = damp(kr, dt), kv = damp(v.ground ? 10 : 5, dt);
     c.focus.x += (tx - c.focus.x) * kh; c.focus.z += (tz - c.focus.z) * kh; c.focus.y += (ty - c.focus.y) * kv;
     c.over += ((overAt && overAt(v.x, v.z) ? 1 : 0) - c.over) * damp(2.5, dt);
     const o = c.over * c.over * (3 - 2 * c.over), d = Math.max(1.2, c.dist + k * S.dist) * h * (1 + 1.5 * o), pitchNow = (c.pitch - k * S.low) * (1 - o) + Math.max(c.pitch, 1.1) * o, cp = Math.cos(pitchNow);
