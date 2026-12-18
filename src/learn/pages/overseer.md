@@ -1,7 +1,7 @@
 ---
 summary: The UFO, which morphs into a glider to travel, and the towers it drops to hold off swarm waves.
 status: live
-code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js
+code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/sim/waymarks.js, src/game/features/waymarks.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js
 updated: 2026-12-18
 ---
 ## A UFO that turns into a glider
@@ -71,6 +71,26 @@ High over the route, treasures drift on the breeze, far above anything that walk
 
 > [!plan] More towers
 > The plan has more structures for the UFO to drop: barricades, webs, a calm carpet, a lookout, a runner, and sprinklers that use rack drinks instead of white. See the [Roadmap](roadmap).
+
+## Waymarks
+
+From up high the UFO sees farther than anyone, so as the **glider** it marks the forest for the family. While it glides, a column of buttons on the right edge marks the ground straight under it (keys [[1]] to [[4]], or the D-pad, work in both forms):
+
+- :pin: **Pin**: the next stop for the steerer. It joins the [Map](map-station#markers) markers, so it rises as the gold beacon at Steer and the Navigator bot walks to it. The UFO looked there, so a pin also clears the fog round it.
+- :star: **Star**: something good here, like ripe plants, a treasure or a hollow to rest in.
+- :warn: **Warning**: keep away, for a trap, a nest or a boss.
+- :trail: **Trail**: tap it, then fly: the glider lays a trail behind it. Tap again to finish. The button stays lit while you lay one.
+
+![Steer view with the UFO's waymarks](img/waymarks.jpg "What the steerer sees: pale arrows of a trail on the ground ahead, a gold star and a red warning floating over the forest.")
+
+Stars and warnings float as round badges over the ground, so the steerer can see them from far off. A warning has a spiky ring on the ground. A trail is a line of pale blue arrows lying on the ground, pointing the way it was flown. They all show on the Map chart and on everyone's minimap too.
+
+Mark the same spot again to take a star or warning away, or a star on a warning to turn it into a star. When there are too many, the oldest star or trail goes. At the Map station, a tap on a star, warning or trail takes it away.
+
+The beetle walks a trail up as it goes: each arrow it passes disappears, so the trail always starts just ahead of the cafe. With nobody at Steer, the **Navigator** bot follows the oldest trail, arrow by arrow, once it has no pins to walk to. See [Bots](bots#navigator).
+
+> [!tip] Scout from the sky
+> Float ahead of the cafe, warn about the trap you spot, star the ripe bushes, then lay a trail that weaves past the danger to the stars. The steerer just follows the arrows.
 
 ## Traps
 

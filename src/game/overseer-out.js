@@ -15,7 +15,7 @@
 //   oout.hide() otherwise. oout.gliding(): the view is (mostly) the glider's.
 //
 // Keys: Z drops a sprinkler, X a snare, R a lure, G a glowcap, C pours brew in, V salvages (the buttons: game/ui.js
-// #ovBtns), U morphs (#bMorph).
+// #ovBtns), U morphs (#bMorph); 1 to 4 lay waymarks: a pin, a star, a warning, a trail (#wayBtns, shown on the glider).
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -39,6 +39,9 @@ export function makeOverseerOut({ world, send, camera }) {
     if (e.code === 'KeyU') { send({ type: 'ufoForm' }); return; }
     if (KEYS[e.code] && o.form !== 'glide') send({ type: 'tower', ...KEYS[e.code] });
   });
+  // waymarks (sim/waymarks.js): 1 a pin for the steerer, 2 a star, 3 a warning, 4 a trail on / off (the buttons: #wayBtns)
+  const WAY = { Digit1: 'pin', Digit2: 'star', Digit3: 'warn', Digit4: 'trail' };
+  addEventListener('keydown', e => { if (!o.active || e.repeat || !WAY[e.code]) return; send({ type: 'waymark', kind: WAY[e.code] }); });
 
   o.hide = () => { if (!o.active) return; o.active = false; o.sent = null; };
   o.gliding = () => o.active && o.md < 0.5;
