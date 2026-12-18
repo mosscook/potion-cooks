@@ -15,7 +15,7 @@
 //   first nest's z and the z steps between them; side: how far off the Navigator's path (alternating sides); r: size;
 //   behind: a nest this far behind the cafe is passed by (the next ahead takes its turn); reach: once the wave is due,
 //   a nest farther than this from the cafe holds it (ripe) until the cafe comes this close, or `hold` seconds pass;
-//   poke: the cafe or an avatar this close to the next nest wakes its wave early (the warning starts); its spirits come
+//   poke: the cafe this close to the next nest wakes its wave early (avatars never do) (the warning starts); its spirits come
 //   out at the nest and go straight for the cafe (they don't wait to notice it).
 // The sim reads them as balance.waves (merged into BALANCE through content/features.js).
 export const WAVES = {
