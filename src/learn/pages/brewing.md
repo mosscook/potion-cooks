@@ -1,7 +1,7 @@
 ---
 summary: The brew nook, the three brewing mini games, the rack, and what ingredients add.
 status: live
-code: src/sim/brew.js, src/game/nook-view.js, src/content/balance.js, src/content/drinks.js
+code: src/sim/brew.js, src/sim/asks.js, src/game/nook-view.js, src/game/features/asks.js, src/content/balance.js, src/content/drinks.js, src/content/asks.js
 updated: 2026-12-18
 ---
 ## The drinks
@@ -38,6 +38,12 @@ You can't brew when the rack is full. The [Brewor](bots#brewor) never gets in yo
 ## The rack
 
 Finished drinks wait on the rack until they're served or launched. A grown beetle's rack holds **18**; a larva's holds 8. The **Shelves** evolution adds 4.
+
+## When the rack runs out
+
+At the :counter: Counter or the :launch: Launcher, a drink the rack has none of goes dim, but you can still tap it: that **asks the brewer** for more. A bell rings and everyone in the cafe sees who needs what, such as *Launcher needs Dew*, with a chip in the top bar showing the station and the bottle. The button you tapped wears a little :bell: bell.
+
+At :brew: Brew, the wanted drink's button pulses and wears the icon of the station that asked, so the brewer knows what to make next. A **Brewor** brews asked drinks first. The ask clears as soon as that drink is back on the rack, or after 45 seconds; tap again to keep it up.
 
 ## Ingredients make more
 

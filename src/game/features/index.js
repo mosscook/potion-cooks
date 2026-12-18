@@ -18,6 +18,7 @@
 //   }
 //   ctx = { scene, world, hgt, looks, near, inkStep, pop(color, x, y, z, size?), avatarView(pid), avatarArt(pid),
 //           spiritPoint(sid, out) }: see world-view.js
+export { client as asks } from './asks.js';
 export { client as bosses } from './bosses.js';
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
@@ -29,6 +30,7 @@ export { client as foragor } from './foragor.js';
 export { client as frenzy } from './frenzy.js';
 export { client as glade } from './glade.js';
 export { client as grow } from './grow.js';
+export { client as hatch } from './hatch.js';
 export { client as kite } from './kite.js';
 export { client as levels } from './levels.js';
 export { client as lobby } from './lobby.js';

@@ -1,8 +1,8 @@
 ---
 summary: Stepping outside the cafe as an avatar, choosing which one, and getting back in.
 status: live
-code: src/sim/avatar.js, src/sim/waiter.js, src/sim/overseer.js, src/content/avatars.js
-updated: 2026-12-17
+code: src/sim/avatar.js, src/sim/waiter.js, src/sim/overseer.js, src/content/avatars.js, src/game/features/hatch.js
+updated: 2026-12-18
 ---
 ## Suits for spirits
 
@@ -26,7 +26,7 @@ Any number of players can be outside at once. You keep the avatar you picked unt
 
 ## Getting back in
 
-:leave: **Leave** only works near the hatch (within 4). Out in the forest it is dimmed, so walk back to the cafe first. The cafe walks on without you, so keep an eye on where it is.
+While anyone is outside, a soft ring of light lies on the ground by the hatch, with a halo hanging over it. That ring is the spot you can climb back in from (within 5 of the hatch). :leave: **Leave** only works inside it: out in the forest it is dimmed, and once you step into the ring it grows a little, turns teal and glows, and the ring brightens. Tap it to climb in. The cafe walks on without you, and the ring walks with it, so keep an eye on where it is.
 
 You can't wander forever: each avatar has a **leash** and stays within reach of the cafe (its distance is in the table above). If the cafe walks off while you are at the end of it, you get pulled along. The valley's sides hold you in too: past the rocks at the edges the banks get too steep, and the ground ends a little behind the glade.
 
