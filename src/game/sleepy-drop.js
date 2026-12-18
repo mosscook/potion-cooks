@@ -1,5 +1,5 @@
 // The Overseer's sleepy brew button (Moss 2026-12-18: "Drop soothing sleepy white potion brews to stun patrons";
-// sim/sleepy.js). One round button above the tower buttons on the right: a white bottle with a z, a pip for each
+// sim/sleepy.js). One round button left of the tower buttons (clear of the waymark column on the right edge): a white bottle with a z, a pip for each
 // bottle in hand, and a ring that fills as the next one brews. A tap (or F, or the pad's LT) lets one fall from the
 // carriage onto the ground under it; with none in hand the button is dimmed.
 //
@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { sleepyCarry } from '../sim/index.js';
 
 const CSS = `
-.sd-btn{position:fixed;right:calc(var(--R,18px) + 16px);bottom:calc(var(--B,18px) + 222px);width:72px;height:72px;border-radius:50%;z-index:7;
+.sd-btn{position:fixed;right:calc(var(--R,18px) + 200px);bottom:calc(var(--B,18px) + 112px);width:72px;height:72px;border-radius:50%;z-index:7;
   border:3px solid #eaf6ff;background:rgba(10,14,18,.55);color:#eaf6ff;padding:0;display:flex;align-items:center;justify-content:center;
   touch-action:none;-webkit-user-select:none;user-select:none}
 .sd-btn[hidden]{display:none}

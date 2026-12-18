@@ -14,6 +14,7 @@ import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeMapView } from './map-view.js';
 import { makeNavMarker } from './nav-marker.js';
+import { waymarkNear } from '../sim/waymarks.js';   // the Overseer's waymarks: a tap on one at the Map takes it away
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
@@ -301,7 +302,7 @@ function worldTap(e) {
 }
 // the Map station: drag the chart along the route, tap to set the next marker (or tap a marker to take it away)
 let mapDrag = null;
-function mapTap(e) { toNdc(e); const p = mapView.pick(ndc.x, ndc.y); send({ type: 'mark', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }
+function mapTap(e) { toNdc(e); const p = mapView.pick(ndc.x, ndc.y); send({ type: waymarkNear(S, world, p.x, p.z) ? 'unwaymark' : 'mark', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }   // a tap on the Overseer's star, warning or trail takes it away (sim/waymarks.js)
 $('bRecenter').addEventListener('click', () => mapView.recenter());
 canvas.addEventListener('pointerdown', e => {
   lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };

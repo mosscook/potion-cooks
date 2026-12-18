@@ -47,5 +47,6 @@ export * from './traps.js';
 export * from './waiter-kit.js';
 export * from './waiter.js';
 export * from './waves.js';
+export * from './waymarks.js';
 export * from './world.js';
 export * from './yard.js';

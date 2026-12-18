@@ -29,3 +29,4 @@ export { TOWN as town } from './town.js';
 export { TRACKS as tracks } from './tracks.js';
 export { TRAPS as traps } from './traps.js';
 export { WAVES as waves } from './waves.js';
+export { WAYMARKS as waymarks } from './waymarks.js';
