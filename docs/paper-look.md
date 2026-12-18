@@ -79,8 +79,13 @@ What is built this way:
   swing's ball). Its **cargo pack** is a clay saddle (blanket, girth strap, flank baskets, bedroll) that sits on
   `anim.saddle`, a point on the back the Beast updates each frame, so it rides the spine.
 - **Forage plants and their fruit, rocks, mushrooms, the log bridge, town lanterns**: clay.
-- **The cafe beetle and the bots**: the same shapes in the style lab's colours (violet shell, cream trim, a striped
-  awning; cool grey stone), with sturdy strip legs and limbs.
+- **The cafe beetle** (Moss 2026-12-18: "chunky stone and wood and plant"): hewn stone wing covers roofed in four rows
+  of scalloped stone slats a side, a belt of wooden planks round the rim, a stone collar bound with wooden straps, a
+  stone head holding a glass-domed pilot's pod, a leaf awning over a stone-arched window, a fieldstone chimney and a
+  garden on top (moss, grass, mushrooms, a sapling, a stone bloom on a stalk). The launcher is a hewn millstone in a
+  wooden ring and its nozzle a chunky stone blossom trumpet (`blossomTrumpet()` in cafe-beetle.js). The young stage
+  (art/larva.js) is the same beetle smaller, rounder and plain (`ornate: 0`, `turret: 0`). Bots: stone golems with
+  strip limbs.
 - **Everything else**: parts made with `wire()` or a batch are painted from below, and their line work is strips.
 
 Rules for new models: branch on `PAPER.on` and keep the wire look working (the landing diorama uses it). A glowing
@@ -91,5 +96,5 @@ the shared one must never be faded.
 
 These still use their wire-look shapes, drawn as painted parts and paper strips instead of new clay models: the
 Waiter and its gear, the Overseer balloon, the Kite, towers, sky treasures, hollows, bramble
-hedges, perches, caches, the glade, the town's stalls, the cabin interior and the larva and cocoon stages. The logo
+hedges, perches, caches, the glade, the town's stalls, the cabin interior and the cocoon. The logo
 and the Waiter's floating mind eye keep their white orb. The landing diorama keeps the wire look.

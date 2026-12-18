@@ -7,7 +7,7 @@ const C = CONTENT;   // plants: every ingredient that grows (a gift has no plant
 export const MODEL_NAMES = {
   beetle: 'The Cozy cafe beetle walking, with spirits at the helm, the launcher and the counter',
   'beetle-open': 'The Cozy cafe beetle parked with its cafe open and the hatch down',
-  larva: 'The larva cafe: a soft segmented grub with a Glow sac on its tail',
+  larva: 'The young cafe: a small, round chibi beetle with no launcher yet',
   cabin: 'Inside the beetle: every station with spirits and bots at work',
   spirit: 'A plain ink spirit',
   patrons: 'Every patron kind in a line',

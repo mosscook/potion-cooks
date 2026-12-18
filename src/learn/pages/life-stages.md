@@ -2,7 +2,7 @@
 summary: The cafe's life stages, from a slow little larva to the full beetle, and what each one can do.
 status: mixed
 code: src/content/evolutions.js, src/sim/growth.js, src/art/larva.js
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 ## A cafe has a life
 
@@ -12,7 +12,7 @@ A family's cafe is born as a **larva** and grows into a **beetle**. Each stage h
 
 ## The larva
 
-A new family starts here. The larva is a soft, chibi grub with a row of round segments and the Glow sac swollen at its tail. It crawls on tiny stub legs, with a little arched serving window on one side and a round hatch on the other.
+A new family starts here. The larva is the cafe young: a small, round, chibi beetle with a big head for its body, short legs and a small Glow sac. Its stone wing covers are still plain (no roof slats, sapling or launcher yet), with only a little moss on them, a leafy serving window on one side and a round hatch on the other.
 
 It is **slow**, with a **small sac** and **short shelves**, and it has **no launcher** yet. It can have bots, but only those it has earned as evolutions (see [Bots](bots#every-bot-is-an-upgrade)). So a larva has to move through the forest carefully:
 
@@ -23,7 +23,7 @@ It is **slow**, with a **small sac** and **short shelves**, and it has **no laun
 
 Spirits notice a larva a little less than a beetle (85% as far).
 
-{{model larva The larva cafe crawling, its pilot spirit riding in the head and the Glow sac lifted on its tail.}}
+{{model larva The young cafe walking, its pilot spirit riding in the pod in its head.}}
 
 ## The beetle
 

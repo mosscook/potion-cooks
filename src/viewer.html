@@ -267,7 +267,7 @@ function spiritLook(m, want, state) {
 
 // ---------------------------------------------------------------- asset catalogue
 const V = { nest: 'next', walk: true, aim: false, want: 0, state: 'crave', botk: 'nav', gwork: true, rock: 3.5, rseed: 1, mush: 1.2, house: false, grass: 1,
-  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: !matchMedia('(max-width:760px),(max-height:520px)').matches };
+  bstyle: 'cozy', bopen: false, bpilot: true, bgun: true, bcounter: true, bbots: false, bhatch: false, bglow: 0.7, bcap: 150, dglow: 0.6, dwork: true, sstyle: 'drop', lineup: false, flame: { ...FLAME_DEFAULTS, ...SPIRIT_STYLES.drop.flame }, tune: !matchMedia('(max-width:760px),(max-height:520px)').matches };
 const BEETLE_IDS = Object.keys(BEETLE_STYLES);
 // ---------------------------------------------------------------- Potion Cooks logo (art/logo.js)
 V.logoLayout = 'row'; V.logoSway = true; V.logoIntro = 0;
@@ -314,9 +314,10 @@ function beetleModel(style) {
     if (V.bpilot) rider(b.seats.pilot, 0.5, 11);
     if (V.bgun) rider(b.seats.gunner, 0.42, 12);
     if (V.bcounter) rider(b.seats.counter, 0.45, 13);
-    b.setPilot(V.bpilot ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.setCounter(V.bcounter ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
+    const bots = V.bbots ? { nav: V.bpilot ? 0 : 1, lob: V.bgun ? 0 : 1, brew: 1 } : null;
+    b.setPilot(V.bpilot || bots?.nav ? 1 : 0); b.setGunner(V.bgun ? 1 : 0); b.setCounter(V.bcounter ? 1 : 0); b.openHatch(V.bhatch); b.setEnergy(V.bglow * V.bcap, V.bcap);
     b.g.userData.tick = (t, dt) => { b.updateLegs(t * 2.2, V.walk && !V.bopen ? 1 : 0, 0, V.bopen ? 1 : 0); b.g.position.y = V.bopen ? -0.12 : 0;
-      b.aim(V.aim ? Math.sin(t * 0.8) * 1.2 : 0, V.aim ? 0.6 + Math.sin(t * 1.3) * 0.3 : 0.55); b.tick(t, dt); riders.forEach(e => { e.drive(0, 0); e.tick(t, dt, cam); }); };
+      b.aim(V.aim ? Math.sin(t * 0.8) * 1.2 : 0, V.aim ? 0.6 + Math.sin(t * 1.3) * 0.3 : 0.55); b.tick(t, dt); if (bots) b.setBots?.(bots, t); riders.forEach(e => { e.drive(0, 0); e.tick(t, dt, cam); }); };
     return b.g;
   }
   b.g.userData.tick = (t, dt) => { b.updateLegs(t * 3, V.walk ? 1 : 0); b.turret.rotation.y = V.aim ? Math.sin(t * 0.8) * 1.2 : 0; b.pivot.rotation.x = V.aim ? -0.7 + Math.sin(t * 1.3) * 0.25 : -0.7; };
@@ -482,7 +483,7 @@ function mazeModel() {
 // ---- the cafe's life stages: larva (art/larva.js), cocoon (the silk cage of game/features/metamorph.js), Cozy beetle
 V.stage = 'larva'; V.lwalk = true; V.lglow = 0.7; V.cocoon = 0.6;
 const STAGE_VARIANTS = [
-  { id: 'larva', name: 'Larva', desc: 'The cafe\'s first life stage: a soft, chibi grub of round segments that crawls on three pairs of stub legs, the last segment swollen into the Glow sac. The pilot\'s spirit is its head; a little serving window on its flank. No launcher yet.' },
+  { id: 'larva', name: 'Larva', desc: 'The cafe\'s first life stage (Moss 2026-12-18: a smaller cute beetle, not a grub): the Cozy beetle young, small and round with a big head, short legs, plain stone wing covers and no launcher yet. The pilot sits in the pod in its head; a leafy serving window on its flank.' },
   { id: 'cocoon', name: 'Cocoon', desc: 'Ready to change, the larva rests in a hollow and a cage of silk lines wraps it, brightening and beating faster as the change comes, until it bursts and the beetle steps out.' },
   { id: 'beetle', name: 'Cozy beetle', desc: 'What hatches: the Cozy cafe beetle with its launcher, counter and the full Glow sac. All its options are on the Beetle cafe page.' },
 ];
@@ -719,10 +720,10 @@ const ASSETS = [
   { id: 'kite', group: 'Avatars', name: 'Kite', fn: 'makeKite({ spirit })', zoom: 0.8, ref: false,
     desc: 'Your spirit flying as a little diamond kite on a string tied to the cafe\'s back: nearly flat, nose a little up, the spirit riding where the spars cross. It dips and banks with its drift, a tail of bows streams behind, and the string sags when slack.',
     build: () => kiteModel(), ctl: () => [toggle('Windy', 'kwind')] },
-  { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi dome, a head the pilot becomes, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
+  { id: 'beetle', group: 'Cafe', name: 'Beetle cafe', fn: "makeCafeBody(style)", desc: 'The walking cafe. Cozy (the game\'s body): chibi, built of chunky stone, wood and plants (stone roof slats, a garden on top, a stone blossom trumpet for the launcher\'s nozzle), a head with a glass-domed pod the pilot sits in, an energy sac that swells with Glow, a swivel launcher with a gunner seat, single-line legs that tuck under while serving, cafe trim and a little ecosystem riding along. The other presets are the earlier dung-beetle explorations.',
     variants: BEETLE_IDS.map(id => ({ id, ...BEETLE_STYLES[id] })), vkey: 'bstyle', gap: 8,
     build() { return V.lineup ? row(BEETLE_IDS.map(beetleModel), 8.5) : beetleModel(V.bstyle); },
-    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Hatch', 'bhatch'),
+    ctl: () => [toggle('Walk', 'walk'), toggle('Aim launcher', 'aim'), ...(BEETLE_STYLES[V.bstyle]?.kind === 'cozy' ? [toggle('Cafe open', 'bopen'), toggle('Pilot', 'bpilot'), toggle('Gunner', 'bgun'), toggle('Counter', 'bcounter'), toggle('Bots', 'bbots'), toggle('Hatch', 'bhatch'),
       slider('Glow stored', 'bglow', 0, 1, 0.05), slider('Capacity', 'bcap', 60, 300, 10)] : [])] },
   { id: 'stages', group: 'Cafe', name: 'Life stages', fn: 'makeLarvaCafe() · cocoon · makeCafeBody(\'cozy\')', gap: 8,
     desc: 'The cafe grows up: larva, cocoon, beetle.', variants: STAGE_VARIANTS, vkey: 'stage',

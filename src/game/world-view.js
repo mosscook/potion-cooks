@@ -164,7 +164,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (kind === bodyKind || !BODIES[kind]) return;
     const vis = beetle.g.visible; scene.remove(beetle.g);
     bodyKind = kind; beetle = BODIES[kind](); beetle.g.visible = vis; scene.add(beetle.g);
-    riders.pilot = riders.gunner = riders.counter = null; servor = makeServor(); wasOpen = false;
+    riders.pilot = riders.gunner = riders.counter = null; servor = makeServor(); for (const k in crewK) crewK[k] = 0; wasOpen = false;
   }
   // riders: a player working Steer becomes the beetle's head, one working Launch sits on top of the launcher
   // each rider wears the look of the player at that station (rebuilt when someone else takes it)
@@ -182,8 +182,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (r.g.visible) { r.g.scale.setScalar(Math.max(0.01, r.k)); r.e.drive(0, 0); r.e.body.heading = 0; r.e.tick(t, dt, cam); }
     return r.k;
   }
-  // the Servor golem minds the serving window when no player works the counter
-  const makeServor = () => beetle.seats?.counter ? (() => { const g = makeGolem('serv'), h = new THREE.Group(); h.add(g); h.visible = false; h.position.y = -0.38; beetle.seats.counter.add(h); return { h, g, k: 0 }; })() : null;
+  // the Servor golem minds the serving window when no player works the counter, its head and tray over the ledge
+  // (Moss 2026-12-18: show it from outside; at y -0.38 it hid under the counter)
+  const makeServor = () => beetle.seats?.counter ? (() => { const g = makeGolem('serv'), h = new THREE.Group(); h.add(g); h.visible = false; h.position.y = -0.22; beetle.seats.counter.add(h); return { h, g, k: 0 }; })() : null;
   let servor = makeServor();
   function stepServor(on, dt, t) {
     if (!servor) return 0;
@@ -191,10 +192,15 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     if (servor.h.visible) { servor.h.scale.setScalar(Math.max(0.01, servor.k) * looks.cafe.servorScale); servor.g.userData.act(t, true); }
     return servor.k;
   }
+  // the other crew bots show from outside too (Moss 2026-12-18): the Navigator in the pilot's pod, the Launchor in
+  // the gunner's seat, the Brewor at its pot on the roof (cafe-beetle.js setBots); each fades in and out
+  const crewK = { nav: 0, lob: 0, brew: 0 };
+  const stepCrew = (id, on, dt) => (crewK[id] = lerp(crewK[id], on ? 1 : 0, ease(on ? 4 : 8, dt)));
   const openG = new THREE.Group(); openG.visible = false; scene.add(openG);
   const awning = new THREE.Group(); openG.add(awning);   // local +x points out of the window, z runs along the flank
   for (let k = 0; k < 6; k++) {
-    const sl = wire(new THREE.PlaneGeometry(1.9, 0.55), k % 2 ? 0xffc070 : 0xfff1cc, k % 2 ? 0x3a2410 : 0x0a0805); sl.rotation.x = -Math.PI / 2; sl.position.x = 0.95;
+    // paper: wooden planks and leaf-green cloth, like the cafe's stone, wood and plants (Moss 2026-12-18)
+    const sl = PAPER.on ? wire(new THREE.PlaneGeometry(1.9, 0.55), k % 2 ? 0xa86c44 : 0x3d9670, k % 2 ? 0xa86c44 : 0x3d9670) : wire(new THREE.PlaneGeometry(1.9, 0.55), k % 2 ? 0xffc070 : 0xfff1cc, k % 2 ? 0x3a2410 : 0x0a0805); sl.rotation.x = -Math.PI / 2; sl.position.x = 0.95;
     const w = new THREE.Group(); w.add(sl); w.rotation.z = -0.38; w.position.z = (k - 2.5) * 0.55; awning.add(w);
   }
   awning.add(polyline([[1.75, -0.68, -1.65], [1.75, -0.68, 1.65]], 0xffc070));
@@ -411,8 +417,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       // the launcher's swivel base follows the aim heading, the nozzle tips up for distance (Moss: synced to the player)
       beetle.aim(turretYaw ?? Math.sin(time * 0.4) * 0.4, turretPitch ?? 0.55 + Math.sin(time * 0.7) * 0.05);
       beetle.setEnergy(S.cafe.glow, S.cafe.max, world.content.balance.glow.max);
-      beetle.setPilot(stepRider('pilot', players.find(p => p.mode === 'steer'), dt, time, cam));
-      beetle.setGunner(stepRider('gunner', players.find(p => p.mode === 'launch'), dt, time, cam));
+      const pilotP = players.find(p => p.mode === 'steer'), gunP = players.find(p => p.mode === 'launch'), bots = S.cafe.bots || {};
+      const navK = stepCrew('nav', !pilotP && bots.nav, dt), lobK = stepCrew('lob', !gunP && bots.lob, dt);
+      beetle.setPilot(Math.max(stepRider('pilot', pilotP, dt, time, cam), navK));
+      beetle.setGunner(Math.max(stepRider('gunner', gunP, dt, time, cam), lobK));
+      beetle.setBots?.({ nav: navK, lob: lobK, brew: stepCrew('brew', bots.brew, dt) }, time);
       const atCounter = players.find(p => p.mode === 'counter');   // the counter worker shows in the window (Moss 2026-12-15)
       beetle.setCounter(Math.max(stepRider('counter', atCounter, dt, time, cam), stepServor(!atCounter && S.cafe.bots.serv, dt, time)));
       beetle.openHatch(players.some(p => p.mode === 'exit'));
