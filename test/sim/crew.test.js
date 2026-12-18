@@ -1,6 +1,7 @@
 // The bots as a team (sim/crew.js): the Navigator walks to Map markers, stops for the Foragor, beds down in hollows when
 // low (and to change), waits for the family outside, stops for a molt; the bots doze while the cafe rests; the Servor
-// rescues the line first and steps back for a person; the Brewor brews for the rail; the Launchor guards the family.
+// rescues the line first; the Brewor brews for the rail; the Launchor guards the family. A person at a bot's station
+// supersedes it, except at Brew, which a person and the Brewor share (Moss, 2026-12-18).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types, plainSpirit, ALL_BOTS } from './helpers.js';
@@ -115,20 +116,57 @@ test('while the cafe rests, the bots doze and cost no Glow', () => {
 function atWindow(g, s, want, patience = 22, state = 'wait') {
   const B = g.S.beetle, r = right(B); Object.assign(s, { state, want, patience, since: g.S.time, x: B.x + r.x * 2.9, z: B.z + r.z * 2.9, need: 50 });
 }
-test('the Servor serves the patron closest to giving up first, and steps back for a person at the Counter', () => {
+test('the Servor serves the patron closest to giving up first, and leaves the window to a person at the Counter', () => {
   const g = crew({ players: ['p1'] }, ['serv']), { S } = g, ps = S.spirits.filter(o => !o.decor);
   const a = plainSpirit(S, o => o === ps[0]), b = plainSpirit(S, o => o === ps[1]);
   atWindow(g, a, 0, 20); atWindow(g, b, 0, 9);
   S.cafe.rack = [0, 0, 0]; S.cafe.open = true; S.cafe.servT = 0;
   const first = g.run(g.secs(1)).find(e => e.type === 'served');
   assert.equal(first.sid, b.id, 'the less patient one first'); assert.equal(first.aimed, false, 'no hand-off bonus for a bot');
-  // a person at the Counter: it leaves a patient patron to them
-  const h = crew({ players: ['p1'] }, ['serv']), c = plainSpirit(h.S);
-  h.cmd('enter', { station: 'counter' }); atWindow(h, c, 0, 20); h.S.cafe.rack = [0]; h.S.cafe.open = true;
-  h.run(h.secs(4));
+  // a person at the Counter supersedes it: no serves (not even a rescue) and no tickets
+  const h = crew({ players: ['p1'] }, ['serv']), c = plainSpirit(h.S), d = plainSpirit(h.S, o => o !== c);
+  h.cmd('enter', { station: 'counter' }); atWindow(h, c, 0, 20); atWindow(h, d, 2, 20); h.S.cafe.rack = [0]; h.S.cafe.open = true;
+  h.run(h.secs(4)); c.patience = 1; h.run(h.secs(2));
   assert.ok(!h.events.some(e => e.type === 'served' && e.by === 'serv'), 'left to the person');
-  c.patience = 1; h.run(h.secs(2));
-  assert.ok(h.events.some(e => e.type === 'served' && e.by === 'serv' && e.sid === c.id), 'but rescues one about to give up');
+  assert.ok(!h.events.some(e => e.type === 'ordered' && e.pid === 'serv'), 'no tickets of its own');
+  // they step away: it takes the window back
+  h.cmd('leave'); c.patience = 20; h.run(h.secs(3));
+  assert.ok(h.events.some(e => e.type === 'served' && e.by === 'serv' && e.sid === c.id), 'serves again once the Counter is free');
+  assert.ok(h.events.some(e => e.type === 'ordered' && e.pid === 'serv' && e.sid === d.id), 'and writes tickets again');
+});
+
+test('a person and the Brewor share Brew: each brews their own batch at once', () => {
+  const g = crew({ players: ['p1'] }, ['brew']), { S } = g, BR = CONTENT.bots.find(b => b.id === 'brew');
+  S.cafe.rack = []; S.cafe.glow = S.cafe.max;
+  g.cmd('enter', { station: 'brew' }); g.cmd('drink', { i: 0 });
+  assert.ok(S.cafe.brew && S.cafe.brew.by === 'p1', 'the person brews');
+  g.run(2);
+  assert.ok(S.cafe.botBrew, 'the Brewor starts its own batch beside them');
+  assert.notEqual(S.cafe.botBrew.type, 0, 'and counts their batch as coming, so it brews something else');
+  assert.ok(S.cafe.brew, 'the person is still brewing');
+  // and the other way round: the Brewor's batch on doesn't stop a person starting one
+  const h = crew({ players: ['p1'] }, ['brew']); h.S.cafe.rack = []; h.S.cafe.glow = h.S.cafe.max;
+  h.run(2); assert.ok(h.S.cafe.botBrew, 'the Brewor brews first');
+  h.cmd('enter', { station: 'brew' }); h.cmd('drink', { i: 1 });
+  assert.ok(h.S.cafe.brew && h.S.cafe.brew.by === 'p1', 'the person starts one too');
+  h.run(h.secs(BR.time + 1));
+  assert.ok(h.events.some(e => e.type === 'brewed' && e.by === 'brew'), 'the Brewor finishes its batch');
+  assert.ok(h.S.cafe.brew, 'while the person brews on');
+});
+
+test('a person at Steer or Launch supersedes the Navigator and the Launchor', () => {
+  const g = crew({ players: ['p1'] }, ['nav', 'lob']), { S } = g, B = S.beetle, s = plainSpirit(S);
+  for (const o of S.spirits) if (o !== s) o.state = 'decor';
+  S.cafe.rack = [0, 0, 0, 0];
+  const feral = () => Object.assign(s, { state: 'feral', want: 0, x: B.x + 12, z: B.z + 6, wvx: 0, wvz: 0 });
+  g.cmd('enter', { station: 'launch' }); feral();
+  g.run(g.secs(4));
+  assert.ok(!g.events.some(e => e.type === 'launched' && e.by === 'lob'), 'the Launchor leaves Launch to the person');
+  g.cmd('leave'); feral(); g.run(g.secs(4));
+  assert.ok(g.events.some(e => e.type === 'launched' && e.by === 'lob'), 'and lobs again once they leave');
+  g.cmd('enter', { station: 'steer' }); g.run(g.secs(2));
+  const z = B.z; g.run(g.secs(6));
+  assert.ok(Math.abs(B.z - z) < 0.5, `the Navigator leaves Steer to the person (moved ${(B.z - z).toFixed(1)})`);
 });
 
 test('the Servor writes a ticket for a drink the rack lacks, and the Brewor brews for the rail', () => {

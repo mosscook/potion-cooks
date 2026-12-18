@@ -15,6 +15,7 @@ import { rand, range, pick } from './rng.js';
 import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { stepBeast } from './beast.js';
+import { unroll } from './orb.js';
 import { newWaiter, stepWaiter } from './waiter.js';
 import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { climbBefore } from './climb.js';
@@ -352,8 +353,7 @@ function serveAtCounter(S, world, i, by, ev, sid = null) {
 }
 function startBrew(S, world, p, i, ev) {
   const C = S.cafe, B = world.content.balance;
-  if (C.brew) return;
-  if (C.botBrew) { ev.push({ type: 'cauldronBusy', pid: p.id }); return; }
+  if (C.brew) return;   // (the Brewor keeps its own batch going beside you: S.cafe.botBrew, stepBots)
   if (C.rack.length >= stats(S, world).rack) { ev.push({ type: 'rackFull', pid: p.id }); return; }
   if (C.glow < B.brew.cost + B.brew.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return; }
   addGlow(S, -B.brew.cost, 'brew');
@@ -570,18 +570,21 @@ function stepBots(S, world, dt, ev) {
   const C = S.cafe, live = isLive(S), { serv, brew } = world.bot, BAL = world.content.balance;
   if (C.stumble > 0) { C.stumble = Math.max(0, C.stumble - dt); return; }   // Old Hollow's stomp knocked the bots over
   const awake = live && !dozing(S, world);   // bedded down, the bots doze (sim/crew.js)
-  // Servor: the patron closest to giving up first; steps back for a person at the Counter; writes tickets (sim/crew.js)
-  if (awake && C.bots.serv) {
+  // A person supersedes the bot at its station (Moss, 2026-12-18): the Navigator, the Servor and the Launchor stop
+  // while someone works Steer, the Counter or Launch. Only Brew is shared: the Brewor and a person brew side by side.
+  // Servor: the patron closest to giving up first; writes tickets (sim/crew.js)
+  if (awake && C.bots.serv && !workerAt(S, 'counter')) {
     C.servT -= dt;
     if (C.servT <= 0) {
       C.servT = serv.every;
-      const line = queue(S), s = (!world.content.balance.counter.onlyWhenOpen || C.open) && servorPick(S, world, line.filter(q => C.rack.includes(q.want) && willTake(S, world, q)), !!workerAt(S, 'counter'));
+      const line = queue(S), s = (!world.content.balance.counter.onlyWhenOpen || C.open) && servorPick(S, world, line.filter(q => C.rack.includes(q.want) && willTake(S, world, q)));
       if (s) serveAtCounter(S, world, s.want, 'serv', ev, s.id);
-      else if (!workerAt(S, 'counter')) servorOrder(S, world, line, ev);
+      else servorOrder(S, world, line, ev);
     }
   }
-  // Brewor: brews 2 of what the rail, the line and the spirits nearby want most when the rack runs low (sim/crew.js)
-  const best = awake && C.bots.brew && !C.botBrew && !C.brew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve ? breworPick(S, world) : -1;
+  // Brewor: brews 2 of what the rail, the line and the spirits nearby want most when the rack runs low (sim/crew.js),
+  // in its own pot, whether or not a person is brewing too
+  const best = awake && C.bots.brew && !C.botBrew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve ? breworPick(S, world) : -1;
   if (best >= 0) {
     addGlow(S, -BAL.brew.cost, 'brew'); C.botBrew = { type: best, t: 0, T: brew.time };
     const ing = breworIngredient(S, world, best); if (ing >= 0) { S.cafe.pantry[ing]--; C.botBrew.ing = ing; }
@@ -717,7 +720,8 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
       continue;
     }
     if (waiter) waiterStep(S, world, p, cfg, dt / n, targets, groundAt, ev, predict);
-    else avatarHits(S, world, p, stepBeast(av, cfg, p.avIn || {}, dt / n, groundAt, targets), ev, predict);   // runs, or roots and swings its tail (sim/beast.js)
+    else avatarHits(S, world, p, stepBeast(av, cfg, p.avIn || {}, dt / n, groundAt, targets), ev, predict);   // runs, or roots and swings its tail, or rolls in its orb (sim/beast.js)
+    const rx = av.x, rz = av.z;   // curled up in its orb: anything below that pushes it off its line stops the roll (sim/orb.js)
     for (const o of world.rockColliders || world.colliders) {
       const dx = av.x - o.x, dz = av.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.35;
       if (d < r && d > 1e-6) { av.x = o.x + dx / d * r; av.z = o.z + dz / d * r; const vn = (av.vx * dx + av.vz * dz) / d; if (vn < 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
@@ -725,11 +729,15 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
     for (const f of HOOKS.avatarMoved) f.avatarMoved(S, world, av, API);   // e.g. bramble hedges
     if (perches.length) {
       perchWalls(perches, PC, av);
-      const e = SC && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
+      const e = SC && !av.ride && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
     }
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
     keepInBounds(world, av);
+    if (av.ride && Math.hypot(av.x - rx, av.z - rz) > 0.01) {
+      const o = !predict && S.orb?.list.find(q => q.id === av.ride.id); if (o) o.rock = true;
+      unroll(av, cfg, 'rock');
+    }
     if (!av.climb && av.y < groundAt(av.x, av.z)) av.y = groundAt(av.x, av.z);
   }
   if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties

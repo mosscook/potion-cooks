@@ -25,7 +25,6 @@ export const CREW = {
   },
   // Servor
   serv: {
-    rescueBelow: 4,        // with a person at the Counter, it only serves patrons this close to running out of patience (or sipping on the shell)
     orders: true,          // writes a ticket for a patron whose drink isn't on the rack, so the Brewor (and Brew) see what's coming
   },
   // Brewor

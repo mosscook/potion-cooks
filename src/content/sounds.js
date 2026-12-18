@@ -92,7 +92,7 @@ export const SOUND_EVENTS = [
   { id: "bought", label: "Buy something in town" },
   { id: "boarded", label: "Board the cafe in town" },
   { id: "setOff", label: "Set off from town" },
-  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","cauldronBusy","towerNo","markFog","marksFull","railFull","locked","tooFar","notRipe","packFull","pantryFull","cantAfford","soldOut","bossNeeds"] },
+  { id: "nope", label: "Can't do that", also: ["stationBusy","cafeNotOpen","nobodyWants","outOf","rackFull","lowGlow","noAmmo","towerNo","markFog","marksFull","railFull","locked","tooFar","notRipe","packFull","pantryFull","cantAfford","soldOut","bossNeeds"] },
   { id: "tail", label: "The Beast roots and grows its tail ball" },
   { id: "camo", label: "The Beast vanishes (camouflage)" },
   { id: "orb", label: "The Beast sets its white orb rolling" },

@@ -18,7 +18,8 @@
 //   - the clock runs out near the nest: the warning, then the wave hatches there and goes straight for the cafe;
 //   - the cafe is far from it (over nests.reach): the nest holds the wave (ripe) until the cafe comes near, or for
 //     nests.hold seconds at most, so a family can keep away until its towers are ready, but not for ever;
-//   - the cafe or an avatar walks right up to it (nests.poke): it wakes early, the warning starts at once.
+//   - the cafe walks right up to it (nests.poke): it wakes early, the warning starts at once. Avatars never wake a
+//     nest (Moss, 2026-12-18): scouting one up close is safe; only the cafe decides when the wave comes.
 // Each nest hatches once. A map with more waves than nests falls back to gathering a wave near the cafe.
 //
 // Wave n spends a budget of b0 x growth^(n-1) on spirits, each kind at its cost; later waves also unlock tougher kinds
@@ -30,7 +31,7 @@
 //   n = waves started, t = seconds until the next one starts, a = the side as a world angle, armed = the cafe has left
 //   the glade, next = the nest the next wave comes from (-1: none), ripe = seconds a due wave has been held.
 // Events: waveWarn { n, side, x, z, in, nest }, wave { n, count, of, nest }, waveCleared, wavePassed,
-//   nestRipe { n, nest } (a due wave held in its nest), nestPoked { n, nest, pid } (woken early).
+//   nestRipe { n, nest } (a due wave held in its nest), nestPoked { n, nest } (the cafe woke it early).
 // hooks (the api from sim.js, see sim/features.js): spawn(S, world, x, z, o) -> spirit, addGlow(S, v, why), opened(S, world, ev) (the Navigator).
 import { clamp } from './math.js';
 import { range, pick, makeRandom } from './rng.js';
@@ -150,12 +151,8 @@ export function stepWaves(S, world, dt, ev, hooks) {
   if (X.preview?.n !== X.n + 1) X.preview = previewOf(S, world, X.n + 1);
   const nest = X.next >= 0 ? nests[X.next] : null, dN = nest ? Math.hypot(nest.x - B.x, nest.z - B.z) : 0;
   X.t -= dt;
-  // walking right up to the nest wakes it early
-  if (nest && !X.warn && X.t > W.warn) {
-    let by = dN < nest.r + N.poke ? 'cafe' : null;
-    for (const p of Object.values(S.players)) if (!by && p.mode === 'exit' && p.av && Math.hypot(p.av.x - nest.x, p.av.z - nest.z) < nest.r + N.poke) by = p.id;
-    if (by) { X.t = W.warn; ev.push({ type: 'nestPoked', n: X.n + 1, nest: nest.i, pid: by === 'cafe' ? null : by }); }
-  }
+  // walking the cafe right up to the nest wakes it early (an avatar never does)
+  if (nest && !X.warn && X.t > W.warn && dN < nest.r + N.poke) { X.t = W.warn; ev.push({ type: 'nestPoked', n: X.n + 1, nest: nest.i }); }
   const nearTown = B.z > world.route.town.z - world.content.balance.crowds.notWithin;
   if (!X.warn && X.t <= W.warn) {
     if (nearTown) { X.t = W.warn + 1; return; }   // never right before town: wait
