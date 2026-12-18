@@ -1,8 +1,8 @@
 ---
 summary: The chart of the route, the fog of places nobody has been, and the markers that guide the steerer.
 status: live
-code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js
-updated: 2026-12-16
+code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js, src/sim/waymarks.js
+updated: 2026-12-18
 ---
 ## The chart
 
@@ -18,7 +18,7 @@ The chart is **fog** except where the cafe has been. Places are uncovered by bei
 
 - The **beetle** uncovers about **9** around itself as it walks.
 - A **Beast** outside uncovers **16** around itself. Its scouting circle shows on the chart.
-- The Waiter and the Overseer don't scout.
+- The Waiter and the UFO don't scout.
 
 The town's sign shows through the fog, so you always know where you are going. Every player in the cafe sees the same chart.
 
@@ -32,6 +32,8 @@ Drag the chart to look along the route. A centre button in the right corner brin
 
 > [!tip] Scout, then plan
 > Send a Beast ahead to clear the fog, then mark a path past the ripe plants and into the next hollow. The steerer just follows the gold beacon.
+
+The [UFO](overseer#waymarks) can drop markers too, from the sky, even over fog: it clears the fog round each one. Its stars, warnings and trails show on the chart as well. Tap one to take it away.
 
 The **Navigator** bot follows markers too: with nobody at Steer, it walks to each one in turn, round the rocks, then back to the safe path. See [Bots](bots#navigator).
 

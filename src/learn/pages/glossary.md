@@ -5,7 +5,7 @@ updated: 2026-12-16
 ---
 | Word | Means |
 | --- | --- |
-| **Avatar** | A suit your spirit wears outside the cafe: the [Beast](beast), the [Waiter](waiter) or the [Overseer](overseer) |
+| **Avatar** | A suit your spirit wears outside the cafe: the [Beast](beast), the [Waiter](waiter) or the [UFO](overseer) |
 | **Bot** | A stone golem that works a station nobody is working. See [Bots](bots) |
 | **Bounty** | Glow paid for clearing a swarm wave |
 | **Brew nook** | The kitchen view at the Brew station |

@@ -23,6 +23,8 @@ Stand still for **2.5 seconds** and the cafe opens for service. Patrons queue at
 
 If someone has planned the route at the [Map](map-station), the next marker stands in the forest as a tall **gold beacon** with a ring on the ground. When it is out of view, a gold pointer on the edge of the screen turns toward it. Walk into the ring and the next marker rises.
 
+The [UFO](overseer#waymarks) marks the forest from the sky. Its **trails** lie on the ground as pale blue arrows: follow them and they disappear behind you. Gold **stars** float over good things, and red **warnings** with a spiky ring mean keep away.
+
 ## Rest and hide
 
 The :rest: **Rest** button at Steer beds the cafe down:

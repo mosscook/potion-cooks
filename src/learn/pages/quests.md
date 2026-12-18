@@ -14,7 +14,7 @@ Not everyone in the forest is a patron. Here and there beside the path a friendl
 
 Travellers talk to **the Waiter**. Walk up to one and they speak; there is no button. What they say pops up over their head, and only on your screen. Walk a few steps off and come back to hear them again.
 
-They are **shy of the Beast**: when it comes close they duck, curl up or squeak, and won't talk. The Overseer floats too high to chat. So when the Beast spots a lantern camp, call the Waiter over.
+They are **shy of the Beast**: when it comes close they duck, curl up or squeak, and won't talk. The UFO floats too high to chat. So when the Beast spots a lantern camp, call the Waiter over.
 
 Once a traveller has told you what they want, the trinket **turns over their head** until you bring it, and they show on the [Map](map-station) and your minimap as a lantern dot that pulses while they wait.
 

@@ -27,6 +27,7 @@ import { makeOverseer } from '../art/overseer.js';
 import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
+import { makeMine, makeSleepyBottle } from '../art/mines.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeTrinket, makeCamp, makeWish, TRINKET_IDS } from '../art/quests.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
@@ -133,10 +134,13 @@ function waiter(ctx) {
   const cfg = C.avatars.waiter, art = makeWaiter({ ...WAITER_DEFAULTS, ...(LOOKS.waiter || {}) }, cfg), s = newWaiter({ x: 0, z: 0 });
   return { obj: group(art.root, art.fairy), view: { zoom: 1 }, tick(t, dt) { art.update(s, dt, t, ctx.cam, [], {}); } };
 }
+// the UFO, morphing into its travel glider and back every few seconds
 function overseer(ctx) {
   const cfg = C.avatars.overseer, art = makeOverseer({}, cfg), s = newOverseer({ x: 0, y: 0, z: 0 });
   art.setRing?.(0x9ff5e6);
-  return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) { s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
+  return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) {
+    const k = (t % 8) / 8; s.morph = k < 0.4 ? 1 : k < 0.5 ? 1 - (k - 0.4) * 10 : k < 0.9 ? 0 : (k - 0.9) * 10;
+    s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
 }
 function kite(ctx) {
   const art = makeKite({}), s = newKite({ x: 0, y: 1.6, z: 0 }), anchor = { x: 0.6, y: -1.2, z: 3.2 };
@@ -153,6 +157,11 @@ function tower(kind) {
 // the three sky treasures the Overseer sweeps up, in a row
 function sky() {
   return { ...row([['puff'], ['pebble'], ['seed', 'lure']].map(([k, tw]) => { const m = makeSkyTreasure(k, tw); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
+}
+// a floating thistle mine and the Overseer's sleepy brew bottle, side by side (art/mines.js)
+function mines() {
+  const m = makeMine(), b = makeSleepyBottle();
+  return { ...row([{ obj: m.root, tick: (t, dt) => m.set(t, dt, { alert: 0.4 }) }, { obj: b, tick: t => { b.rotation.y = t * 0.6; } }], 1.6), view: { theta: 0.15, phi: 1.25 } };
 }
 // a short winding run of burrower prints to the mound of its stash (art/tracks.js)
 function tracks() {
@@ -222,7 +231,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
+  sky, mines, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

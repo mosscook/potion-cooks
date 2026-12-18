@@ -29,11 +29,11 @@ export const SECTIONS = [
     ['kite', 'The Kite', 'kite'],
     ['bots', 'Bots', 'automate'],
   ] },
-  { id: 'outside', title: 'Outside', icon: 'exit', blurb: 'Step out of the hatch as the Beast, the Waiter or the Overseer.', pages: [
+  { id: 'outside', title: 'Outside', icon: 'exit', blurb: 'Step out of the hatch as the Beast, the Waiter or the UFO.', pages: [
     ['avatars', 'Avatars and the Exit hatch', 'exit'],
     ['beast', 'The Beast', 'beast'],
     ['waiter', 'The Waiter', 'waiter'],
-    ['overseer', 'The Overseer and towers', 'overseer'],
+    ['overseer', 'The UFO and towers', 'overseer'],
   ] },
   { id: 'forest', title: 'The forest', icon: 'mushroom', blurb: 'The route, what grows on it, and what hides in it.', pages: [
     ['the-route', 'The route to Mushroom Hollow', 'mushroom'],
