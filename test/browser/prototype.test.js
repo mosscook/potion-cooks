@@ -74,9 +74,12 @@ test('counter, launch and automate all respond', async () => {
   // can take seconds to blend the camera over from the counter's window view)
   let pt = null;
   for (let k = 0; k < 60; k++) {
-    const a = await game(() => __game.launchTapPoint()); await P.page.waitForTimeout(150); const b = await game(() => __game.launchTapPoint());
-    // compare across rendered frames: on a slow software renderer two reads 150 ms apart can fall between the same two frames
-    if (b.onScreen && b.frame >= a.frame + 2 && Math.hypot(a.x - b.x, a.y - b.y) < 2) { pt = b; break; }
+    const a = await game(() => __game.launchTapPoint());
+    // compare across rendered frames: wait for two more frames, however long a slow software renderer takes to draw
+    // them (a fixed 150 ms could fall between the same two frames every time and run the loop out)
+    await P.page.waitForFunction(f => __game.launchTapPoint().frame >= f + 2, a.frame, { timeout: 5000 });
+    const b = await game(() => __game.launchTapPoint());
+    if (b.onScreen && Math.hypot(a.x - b.x, a.y - b.y) < 2) { pt = b; break; }
   }
   assert.ok(pt, 'launch camera settled with the ground ahead on screen');
   const before = await game(() => __game.S.cafe.rack.length);

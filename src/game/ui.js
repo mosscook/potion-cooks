@@ -5,6 +5,7 @@
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
 import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button is lit while it lays one
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -51,6 +52,8 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
   // the Overseer's tower buttons: drop, pour, salvage at the ground straight under it
   $('ovBtns').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (b && !b.disabled) send({ type: 'tower', act: b.dataset.ov, ...(b.dataset.kind && { kind: b.dataset.kind }) }); });
+  // and its waymarks: a pin for the steerer, a star, a warning, a trail (on and off) on the ground under it (sim/waymarks.js)
+  $('wayBtns').addEventListener('click', e => { const b = e.target.closest('[data-way]'); if (b) send({ type: 'waymark', kind: b.dataset.way }); });
   $('bStart').addEventListener('click', onStart);
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
@@ -306,6 +309,8 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // Exit as the Overseer: drop over open ground, pour and salvage over a tower
     const ov = m === 'exit' && av === 'overseer' && me.av?.kind === 'overseer';
     $('ovBtns').hidden = !ov;
+    $('wayBtns').hidden = !ov;
+    if (ov) $('bTrail').classList.toggle('on', !!drawing(S, me.id));   // lit while it lays a trail
     if (ov) {
       const t = towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
       for (const k of TOWER_KINDS) {
