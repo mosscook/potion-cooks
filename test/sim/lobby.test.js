@@ -7,7 +7,7 @@ import { CONTENT } from '../../src/content/index.js';
 
 const L = CONTENT.balance.lobby;
 // a lobby with the given players, the family's save (none: a new family's larva)
-function lobby({ players = ['p1'], progress = { v: 2, stage: 'larva', evo: [] }, seed = 7 } = {}) {
+function lobby({ players = ['p1'], progress = { v: 3, stage: 'larva', evo: [] }, seed = 7 } = {}) {
   const g = setup({ players, progress, glade: true, seed }); makeLobby(g.S, g.world); return g;
 }
 // player pid out as its avatar, standing at (x, z)
@@ -27,7 +27,7 @@ test('the lobby is a run in the glade with no route patrons, full Glow and no gr
 });
 
 test('a trickle of friendly patrons: they come to be served, never turn feral and never give up', () => {
-  const g = lobby({ progress: { v: 2, stage: 'beetle', evo: [] } });
+  const g = lobby({ progress: { v: 3, stage: 'beetle', evo: [] } });
   g.run(g.secs(240));
   const kinds = new Set(g.events.filter(e => e.type === 'lobbyPatron').map(e => e.kind));
   assert.ok(g.events.filter(e => e.type === 'lobbyPatron').length >= 4, 'patrons keep coming');
@@ -41,7 +41,7 @@ test('a trickle of friendly patrons: they come to be served, never turn feral an
 });
 
 test('they are served at the window like anyone else', () => {
-  const g = lobby({ progress: { v: 2, stage: 'beetle', evo: [] } });
+  const g = lobby({ progress: { v: 3, stage: 'beetle', evo: [] } });
   g.cmd('enter', { station: 'counter' });
   g.S.cafe.rack = [0, 0, 1, 1, 2, 2, 0, 1, 2];
   let served = 0;
@@ -122,7 +122,7 @@ test('outside the lobby the yard is not there: nothing to pick, hit or catch', (
 });
 
 test('the cafe walks only a few steps; avatars roam only round the glade', () => {
-  const g = lobby({ progress: { v: 2, stage: 'beetle', evo: [] } });
+  const g = lobby({ progress: { v: 3, stage: 'beetle', evo: [] } });
   g.cmd('enter', { station: 'steer' }); g.cmd('stick', { x: 0, y: -1 }); g.run(g.secs(20));
   const st = g.world.route.start, G = g.world.route.glade;
   assert.ok(Math.hypot(g.S.beetle.x - st.x, g.S.beetle.z - st.z) <= L.leash + 1e-6);

@@ -42,7 +42,7 @@ export async function openUrl(browser, url, { width = 1180, height = 820, init, 
   });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await ctx.newPage(), errors = [];
-  if (stage) await page.addInitScript(([st, ev]) => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: st, evo: ev })); }, [stage, evo]);
+  if (stage) await page.addInitScript(([st, ev]) => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: st, evo: ev })); }, [stage, evo]);
   if (init) await page.addInitScript(init); // runs before the page's own scripts
   // CPU_THROTTLE=4 npm run test:browser runs the pages as if on a 4x slower CPU (to reproduce slow CI runners)
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }

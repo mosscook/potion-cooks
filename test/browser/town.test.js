@@ -11,7 +11,7 @@ after(() => browser?.close());
 
 test('into town after a win: talk, shop, buy, board and set off', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820, stage: null,
-    init: () => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'beetle', pebbles: 40 })); } });
+    init: () => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: 'beetle', pebbles: 40 })); } });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');

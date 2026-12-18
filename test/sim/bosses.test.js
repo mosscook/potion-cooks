@@ -46,7 +46,7 @@ test('each boss is rumoured as the cafe nears its spot, with what it wants, then
 });
 
 test('a larva with no launcher never meets Thornback or the Matriarch', () => {
-  const g = setup({ over: quiet, progress: { v: 2, stage: 'larva', evo: [] } });
+  const g = setup({ over: quiet, progress: { v: 3, stage: 'larva', evo: [] } });
   assert.ok(g.S.cafe.stats.locked.includes('launch'));
   for (const e of BK.list.filter(o => o.kind !== 'hollow')) {
     const RT = g.world.route, z = RT.start.z + e.at * (RT.town.z - RT.start.z);

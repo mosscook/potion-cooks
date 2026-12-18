@@ -13,15 +13,18 @@ import { startStage } from './growth.js';
 import { itemDef } from './town.js';
 
 // 2: a new family starts as the larva (version 1 saves, from before the larva, start over as one and keep the rest)
-export const SAVE_VERSION = 2;
+// 3: every cafe starts over (Moss, 2026-12-18: "reset the cafe level and growth"): saves from before come back as the
+//    larva with no evolutions, and keep their pebbles, town upgrades and regulars
+export const SAVE_VERSION = 3;
 export function newSave(world) { return { v: SAVE_VERSION, stage: startStage(world), evo: [], pebbles: 0, runs: 0, won: 0, lost: 0 }; }
 
 // whatever comes back from storage (or a browser) becomes a valid save: unknown evolutions and stages are dropped
 export function cleanSave(raw, world) {
   const s = newSave(world); if (!raw || typeof raw !== 'object') return s;
   const ids = new Set((world.content.evolutions || []).map(e => e.id));
-  if (typeof raw.stage === 'string' && world.content.stages?.[raw.stage] && raw.v >= 2) s.stage = raw.stage;
-  if (Array.isArray(raw.evo)) s.evo = [...new Set(raw.evo.filter(id => typeof id === 'string' && ids.has(id)))];
+  const grown = raw.v >= 3;   // the stage and evolutions of an older save are dropped (see SAVE_VERSION)
+  if (typeof raw.stage === 'string' && world.content.stages?.[raw.stage] && grown) s.stage = raw.stage;
+  if (Array.isArray(raw.evo) && grown) s.evo = [...new Set(raw.evo.filter(id => typeof id === 'string' && ids.has(id)))];
   for (const k of ['pebbles', 'runs', 'won', 'lost']) { const n = Math.floor(+raw[k]); if (Number.isFinite(n) && n > 0) s[k] = Math.min(n, 1e9); }
   // the regulars the family knows (content/serve.js REGULARS cast), by name
   const names = new Set((world.content.balance.regulars?.cast || []).map(c => c.name));
@@ -31,7 +34,8 @@ export function cleanSave(raw, world) {
   return s;
 }
 
-// the save after a moment of the run in S: why = 'molted' | 'metamorphosed' | 'won' | 'lost' | 'bought' (in town)
+// the save after a moment of the run in S: why = 'molted' | 'metamorphosed' | 'won' | 'lost' | 'bought' (in town) |
+// 'reset' (a tester started the cafe over: S.prog's stage and evolutions are already the fresh ones)
 export function saveAfter(save, S, why, world) {
   const out = { ...save, stage: S.prog.stage, evo: [...S.prog.evo] };
   if (S.prog.regs && Object.keys(S.prog.regs).length) out.regs = { ...S.prog.regs };   // the regulars served (sim/regulars.js)
@@ -48,5 +52,12 @@ export function runPebbles(S, world, won) {
   const PB = world.content.balance.pebbles, got = S.prog?.got || 0;
   return won ? got + Math.floor(Math.max(0, S.cafe.glow) / PB.glowPer) : Math.floor(got * PB.lostKeep);
 }
-// the save events in a tick's events: the moments the save changes
-export const saveMoment = ev => { for (const e of ev) if (e.type === 'won' || e.type === 'lost' || e.type === 'molted' || e.type === 'metamorphosed' || e.type === 'bought') return e.type; return null; };
+// the save events in a tick's events: the moments the save changes. lobby: the run is the practice lobby, which never
+// changes the save, except a tester's reset (sim/dev.js devReset: the save starts the cafe over with the run)
+export const saveMoment = (ev, lobby = false) => {
+  for (const e of ev) {
+    if (e.type === 'devReset') return 'reset';
+    if (!lobby && (e.type === 'won' || e.type === 'lost' || e.type === 'molted' || e.type === 'metamorphosed' || e.type === 'bought')) return e.type;
+  }
+  return null;
+};

@@ -12,7 +12,7 @@ const P = CONTENT.balance.lobby.pads.start;
 
 test('the lobby opens on request, its start pad starts the run, and practice is never saved', () => {
   const saves = [];
-  const room = new RoomCore({ seed: 3, save: { v: 2, stage: 'larva', evo: ['stride'], pebbles: 5 }, onSave: s => saves.push(s) }), a = conn(), b = conn();
+  const room = new RoomCore({ seed: 3, save: { v: 3, stage: 'larva', evo: ['stride'], pebbles: 5 }, onSave: s => saves.push(s) }), a = conn(), b = conn();
   room.join(a); room.join(b);
   msg(room, a, { t: 'lobby' });
   assert.equal(room.S.phase, 'play'); assert.ok(room.S.lobby);
@@ -40,6 +40,17 @@ test('the lobby opens on request, its start pad starts the run, and practice is 
 test('a save that arrives after the lobby opened is the one it practises with', () => {
   const room = new RoomCore({ seed: 4 }), a = conn();
   room.join(a); msg(room, a, { t: 'lobby' });
-  room.useSave({ v: 2, stage: 'beetle', evo: ['bigsac'] });
+  room.useSave({ v: 3, stage: 'beetle', evo: ['bigsac'] });
   assert.equal(room.S.prog.stage, 'beetle'); assert.deepEqual(room.S.prog.evo, ['bigsac']); assert.ok(room.S.lobby);
+});
+
+test("a tester's reset in the lobby does reach the family's save (Moss 2026-12-18)", () => {
+  const saves = [];
+  const room = new RoomCore({ seed: 3, save: { v: 3, stage: 'beetle', evo: ['stride', 'bigsac'], pebbles: 5 }, onSave: s => saves.push(s) }), a = conn();
+  room.join(a);
+  msg(room, a, { t: 'lobby' }); assert.ok(room.S.lobby);
+  msg(room, a, { t: 'cmd', n: 1, c: [{ type: 'devReset' }] }); steps(room, 1);
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].stage, 'larva'); assert.deepEqual(saves[0].evo, []); assert.equal(saves[0].pebbles, 5);
+  assert.equal(room.S.prog.stage, 'larva');
 });

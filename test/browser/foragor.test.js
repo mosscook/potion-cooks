@@ -10,7 +10,7 @@ after(() => browser?.close());
 
 test('the Foragor fetches a scouted plant for the pantry', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820, stage: null,
-    init: `if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'larva', evo: ['foragor'] }))` });
+    init: `if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: 'larva', evo: ['foragor'] }))` });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');

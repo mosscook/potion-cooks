@@ -11,7 +11,7 @@ const steps = (room, n) => { for (let i = 0; i < n; i++) room.step(); };
 
 test('into town from the end card, shop, then everyone boards and the next run starts', () => {
   const saves = [];
-  const room = new RoomCore({ seed: 5, save: { v: 2, stage: 'beetle', pebbles: 40 }, onSave: s => saves.push(s) }), a = conn(), b = conn();
+  const room = new RoomCore({ seed: 5, save: { v: 3, stage: 'beetle', pebbles: 40 }, onSave: s => saves.push(s) }), a = conn(), b = conn();
   room.join(a); room.join(b);
   msg(room, a, { t: 'town' }); assert.equal(room.S.phase, 'title', 'only from the end of a run');
   msg(room, a, { t: 'start' }); room.S.phase = 'won';
@@ -34,7 +34,7 @@ test('into town from the end card, shop, then everyone boards and the next run s
 // A watcher's kite doesn't come into town: it lands (the watcher just watches) and goes up again on the next run,
 // and the family sets off without waiting for it.
 test("a watcher's kite lands for the town and the family sets off without it", () => {
-  const room = new RoomCore({ seed: 6, save: { v: 2, stage: 'beetle', pebbles: 0 } }), a = conn(), w = conn();
+  const room = new RoomCore({ seed: 6, save: { v: 3, stage: 'beetle', pebbles: 0 } }), a = conn(), w = conn();
   room.join(a); room.watch(w);
   msg(room, a, { t: 'start' }); steps(room, 2);
   msg(room, w, { t: 'kite', on: true }); assert.ok(room.S.players.w1);
