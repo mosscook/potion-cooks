@@ -14,26 +14,46 @@ function beastOut(g, { rocks = [] } = {}) {
   g.cmd('enter', { station: 'exit', kind: 'beast' });
   const p = g.S.players.p1, B = g.S.beetle;
   Object.assign(p.av, { x: B.x + 3, z: B.z + 2, heading: 0, vx: 0, vz: 0, speed: 0 }); p.av.y = g.world.hgt(p.av.x, p.av.z);
-  g.world.colliders = rocks;
+  g.world.colliders = g.world.rockColliders = rocks;
   for (const s of g.S.spirits) { s.x = 999; s.z = 999; }   // everyone else well away
   return p;
 }
 
-test('the orb rolls in a straight line for a medium distance, then bursts', () => {
+test('the Beast curls up in the orb and rolls with it in a straight line, then pops out with a hop', () => {
   const g = setup(), p = beastOut(g), x0 = p.av.x, z0 = p.av.z;
   const ev = g.cmd('orb', { dx: 1, dz: 0 });   // where the player looks: +x, though the Beast faces +z
   const e = ev.find(o => o.type === 'orb');
   assert.ok(e, 'rolled');
-  assert.ok(Math.abs(e.x - (x0 + O.front)) < 1e-3 && Math.abs(e.z - z0) < 1e-3, 'starts just in front, the way the view looks');
+  assert.ok(Math.abs(e.x - x0) < 1e-3 && Math.abs(e.z - z0) < 1e-3, 'starts round the Beast');
+  assert.ok(p.av.ride && p.av.ride.dx === 1, 'the Beast is inside, rolling the way the view looks');
   assert.equal(g.S.orb.list.length, 1);
-  let end = null, t = 0;
-  for (; t < 10 && !end; t += 1 / 30) end = g.run(1).find(o => o.type === 'orbEnd');
+  let end = null, t = 0, wobble = 0;
+  for (; t < 10 && !end; t += 1 / 30) {
+    p.avIn = { x: 0, z: 1 };   // the stick does nothing on the way
+    end = g.run(1).find(o => o.type === 'orbEnd');
+    if (g.S.orb.list[0]) { const o = g.S.orb.list[0]; assert.ok(Math.abs(o.x - p.av.x) < 1e-3 && Math.abs(o.z - p.av.z) < 1e-3, 'the orb is where the Beast is'); }
+    wobble = Math.max(wobble, Math.abs(p.av.z - z0));
+  }
   assert.ok(end && !end.rock, 'burst at the end of its roll');
-  assert.ok(Math.abs(end.x - e.x - O.dist) < 0.05 && Math.abs(end.z - e.z) < 1e-6, `rolled ${(end.x - e.x).toFixed(2)} units, dead straight`);
+  assert.ok(Math.abs(p.av.x - x0 - O.dist) < 0.4, `rolled ${(p.av.x - x0).toFixed(2)} units (${O.dist})`);
+  assert.ok(wobble < 0.05, 'dead straight');
   const full = O.dist * (1 - O.ease) / O.speed;
-  assert.ok(t > full && t < full + O.dist * O.ease / (O.speed * 0.3) + 0.1, `took ${t.toFixed(2)} s`);
-  assert.equal(g.S.orb.list.length, 0);
+  assert.ok(t > full && t < full + O.dist * O.ease / (O.speed * 0.3) + 0.2, `took ${t.toFixed(2)} s`);
+  assert.ok(!p.av.ride && !p.av.ground && p.av.vy > 0, 'out, with a little hop');
+  assert.ok(p.av.vx > 0.5, 'keeping some of its speed');
+  assert.ok(O.speed > CONTENT.avatars.beast.maxSpeed * CONTENT.avatars.beast.speedScale, 'faster than a gallop');
   assert.ok(orbSpeed(O, 0.95) < orbSpeed(O, 0.5), 'eases off at the end');
+});
+
+test('a jump press pops the Beast out early', () => {
+  const g = setup(), p = beastOut(g), z0 = p.av.z;
+  g.cmd('orb');
+  g.run(g.secs(0.3));
+  p.avIn = { x: 0, z: 0, jump: true };
+  let end = null; for (let i = 0; i < 4 && !end; i++) end = g.run(1).find(o => o.type === 'orbEnd');
+  assert.ok(end, 'burst');
+  assert.ok(!p.av.ride && p.av.vy > 0, 'hopped out');
+  assert.ok(p.av.z - z0 < O.dist * 0.6, 'well short of the full roll');
 });
 
 test('every patron in its path takes the hits once; those off to the side are missed', () => {
@@ -41,9 +61,9 @@ test('every patron in its path takes the hits once; those off to the side are mi
   const pick = () => { const s = plainSpirit(g.S, o => !o.decor && !o.picked); s.picked = true; return s; };
   const on = [pick(), pick(), pick()], off = pick();
   for (const s of [...on, off]) Object.assign(s, { state: 'crave', whiteHits: 0 });
-  const ev = [];
+  const ev = [], x0 = p.av.x, z0 = p.av.z;
   ev.push(...g.cmd('orb'));   // no direction given: the way the Beast faces (+z)
-  for (let i = 0; i < g.secs(3); i++) { for (const [k, s] of on.entries()) if (s.state !== 'content') { s.x = p.av.x + 0.15 * (k - 1); s.z = p.av.z + 2.5 + k * 2.5; s.y = g.world.hgt(s.x, s.z); } off.x = p.av.x + 3; off.z = p.av.z + 5; off.y = g.world.hgt(off.x, off.z); ev.push(...g.run(1)); }
+  for (let i = 0; i < g.secs(3); i++) { for (const [k, s] of on.entries()) if (s.state !== 'content') { s.x = x0 + 0.15 * (k - 1); s.z = z0 + 1.5 + k * 2; s.y = g.world.hgt(s.x, s.z); } off.x = x0 + 3; off.z = z0 + 4; off.y = g.world.hgt(off.x, off.z); ev.push(...g.run(1)); }
   const hits = ev.filter(e => e.type === 'orbHit');
   assert.deepEqual(hits.map(e => e.sid).sort(), on.map(s => s.id).sort(), 'each patron in the path, once');
   for (const s of on) assert.ok(s.whiteHits >= O.hits || s.state === 'content', `spirit ${s.id} took ${s.whiteHits} white hits`);
@@ -52,12 +72,13 @@ test('every patron in its path takes the hits once; those off to the side are mi
 });
 
 test('a rock stops it; it reloads in 10 seconds (sooner with Spark), and only the Beast rolls one', () => {
-  const g = setup(), p = beastOut(g, { rocks: [] });
-  g.world.colliders = [{ x: p.av.x, z: p.av.z + 4, r: 0.8 }];
+  const g = setup(), p = beastOut(g, { rocks: [] }), rz = p.av.z + 4;
+  g.world.colliders = g.world.rockColliders = [{ x: p.av.x, z: rz, r: 0.8 }];
   g.cmd('orb');
   let end = null; for (let i = 0; i < g.secs(3) && !end; i++) end = g.run(1).find(e => e.type === 'orbEnd');
   assert.ok(end?.rock, 'burst on the rock');
-  assert.ok(end.z < p.av.z + 4, 'before it');
+  assert.ok(end.z < rz && p.av.z < rz, 'before it');
+  assert.ok(!p.av.ride && p.av.vz <= 0, 'the Beast bounces back off');
   assert.ok(p.orbCD > 0, 'reloading');
   assert.ok(!types(g.cmd('orb')).includes('orb'), 'not again yet');
   let ready = null, t = 0; for (; t < 15 && !ready; t += 1 / 30) ready = g.run(1).find(e => e.type === 'orbReady');

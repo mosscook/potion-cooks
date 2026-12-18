@@ -16,11 +16,15 @@
 // (angle a round the hips, grown g) and its brew tuft swells into the applicator ball; rooted, the Beast braces: chest
 // down between spread forelegs, hips up, leaning away from the ball, the tail's middle trailing behind a fast swing.
 // Camouflage (viewState.camo > 0) fades the whole frame to a faint shimmer.
+// The rolling orb (Moss 2026-12-18: "curl up and hurl with/inside the potion"): while viewState.ride is set the Beast
+// tucks its legs, rounds its back, tucks its head and wraps its tail round itself, and tumbles head over heels inside a
+// see-through shell of white brew the size of the sim's orb (move.orb.r), rolling with the distance covered.
 // b.anim.saddle { p, q } is where a pack sits on its back, in root space (art/cargo-pack.js follows it).
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 import { PAPER } from './paper.js';
 import { ClayBuf, clay } from './claymesh.js';
+import { Halo } from './halos.js';
 
 // Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
@@ -153,7 +157,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   setColors();
 
   // animation state (visual only)
-  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, spin: 0, tailA: null,
+  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, spin: 0, tailA: null, curl: 0, tumble: 0,
     saddle: { p: new THREE.Vector3(), q: new THREE.Quaternion(), on: false },   // where a pack sits on the back, in root space (art/cargo-pack.js follows it)
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
@@ -245,8 +249,20 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     cb.flat(CUT_SHADOW); for (let i = 0; i < 10; i++) { const a0 = i / 10 * TAU, a1 = (i + 1) / 10 * TAU; cb.v(0, y, 0); cb.v(Math.sin(a0) * rx, y, Math.cos(a0) * rz); cb.v(Math.sin(a1) * rx, y, Math.cos(a1) * rz); }
   }
 
+  // the rolling orb's shell: see-through white brew round the curled-up Beast (unit size; on the root only while it rides)
+  const shell = new THREE.Group(), shellIn = new THREE.Group(); shell.add(shellIn); root.userData.shell = shell;
+  if (cb) { const m = clay(c => c.ball({ color: 0xdfe9ee, top: 0xffffff, glow: [0.35, 0.7], lod: 1.4 }), { own: true, opacity: 0.42 }); m.material.depthWrite = false; m.renderOrder = 2; shellIn.add(m); }
+  else { const ico = new THREE.IcosahedronGeometry(1, 1); shellIn.add(new THREE.LineSegments(new THREE.EdgesGeometry(ico), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }))); }
+  const shellHalo = PAPER.on ? new Halo(0xeaf6ff, 1, 0.22) : null;
+  const qYaw = new THREE.Quaternion(), qTum = new THREE.Quaternion(), XAX = new THREE.Vector3(1, 0, 0), YAX = new THREE.Vector3(0, 1, 0), curlC = new THREE.Vector3(), curlW = new THREE.Vector3();
   function update(s, dt, t, camera = null, events = []) {
     dt = Math.min(dt, 0.1);
+    // the rolling orb: curl up and tumble with the distance covered; the rest of the rig sees a Beast tucked up at a standstill
+    const riding = !!(s.ride && move?.orb);
+    A.curl += ((riding ? 1 : 0) - A.curl) * damp(riding ? 16 : 10, dt);
+    if (riding) { A.tumble += Math.hypot(s.vx, s.vz) * dt / move.orb.r; s = { ...s, speed: 0, vx: 0, vz: 0, vy: 0, yawRate: 0, accel: 0, ground: false, tail: null }; A.power = 0; }
+    else if (A.tumble) { const up = Math.round(A.tumble / TAU) * TAU, d = up - A.tumble; A.tumble = Math.abs(d) <= 16 * dt ? 0 : A.tumble + Math.sign(d) * 16 * dt; }   // uncurled: rolls the short way back onto its feet, quickly
+    const curl = A.curl;
     // the movement's speedScale slows every gait: pose by the unscaled ("nominal") speed, step at the real one
     const ks = move?.speedScale ?? 1, h = o.height * (o.scale ?? 1), spR = Math.hypot(s.vx, s.vz), sp = spR / ks, yaw = s.yawRate || 0;
     const sN = s.speed / ks, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
@@ -278,7 +294,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     A.roll += (clamp(-yaw * Math.min(sp, 10) * 0.035 * o.bank, -0.4, 0.4) * (1 - A.air * 0.5) - A.roll) * damp(8, dt);
     A.bend += (clamp(yaw / Math.max(1.2, sp) * 0.55 * o.bank, -0.7, 0.7) - A.bend) * damp(10, dt);
 
-    root.position.set(s.x, s.y, s.z); root.rotation.y = s.heading;
+    root.position.set(s.x, s.y, s.z); root.rotation.set(0, s.heading, 0);
     // the ground under the body (terrain in the game, flat 0 in the viewer); the rig works relative to it
     const floor = groundAt ? groundAt(s.x, s.z) : 0, alt = Math.max(0, s.y - floor);
     const cosH = Math.cos(s.heading), sinH = Math.sin(s.heading);
@@ -286,7 +302,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const ph = A.phase, duty = G.duty, flexW = G.flex * o.flex;
     // gallop flex: back rounds up when gathered (hinds under the body) and stretches flat when extended
     const flexWave = Math.cos(TAU * (ph - 0.95)) * flexW * moving;
-    const L = o.length * h * (1 - 0.14 * flexWave) * (1 + A.air * key(lf, LEAP_F, LEAP.stretch) * lpw * o.reach * 0.5);
+    const L = o.length * h * (1 - 0.14 * flexWave - 0.25 * curl) * (1 + A.air * key(lf, LEAP_F, LEAP.stretch) * lpw * o.reach * 0.5);
     // rooted for the tail swing: it crouches a little, braced
     const TS = s.tail && move?.tail ? s.tail : null; A.root += ((TS?.on ? 1 : 0) - A.root) * damp(10, dt);
     // braced for the swing: chest down between spread forelegs, hips up to anchor the tail, leaning away from the ball
@@ -303,7 +319,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq * lg - 0.2 * h * brace, yH = h * 1.02 - crouch * 0.8 - 0.15 * h * (1 - lg) - bobA * (load(2, 3) - meanLoad) + A.sq * lg + 0.03 * h * brace;
     // back: withers S -> mid back T -> loin K -> croup H, a few straight bones
     S.set(0, yS, L / 2); H.set(0, yH, -L / 2);
-    const arch = (o.arch + 0.2 * flexWave + A.air * lerp(0.08, key(lf, LEAP_F, LEAP.arch) * o.reach * 0.5, lpw) + 0.06 * landW) * h - (G.crouch > 0.1 ? 0.04 * h : 0);
+    const arch = (o.arch + 0.2 * flexWave + A.air * lerp(0.08, key(lf, LEAP_F, LEAP.arch) * o.reach * 0.5, lpw) + 0.06 * landW + 0.32 * curl) * h - (G.crouch > 0.1 ? 0.04 * h : 0);   // (curled up: a round back)
     T.set(0, lerp(yS, yH, 0.36) + arch * 0.85, L / 2 - L * 0.36); K.set(0, lerp(yS, yH, 0.7) + arch * 0.8, L / 2 - L * 0.7);
     // body rotation (pitch + roll) about the middle of the back
     pivot.set(0, (yS + yH) / 2, 0);
@@ -322,7 +338,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const bendAt = v => { v.x += A.bend * (v.z * v.z) / Math.max(0.5, h); return v; };
     bendAt(S); bendAt(H); bendAt(T); bendAt(K);
     // neck: two bones; lower in fast gaits and stalking, level-ish in a leap; the head stays steadier than the body
-    const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3 + 0.2 * brace, nl = o.neck * h;
+    const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3 + 0.2 * brace - 1.7 * curl, nl = o.neck * h;   // (curled up: the head tucked down to the chest)
     N.set(0, Math.sin(nAng) * nl, Math.cos(nAng) * nl).applyQuaternion(bodyQ).add(S);
     bendAt(N);
     // the neck soaks up most of the shoulders' sway; the head keeps some of it
@@ -344,7 +360,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     // slow: a strong, lazy sway; fast: stiff, straight and sleek
     const slow = (1 - sp01) ** 1.5, swayIdle = (Math.sin(t * 1.4) * 0.55 + Math.sin(t * 2.6 + 1) * 0.12) * slow;
     // slow: a relaxed, happy upward sweep along the whole tail; fast: it straightens out
-    const curl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.34 * slow;
+    const tipCurl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.34 * slow;
     const flick = (A.gaitW.stalk || 0) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 14) * 0.5;
     const T0 = A.tail[0];
     tmp.copy(H).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
@@ -354,7 +370,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const restPts = tailLocal;
     restPts[0].copy(H);
     for (let i = 1; i <= TAIL_N; i++) {
-      const u = i / TAIL_N; ang += happy * (1.2 - 0.4 * u) + curl * 0.5 * u * u;
+      const u = i / TAIL_N; ang += happy * (1.2 - 0.4 * u) + tipCurl * 0.5 * u * u;
       const side = (swayIdle + flick * u * u) * u;
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
@@ -385,6 +401,16 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       for (let it = 0; it < 2; it++) for (let i = 1; i <= TAIL_N; i++) { const a = A.tail[i - 1].p, b = A.tail[i].p; tmp.subVectors(b, a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, segNow / l); if (b.y < floorY) b.y = floorY; }
     }
     for (let i = 0; i <= TAIL_N; i++) tailLocal[i].copy(A.tail[i].p).applyMatrix4(inv);
+    // curled up: the tail wraps down round the hips and forward under the belly, along one side
+    if (curl > 0.001) {
+      curlC.set(0, pivot.y - 0.08 * h, 0);
+      const a0 = Math.atan2(H.y - curlC.y, H.z - curlC.z), R0 = Math.hypot(H.y - curlC.y, H.z - curlC.z);
+      for (let i = 1; i <= TAIL_N; i++) {
+        const u = i / TAIL_N, a = a0 + u * Math.PI * 1.15, R = lerp(R0, 0.5 * h, u);
+        tmp.set(0.2 * h * Math.sin(u * Math.PI * 0.8), curlC.y + Math.sin(a) * R, curlC.z + Math.cos(a) * R);
+        tailLocal[i].lerp(tmp, curl);
+      }
+    }
     // the applicator ball on the tip
     const out = ballG > 0.01; if (out !== !!ball.parent) { if (out) root.add(ball); else root.remove(ball); }
     if (out) { ball.position.copy(tailLocal[TAIL_N]); ball.scale.setScalar(move.tail.ball * ballG); ball.rotation.set(t * 0.7, TS.a * 1.5, 0); ball.userData.core.rotation.y = -t * 2.2; }
@@ -505,6 +531,23 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       });
       A.camoWas = A.camo > 0.002;
     }
+    // ---- the rolling orb: tumble head over heels about the curled body's middle, inside the shell
+    const tum = Math.abs(A.tumble) > 1e-3 || curl > 0.002;
+    if (tum) {
+      curlC.set(0, pivot.y - 0.08 * h, 0);
+      qYaw.setFromAxisAngle(YAX, s.heading); qTum.setFromAxisAngle(XAX, A.tumble);
+      root.quaternion.copy(qYaw).multiply(qTum);
+      // the middle rises to the orb's centre as it curls up
+      curlW.copy(curlC).applyQuaternion(qYaw).add(root.position); curlW.y += ((move?.orb?.r ?? curlC.y) - curlC.y) * curl;
+      root.position.copy(curlW).sub(tmp.copy(curlC).applyQuaternion(root.quaternion));
+    }
+    if (riding) {
+      if (shell.parent !== root) { root.add(shell); if (shellHalo) root.add(shellHalo); }
+      const r = move.orb.r * (0.4 + 0.6 * curl);
+      shell.position.copy(curlC); shell.scale.setScalar(r); shell.quaternion.copy(qTum).invert();   // the shell stays upright: the Beast tumbles inside it
+      shellIn.rotation.y = t * 0.6;
+      if (shellHalo) { shellHalo.position.copy(curlC); shellHalo.scale.set(r * 2.3, r * 2.3, 1); }
+    } else if (shell.parent === root) { root.remove(shell); if (shellHalo) root.remove(shellHalo); }
   }
 
   const api = {
@@ -519,7 +562,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       if ('tail' in patch) A.tailInit = false;
       return true;
     },
-    dispose() { root.remove(ball); for (const r of [root, ball]) r.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); },
+    dispose() { root.remove(ball); root.remove(shell); for (const r of [root, ball, shell]) r.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); },
   };
   return api;
 }

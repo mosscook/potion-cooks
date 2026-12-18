@@ -5,6 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **The Beast rides its orb.** The Orb button now curls the Beast up inside the big white brew orb, and it tumbles along with it, a little faster than a gallop, hitting every spirit in its path. The camera follows without turning. The roll is shorter (8 instead of 12), Jump pops you out early, and it stops if it bumps a rock, a wall or a hedge. At the end the orb bursts and the Beast hops out. See [The Beast](beast#rolling-orb).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026

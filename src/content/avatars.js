@@ -71,11 +71,13 @@ export const AVATARS = {
     // camouflage (Moss, 2026-12-16; sim/beast.js): a short burst in which no spirit can see, hear or catch the Beast
     // (the bramble shadows included); time = seconds it lasts, recharge = seconds after it ends before it can be used again
     camo: { time: 3, recharge: 6 },
-    // rolling orb (Moss, 2026-12-17; sim/orb.js): a big white brew orb set rolling in a straight line where the Beast
-    // looks. It rolls `dist` units at `speed` (easing off over the last `ease` share), bursts on a rock or a perch wall,
-    // and gives every patron it rolls through `hits` white-brew hits (each spirit once). r = its radius; front = how far
-    // ahead of the Beast it starts; reload = seconds before the next one.
-    orb: { reload: 10, speed: 7, dist: 12, ease: 0.25, r: 0.42, front: 0.7, hits: 2 },
+    // rolling orb (Moss, 2026-12-17, then 2026-12-18: "have it curl up and hurl with/inside the potion, zooming along
+    // with it", "limit its distance a bit more"; sim/orb.js): the Beast curls up inside a big white brew orb and rolls
+    // in a straight line where the player looks. It rolls `dist` units at `speed` (easing off over the last `ease`
+    // share; a gallop is 6), stops early on a rock, a perch wall, a hedge or the leash, and gives every patron it rolls
+    // through `hits` white-brew hits (each spirit once). Then it bursts and the Beast uncurls with a `hop` (units high;
+    // a jump press pops out early, higher), keeping `keep` of its speed. r = the orb's radius; reload = seconds before the next.
+    orb: { reload: 10, speed: 8, dist: 8, ease: 0.3, r: 0.42, hits: 2, hop: 0.3, keep: 0.5 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.

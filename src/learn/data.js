@@ -266,8 +266,8 @@ export const BLOCKS = {
   },
   'beast-orb'() {
     const O = C.avatars.beast.orb;
-    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
-      ['Stops', 'at the end of its roll, or on a rock or a high place wall'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
+    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}, faster than a gallop`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
+      ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
