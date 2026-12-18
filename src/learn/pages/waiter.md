@@ -2,7 +2,7 @@
 summary: The Waiter avatar: feeding spirits white brew (or a drink) with a mace, a bow and bombs, and winning energy from the forest.
 status: live
 code: src/sim/waiter.js, src/art/waiter.js, src/game/waiter-out.js, src/game/waiter-play.js, src/sim/caches.js, src/sim/ferry.js, src/content/ferry.js, src/sim/climb.js, src/sim/swim.js, src/sim/waiter-kit.js, src/game/waiter-kit.js
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 ## A waiter on foot
 
@@ -106,6 +106,10 @@ Friendly travellers camp beside the path, and the Waiter is the one they talk to
 ## Against shadows
 
 A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the Waiter's top speed outruns a chasing shadow. See [Bramble mazes](brambles).
+
+## Shooting down mines
+
+Floating mines drift high over the route, up where the Overseer flies (see [Floating mines](overseer#floating-mines)). Only an arrow reaches that high. With the bow up, a mine can be locked on to like a spirit: lock on, tap Bow, and the arrow lobs up onto it and pops it for a little Glow. With the bow down, mines stay out of the way of your mace's lock-on.
 
 ## Traps
 

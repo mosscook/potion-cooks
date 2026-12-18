@@ -28,6 +28,7 @@ export const MODEL_NAMES = {
   'tower:lure': 'A Lure tower: a glowworm lantern on a bent stalk',
   'tower:glowcap': 'A Glowcap tower: a clump of mushrooms ripening a bead of Glow',
   sky: 'The three sky treasures: a dandelion puff of Glow, a maple seed with a pebble and a tower seed in a bubble',
+  mines: 'A floating thistle mine on its crown of down, and a bottle of the Overseer\'s sleepy white brew',
   tracks: 'A trail of three-toed burrower prints winding to the mound of its buried stash',
   trinkets: 'Every trinket: a moon marble, a copper button, dew spectacles, a cork bobber, a silver bell, a snail horn, an acorn key, a moth-silk scarf and a star seed',
   traveller: 'Tink the inchling traveller at a camp beside the path, a lantern on a crooked stick, a copper button turning over its head',

@@ -48,6 +48,8 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     // drag drink 1 onto the second patron: handed over
     // (the patrons are still walking into line on a slow runner, so follow the bubble until it lights as the target)
     const spotOf = id => page.evaluate(id => __game.counterUI.spots.find(p => p.sid === id), id);
+    // (the spot list is rebuilt every frame from the patrons on screen: wait until the second one is in it)
+    await page.waitForFunction(id => __game.counterUI.spots.some(p => p.sid === id), ids[1], { timeout: 15000 });
     let sp = await spotOf(ids[1]);
     const btn = await page.locator('#drinks .drink[data-i="1"]').boundingBox();
     const x0 = btn.x + btn.width / 2, y0 = btn.y + btn.height / 2;
