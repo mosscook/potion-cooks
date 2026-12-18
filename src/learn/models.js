@@ -27,6 +27,7 @@ import { makeOverseer } from '../art/overseer.js';
 import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
+import { makeMine, makeSleepyBottle } from '../art/mines.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeTrinket, makeCamp, makeWish, TRINKET_IDS } from '../art/quests.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
@@ -157,6 +158,11 @@ function tower(kind) {
 function sky() {
   return { ...row([['puff'], ['pebble'], ['seed', 'lure']].map(([k, tw]) => { const m = makeSkyTreasure(k, tw); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
 }
+// a floating thistle mine and the Overseer's sleepy brew bottle, side by side (art/mines.js)
+function mines() {
+  const m = makeMine(), b = makeSleepyBottle();
+  return { ...row([{ obj: m.root, tick: (t, dt) => m.set(t, dt, { alert: 0.4 }) }, { obj: b, tick: t => { b.rotation.y = t * 0.6; } }], 1.6), view: { theta: 0.15, phi: 1.25 } };
+}
 // a short winding run of burrower prints to the mound of its stash (art/tracks.js)
 function tracks() {
   const g = new THREE.Group(), field = makePrintField(40), stash = makeStash(), pts = [];
@@ -225,7 +231,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
+  sky, mines, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

@@ -34,8 +34,8 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
     return b;
   }
   if (mode === 'exit' && av === 'waiter') return Object.assign(b, WAITER_PAD, DPAD_DRINKS, action === 'use' ? { B: 'KeyE' } : {});   // the D-pad picks the brew it carries (game/waiter-kit.js)
-  // the UFO: clicking the left stick (L3) morphs; as the UFO the face buttons drop towers, as the glider A / RT climb and X / RB dive (overseer-out.js); the D-pad lays waymarks (sim/waymarks.js)
-  if (mode === 'exit' && av === 'overseer') return Object.assign(b, { L3: 'KeyU' }, glide ? { A: 'Space', RT: 'Space', X: 'ShiftLeft', RB: 'ShiftLeft' } : { X: 'KeyZ', Y: 'KeyX', A: 'KeyR', RT: 'KeyG', RB: 'KeyC', LB: 'KeyV' }, DPAD_WAYMARKS);
+  // the UFO: clicking the left stick (L3) morphs; as the UFO the face buttons drop towers and LT a sleepy brew (sleepy-drop.js), as the glider A / RT climb and X / RB dive (overseer-out.js); the D-pad lays waymarks (sim/waymarks.js)
+  if (mode === 'exit' && av === 'overseer') return Object.assign(b, { L3: 'KeyU' }, glide ? { A: 'Space', RT: 'Space', X: 'ShiftLeft', RB: 'ShiftLeft' } : { X: 'KeyZ', Y: 'KeyX', A: 'KeyR', RT: 'KeyG', RB: 'KeyC', LB: 'KeyV', LT: 'KeyF' }, DPAD_WAYMARKS);
   if (mode === 'exit') return Object.assign(b, { A: 'Space', X: 'KeyE', Y: 'KeyC', LB: 'KeyT', LT: 'KeyT', RB: 'KeyR', RT: 'KeyR' });   // the Beast: Y camouflage, LB / LT (hold) tail swing, RB / RT rolling orb (beast-out.js)
   Object.assign(b, DPAD_DRINKS, { A: 'Space' });
   if (mode === 'launch') b.RT = 'Space';
@@ -51,7 +51,7 @@ export const PAD_GUIDE = [
   ['Start', 'The evolution card'], ['Back', 'Leave'],
   ['Beast', 'A jump, X harvest, Y camouflage, RB / RT rolling orb, LB / LT (hold) tail swing: the right stick swings it'],
   ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump, the D-pad picks the brew (left Ember, up Dew, right Moss, down White)'],
-  ['UFO', 'L3 (click the left stick) morphs into the glider and back. As the UFO: X sprinkler, Y snare, A lure, RT glowcap, RB pour, LB salvage. As the glider: A / RT climb, X / RB dive, the right stick looks all round (tip it up and fly on to climb). The D-pad lays waymarks (up a pin for the steerer, left a star, right a warning, down a trail on and off)'],
+  ['UFO', 'L3 (click the left stick) morphs into the glider and back. As the UFO: X sprinkler, Y snare, A lure, RT glowcap, RB pour, LB salvage, LT sleepy brew drop. As the glider: A / RT climb, X / RB dive, the right stick looks all round (tip it up and fly on to climb). The D-pad lays waymarks (up a pin for the steerer, left a star, right a warning, down a trail on and off)'],
   ['Cards', 'D-pad or left stick moves, A presses, B closes, Start plays'],
 ];
 

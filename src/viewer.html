@@ -211,6 +211,7 @@ import { makeCargoPack } from './art/cargo-pack.js';
 import { makeOverseer } from './art/overseer.js';
 import { makeTower, makeMists } from './art/towers.js';
 import { makeSkyTreasure } from './art/sky.js';
+import { makeMine, makeSleepyBottle, makeSplashRing } from './art/mines.js';
 import { makePrintField, makeStash } from './art/tracks.js';
 import { makeTrinket, makeCamp, makeWish } from './art/quests.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
@@ -563,6 +564,7 @@ function towerModel(kind) {
   return g;
 }
 
+V.malert = 0;   // floating mines (art/mines.js): how hard its core throbs
 // ---- sky treasures the Overseer catches (art/sky.js)
 V.skind = 'puff';
 const SKY_VARIANTS = [
@@ -828,6 +830,22 @@ const ASSETS = [
     desc: 'Treasures drifting high over the route that only the UFO can catch, by flying through them.', variants: SKY_VARIANTS, vkey: 'skind',
     build() { return V.lineup ? row(SKY_VARIANTS.map(v => skyModel(v.id)), 2) : skyModel(V.skind); },
     ctl: () => [button('Catch', () => { skyFX?.caught(); setTimeout(() => rebuild(), 900); })] },
+  { id: 'mines', group: 'Towers', name: 'Floating mines · sleepy brew', fn: 'makeMine() · makeSleepyBottle() · makeSplashRing(r)', zoom: 0.8, minFit: 0.5,
+    desc: 'A thistle mine drifting at the Overseer\'s height on its crown of down: glide into one and it bursts, sending the Overseer reeling. Its core throbs faster as it creeps toward an Overseer; only the Waiter\'s arrows reach it. Beside it, the Overseer\'s sleepy white brew: dropped from the carriage, it splashes and every patron in the ring dozes off.',
+    build() {
+      const g = new THREE.Group(), mine = makeMine(), bottle = makeSleepyBottle(), ring = makeSplashRing(BALANCE.sleepy?.radius ?? 3.2);
+      mine.root.position.set(-1.1, 1.2, 0); bottle.position.set(1.2, 1.4, 0); ring.root.position.set(1.2, 0, 0); ring.root.visible = false;
+      g.add(mine.root, bottle, ring.root); V.minesG = { mine, bottle, ring, fall: -1 };
+      let last = 0;
+      g.userData.tick = time => { const dt = Math.min(0.1, Math.max(0, time - last)); last = time; const D = V.minesG;
+        if (!mine.done) mine.set(time, dt, { alert: V.malert || 0 });
+        if (D.fall >= 0) { D.fall += dt; bottle.position.y = Math.max(0, 1.4 - 7 * D.fall * D.fall); bottle.rotation.x += dt * 5;
+          if (bottle.position.y <= 0) { D.fall = -1; bottle.visible = false; ring.restart(); ring.root.visible = true; } }
+        else bottle.rotation.y = time * 0.6;
+        if (ring.root.visible && !ring.update(dt)) { ring.root.visible = false; bottle.visible = true; bottle.position.y = 1.4; } };
+      return g;
+    },
+    ctl: () => [slider('Creeping (alert)', 'malert', 0, 1, 0.05), button('Burst', () => V.minesG?.mine.burst()), button('Drop the brew', () => { if (V.minesG) V.minesG.fall = 0; }), button('Reset', () => rebuild())] },
   { id: 'tracks', group: 'Forest', name: 'Burrower tracks', fn: 'makePrintField(cap) · makeStash()', zoom: 0.8, minFit: 0.5,
     desc: 'A burrower\'s three-toed prints, dusted with Glow, winding from the path to the mound where it buried its finds. Every toe points the way it went. In the game they only show close to an avatar on foot, and the mound is dug up by standing on it: Glow for the cafe, ingredients for the pack.',
     build: () => { V.tracksG = tracksModel(); return V.tracksG; },

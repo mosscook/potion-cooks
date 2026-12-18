@@ -1,7 +1,7 @@
 ---
 summary: The UFO, which morphs into a glider to travel, and the towers it drops to hold off swarm waves.
 status: live
-code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/sim/waymarks.js, src/game/features/waymarks.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js
+code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/sim/waymarks.js, src/sim/mines.js, src/sim/sleepy.js, src/game/features/waymarks.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/art/mines.js, src/game/overseer-out.js, src/game/sleepy-drop.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js, src/content/mines.js, src/content/sleepy.js
 updated: 2026-12-18
 ---
 ## A UFO that turns into a glider
@@ -11,13 +11,13 @@ The UFO (it used to be called the Overseer) has **two forms**, and it morphs fro
 - **The UFO**, for building. A little saucer with cloud puffs round its rim. Your spirit sits in the hatch on top, and a single-line **pincher claw** hangs underneath to place, fill and pick up towers.
 - **The glider**, for travelling. The saucer stretches into a plump little blimp of a bird, the cloud puffs slide round into white feathered wings, a tail and a beak, and your spirit rides on its back.
 
-Press the **morph** button just left of the right-hand buttons (it shows the form you will turn into), or [[U]]; on a controller, click the left stick. You step out of the hatch as the UFO. **Nothing can hit you** in either form.
+Press the **morph** button just left of the right-hand buttons (it shows the form you will turn into), or [[U]]; on a controller, click the left stick. You step out of the hatch as the UFO. Nothing on the ground can hit you in either form, but watch out for [floating mines](#floating-mines) in the air.
 
 {{model overseer The UFO morphing into its glider and back. As the UFO the claw hangs underneath; as the glider the puffs become wings.}}
 
 ### As the UFO
 
-It **glides** flat over the ground: slow to start, drifting to a stop. It floats about 6.5 above the ground and ignores rocks and walls. It works close to the cafe, within 50. The camera looks down on it from above; the look stick turns the view and tips it a little, so the ring on the ground under it stays in the middle. Only the UFO can drop towers.
+It **glides** flat over the ground: slow to start, drifting to a stop. It floats about 6.5 above the ground and ignores rocks and walls; nothing on the ground can reach it, though [floating mines](#floating-mines) drift up at its height. It works close to the cafe, within 50. The camera looks down on it from above; the look stick turns the view and tips it a little, so the ring on the ground under it stays in the middle. Only the UFO can drop towers.
 
 ![The UFO over its towers](img/overseer.jpg "The UFO looking down over a sprinkler and the cafe. The corner button pours brew into the tower below; the morph button sits to the left of the cluster.")
 
@@ -60,6 +60,25 @@ Each tower does a different job:
 
 > [!tip] Spend now, earn later
 > A glowcap costs the most, but it keeps earning for as long as the cafe stands near it. It is worth it at a long stop, and not when the cafe will walk on soon. Put it on the cafe's quiet side, behind a lure.
+
+## Sleepy brew
+
+As the UFO, the round button beside the towers (a white bottle with a **z**) lets a bottle of soothing **sleepy brew** fall from the UFO. It lands on the ground under the UFO, carried on a little by its drift, and splashes: every patron in the splash **dozes off** where it stands. A dozing patron doesn't move, its wants and its patience wait for it, and a dozing feral neither chases nor bites. When it wakes up it shrugs off another dose for a few seconds, so you can slow a swarm down but not hold it forever. The splash also stuns shadow spirits in the brambles and slows a boss for a moment.
+
+The UFO carries three bottles (the dots under the button) and brews the next one in a few seconds; the ring round the button fills as it brews. Keys: [[F]]; on a controller, LT.
+
+> [!tip] Buy the sprinklers time
+> Drop a bottle on a crowd at the edge of your sprinklers' mist: they doze off where the mist reaches them. On ferals heading for the cafe, it buys the Waiter time to catch up.
+
+## Floating mines
+
+Spiky **thistle mines** drift high over the route up where the UFO flies, held up by a crown of down, their cores glowing red. Glide into one and it **bursts**: the cafe loses Glow and the blast sends the UFO reeling, thrown back, spinning and sinking, until it can steer again a couple of seconds later. A mine that notices the UFO **creeps toward it**, slower than the balloon glides: keep moving and it never catches up, but hover in one spot to build and it will. Its core throbs faster as it comes.
+
+Only the **Waiter** can reach them: raise the bow and a mine can be locked on to like a spirit, and one arrow pops it for a small bounty. Some mines guard sky treasures, so the best catches need the Waiter's help. Once anyone has come near a mine it shows on the Map and the minimap.
+
+{{model mines A floating thistle mine, and a bottle of the UFO's sleepy brew.}}
+
+{{mines}}
 
 ## Sky treasures
 

@@ -126,7 +126,7 @@ export const BLOCKS = {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
       table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
-        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Sky treasure puff (UFO)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
+        ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Shooting down a floating mine (Waiter)', `+${B.mines.bounty}`], ['Sky treasure puff (UFO)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
       facts([['Start', B.glow.start], ['Full sac (grown beetle)', B.glow.max], ['Low warning', `below ${B.glow.low}`], ['Run lost', 'at 0']]);
@@ -153,6 +153,15 @@ export const BLOCKS = {
       card('Pebble seed', 'pebble', '#d9c9a8', `<p>A winged maple seed carrying a pebble for the family save.</p>` + facts([['Gives', `${K.kinds.pebble.pebbles} pebbles`], ['How many', share('pebble')]])),
       card('Tower seed', 'treasure', '#9ff5e6', `<p>A tower seed in a bubble, tinted for the tower it grows into: a free level 1 tower in the kit.</p>` + facts([['Gives', 'a sprinkler, snare, lure or glowcap, free'], ['How many', share('seed')]])),
     ]) + facts([['Height', `${K.height[0]} to ${K.height[1]} above the ground`], ['Catch', `glide within ${K.pick} of one`], ['Each run', 'they are all back']]);
+  },
+
+  // floating mines and the Overseer's sleepy brew (content/mines.js, content/sleepy.js)
+  mines() {
+    const M = B.mines, Z = B.sleepy;
+    return grid([
+      card('Floating mine', 'mine', '#ff5a4a', `<p>A thistle mine drifting up where the UFO flies. It creeps toward a nearby UFO, slower than the UFO glides.</p>` + facts([['Bursts on the UFO', `−${M.glow} Glow, sent reeling for ${sec(M.daze)}`], ['Shot down by the Waiter', `+${M.bounty} Glow`], ['On the route', `${M.count}, ${M.guard} of them guarding sky treasures`]])),
+      card('Sleepy brew', 'sleepy', '#eaf6ff', `<p>Soothing white brew the UFO drops. Every patron in the splash dozes off where it stands.</p>` + facts([['Splash', `${Z.radius} across the ground from where it lands`], ['Dozes', `${sec(Z.sleep)} (Old Hollow ${sec(Z.sleep * Z.sleepK.hollow)}, striders ${sec(Z.sleep * Z.sleepK.strider)})`], ['Bottles', `carries ${Z.carry}, brews one every ${sec(Z.refill)}`], ['After waking', `can't doze again for ${sec(Z.resist)}`]])),
+    ]) + facts([['A mine creeps', `toward a UFO within ${M.sense}, at ${M.creep} a second, up to ${M.roam} from its spot`], ['Spotted from', `${M.spot} away on foot, ${M.spotAir} from the UFO or the Kite`]]);
   },
 
   waves() {
