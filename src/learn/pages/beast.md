@@ -16,6 +16,8 @@ The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, *
 
 **Jump** (the corner button or [[Space]]) leaps about 1 high from a stand and 1.8 from a full gallop, with a burst forward on a running leap. Hold Jump for the full height: the Beast hangs a moment at the top, which helps you line up a landing, then drops quickly. Tap it for a short hop. You can nudge a leap with the stick in the air, or let go of the stick to land short.
 
+**Double jump.** Once the family buys :jump: **Spring paws** from Auntie Loop in [Mushroom Hollow](town), press Jump again in the air and the Beast **jumps once more**, about 1.1 higher from wherever it is, turning toward the stick as it goes. It gets the jump back when it lands. That second jump also helps it claw up walls that are too tall for one leap.
+
 {{beast-move}}
 
 ## Scrambling up

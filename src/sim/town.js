@@ -49,6 +49,15 @@ export const npcDef = (world, id) => T(world).npcs.find(n => n.id === id) || nul
 export const owned = (prog, item) => Math.max(0, prog?.town?.[item] | 0);
 export function nextPrice(world, prog, item) { const it = itemDef(world, item), n = owned(prog, item); return it && n < it.levels.length ? it.levels[n].price : null; }
 // every owned level's fx (cafeStats adds them up): [{ pack: 2 }, ...]
+// an avatar's movement numbers with the family's town upgrades in (Spring paws: the Beast's double jump). A tester's
+// ?dev unlock of an item's id counts as one level of it (sim/dev.js).
+export function avatarUpgrades(S, world, kind, cfg) {
+  if (kind !== 'beast') return cfg;
+  let n = 0;
+  for (const fx of upgradeFx(world, S.prog)) n += fx.beastJumps || 0;
+  for (const id of S.dev?.unlock || []) for (const l of itemDef(world, id)?.levels.slice(0, 1) || []) n += l.fx.beastJumps || 0;
+  return n ? { ...cfg, airJumps: (cfg.airJumps || 0) + n } : cfg;
+}
 export function upgradeFx(world, prog) {
   const out = [];
   for (const s of T(world)?.shops || []) for (const it of s.items) {

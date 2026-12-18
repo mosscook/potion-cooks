@@ -271,7 +271,8 @@ export const BLOCKS = {
     return facts([['Top speed', `${n(top)} a second at a full gallop`], ['Turning at a gallop', `curves round on a circle about ${n(2 * top / A.turnFast, 0)} across`],
       ['Jump', `${n(A.jumpHeight)} high from a stand, ${n(A.jumpHeightRun)} from a full gallop`],
       ['In the air', 'it hangs a moment at the top while you hold Jump, then falls faster than it rose; let go early for a short hop'],
-      ['Air steering', `${Math.round(A.airControl * 100)}% of its grip on the ground: nudge a landing, or let go of the stick to stop short`]]);
+      ['Air steering', `${Math.round(A.airControl * 100)}% of its grip on the ground: nudge a landing, or let go of the stick to stop short`],
+      ['Double jump', `with Spring paws from town: once more in the air, ${n(A.airJumpHeight)} up from where it is`]]);
   },
   'beast-orb'() {
     const O = C.avatars.beast.orb;

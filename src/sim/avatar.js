@@ -8,14 +8,15 @@
 //
 // input.x / input.z is the wished direction in world space, length 0..1 (the move stick, already turned by
 // the camera). input.jump is whether the jump button is held. Heading 0 faces +z; forward = (sin h, cos h).
-// Events: { type: 'jump', power } | { type: 'land', impact } | { type: 'gait', gait }.
+// Events: { type: 'jump', power, n (0 from the ground, 1+ an air jump) } | { type: 'land', impact } | { type: 'gait', gait }.
+// cfg.airJumps (a town upgrade, sim/town.js avatarUpgrades) lets it jump again in the air: s.airJumps counts them.
 import { clamp, lerp, angDiff } from './math.js';
 
 export const AVATAR_HZ = 60, AVATAR_DT = 1 / AVATAR_HZ;
 
 export function newAvatar(kind = 'beast', { x = 0, y = 0, z = 0, heading = 0 } = {}) {
   return { kind, x, y, z, vx: 0, vy: 0, vz: 0, heading, yawRate: 0, speed: 0, accel: 0, ground: true, rising: false,
-    sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0, air: 0 };
+    sinceGround: 0, jumpBuf: 0, held: false, gait: 'stand', t: 0, air: 0, airJumps: 0 };
 }
 
 // speedScale multiplies every ground speed; the curve, gait thresholds and accel numbers are written at scale 1
@@ -105,7 +106,18 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
     s.vy = launchSpeed(cfg, lerp(cfg.jumpHeight, cfg.jumpHeightRun, sp01)) + cfg.gravity * dt * 0.5;   // (half a step of gravity: the fixed step peaks where the sum says)
     const boost = k * cfg.leapBoost * sp01; s.vx += fx * boost; s.vz += fz * boost; s.speed += boost;
     s.ground = false; s.rising = true; s.jumpBuf = 0; s.sinceGround = cfg.coyote; s.air = 0;
-    ev.push({ type: 'jump', power: sp01 });
+    ev.push({ type: 'jump', power: sp01, n: 0 });
+  } else if (s.jumpBuf > 0 && !s.ground && s.sinceGround >= cfg.coyote && (s.airJumps || 0) < (cfg.airJumps || 0)) {
+    // an air jump: up again from here, turning part of the way toward the stick
+    s.airJumps = (s.airJumps || 0) + 1;
+    s.vy = launchSpeed(cfg, cfg.airJumpHeight ?? cfg.jumpHeight) + cfg.gravity * dt * 0.5;
+    if (m > 0.05) {
+      const h = Math.hypot(s.vx, s.vz), want = Math.max(h, target), k = cfg.airJumpSteer ?? 0.5;
+      s.vx += (wx / m * want - s.vx) * k; s.vz += (wz / m * want - s.vz) * k;
+      s.heading = wrapAngle(s.heading + angDiff(s.heading, Math.atan2(wx, wz)) * k); s.yawRate = 0;
+    }
+    s.rising = true; s.jumpBuf = 0; s.air = 0;
+    ev.push({ type: 'jump', power: sp01, n: s.airJumps });
   }
   s.jumpBuf = Math.max(0, s.jumpBuf - dt);
   if (!s.ground) {
@@ -123,7 +135,7 @@ export function stepAvatar(s, cfg, input = {}, dt = AVATAR_DT, groundAt = null) 
       s.speed *= k; s.vx *= k; s.vz *= k;
       ev.push({ type: 'land', impact });
     }
-    s.y = gy; s.vy = 0; s.ground = true; s.rising = false; s.air = 0;
+    s.y = gy; s.vy = 0; s.ground = true; s.rising = false; s.air = 0; s.airJumps = 0;
   } else if (s.ground) {
     // stay on the ground down gentle slopes; leave it off a ledge
     if (s.y - gy < 0.3) s.y = gy; else s.ground = false;

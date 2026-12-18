@@ -5,6 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **Spring paws: the Beast's double jump.** Auntie Loop in Mushroom Hollow now sells **Spring paws** (25 pebbles). Once the family has them, the Beast can press Jump again in the air to jump once more and turn toward the stick, and it does a little somersault. See [The Beast](beast#moving).
 - **Ask the brewer for more.** At the Counter or the Launcher, a drink the rack has run out of stays tappable: tapping it rings a bell and tells everyone in the cafe which drink is needed (*Counter needs Ember*), with a chip in the top bar. At Brew, that drink's button pulses and shows which station asked, and a Brewor brews it first. See [When the rack runs out](brewing#when-the-rack-runs-out).
 - **Easier to get back in.** While anyone is outside, a ring of light with a halo marks the spot by the hatch where you can climb back in, and the spot is a little bigger than before. Step into it and the Leave button grows and glows; tap it to climb in. See [Getting back in](avatars#getting-back-in).
 - **Brew together with the Brewor, and people come first everywhere else.** The Brewor now has its own little kettle beside the cauldron, so you can brew while it brews: neither waits for the other, and it brews something other than what you have on. At every other station a person takes over from the bot: the Servor leaves the whole window to a person at the Counter (it no longer jumps in to rescue patrons), and the Navigator and the Launchor step back for a person at Steer or Launch. See [Bots](bots).

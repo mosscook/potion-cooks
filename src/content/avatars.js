@@ -48,6 +48,12 @@ export const AVATARS = {
     leapBoost: 1.8,     // extra forward speed on a running jump (was 4, same ask)
     airControl: 0.4,    // share of ground acceleration available in the air: steer a landing, or let go to stop short (was 0)
     airTurn: 0.45,      // share of turn rate available in the air
+    // double jump (Moss, 2026-12-18: "Give beast a double jump upgrade"): none until the family buys Spring paws in town
+    // (content/town.js; sim/town.js avatarUpgrades adds airJumps). An air jump takes off to airJumpHeight above where it
+    // is (with the same hang and cut as a jump), and turns airJumpSteer of the way toward where the stick points.
+    airJumps: 0,
+    airJumpHeight: 1.1,
+    airJumpSteer: 0.6,
     coyote: 0.12,       // seconds after running off an edge when jump still works
     jumpBuffer: 0.14,   // seconds a jump press waits for the ground
     landSlow: 0.12,     // share of speed lost on the hardest landing

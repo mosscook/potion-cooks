@@ -17,7 +17,8 @@
 //                 items sold. An item has levels, bought in order; each level has a price in pebbles and fx: added
 //                 on the cafe's numbers (sim/growth.js cafeStats): added for sizes (pack, rack, pantry, glowMax), times
 //                 for rates (walk: Glow the beetle burns walking). needs: another item the family must own first. Ferry fx
-//                 (ferry, ferrySpeed x, ferryLoad +) are the Waiter's buddy's, read by sim/ferry.js, not cafeStats
+//                 (ferry, ferrySpeed x, ferryLoad +) are the Waiter's buddy's, read by sim/ferry.js, not cafeStats; beastJumps
+//                 (+) are the Beast's air jumps, read by sim/town.js avatarUpgrades
 //   houses        plain houses (no shop): x, z, r, cap, face
 //   npcs          the townsfolk: kind (a patron rig, content/patrons.js, or 'spirit' for a plain ink spirit), colour,
 //                 where they stand (at) or walk (route, in a loop, waiting `wait` seconds at each point), speed,
@@ -43,6 +44,9 @@ export const TOWN = {
           levels: [{ price: 15, fx: { ferry: 1 } }] },
         { id: 'ferrySpeed', name: 'Buddy wings', icon: 'buddy', what: 'The buddy flies faster', needs: 'ferry',
           levels: [{ price: 20, fx: { ferrySpeed: 1.35 } }, { price: 40, fx: { ferrySpeed: 1.3 } }, { price: 70, fx: { ferrySpeed: 1.3 } }] },
+        // the Beast's double jump (Moss, 2026-12-18: "Give beast a double jump upgrade"; sim/avatar.js air jump)
+        { id: 'springPaws', name: 'Spring paws', icon: 'jump', what: 'The Beast can jump again in the air',
+          levels: [{ price: 25, fx: { beastJumps: 1 } }] },
         { id: 'ferryLoad', name: 'Bigger basket', icon: 'pack', what: 'The buddy carries more a trip', needs: 'ferry',
           levels: [{ price: 20, fx: { ferryLoad: 1 } }, { price: 45, fx: { ferryLoad: 1 } }, { price: 80, fx: { ferryLoad: 2 } }] },
       ] },
@@ -73,7 +77,8 @@ export const TOWN = {
       'A bigger pack means fewer trips back to the hatch. Your Beast will thank you.',
       'I knit by moonlight. Sunlight makes my stitches shy.',
       'Every pebble you bring, I weave into another pocket.',
-      "That little light by your Waiter's shoulder? Give it a basket and it will fly your pickings home."] },
+      "That little light by your Waiter's shoulder? Give it a basket and it will fly your pickings home.",
+      'Spring paws, knitted with a cricket\'s hop in every stitch. Your Beast can jump again in mid air.'] },
     { id: 'pell', name: 'Sir Pell', kind: 'pillbug', lines: [
       'Hm! Sturdy shelves for sturdy bottles.',
       'A longer shelf holds more drinks before the rush.',
