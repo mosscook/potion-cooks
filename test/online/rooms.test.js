@@ -48,7 +48,9 @@ test('two iPads on one Wi-Fi share a cafe', async () => {
 
     // A walks on the deck: its own spirit moves at once, and the room agrees once A lets go
     const z0 = await g(A, () => { const z = __game.me.az; __game.send({ type: 'stick', x: 0, y: -1 }); return z; });
-    await A.page.waitForFunction(z0 => __game.me.az > z0 + 0.05, z0, { timeout: 15000 });   // (CI's runner can take over a second to draw its first frames)
+    // (5 s: the first frame after a run starts takes about a second on a slow CPU, on main too: a 6x CPU throttle
+    // measured the first predicted step 1.16 to 1.27 s after startGame, and CI's runner timed out at 1 s)
+    await A.page.waitForFunction(z0 => __game.me.az > z0 + 0.05, z0, { timeout: 5000 });
     await A.page.waitForTimeout(400);
     await g(A, () => __game.send({ type: 'stick', x: 0, y: 0 }));
     await A.page.waitForTimeout(800);

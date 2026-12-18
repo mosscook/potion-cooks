@@ -2,7 +2,7 @@
 summary: Numbered swarms that hatch from nests along the route and get harder through the night, frenzies, and the bounty for clearing them.
 status: live
 code: src/sim/waves.js, src/content/waves.js, src/sim/frenzy.js, src/content/frenzy.js, src/art/nest.js
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 ## Waves
 
@@ -20,7 +20,7 @@ The **next wave** always comes from one nest: the nearest one that isn't behind 
 
 - **Find it.** Nests show on the [Map](map-station) once someone has scouted that ground. The next one pulses with its wave number.
 - **Keep away until you're ready.** When the wave is due but the cafe is far from its nest, the nest **holds** the wave. It throbs, and waits for you to come near. It won't wait for ever, though.
-- **Wake it on purpose.** Walk the cafe or an avatar right up to the nest and the wave wakes early: the warning starts at once. Do it when your towers are up.
+- **Wake it on purpose.** Walk the cafe right up to the nest and the wave wakes early: the warning starts at once. Do it when your towers are up. Avatars never wake a nest, so the Beast can scout one up close safely.
 
 {{nests}}
 

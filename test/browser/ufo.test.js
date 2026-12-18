@@ -41,8 +41,10 @@ test('UFO: the morph button turns it into the glider and back', async () => {
     await page.waitForFunction(h => { const g = __game, a = g.me.av; return a.y - g.world.hgt(a.x, a.z) > h + 3; }, h0, { timeout: 15000 });
     await page.keyboard.up('Space');
     // and the look stick (arrows/mouse here: the swivel) can tip the view up past level, under the glider
+    // (waits for the view to ease round: CI's slow runner can take well over 300 ms to draw it there)
     await page.evaluate(() => { __game.oout.pitch = -0.5; });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => { const v = new __game.outCam.position.constructor(); __game.outCam.getWorldDirection(v); return v.y > 0; }, null, { timeout: 15000 })
+      .catch(() => {});
     assert.ok((await camAbove(page)).down < 0, 'looking up at the sky');
     // back to the UFO: tower buttons again
     await page.click('#bMorph');

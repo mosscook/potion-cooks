@@ -187,7 +187,7 @@ export const BLOCKS = {
     return facts([['Nests on the route', `${N.count} at most, about ${N.gap[0]} to ${N.gap[1]} apart, off to the side of the path`],
       ['The next wave', `hatches from the nearest nest not yet behind the cafe (one more than ${N.behind} behind is passed by)`],
       ['Waiting for you', `a wave that is due waits in its nest while the cafe is more than ${N.reach} away, for up to ${sec(N.hold)}`],
-      ['Waking it early', `bring the cafe or an avatar within ${N.poke} of its edge: the warning starts at once`],
+      ['Waking it early', `bring the cafe within ${N.poke} of its edge: the warning starts at once (avatars never wake a nest)`],
       ['Inside', 'nobody, until it hatches: the pods are a picture of the wave, not spirits']]);
   },
 
@@ -275,8 +275,8 @@ export const BLOCKS = {
   },
   'beast-orb'() {
     const O = C.avatars.beast.orb;
-    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
-      ['Stops', 'at the end of its roll, or on a rock or a high place wall'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
+    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}, faster than a gallop`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
+      ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)

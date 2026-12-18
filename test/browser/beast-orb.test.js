@@ -1,5 +1,6 @@
-// The Beast's rolling orb and foraging on the move in the prototype (Moss, 2026-12-17): the Orb button rolls a white
-// brew orb where the view looks and its ring refills over the reload; Harvest answers a touch-down (a tap made while
+// The Beast's rolling orb and foraging on the move in the prototype (Moss, 2026-12-17, 2026-12-18): the Orb button
+// curls the Beast up inside a white brew orb that rolls where the view looks (the view never turns by itself on the
+// way) and its ring refills over the reload; Harvest answers a touch-down (a tap made while
 // the other thumb holds the move stick still counts), and a tap made running up to a plant waits for it.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ async function outAs(page, kind) {
   await page.waitForFunction(k => __game.me.mode === 'exit' && __game.me.av?.kind === k, kind, { timeout: 10000 });
 }
 
-test('beast orb: the Orb button rolls a white orb where the view looks, then reloads (R does the same)', async () => {
+test('beast orb: the Orb button curls the Beast up in a white orb rolling where the view looks, then reloads (R does the same)', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await outAs(page, 'beast');
@@ -28,8 +29,15 @@ test('beast orb: the Orb button rolls a white orb where the view looks, then rel
     const o = await page.evaluate(() => { const o = __game.S.orb.list[0], f = __game.bout.chase.wish({ x: 0, y: 1 }); return { dot: o.dx * f.x + o.dz * f.z }; });
     assert.ok(o.dot > 0.9, `rolls the way the view looks (${o.dot.toFixed(2)})`);
     await page.waitForSelector('#bOrb.wait', { timeout: 5000 });
-    // the orb is drawn, and goes when it bursts
+    // the Beast is inside it: curled up in its shell, and the view holds its direction
+    const yaw0 = await page.evaluate(() => __game.bout.chase.yaw);
+    await page.waitForFunction(() => !__game.me.av.ride || !!__game.outside.avatarArt(__game.pid)?.root.userData.shell.parent, null, { timeout: 10000 });
+    const yaws = [];
+    while (await page.evaluate(() => !!__game.me.av.ride)) { yaws.push(await page.evaluate(() => __game.bout.chase.yaw)); await page.waitForTimeout(50); }
+    for (const y of yaws) assert.ok(Math.abs(y - yaw0) < 1e-6, 'the view never turns by itself');
+    // it bursts, and the Beast is out of it
     await page.waitForFunction(() => __game.S.orb.list.length === 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => !__game.outside.avatarArt(__game.pid)?.root.userData.shell.parent, null, { timeout: 10000 });
     // a second press while reloading does nothing
     await page.keyboard.press('KeyR'); await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => __game.S.orb.list.length), 0, 'still reloading');
