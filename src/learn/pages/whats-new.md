@@ -5,6 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **Brew together with the Brewor, and people come first everywhere else.** The Brewor now has its own little kettle beside the cauldron, so you can brew while it brews: neither waits for the other, and it brews something other than what you have on. At every other station a person takes over from the bot: the Servor leaves the whole window to a person at the Counter (it no longer jumps in to rescue patrons), and the Navigator and the Launchor step back for a person at Steer or Launch. See [Bots](bots).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026

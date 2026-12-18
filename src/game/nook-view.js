@@ -75,12 +75,22 @@ export function makeNookView({ drinks, looks }) {
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.6; hit.userData.k = k; s.add(hit);
     return { g: s, bulb, h, hit, stalk };
   });
-  // the player spirit on a stool, and Brewor when it has the cauldron
+  // the player spirit on a stool, and the Brewor at its kettle when it is brewing
   const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); g.add(stool);
   let ink = playerSpirit(looks, null, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g);
   // your own spirit's look (style code), swapped in when it changes
   function setLook(code) { if ((code ?? null) === ink.look) return; g.remove(ink.g); ink = playerSpirit(looks, code, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g); }
-  const bot = makeGolem('brew'); bot.position.set(3.1, 0, 1.0); bot.scale.setScalar(1.3); g.add(bot);
+  const bot = makeGolem('brew'); bot.position.set(3.7, 0, 0.0); bot.scale.setScalar(1.3); g.add(bot);
+  // the Brewor's own little pot on the hearth's edge (Moss, 2026-12-18: a person and the Brewor share the Brew station,
+  // each with their own batch), so its batch bubbles beside yours instead of taking the cauldron
+  const KET = { y: 0.95, r: 0.62 }, kettle = new THREE.Group(); kettle.position.set(3.35, 0, 1.45); g.add(kettle);
+  const kBowl = wire(new THREE.SphereGeometry(KET.r, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), IDLE_C, 0x07050a); kBowl.position.y = KET.y; kettle.add(kBowl);
+  const kLip = wire(new THREE.TorusGeometry(KET.r + 0.03, 0.06, 3, 12), IDLE_C, 0x07050a); kLip.rotation.x = Math.PI / 2; kLip.position.y = KET.y; kettle.add(kLip);
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + 0.3; kettle.add(polyline([[Math.cos(a) * 0.5, KET.y - 0.4, Math.sin(a) * 0.5], [Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7]], IDLE_C)); }
+  const kLiq = wire(new THREE.CircleGeometry(KET.r * 0.86, 10), IDLE_C, IDLE_C, { fo: 0.3, add: true }); kLiq.rotation.x = -Math.PI / 2; kLiq.position.y = KET.y - 0.12; kettle.add(kLiq);
+  const kGlow = halo(IDLE_C, 2.2, 0); kGlow.position.y = KET.y + 0.2; kettle.add(kGlow);
+  const kSpoon = polyline([[0, -0.12, 0], [0.12, 0.9, 0]], 0xd9c9a6); kettle.add(kSpoon);
+  let kColor = -1;
   const fly = [];   // bottles flying to the rack when a batch is done
   const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2) };
 
@@ -97,21 +107,21 @@ export function makeNookView({ drinks, looks }) {
     for (let k = 0; k <= 2; k++) { const a = a0 + (a1 - a0) * k / 2, h = halo(c, 1.5, 0.55); h.position.set(Math.cos(a) * (NOOK_R + 0.06), NOOK_Y + 0.2, Math.sin(a) * (NOOK_R + 0.06)); arc.add(h); }
   }
 
-  // b = player's brew game (S.cafe.brew), bb = Brewor's batch; alpha = fraction of a tick since the last one
+  // b = player's brew game (S.cafe.brew, in the cauldron), bb = Brewor's batch (in its kettle); alpha = fraction of a tick since the last one
   function sync(S, picking, alpha, dt) {
     const b = S.cafe.brew, bb = S.cafe.botBrew, t = S.time + alpha * TICK, ahead = alpha * TICK;
-    nookColor(b ? drinks[b.type].color : bb ? drinks[bb.type].color : IDLE_C);
+    nookColor(b ? drinks[b.type].color : IDLE_C);   // the cauldron is yours; the Brewor's batch is in its kettle
     const dewLevel = b && b.type === 1 ? Math.min(1, b.level + (b.hold ? b.rate * ahead : 0)) : 0;
-    const want = b && b.type === 1 ? dewLevel : b || bb ? 0.62 : 0.5; N.level = lerp(N.level, want, ease(b && b.type === 1 ? 30 : 3, dt));
+    const want = b && b.type === 1 ? dewLevel : b ? 0.62 : 0.5; N.level = lerp(N.level, want, ease(b && b.type === 1 ? 30 : 3, dt));
     const L = levelAt(N.level); liq.position.y = L.y; liq.scale.setScalar(L.r);
     N.flash = Math.max(0, N.flash - dt * 1.6);
     liqGlow.position.y = L.y + 0.3; liqGlow.material.opacity = 0.35 + 0.08 * Math.sin(t * 3) + N.flash * 0.5;
     // fire flicker, hotter while brewing
-    const heat = b || bb ? 1.25 : 0.9;
+    const heat = b ? 1.25 : bb ? 1.05 : 0.9;
     flames.forEach((f, k) => { f.scale.set(1, heat * (0.75 + 0.35 * Math.sin(t * (9 + k) + k * 2)) + N.flash * 0.6, 1); });
     fireGlow.material.opacity = 0.35 + 0.15 * Math.sin(t * 11) + N.flash * 0.3;
     // bubbles + steam
-    N.bubT -= dt; if (N.bubT <= 0) { N.bubT = b || bb ? 0.09 : 0.25; const q = bubbles.find(o => o.t > 0.7); if (q) { q.t = 0; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * L.r * 0.8; q.m.position.set(Math.cos(a) * r, L.y + 0.02, Math.sin(a) * r); q.s = 0.12 + Math.random() * 0.22; } }
+    N.bubT -= dt; if (N.bubT <= 0) { N.bubT = b ? 0.09 : 0.25; const q = bubbles.find(o => o.t > 0.7); if (q) { q.t = 0; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * L.r * 0.8; q.m.position.set(Math.cos(a) * r, L.y + 0.02, Math.sin(a) * r); q.s = 0.12 + Math.random() * 0.22; } }
     for (const q of bubbles) { q.t += dt; q.m.visible = q.t < 0.7; if (q.m.visible) { q.m.scale.setScalar(q.s * (0.3 + q.t * 1.6)); q.m.position.y += dt * 0.25; q.m.material.opacity = 1 - q.t / 0.7; } }
     for (const s of steam) { s.t = (s.t + dt * 0.28) % 1; const k = s.t; s.m.position.set(Math.sin(k * 7 + s.t) * 0.4, L.y + 0.4 + k * 3.4, Math.cos(k * 5) * 0.3); s.m.scale.setScalar(1.2 + k * 2.4); s.m.material.opacity = 0.16 * Math.sin(k * Math.PI); }
     // jars glow when you can pick a drink
@@ -119,8 +129,8 @@ export function makeNookView({ drinks, looks }) {
     // Ember: ladle circles the rim
     arc.visible = !!(b && b.type === 0);
     if (b && b.type === 0) { setArc(b); arc.children.forEach((c, k) => { if (c.isSprite) c.material.opacity = 0.45 + 0.25 * Math.sin(t * 8 + k); }); }
-    const la = b && b.type === 0 ? b.a + b.speed * ahead : bb ? t * 1.6 : 2.4, lr = b && b.type === 0 ? NOOK_R * 0.72 : bb ? NOOK_R * 0.5 : NOOK_R * 0.62;
-    ladle.position.set(Math.cos(la) * lr, L.y, Math.sin(la) * lr); ladle.rotation.set(0, -la, b && b.type === 0 || bb ? -0.35 : -0.55);
+    const la = b && b.type === 0 ? b.a + b.speed * ahead : 2.4, lr = b && b.type === 0 ? NOOK_R * 0.72 : NOOK_R * 0.62;
+    ladle.position.set(Math.cos(la) * lr, L.y, Math.sin(la) * lr); ladle.rotation.set(0, -la, b && b.type === 0 ? -0.35 : -0.55);
     // Dew: hold to pour
     band.visible = !!(b && b.type === 1);
     const pouring = b && b.type === 1 && b.hold;
@@ -155,8 +165,16 @@ export function makeNookView({ drinks, looks }) {
       f.m.position.set(lerp(0, f.to.x, u), lerp(y0, f.to.y, u) + Math.sin(u * Math.PI) * 3, lerp(0, f.to.z, u)); f.m.rotation.z = u * 6;
       if (u >= 1) { g.remove(f.m); fly.splice(fly.indexOf(f), 1); }
     }
-    // Brewor takes the cauldron when it is brewing
-    bot.visible = !!bb; if (bb) { bot.rotation.y = -Math.PI / 2 + 0.1 * Math.sin(t * 2.5); bot.userData.act(t, true); }
+    // the Brewor at its own pot: stirring while its batch is on, otherwise waiting by it
+    const here = !!(bb || S.cafe.bots.brew); bot.visible = kettle.visible = here;
+    if (here) { bot.rotation.y = bb ? 0.15 * Math.sin(t * 2.5) : -0.4; bot.userData.act(t, !!bb); }
+    kLiq.visible = kSpoon.visible = !!bb; if (!bb) kGlow.material.opacity = 0;
+    const kc = bb ? drinks[bb.type].color : IDLE_C;
+    if (kc !== kColor) { kColor = kc; tint(kettle, kc); for (const o of [kLiq.userData.lines, kLiq.userData.fill]) o.material.color.setHex(kc); kGlow.material.color.setHex(kc); tint(kSpoon, 0xd9c9a6); }
+    if (bb) {
+      kGlow.material.opacity = 0.35 + 0.1 * Math.sin(t * 4);
+      const ka = t * 2.2; kSpoon.position.set(Math.cos(ka) * 0.3, KET.y, Math.sin(ka) * 0.3); kSpoon.rotation.set(0, -ka, -0.35);
+    }
     // the player spirit watches the pot
     ink.g.position.set(-3.3, 1.0, 0.9); inkStep(ink, -3.3, 0.9, dt, t, Math.atan2(3.3, -0.9), cam);
     // camera: a slow breathing drift, leaning toward the leaf while pouring
@@ -180,7 +198,7 @@ export function makeNookView({ drinks, looks }) {
   function pickAt(ndc, S) {
     ray.setFromCamera(ndc, cam);
     const b = S.cafe.brew;
-    if (!b && !S.cafe.botBrew) { const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
+    if (!b) { const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
     if (b && b.type === 2) {
       const hits = ray.intersectObjects(spores.filter((s, k) => s.g.visible && b.spores[k].res === null).map(s => s.hit));
       if (hits[0]) return { spore: hits[0].object.userData.k };

@@ -20,13 +20,13 @@
 //            A goal it gets no closer to for a while is put aside for a few seconds (it goes back to the path); a
 //            marker it fails to reach twice is taken off the map.
 //            It leaves all of this to a person at Steer.
-// Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone). With
-//            a person at the Counter it steps back and only rescues patrons about to give up, leaving the orders,
-//            hand-offs and the streak to them. With nobody at the Counter, it writes a ticket for a patron whose drink
-//            isn't on the rack, so the Brewor and Brew can see what's coming.
+// Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone), and
+//            writes a ticket for a patron whose drink isn't on the rack, so the Brewor and Brew can see what's coming.
+//            It leaves the whole window to a person at the Counter (Moss, 2026-12-18: a person supersedes the bot).
 // Brewor     Brews for the tickets on the rail first, then for the line and the spirits craving nearby. Low on Glow,
 //            it only brews a drink someone in line is waiting for. It leaves an ingredient on the shelf when a ticket
-//            needs it as a topping.
+//            needs it as a topping. It brews in its own pot beside a person at Brew (the one station a person and its
+//            bot share; Moss, 2026-12-18), and counts the person's batch as on its way, so it brews something else.
 // Launchor   Protects the family: a feral near an avatar outside or near a tower comes first. With the cafe open and
 //            the window staffed, it leaves nearby craving patrons to walk up to the window (they tip more there) and
 //            saves its drinks for the far ones, striders and ferals. With nothing on the rack for a feral, it lobs
@@ -223,11 +223,9 @@ export function steerTo(S, world, x, z) {
 
 // ---------------------------------------------------------------- the other bots (sim.js stepBots calls these)
 // Servor: which patron in line to serve from `line` (patrons whose drink is on the rack and who will take one now)
-export function servorPick(S, world, line, person) {
-  const P = CW(world).serv; let best = null, bs = Infinity;
+export function servorPick(S, world, line) {
+  let best = null, bs = Infinity;
   for (const s of line) {
-    const giving = s.state === 'impatient' || s.patience < P.rescueBelow;
-    if (person && !giving) continue;   // a person is at the Counter: only rescue the ones about to give up
     const sc = (s.state === 'impatient' ? -1000 : 0) + s.patience;
     if (sc < bs) { bs = sc; best = s; }
   }
@@ -251,7 +249,7 @@ export function breworPick(S, world) {
   const low = C.glow < W.lowGlow * C.max;
   let best = -1, bv = -1e9;
   for (let i = 0; i < n; i++) {
-    const have = rackCount(S, i);
+    const have = rackCount(S, i) + (C.brew && C.brew.type === i ? brew.batch : 0);   // a person's batch on the fire counts as coming
     if (low && !(waiting[i] && !have)) continue;
     const v = score[i] * 2 + Math.max(0, owed[i] - have) * W.ticket - have * 3 + (matchingIngredient(S, world, i) >= 0 ? 1 : 0) - rand(S) * 0.5;
     if (v > bv) { bv = v; best = i; }

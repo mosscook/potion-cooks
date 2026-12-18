@@ -2,7 +2,7 @@
 summary: The brew nook, the three brewing mini games, the rack, and what ingredients add.
 status: live
 code: src/sim/brew.js, src/game/nook-view.js, src/content/balance.js, src/content/drinks.js
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 ## The drinks
 
@@ -24,7 +24,7 @@ How many drinks a batch makes depends on how many good actions you landed:
 | --- | --- | --- | --- | --- |
 | Drinks | 1 | 2 | 2 | 3 |
 
-You can't brew when the rack is full, or while Brewor is using the cauldron.
+You can't brew when the rack is full. The [Brewor](bots#brewor) never gets in your way: it brews in its own little kettle beside the cauldron, so you and it can each have a batch on at once.
 
 ## The three games
 
