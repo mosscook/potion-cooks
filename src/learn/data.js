@@ -178,7 +178,7 @@ export const BLOCKS = {
     return facts([['Nests on the route', `${N.count} at most, about ${N.gap[0]} to ${N.gap[1]} apart, off to the side of the path`],
       ['The next wave', `hatches from the nearest nest not yet behind the cafe (one more than ${N.behind} behind is passed by)`],
       ['Waiting for you', `a wave that is due waits in its nest while the cafe is more than ${N.reach} away, for up to ${sec(N.hold)}`],
-      ['Waking it early', `bring the cafe or an avatar within ${N.poke} of its edge: the warning starts at once`],
+      ['Waking it early', `bring the cafe within ${N.poke} of its edge: the warning starts at once (avatars never wake a nest)`],
       ['Inside', 'nobody, until it hatches: the pods are a picture of the wave, not spirits']]);
   },
 

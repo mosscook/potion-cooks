@@ -5,6 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **Only the cafe wakes a swarm nest.** Avatars can now walk right up to a nest without starting its wave, so the Beast can scout one up close. Walk the cafe up to it when you're ready. See [Swarm nests](swarm-waves#swarm-nests).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026
