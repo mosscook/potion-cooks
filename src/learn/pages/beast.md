@@ -65,4 +65,4 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 
 ## Traps
 
-The Beast never sees a **Tangleroot** coming: a Waiter has to spot it and chop it, or free you from it. In return, the Beast's tail swing is the only thing that smashes a **Burrshot**, the trap laid for the Overseer. See [Boobytraps](traps).
+The Beast never sees a **Tangleroot** coming: a Waiter has to spot it and chop it, or free you from it. In return, the Beast's tail swing is the only thing that smashes a **Burrshot**, the trap laid for the UFO. See [Boobytraps](traps).

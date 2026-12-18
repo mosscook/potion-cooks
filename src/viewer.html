@@ -42,7 +42,7 @@
 })();
 </script>
 <title>Spirit cafe asset viewer</title>
-<meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and Overseer avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
+<meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and UFO avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -522,14 +522,17 @@ function packModel() {
   return g;
 }
 
-// ---- the Overseer (art/overseer.js): the hot air balloon avatar that drops towers
-V.ovDrift = true; let ovArt = null;
+// ---- the UFO (art/overseer.js; once the Overseer): the tower avatar, morphing into its travel glider and back
+V.ovDrift = true; V.ovGlide = false; let ovArt = null;
 function overseerModel() {
   const art = makeOverseer({}, AVATARS.overseer), s = newOverseer({ x: 0, y: 0, z: 0 }); art.setRing?.(0x9ff5e6); ovArt = art;
-  let a = 0; const g = wrap(art.root);
+  let a = 0; s.morph = V.ovGlide ? 0 : 1; const g = wrap(art.root), MT = AVATARS.overseer.morph || 1;
   g.userData.tick = (t, dt) => {
-    if (V.ovDrift) { a += dt * 0.35; const R = 1.6, sp = a; s.x = Math.cos(sp) * R; s.z = Math.sin(sp) * R; s.vx = -Math.sin(sp) * R * 0.35; s.vz = Math.cos(sp) * R * 0.35; s.heading = Math.atan2(s.vx, s.vz); s.speed = R * 0.35; s.yawRate = 0.35; }
+    s.morph = Math.max(0, Math.min(1, s.morph + (V.ovGlide ? -1 : 1) * dt / MT));
+    const R = 1.6, w = V.ovGlide ? 0.6 : 0.35;
+    if (V.ovDrift) { a += dt * w; s.x = Math.cos(a) * R; s.z = Math.sin(a) * R; s.vx = -Math.sin(a) * R * w * 4; s.vz = Math.cos(a) * R * w * 4; s.heading = Math.atan2(s.vx, s.vz); s.speed = R * w * 4; s.yawRate = w; }
     else { s.vx = s.vz = s.speed = s.yawRate = 0; }
+    s.vy = V.ovGlide ? Math.cos(t * 0.8) * 1.2 : 0;
     s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, cam, 0);
   };
   return g;
@@ -710,9 +713,9 @@ const ASSETS = [
   { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
     desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
     build() { startPlay('waiter'); return new THREE.Group(); } },
-  { id: 'overseer', group: 'Avatars', name: 'Overseer', fn: 'makeOverseer(opts, cfg)', zoom: 0.9,
-    desc: 'A little hot air balloon: your spirit rides in a thimble carriage and its flame fills the orb balloon above, glowing through in your colour. A single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
-    build: () => overseerModel(), ctl: () => [toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
+  { id: 'overseer', group: 'Avatars', name: 'UFO', fn: 'makeOverseer(opts, cfg)', zoom: 0.9,
+    desc: 'A little cloud UFO your spirit sits in, that morphs into a glider for travel: the saucer stretches into a plump blimp of a bird, the rim\'s cloud puffs slide round into white feathered wings, a tail and a beak, and the spirit rides on its back. As the UFO a single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
+    build: () => overseerModel(), ctl: () => [button('Morph', () => { V.ovGlide = !V.ovGlide; }), toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
   { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
     desc: 'A saddle blanket strapped under the Beast\'s belly, a basket on each flank and a bedroll across the top, with one glowing bundle per ingredient it carries, filling left, right, left, right. It sits on the Beast\'s saddle point, so it rides the back as the Beast moves. Shown at game size.',
     build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
@@ -817,12 +820,12 @@ const ASSETS = [
         liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
         button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
   { id: 'tower', group: 'Towers', name: 'Towers', fn: 'makeTower(kind) · makeMists()', zoom: 0.9,
-    desc: 'Towers the Overseer drops. Diamond pips at the foot show the level; the arc round the base fills as the tower earns back its Glow and turns gold once paid for. Broken, it slumps and goes grey.',
+    desc: 'Towers the UFO drops. Diamond pips at the foot show the level; the arc round the base fills as the tower earns back its Glow and turns gold once paid for. Broken, it slumps and goes grey.',
     variants: TOWER_VARIANTS, vkey: 'tkind',
     build() { return V.lineup ? row(TOWER_VARIANTS.map(v => towerModel(v.id)), 7) : towerModel(V.tkind); },
     ctl: () => [chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), ...(V.tkind === 'sprinkler' || V.lineup ? [slider('Brew left', 'ttank', 0, 1, 0.05)] : []), slider('Paid back', 'tpaid', 0, 1.2, 0.05), ...(V.tkind === 'sprinkler' || V.lineup ? [button('Mist a spirit', () => towerFX?.mist())] : [])] },
   { id: 'sky', group: 'Towers', name: 'Sky treasures', fn: 'makeSkyTreasure(kind, tower)', zoom: 0.9,
-    desc: 'Treasures drifting high over the route that only the Overseer can catch, by gliding its balloon through them.', variants: SKY_VARIANTS, vkey: 'skind',
+    desc: 'Treasures drifting high over the route that only the UFO can catch, by flying through them.', variants: SKY_VARIANTS, vkey: 'skind',
     build() { return V.lineup ? row(SKY_VARIANTS.map(v => skyModel(v.id)), 2) : skyModel(V.skind); },
     ctl: () => [button('Catch', () => { skyFX?.caught(); setTimeout(() => rebuild(), 900); })] },
   { id: 'tracks', group: 'Forest', name: 'Burrower tracks', fn: 'makePrintField(cap) · makeStash()', zoom: 0.8, minFit: 0.5,
@@ -880,7 +883,7 @@ const ASSETS = [
     },
     ctl: () => [button('Whack the shrub', () => V.energyG?.userData.hit(0)), button('Shoot the hive', () => V.energyG?.userData.hit(1)), button('Bomb the crack', () => V.energyG?.userData.hit(2))] },
   { id: 'traps', group: 'Forest', name: 'Boobytraps', fn: 'makeTrap(t, kind) · makeBurrs()',
-    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the Overseer hovers over it to wind it up), a Burrshot fires burrs up at the Overseer (the Beast smashes it with its tail). The badge over each shows who clears it.',
+    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the UFO hovers over it to wind it up), a Burrshot fires burrs up at the UFO (the Beast smashes it with its tail). The badge over each shows who clears it.',
     build() {
       const TK = BALANCE.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
       const list = [{ kind: 'tangleroot', x: -2.8, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.8, y: 0, z: 0, rot: 0 }];

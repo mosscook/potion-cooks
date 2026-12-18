@@ -201,7 +201,7 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-/* Exit as the Overseer: drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
+/* Exit as the UFO (once the Overseer): the morph button over the right-hand cluster (glider <-> UFO); as the UFO, drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
    Glowcap between them), or pour and salvage (corner and above) over a tower; the look stick moves up out of their way */
 body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 150px)}
 #ovBtns .ov{position:fixed;color:var(--ov,#ffe9a8);border-color:var(--ov,#ffe9a8)}
@@ -209,6 +209,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #ovBtns .alt{right:calc(var(--R) + 12px);bottom:calc(var(--B) + 124px);width:80px;height:80px}
 #ovBtns .side{right:calc(var(--R) + 124px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
 #ovBtns .diag{right:calc(var(--R) + 108px);bottom:calc(var(--B) + 108px);width:72px;height:72px}
+#ovBtns .morph{right:calc(var(--R) + 16px);bottom:calc(var(--B) + 222px);width:72px;height:72px;--ov:#bfe8ff}
 #ovBtns .ov .ic{width:52%;height:52%}
 #ovBtns .ov.kit .n{background:var(--ov,#ffe9a8);color:#000}
 #bSnare{--ov:#d8f0e8}#bLure{--ov:#b6f08c}#bGlowcap{--ov:#ffcf6b}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
@@ -389,8 +390,9 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <div id="stick" class="off"><div id="knobBase" class="ring idle"><i id="knob"></i></div></div>
 <div id="swivel" class="off"><div class="ring idle" id="swRing"><i id="swKnob"></i></div></div>
 <button class="btn" id="bLeave" aria-label="Leave" hidden data-icon="leave"></button>
-<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button><button class="btn" data-k="overseer" aria-label="Overseer" data-icon="overseer"></button></div>
+<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button><button class="btn" data-k="overseer" aria-label="UFO" data-icon="overseer"></button></div>
 <div id="ovBtns" hidden role="group" aria-label="Towers">
+  <button class="btn ov morph" id="bMorph" data-ov="morph" aria-label="Glide" data-icon="glider"></button>
   <button class="btn ov main" id="bSprinkler" data-ov="build" data-kind="sprinkler" aria-label="Drop a sprinkler" data-icon="sprinkler"><span class="n"></span></button>
   <button class="btn ov alt" id="bSnare" data-ov="build" data-kind="snare" aria-label="Drop a snare" data-icon="snare"><span class="n"></span></button>
   <button class="btn ov side" id="bLure" data-ov="build" data-kind="lure" aria-label="Drop a lure" data-icon="lure"><span class="n"></span></button>

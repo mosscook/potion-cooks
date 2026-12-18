@@ -8,7 +8,7 @@
 //     version: 1,                      bump when its state's shape changes (newGame records it in S.fv[id])
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
-//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, orb 51, forage 52, caches 53, map 54, sky 55, foragor 56, tracks 57, bosses 58, traps 59, waiterKit 59.5, beast 61, ferry 62, brambles 65,
+//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, orb 51, forage 52, caches 53, map 54, sky 55, foragor 56, tracks 57, bosses 58, traps 59, waiterKit 59.5, beast 61, ferry 62, ufo 63 (no step), brambles 65,
 //                                      orders 75, regulars 76, linger 77, grow 90, levels 91, dev 95, town 97; pause 1 has no step)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
@@ -63,6 +63,7 @@ export { feature as map } from './map.js';
 export { feature as metamorph } from './metamorph.js';
 export { feature as orb } from './orb.js';
 export { feature as orders } from './orders.js';
+export { feature as ufo } from './overseer.js';
 export { feature as pause } from './pause.js';
 export { feature as quests } from './quests.js';
 export { feature as regulars } from './regulars.js';

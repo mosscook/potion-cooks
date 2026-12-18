@@ -49,8 +49,10 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('evoList').addEventListener('pointerover', e => { const b = e.target.closest('[data-evo]'); if (b && e.pointerType === 'mouse' && evoInfo !== b.dataset.evo) { evoInfo = b.dataset.evo; lastEvo = ''; } });
   // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
-  // the Overseer's tower buttons: drop, pour, salvage at the ground straight under it
-  $('ovBtns').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (b && !b.disabled) send({ type: 'tower', act: b.dataset.ov, ...(b.dataset.kind && { kind: b.dataset.kind }) }); });
+  // the UFO's buttons: morph into the glider and back; as the UFO, drop, pour, salvage at the ground straight under it
+  $('ovBtns').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (!b || b.disabled) return;
+    if (b.dataset.ov === 'morph') send({ type: 'ufoForm' });   // glider <-> UFO (sim/overseer.js)
+    else send({ type: 'tower', act: b.dataset.ov, ...(b.dataset.kind && { kind: b.dataset.kind }) }); });
   $('bStart').addEventListener('click', onStart);
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
@@ -299,18 +301,24 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
       lastSave = sKey;
     }
-    // Exit: the avatar picker on the pad (the last pick lit), Jump outside (not for the Overseer)
-    $('bJump').hidden = m !== 'exit' || av === 'overseer';
+    // Exit: the avatar picker on the pad (the last pick lit), Jump outside (for the UFO only as the glider: it climbs)
+    const gliding = av === 'overseer' && me.av?.kind === 'overseer' && me.av.form === 'glide';
+    $('bJump').hidden = m !== 'exit' || (av === 'overseer' && !gliding);
     $('avPick').hidden = !atExit;
     if (atExit) { const k = me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
-    // Exit as the Overseer: drop over open ground, pour and salvage over a tower
+    // Exit as the UFO: the morph button; as the UFO (not the glider) drop over open ground, pour and salvage over a tower
     const ov = m === 'exit' && av === 'overseer' && me.av?.kind === 'overseer';
     $('ovBtns').hidden = !ov;
     if (ov) {
-      const t = towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
+      const mb = $('bMorph'), to = gliding ? 'overseer' : 'glider';
+      if (mb.dataset.to !== to) { mb.dataset.to = to; mb.innerHTML = icon(to); mb.setAttribute('aria-label', gliding ? 'UFO' : 'Glide'); }
+      $('ovBtns').classList.toggle('gliding', gliding);
+    }
+    if (ov) {
+      const t = gliding ? null : towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
       for (const k of TOWER_KINDS) {
         const b = $('b' + k[0].toUpperCase() + k.slice(1)), cost = buildCost(S, world, k); if (!b) continue;
-        b.hidden = !!t; b.disabled = !!why || C.glow < cost + TW.minGlowAfter; b.classList.toggle('kit', cost === 0);
+        b.hidden = !!t || gliding; b.disabled = !!why || C.glow < cost + TW.minGlowAfter; b.classList.toggle('kit', cost === 0);
         const n = b.querySelector('.n'), txt = cost === 0 ? '◆'.repeat(S.kit.filter(i => i.kind === k).reduce((a, i) => Math.max(a, i.lvl), 0)) : String(cost); if (n.textContent !== txt) n.textContent = txt;
       }
       const pour = $('bPour'), sal = $('bSalvage');

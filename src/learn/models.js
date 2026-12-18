@@ -133,10 +133,13 @@ function waiter(ctx) {
   const cfg = C.avatars.waiter, art = makeWaiter({ ...WAITER_DEFAULTS, ...(LOOKS.waiter || {}) }, cfg), s = newWaiter({ x: 0, z: 0 });
   return { obj: group(art.root, art.fairy), view: { zoom: 1 }, tick(t, dt) { art.update(s, dt, t, ctx.cam, [], {}); } };
 }
+// the UFO, morphing into its travel glider and back every few seconds
 function overseer(ctx) {
   const cfg = C.avatars.overseer, art = makeOverseer({}, cfg), s = newOverseer({ x: 0, y: 0, z: 0 });
   art.setRing?.(0x9ff5e6);
-  return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) { s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
+  return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) {
+    const k = (t % 8) / 8; s.morph = k < 0.4 ? 1 : k < 0.5 ? 1 - (k - 0.4) * 10 : k < 0.9 ? 0 : (k - 0.9) * 10;
+    s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
 }
 function kite(ctx) {
   const art = makeKite({}), s = newKite({ x: 0, y: 1.6, z: 0 }), anchor = { x: 0.6, y: -1.2, z: 3.2 };

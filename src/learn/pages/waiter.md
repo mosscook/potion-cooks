@@ -109,4 +109,4 @@ A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the 
 
 ## Traps
 
-The Waiter never sees a **Tripsilk** thread coming (jump it if someone calls it out): the Overseer winds it up. In return, the Waiter's mace, arrows and bombs are the only things that chop a **Tangleroot**, the trap laid for the Beast. See [Boobytraps](traps).
+The Waiter never sees a **Tripsilk** thread coming (jump it if someone calls it out): the UFO winds it up. In return, the Waiter's mace, arrows and bombs are the only things that chop a **Tangleroot**, the trap laid for the Beast. See [Boobytraps](traps).

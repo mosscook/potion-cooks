@@ -1,22 +1,42 @@
 ---
-summary: The Overseer balloon and the towers it drops to hold off swarm waves.
+summary: The UFO, which morphs into a glider to travel, and the towers it drops to hold off swarm waves.
 status: live
-code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/towers.js, src/content/sky.js
-updated: 2026-12-17
+code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/game/overseer-out.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js
+updated: 2026-12-18
 ---
-## A little hot air balloon
+## A UFO that turns into a glider
 
-The Overseer is a hot air balloon. Your spirit rides in a thimble carriage, and its flame lifts the orb balloon. A single-line **pincher claw** lowers from the thimble to place, fill and pick up towers.
+The UFO (it used to be called the Overseer) has **two forms**, and it morphs from one into the other in about a second:
 
-It **glides**: slow to start, drifting to a stop. It floats about 6.5 above the ground, ignores rocks and walls, and **nothing can hit it**. It stays within 34 of the cafe, because its work is around the stopped cafe. The camera looks down on it from above; the look stick turns and tips the view. A ring on the ground marks the spot under it.
+- **The UFO**, for building. A little saucer with cloud puffs round its rim. Your spirit sits in the hatch on top, and a single-line **pincher claw** hangs underneath to place, fill and pick up towers.
+- **The glider**, for travelling. The saucer stretches into a plump little blimp of a bird, the cloud puffs slide round into white feathered wings, a tail and a beak, and your spirit rides on its back.
 
-{{model overseer The Overseer balloon. Its spirit's flame lifts the orb; the claw hangs under the thimble.}}
+Press the **morph** button above the right-hand buttons (it shows the form you will turn into), or [[F]]. You step out of the hatch as the UFO. **Nothing can hit you** in either form.
 
-![The Overseer balloon over its towers](img/overseer.jpg "The Overseer balloon looking down over a sprinkler and the cafe. The corner button pours brew into the tower below.")
+{{model overseer The UFO morphing into its glider and back. As the UFO the claw hangs underneath; as the glider the puffs become wings.}}
+
+### As the UFO
+
+It **glides** flat over the ground: slow to start, drifting to a stop. It floats about 6.5 above the ground and ignores rocks and walls. It works close to the cafe, within 50. The camera looks down on it from above; the look stick turns the view and tips it a little, so the ring on the ground under it stays in the middle. Only the UFO can drop towers.
+
+![The UFO over its towers](img/overseer.jpg "The UFO looking down over a sprinkler and the cafe. The corner button pours brew into the tower below; the morph button sits above.")
+
+### As the glider
+
+It is faster and **flies anywhere**: up, down and round, as far from the cafe as the Beast and the Waiter can go (90). The camera follows close behind and **looks all round**, from under it up at the sky to straight down.
+
+- **Steer** where the view looks: tip the view up and push forward to **climb**, tip it down to **dive**, keep it level to cruise.
+- **Jump** (or [[Space]]) climbs too, and [[Shift]] dives.
+- It never flies lower than about 2 above the ground, and never higher than **26** above it.
+
+![The glider flying up the valley](img/ufo-glider.jpg "The glider flying up the valley. The morph button turns it back into the UFO; the button in the corner climbs.")
+
+> [!tip] Fly out, morph, build
+> Fly out as the glider to scout where the swarm comes from and to pick up sky treasures, then morph back into the UFO over the spot you want and drop your towers. Morphed back far from the cafe, the UFO drifts in by itself until it is within 50.
 
 ## Towers
 
-Over open ground, four buttons round the right corner drop a tower: the **Sprinkler** in the corner, the **Snare** above it, the **Lure** beside it and the **Glowcap** between them. Over a tower, the corner and the button above it **pour** brew into it and **salvage** it. Keys: [[Z]] sprinkler, [[X]] snare, [[R]] lure, [[G]] glowcap, [[C]] pour, [[V]] salvage.
+As the UFO, over open ground, four buttons round the right corner drop a tower: the **Sprinkler** in the corner, the **Snare** above it, the **Lure** beside it and the **Glowcap** between them. Over a tower, the corner and the button above it **pour** brew into it and **salvage** it. Keys: [[Z]] sprinkler, [[X]] snare, [[R]] lure, [[G]] glowcap, [[C]] pour, [[V]] salvage.
 
 Each tower does a different job:
 
@@ -43,15 +63,15 @@ Each tower does a different job:
 
 ## Sky treasures
 
-High over the route, treasures drift on the breeze, far above anything that walks or jumps. Only the Overseer floats up there, so only the Overseer can catch them. Glide through one to catch it. They are all back at the start of every run.
+High over the route, treasures drift on the breeze, far above anything that walks or jumps. Only the UFO flies up there, so only the UFO can catch them, in either form. Fly through one to catch it. They are all back at the start of every run.
 
 {{model sky The three sky treasures: a dandelion puff carrying Glow, a maple seed carrying a pebble, and a tower seed in a bubble.}}
 
 {{sky}}
 
 > [!plan] More towers
-> The plan has more structures for the Overseer to drop: barricades, webs, a calm carpet, a lookout, a runner, and sprinklers that use rack drinks instead of white. See the [Roadmap](roadmap).
+> The plan has more structures for the UFO to drop: barricades, webs, a calm carpet, a lookout, a runner, and sprinklers that use rack drinks instead of white. See the [Roadmap](roadmap).
 
 ## Traps
 
-The Overseer never sees a **Burrshot** coming, so drift off if the ground below starts to swell: the Beast smashes it. In return, only the Overseer can clear a **Tripsilk** thread, the trap laid for the Waiter: hover over it to wind it up. From up high it also spots traps from farther away than anyone on foot. See [Boobytraps](traps).
+The UFO never sees a **Burrshot** coming, so drift off if the ground below starts to swell: the Beast smashes it. In return, only the UFO can clear a **Tripsilk** thread, the trap laid for the Waiter: hover over it to wind it up. From up high it also spots traps from farther away than anyone on foot. See [Boobytraps](traps).

@@ -37,7 +37,7 @@ Small icons with a number at the top left tell you what needs attention:
 - **Map**: drag the chart, tap visited ground to place a marker, tap a marker to remove it.
 - **Automate**: one toggle per bot.
 - **Kite**: left stick drifts the kite, right stick looks round it. See [The Kite](kite).
-- **Outside**: each avatar has its own buttons. See [The Beast](beast), [The Waiter](waiter) and [The Overseer](overseer).
+- **Outside**: each avatar has its own buttons. See [The Beast](beast), [The Waiter](waiter) and [The UFO](overseer).
 
 ## Keyboard
 
