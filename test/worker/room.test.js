@@ -115,10 +115,10 @@ test("everyone sees each spirit's own look and name, and they last into the next
 
 test('the family save: runs start from it, a molt or the end of a run folds back in and goes to onSave', () => {
   const saved = [];
-  const room = new RoomCore({ seed: 4, save: { evo: ['bigsac'], pebbles: 12 }, onSave: s => saved.push(s) }), a = conn();
+  const room = new RoomCore({ seed: 4, save: { v: 3, evo: ['bigsac'], pebbles: 12 }, onSave: s => saved.push(s) }), a = conn();
   room.join(a);
   assert.deepEqual(room.S.prog.evo, ['bigsac'], 'the title card shows the save');
-  room.useSave({ evo: ['bigsac', 'stride'], pebbles: 20, junk: 1 });
+  room.useSave({ v: 3, evo: ['bigsac', 'stride'], pebbles: 20, junk: 1 });
   assert.deepEqual(room.S.prog.evo, ['bigsac', 'stride']); assert.equal(room.S.prog.pebbles, 20);
   msg(room, a, { t: 'start' });
   assert.equal(room.S.cafe.max, 70 + 25, 'the run starts from the save (a new family: the larva\'s sac, bigger)');

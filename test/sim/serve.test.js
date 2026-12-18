@@ -145,7 +145,7 @@ test('a regular comes for the usual, tells a rumour the Map shows, and the save 
 });
 
 test('every second visit a regular leaves a gift', () => {
-  const g = counter({ over: { ...quiet, balance: { ...quiet.balance, regulars: { first: 1.2 } } }, progress: { v: 2, stage: 'beetle', regs: { Pip: 1, Wisp: 1, 'Old Fen': 1, Tansy: 1, Mothmother: 1, Inky: 1, Sorrel: 1, Bramble: 1 } } }), { S } = g;
+  const g = counter({ over: { ...quiet, balance: { ...quiet.balance, regulars: { first: 1.2 } } }, progress: { v: 3, stage: 'beetle', regs: { Pip: 1, Wisp: 1, 'Old Fen': 1, Tansy: 1, Mothmother: 1, Inky: 1, Sorrel: 1, Bramble: 1 } } }), { S } = g;
   const e = g.run(g.secs(2)).find(x => x.type === 'regular'); assert.ok(e.back, 'a known face');
   const s = S.spirits.find(o => o.id === e.sid); Object.assign(s, { state: 'wait', since: S.time, patience: 20, x: S.beetle.x, z: S.beetle.z, left: 1, curl: 0 });
   S.cafe.rack = [s.want];

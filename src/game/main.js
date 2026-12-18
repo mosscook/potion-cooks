@@ -398,7 +398,7 @@ function pollGamepad(dt) {
 let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
-  if (!net && !S.lobby) { const why = saveMoment(evs); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep (practice never changes it)
+  if (!net) { const why = saveMoment(evs, !!S.lobby); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep (practice never changes it, a tester's reset does)
   let setOff = false;
   for (const e of evs) {
     changed = true;

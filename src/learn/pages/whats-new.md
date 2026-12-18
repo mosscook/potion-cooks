@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-17
+updated: 2026-12-18
 ---
+## 18 December 2026
+
+- **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
+
 ## 17 December 2026
 
 - **The Beast handles better, and rolls a white orb.** The Beast runs a little slower and turns much tighter at a gallop, and the camera no longer drags it round in circles when you hold the stick to one side. Jumps hang a moment at the top while you hold Jump, then drop quickly, and you can steer a leap in the air. Its tail ball is smaller. Harvest now works while you run: the button answers the moment you touch it, even with your other thumb on the stick, and a tap just before a plant waits for it. And the new **Orb** button rolls a big white brew orb in a straight line that hits every spirit in its path, then reloads for 10 seconds. See [The Beast](beast#rolling-orb).

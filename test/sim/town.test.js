@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
 import { townSpots, talkable, shopNear, nextPrice, cafeStats, cleanSave, saveAfter, saveMoment, stepPlayer, packSize, harvest, nearBoard, TICK } from '../../src/sim/index.js';
 
-const SAVE = { v: 2, stage: 'beetle', pebbles: 100 };
+const SAVE = { v: 3, stage: 'beetle', pebbles: 100 };
 const town = (o = {}) => setup({ phase: 'town', progress: SAVE, ...o });
 // stand player pid at (x, z) (after the first tick placed their spirit)
 const at = (S, pid, x, z) => Object.assign(S.players[pid].tw, { x, z });
@@ -107,8 +107,8 @@ test('upgrades change the cafe: pack, shelf, pantry, sac and walking cost', () =
 
 test('a save keeps only known upgrades, at most their levels', () => {
   const { world } = setup();
-  assert.deepEqual(cleanSave({ v: 2, town: { pack: 99, rack: -1, bogus: 2, jars: '2' } }, world).town, { pack: 4, jars: 2 });
-  assert.equal(cleanSave({ v: 2 }, world).town, undefined);
+  assert.deepEqual(cleanSave({ v: 3, town: { pack: 99, rack: -1, bogus: 2, jars: '2' } }, world).town, { pack: 4, jars: 2 });
+  assert.equal(cleanSave({ v: 3 }, world).town, undefined);
 });
 
 test('everyone aboard sets off; boarding again steps back out by the hatch', () => {

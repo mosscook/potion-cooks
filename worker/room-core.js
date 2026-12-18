@@ -258,7 +258,7 @@ export class RoomCore {
     this.moveSeq.clear();
     if (ev.length) {
       this.events.push(...ev);
-      const why = !this.S.lobby && saveMoment(ev);   // practice in the lobby never changes the family's save
+      const why = saveMoment(ev, !!this.S.lobby);   // practice in the lobby never changes the family's save (a tester's reset does)
       if (why) { this.save = saveAfter(this.save, this.S, why, this.world); try { this.onSave?.(this.save); } catch { /* storage hiccup: kept in memory */ } }
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();

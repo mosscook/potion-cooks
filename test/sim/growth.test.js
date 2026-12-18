@@ -104,10 +104,11 @@ test('winning banks a pebble per Glow left (balance.pebbles.glowPer) on top of w
 });
 
 test('the save: cleaned on the way in, molts keep evolutions, a win banks every pebble, a loss a share', () => {
-  const junk = cleanSave({ stage: 'dragon', evo: ['stride', 'nope', 'stride', 3], pebbles: -4, runs: '2', won: 1.7 }, world);
+  const junk = cleanSave({ v: 3, stage: 'dragon', evo: ['stride', 'nope', 'stride', 3], pebbles: -4, runs: '2', won: 1.7 }, world);
   assert.deepEqual(junk, { ...newSave(world), evo: ['stride'], runs: 2, won: 1 });
   assert.equal(newSave(world).stage, 'larva', 'a new family starts as the larva');
   assert.equal(cleanSave({ v: 1, stage: 'beetle', pebbles: 5 }, world).stage, 'larva', 'saves from before the larva start over as one');
+  assert.deepEqual(cleanSave({ v: 2, stage: 'beetle', evo: ['stride'], pebbles: 9, town: { pack: 1 } }, world), { ...newSave(world), pebbles: 9, town: { pack: 1 } }, 'version 2 saves start the cafe over (Moss 2026-12-18) and keep their pebbles and town upgrades');
   const S = newGame(world, { progress: { ...newSave(world), stage: 'beetle', evo: ['bigsac'], pebbles: 30 } });
   assert.equal(S.cafe.max, CONTENT.balance.glow.max + 25, 'a run starts from the save');
   assert.equal(S.prog.pebbles, 30);

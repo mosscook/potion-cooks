@@ -373,7 +373,10 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
 - Testers can open the game with `?dev` (e.g. potioncooks.com/play/?dev): a dashed button beside the sound button
   forces the Automate station open for the run even where the cafe's stage locks it (the larva). The choice is kept on
   the device until turned off; the client sends the `dev` command (src/sim/dev.js) whenever a run differs from it,
-  so it works online too. Forced stations never go into the family's save.
+  so it works online too. Forced stations never go into the family's save. A dashed larva button beside it starts
+  the cafe over (`devReset`): the first tap arms it (red), a second within 3 s puts the cafe back to the larva with no
+  evolutions or Growth and writes that to the family's save, even from the practice lobby (`saveMoment(ev, lobby)`).
+  Pebbles, town upgrades and regulars stay.
 
 ## Artifacts
 

@@ -39,7 +39,7 @@ test('Growth: the bar fills, the card picks Bigger sac, the cafe molts and the s
 test('the evolution card shows the whole tree any time, to plan ahead: from the Growth bar and the end card', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
-    await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'larva', evo: ['stride'], pebbles: 5 })));
+    await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: 'larva', evo: ['stride'], pebbles: 5 })));
     await page.reload();
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');
@@ -82,7 +82,7 @@ test('the evolution card shows the whole tree any time, to plan ahead: from the 
 test('the end card banks the run\'s pebbles onto the save\'s', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
-    await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 2, stage: 'beetle', evo: ['stride', 'thick'], pebbles: 37 })));
+    await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: 'beetle', evo: ['stride', 'thick'], pebbles: 37 })));
     await page.reload();
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');

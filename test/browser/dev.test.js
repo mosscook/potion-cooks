@@ -35,11 +35,28 @@ test('?dev: the Automate toggle opens it on a larva, the bots work, and turning 
   } finally { await close(); }
 });
 
+test('?dev: the reset button arms on the first tap and starts the cafe over (and its save) on the second', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html?dev', { stage: 'beetle', evo: ['stride', 'bigsac'] });
+  try {
+    await play(page);
+    assert.equal(await page.evaluate(() => __game.S.prog.stage), 'beetle');
+    await page.click('#bDevReset');
+    assert.equal(await page.$eval('#bDevReset', b => b.dataset.armed), '1');
+    assert.equal(await page.evaluate(() => __game.S.prog.stage), 'beetle', 'one tap only arms it');
+    await page.click('#bDevReset');
+    await page.waitForFunction(() => __game.S.prog.stage === 'larva' && __game.S.prog.evo.length === 0, null, { timeout: 15000 });
+    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')));
+    assert.equal(save.stage, 'larva'); assert.deepEqual(save.evo, []);
+    await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/dev-reset.png` : '/dev/null' }).catch(() => {});
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('without ?dev there is no dev button', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { stage: null });
   try {
     await play(page);
-    assert.equal(await page.$('#bDevAutomate'), null);
+    assert.equal(await page.$('#bDevAutomate'), null); assert.equal(await page.$('#bDevReset'), null);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

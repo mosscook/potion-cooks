@@ -1,8 +1,9 @@
 // Dev toggles for testing (Moss, 2026-12-16), shown only when the page is opened with ?dev (e.g. /play/?dev, or
-// index.html?solo&dev locally). Two buttons, beside the sound button: force the Automate station open, with every
+// index.html?solo&dev locally). Buttons, beside the sound button: force the Automate station open, with every
 // bot switchable, even where the cafe hasn't got the bots yet (bots are upgrades), so they can all be tried on any cafe
 // (sim/dev.js does the forcing); call a boss right now (Thornback, then the Lantern Matriarch; sim/bosses.js); and give
-// the Waiter's buddy ferry without the town upgrades: each press goes off -> the basket -> every level (sim/ferry.js).
+// the Waiter's buddy ferry without the town upgrades: each press goes off -> the basket -> every level (sim/ferry.js);
+// and start the cafe over as a larva with no evolutions, its save too (two taps: sim/dev.js devReset).
 //
 // The choice is kept on this device (localStorage), so it stays on across runs and reloads until it is turned off.
 // Each run starts without it, so whenever a run is on and the run's state differs from the choice, this sends the
@@ -41,6 +42,20 @@ export function makeDevToggles({ send, row }) {
   const showF = () => { bf.setAttribute('aria-label', `Dev: buddy ferry ${['off', 'on', 'all upgrades'][ferry]}`); bf.dataset.lv = ferry; bf.style.color = bf.style.borderColor = ['var(--dim)', '#9fb4ff', '#ffd36b'][ferry]; };
   bf.addEventListener('click', () => { ferry = (ferry + 1) % 3; ferrySent = -1e9; try { localStorage.setItem(FERRY_KEY, String(ferry)); } catch {} showF(); });
   row.appendChild(bf); showF();
+  // a fourth starts the cafe over (Moss, 2026-12-18): back to the larva, no evolutions or Growth, and the family's save
+  // with it (sim/dev.js devReset). Not undoable, so the first tap only arms it (red) and a second within 3 s resets.
+  const br = document.createElement('button');
+  br.className = 'btn'; br.id = 'bDevReset'; br.setAttribute('aria-label', 'Dev: reset the cafe to a larva');
+  br.innerHTML = icon('larva');
+  br.style.cssText = 'width:56px;height:56px;pointer-events:auto;flex:none;border-style:dashed';
+  let armed = 0;
+  const showR = () => { br.dataset.armed = armed ? '1' : ''; br.style.color = br.style.borderColor = armed ? '#ff6b6b' : 'var(--dim)'; br.style.background = armed ? 'rgba(255,107,107,.18)' : ''; };
+  br.addEventListener('click', () => {
+    if (armed) { clearTimeout(armed); armed = 0; send({ type: 'devReset' }); }
+    else armed = setTimeout(() => { armed = 0; showR(); }, 3000);
+    showR();
+  });
+  row.appendChild(br); showR();
   return {
     // every frame: bring the run in line with the choice
     sync(S) {

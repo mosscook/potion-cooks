@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
 import { CONTENT } from '../../src/content/index.js';
-import { makeWorld, newSave, stationLocked, devUnlocked, applyStats } from '../../src/sim/index.js';
+import { makeWorld, newSave, stationLocked, devUnlocked, applyStats, saveMoment, saveAfter } from '../../src/sim/index.js';
 
 const world = makeWorld(CONTENT);
 const larva = () => setup({ progress: newSave(world) });
@@ -45,4 +45,27 @@ test('dev ignores unknown stations and bad input', () => {
   const { S, cmd } = larva();
   for (const c of [{ unlock: 'nope', on: true }, { unlock: 3, on: true }, {}]) assert.deepEqual(types(cmd('dev', c)).filter(t => t === 'dev'), []);
   assert.deepEqual(S.dev.unlock, []);
+});
+
+// devReset (Moss, 2026-12-18): the cafe starts over; the save follows (sim/progress.js saveMoment 'reset')
+test('dev reset: back to the larva with no evolutions or Growth, the launcher player sent to the deck', () => {
+  const { S, cmd } = setup({ progress: { ...newSave(world), stage: 'beetle', evo: ['stride', 'bigsac', 'navigator'], pebbles: 30, town: { pack: 1 } } });
+  S.grow.pts = 50; S.grow.next = 'thick'; S.prog.molts = 1;
+  cmd('enter', { station: 'launch' }); assert.equal(S.players.p1.mode, 'launch');
+  const out = cmd('devReset');
+  assert.ok(out.some(e => e.type === 'devReset' && e.stage === 'larva' && e.pid === 'p1'));
+  assert.equal(S.prog.stage, 'larva'); assert.deepEqual(S.prog.evo, []); assert.equal(S.prog.molts, 0);
+  assert.equal(S.grow.pts, 0); assert.equal(S.grow.next, null);
+  assert.equal(S.cafe.max, 70, 'the larva sac'); assert.ok(stationLocked(S, 'launch') && stationLocked(S, 'automate'));
+  assert.equal(S.players.p1.mode, 'deck');
+  assert.equal(S.prog.pebbles, 30, 'pebbles stay'); assert.deepEqual(S.prog.town, { pack: 1 }, 'town upgrades stay');
+  assert.equal(saveMoment(out), 'reset'); assert.equal(saveMoment(out, true), 'reset', 'in the practice lobby too');
+  const save = saveAfter({ ...newSave(world), stage: 'beetle', evo: ['stride'], pebbles: 30, runs: 4 }, S, 'reset', world);
+  assert.equal(save.stage, 'larva'); assert.deepEqual(save.evo, []); assert.equal(save.pebbles, 30); assert.equal(save.runs, 4);
+});
+
+test('dev reset works between runs too (the title card)', () => {
+  const g = setup({ phase: 'title', progress: { ...newSave(world), stage: 'beetle', evo: ['stride'] } });
+  assert.ok(types(g.cmd('devReset')).includes('devReset'));
+  assert.equal(g.S.prog.stage, 'larva'); assert.deepEqual(g.S.prog.evo, []);
 });
