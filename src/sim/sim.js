@@ -727,6 +727,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
     }
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
+    keepInBounds(world, av);
     if (!av.climb && av.y < groundAt(av.x, av.z)) av.y = groundAt(av.x, av.z);
   }
   if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties
@@ -739,7 +740,16 @@ function stepOverseerOut(S, world, p, dt) {
     for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
+    keepInBounds(world, av);
   }
+}
+// the valley's edges (route.bounds): no avatar climbs the steep banks past the side rocks or walks off the drawn
+// ground at either end, however long its leash. The box holds the cafe, so this never pulls it past its leash.
+function keepInBounds(world, av) {
+  const W = world.route.bounds; if (!W) return;
+  const x = clamp(av.x, -W.x, W.x), z = clamp(av.z, W.z[0], W.z[1]);
+  if (x !== av.x) { av.x = x; if (av.vx * x > 0) av.vx = 0; }
+  if (z !== av.z) { av.z = z; if ((av.vz || 0) * (z - (W.z[0] + W.z[1]) / 2) > 0) av.vz = 0; }
 }
 // the Kite floats on its string over everything (no rocks, no hedges): only the string holds it (sim/kite.js)
 function stepKiteOut(S, world, p, dt) {

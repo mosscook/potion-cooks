@@ -268,6 +268,17 @@ test('Exit: the leash keeps an avatar near the cafe', () => {
   assert.ok(d <= world.content.balance.avatar.leash + 0.01, `stays within the leash (${d.toFixed(1)})`);
 });
 
+test('Exit: the valley edges hold an avatar in, whatever its leash', () => {
+  const { S, run, cmd, secs, world } = setup({ over: { balance: { avatar: { leash: 500 } } } });
+  const W = world.route.bounds, p = S.players.p1;
+  cmd('enter', { station: 'exit' });
+  cmd('avatar', { x: 1, z: 0 }); run(secs(25));   // east, up the bank behind the side rocks
+  assert.ok(p.av.x <= W.x + 1e-6, `stops at the valley's side (${p.av.x.toFixed(1)})`);
+  assert.ok(p.av.x > W.x - 8, `but it can go past the path's edge (${p.av.x.toFixed(1)})`);
+  cmd('avatar', { x: 0, z: -1 }); run(secs(25));   // south, behind the glade
+  assert.ok(p.av.z >= W.z[0] - 1e-6, `stops before the ground ends (${p.av.z.toFixed(1)})`);
+});
+
 test('Exit: pick the Waiter, no swapping outside, and energize a spirit with the mace and the bow', () => {
   const { S, run, cmd, secs, world } = setup({ players: ['p1', 'p2'] });
   cmd('avatarKind', { kind: 'nope' });

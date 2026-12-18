@@ -42,7 +42,7 @@ test('out of the hatch as the Overseer: it rises, flies over rocks and stays on 
   assert.equal(p.av.kind, 'overseer');
   const y0 = p.av.y; g.run(g.secs(3));
   assert.ok(p.av.y > y0 + OV.altitude * 0.8, 'rose up to its altitude');
-  g.cmd('avatar', { x: 1, z: 0 }); g.run(g.secs(12));
+  g.cmd('avatar', { x: 0, z: 1 }); g.run(g.secs(12));   // up the route (sideways the valley's edge stops it first)
   const d = Math.hypot(p.av.x - g.S.beetle.x, p.av.z - g.S.beetle.z);
   assert.ok(d <= OV.leash + 1e-6 && d > OV.leash - 1, `on the leash (${d.toFixed(2)})`);
   // a spirit right underneath can't reach it: nothing in the rules touches the Overseer

@@ -331,6 +331,7 @@ export const BLOCKS = {
       ['Forages', B.forage.avatars.includes('beast') ? 'yes, cargo pack' : 'no', B.forage.avatars.includes('waiter') ? 'yes, a sling' : 'no', 'no'],
       ['Helps spirits', 'white brew tail ball', 'white brew mace, bow and bombs', 'builds towers'],
       ['Can be caught', 'by shadow spirits (not while camouflaged)', 'by shadow spirits', 'never'],
+      ['Leash (how far from the cafe)', `${B.avatar.leash}`, `${B.avatar.leash}`, `${A.overseer.leash}`],
     ]);
   },
 
