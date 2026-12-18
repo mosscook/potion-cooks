@@ -22,7 +22,7 @@ The family's plan for growing the cafe, roughly in order:
 - **Rewards and counters**: what each kind of patron gives, and the right answer to each kind of trouble.
 - **A director** that paces the night, and **rare visitors**: the Tea sage, Twin wisps, the Mirror moth, the Sleepwalker, the Lantern bearer.
 - **Boss ingredients**: each boss leaving an ingredient only it gives, opening a new tier of special drinks; bosses on every map.
-- **More Overseer structures**: barricades, webs, a calm carpet, a lookout, a runner; sprinklers that use rack drinks.
+- **More UFO structures**: barricades, webs, a calm carpet, a lookout, a runner; sprinklers that use rack drinks.
 - **Regions and larger maps**, with routes that are less obvious.
 - **Cafe metamorphosis**: the cafe's body changing shape as it grows, with enhancements and accessories.
 - **Spirit accessories** for player spirits.

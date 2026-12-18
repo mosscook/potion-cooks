@@ -12,7 +12,7 @@ Something in the forest doesn't want visitors. Along the route lie three kinds o
 
 {{traps}}
 
-The three go round in a circle: the Waiter frees the Beast, the Overseer frees the Waiter, and the Beast frees the Overseer.
+The three go round in a circle: the Waiter frees the Beast, the UFO frees the Waiter, and the Beast frees the UFO.
 
 ## Tangleroot (catches the Beast)
 
@@ -20,11 +20,11 @@ Roots in the leaf litter, a step or two from the plants the Beast comes to forag
 
 ## Tripsilk (catches the Waiter)
 
-A glowing thread strung at shin height between two twigs, near the shrubs and hives the Waiter goes after. Walk into it and you go down in a tangle, and some brew sloshes out of your tank. Jump it and it misses you, and the low Beast runs straight underneath. The **Overseer** clears it: hover over the thread and it winds up into the balloon. Drift off halfway and it slowly slips back.
+A glowing thread strung at shin height between two twigs, near the shrubs and hives the Waiter goes after. Walk into it and you go down in a tangle, and some brew sloshes out of your tank. Jump it and it misses you, and the low Beast runs straight underneath. The **UFO** clears it: hover over the thread and it winds up into the balloon. Drift off halfway and it slowly slips back.
 
-## Burrshot (catches the Overseer)
+## Burrshot (catches the UFO)
 
-A spiky pod on open ground by the path, pointing up at the sky. When the Overseer drifts over it, it swells and blushes. Drift away quickly and it misses. Stay, and it fires a cloud of sticky burrs that drag the balloon down low and hold it there. The **Beast** smashes a Burrshot with a [tail swing](beast).
+A spiky pod on open ground by the path, pointing up at the sky. When the UFO drifts over it, it swells and blushes. Drift away quickly and it misses. Stay, and it fires a cloud of sticky burrs that drag the UFO down low and hold it there. The **Beast** smashes a Burrshot with a [tail swing](beast).
 
 ## Caught
 
