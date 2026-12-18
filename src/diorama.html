@@ -603,7 +603,7 @@ function buildCafe() {
     const riders = [], rider = (seat, k, seed, color) => { const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.player.ink, color, seed, legs: false }), h = new THREE.Group();
       h.scale.setScalar(k); h.add(e.root); h.userData.noStyle = true; seat.add(h); e.drive(0, 0); riders.push(e); };
     rider(b.seats.pilot, LOOKS.cafe.pilotScale, 11, 0x7fe0d0); rider(b.seats.gunner, LOOKS.cafe.gunnerScale, 12, 0xffcf6b);
-    const servor = makeGolem('serv'), sh = new THREE.Group(); sh.add(servor); sh.position.y = -0.38; sh.scale.setScalar(LOOKS.cafe.servorScale); b.seats.counter.add(sh);
+    const servor = makeGolem('serv'), sh = new THREE.Group(); sh.add(servor); sh.position.y = -0.22; sh.scale.setScalar(LOOKS.cafe.servorScale); b.seats.counter.add(sh);
     b.setPilot(open ? 1 : 0); b.setGunner(open ? 1 : 0); b.setCounter(open ? 1 : 0); sh.visible = open; riders.forEach(e => { e.root.visible = open; });
     cafe = { g: b.g, chassis: { g: b.body }, sockets: { flank: { o: b.body, p: b.win.position.clone() } },
       update: (t, dt) => { b.tick(t, dt || 0); b.aim(Math.sin(t * 0.4) * 0.5, 0.55 + Math.sin(t * 0.7) * 0.08);

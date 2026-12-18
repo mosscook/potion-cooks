@@ -2,11 +2,11 @@
 summary: The walking cafe: what each part of the beetle does, and the cabin inside it.
 status: live
 code: src/art/cafe-beetle.js, src/art/cabin.js, src/art/larva.js, src/content/beetles.js
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 ## A cafe with legs
 
-The cafe is a **beetle**: a squat, chibi dung beetle with a domed shell, a flat collar and spindly legs. It has no eyes. Spirits in Potion Cooks see with their glowing **mind eye**, and the beetle is steered by one.
+The cafe is a **beetle**: a squat, chibi dung beetle built from chunky **stone, wood and plants**. Its wing covers are hewn stone roofed in rows of scalloped stone slats, with a belt of wooden planks round the rim; its collar is stone bound with wooden straps; and a little garden grows on top (moss, grass, mushrooms and a sapling). It walks on twiggy wooden legs and has no eyes. Spirits in Potion Cooks see with their **mind eye**, and the beetle is steered by one.
 
 {{model beetle-open The Cozy beetle with its cafe open: legs tucked, the launcher and its seat on top, the Glow sac at the back and the hatch down. Drag sideways to turn it; tap to stop the spin.}}
 
@@ -14,14 +14,16 @@ Every part of the body is a job:
 
 | Part | What it is |
 | --- | --- |
-| **Head** | The player at :steer: Steer *becomes* the head, and the shell fades so you can see them |
-| **Launcher** on top | A swivel base and a nozzle; the :launch: Launch player sits in the seat above it, and the ammo bulb takes the loaded drink's colour |
-| **Counter window** on the right side | Where the line forms and the :counter: Counter player serves |
-| **Abdomen sac** | The cafe's Glow. It swells and brightens as it fills, and blinks pink when Glow is low |
+| **Head** | A stone head with a pod inside. When someone works :steer: Steer, the stone fades and you see them sitting in the pod: a stone and wood bowl under a glass dome |
+| **Launcher** on top | A stone millstone base that swivels, and a nozzle shaped like a chunky stone **blossom trumpet** with five petals; the :launch: Launch player sits in the wooden tub seat behind it, and the ammo bulb takes the loaded drink's colour |
+| **Counter window** on the right side | An arch of stone blocks under an awning of big leaves. The line forms here, and whoever works the :counter: Counter leans on the plank counter where everyone outside can see them |
+| **Abdomen sac** | The cafe's Glow, carried level with the body. It swells and brightens as it fills, and blinks pink when Glow is low |
 | **Exit hatch** with a ramp | Opens while someone is outside as an avatar |
 | **Chimney** | Puffs smoke rings into the night |
 
-Little lives ride along too: moss tufts, mushrooms, a fern, a snail on the sac, moths round the lantern, a spider on a thread.
+Little lives ride along too: moss, mushrooms, a fern, a sapling, a stone bloom on a stalk, a snail on the sac, moths round the lantern, a spider on a thread.
+
+The **bots** show from outside while they work: the Navigator sits in the head's pod, the Launchor in the launcher seat, the Servor at the counter, and the Brewor tends a little pot on the roof by the chimney.
 
 ## Walking and open
 
@@ -52,7 +54,7 @@ Plus a rug, a hammock, a bookshelf, potted mushrooms and a sleeping pill bug. Th
 
 ## The larva
 
-A new family's cafe is not a beetle yet. It is a **larva**: a soft, segmented grub that crawls slowly, with a smaller sac, shorter shelves, and no launcher or bot dock. It grows into the beetle over many runs. See [Life stages](life-stages).
+A new family's cafe is not a beetle yet. It is a **larva**, the young stage: a smaller, rounder, cuter beetle with a big head, short legs and plain stone wing covers, that walks slowly, with a smaller sac, shorter shelves, and no launcher or bot dock. It grows into the beetle over many runs. See [Life stages](life-stages).
 
 > [!plan] Growing the cafe
 > Later the cafe should change shape as it grows, with enhancements mounted on named sockets on its body (horn, back, flank, rear). The models are built from parts so new looks are just new numbers. See the [Roadmap](roadmap).
