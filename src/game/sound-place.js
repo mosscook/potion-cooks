@@ -20,7 +20,7 @@ const HEARSAY = new Set(['rumour', 'bossRumour']);
 const CUES = new Set(['waveWarn', 'boss']);
 // things that happen in or on the cafe itself, though the event names no place
 const AT_CAFE = new Set(['brewed', 'bot', 'cafeOpen', 'cafeClosed', 'forageIn', 'ferried', 'moltStart', 'molted', 'metaStart', 'metamorphosed',
-  'metaStopped', 'growthReady', 'metaReady', 'bell', 'empty', 'marked', 'unmarked']);
+  'metaStopped', 'growthReady', 'metaReady', 'bell', 'askBrew', 'empty', 'marked', 'unmarked']);
 
 function spiritAt(S, sid) {
   if (sid == null) return null;

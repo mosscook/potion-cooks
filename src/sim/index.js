@@ -1,6 +1,7 @@
 // Public entry for the game rules: everything a client or a server needs. Every sim module's exports, one line per
 // module, sorted by file name: a module's new export needs no change here, and a new module adds one line.
 // (Each feature's `feature` object is left out on purpose: several modules export one. sim/features.js lists them.)
+export * from './asks.js';
 export * from './avatar.js';
 export * from './beast.js';
 export * from './bosses.js';

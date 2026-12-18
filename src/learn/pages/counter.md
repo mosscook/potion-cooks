@@ -2,7 +2,7 @@
 summary: Serving at the window, what cafe mode changes, and what earns the best tips.
 status: live
 code: src/sim/sim.js, src/content/balance.js, src/sim/orders.js, src/game/counter-ui.js
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 ## Cafe mode
 
@@ -28,6 +28,7 @@ Tap a drink and it goes to the first spirit in line who wants it. Each spirit's 
 
 - You can only serve while the cafe is **open**.
 - A tapped drink nobody wants does nothing; it stays on the rack. A drink handed to the wrong spirit is turned down.
+- A drink the rack has run out of is dim: tap it to ask the brewer for more (see [When the rack runs out](brewing#when-the-rack-runs-out)).
 - Some spirits want more than one drink. Each serving counts.
 
 There is much more to the window: taking orders, special requests with toppings, the streak, the bell, regulars and their rumours. See [Serving](serving).

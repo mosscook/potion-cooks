@@ -5,6 +5,8 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **Ask the brewer for more.** At the Counter or the Launcher, a drink the rack has run out of stays tappable: tapping it rings a bell and tells everyone in the cafe which drink is needed (*Counter needs Ember*), with a chip in the top bar. At Brew, that drink's button pulses and shows which station asked, and a Brewor brews it first. See [When the rack runs out](brewing#when-the-rack-runs-out).
+- **Easier to get back in.** While anyone is outside, a ring of light with a halo marks the spot by the hatch where you can climb back in, and the spot is a little bigger than before. Step into it and the Leave button grows and glows; tap it to climb in. See [Getting back in](avatars#getting-back-in).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026
