@@ -19,6 +19,7 @@
 // The rolling orb (Moss 2026-12-18: "curl up and hurl with/inside the potion"): while viewState.ride is set the Beast
 // tucks its legs, rounds its back, tucks its head and wraps its tail round itself, and tumbles head over heels inside a
 // see-through shell of white brew the size of the sim's orb (move.orb.r), rolling with the distance covered.
+// An air jump (event jump with n >= 1: the Spring paws double jump) is a quick tucked front flip.
 // b.anim.saddle { p, q } is where a pack sits on its back, in root space (art/cargo-pack.js follows it).
 import * as THREE from 'three';
 import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
@@ -157,7 +158,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   setColors();
 
   // animation state (visual only)
-  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, spin: 0, tailA: null, curl: 0, tumble: 0,
+  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, spin: 0, tailA: null, curl: 0, tumble: 0, flip: 0, lift: 0,
     saddle: { p: new THREE.Vector3(), q: new THREE.Quaternion(), on: false },   // where a pack sits on the back, in root space (art/cargo-pack.js follows it)
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
@@ -259,15 +260,20 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     dt = Math.min(dt, 0.1);
     // the rolling orb: curl up and tumble with the distance covered; the rest of the rig sees a Beast tucked up at a standstill
     const riding = !!(s.ride && move?.orb);
-    A.curl += ((riding ? 1 : 0) - A.curl) * damp(riding ? 16 : 10, dt);
+    // an air jump (the Spring paws upgrade, sim/avatar.js) is a quick tucked front flip
+    if (A.flip > 0 && !riding) { A.flip = Math.min(1, A.flip + dt / 0.42); A.tumble = TAU * smooth(0, 1, A.flip); if (A.flip >= 1) { A.flip = 0; A.tumble = 0; } }
+    else A.flip = 0;
+    A.curl += ((riding ? 1 : A.flip > 0 ? 0.75 * Math.sin(Math.PI * A.flip) : 0) - A.curl) * damp(riding ? 16 : 14, dt);
+    A.lift += ((riding ? 1 : 0) - A.lift) * damp(10, dt);
     if (riding) { A.tumble += Math.hypot(s.vx, s.vz) * dt / move.orb.r; s = { ...s, speed: 0, vx: 0, vz: 0, vy: 0, yawRate: 0, accel: 0, ground: false, tail: null }; A.power = 0; }
-    else if (A.tumble) { const up = Math.round(A.tumble / TAU) * TAU, d = up - A.tumble; A.tumble = Math.abs(d) <= 16 * dt ? 0 : A.tumble + Math.sign(d) * 16 * dt; }   // uncurled: rolls the short way back onto its feet, quickly
+    else if (A.tumble && !A.flip) { const up = Math.round(A.tumble / TAU) * TAU, d = up - A.tumble; A.tumble = Math.abs(d) <= 16 * dt ? 0 : A.tumble + Math.sign(d) * 16 * dt; }   // uncurled: rolls the short way back onto its feet, quickly
     const curl = A.curl;
     // the movement's speedScale slows every gait: pose by the unscaled ("nominal") speed, step at the real one
     const ks = move?.speedScale ?? 1, h = o.height * (o.scale ?? 1), spR = Math.hypot(s.vx, s.vz), sp = spR / ks, yaw = s.yawRate || 0;
     const sN = s.speed / ks, sp01 = clamp(sp / (move?.maxSpeed || 10), 0, 1);
     blendGait(s.ground ? sN : Math.max(sN, sp));
     for (const e of events) {
+      if (e.type === 'jump' && e.n >= 1 && !s.ride) A.flip = 1e-4;   // an air jump: flip
       if (e.type === 'jump') { A.sqv += 2.2 * h; A.power = e.power; A.f = 0; A.vy0 = Math.sqrt(2 * (move?.gravity ?? 30) * lerp(move?.jumpHeight ?? 1, move?.jumpHeightRun ?? 1.5, e.power)); if (ink) ink.body.sv += 3; }
       if (e.type === 'land') { A.land = 1; A.landPw = A.power; A.sqv -= Math.min(4, e.impact * 0.28) * h; if (ink) ink.body.sv -= Math.min(5, e.impact * 0.35); }
     }
@@ -538,7 +544,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       qYaw.setFromAxisAngle(YAX, s.heading); qTum.setFromAxisAngle(XAX, A.tumble);
       root.quaternion.copy(qYaw).multiply(qTum);
       // the middle rises to the orb's centre as it curls up
-      curlW.copy(curlC).applyQuaternion(qYaw).add(root.position); curlW.y += ((move?.orb?.r ?? curlC.y) - curlC.y) * curl;
+      curlW.copy(curlC).applyQuaternion(qYaw).add(root.position); curlW.y += ((move?.orb?.r ?? curlC.y) - curlC.y) * curl * A.lift;   // (not in a flip)
       root.position.copy(curlW).sub(tmp.copy(curlC).applyQuaternion(root.quaternion));
     }
     if (riding) {

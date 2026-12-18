@@ -25,7 +25,7 @@ import { newOverseer, stepOverseer, overseerLeash, isGliding } from './overseer.
 import { newKite, stepKite, kiteAnchor } from './kite.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
-import { stepWalker, inTown } from './town.js';
+import { stepWalker, inTown, avatarUpgrades } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { levelCfg, handsOf } from './levels.js';
@@ -710,7 +710,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
-  const cfg = packCfg(world, levelCfg(S, world, p, world.content.avatars[av.kind]), p.pack?.length || 0);   // the player's level stats (sim/levels.js); a loaded pack slows the avatar
+  const cfg = packCfg(world, avatarUpgrades(S, world, av.kind, levelCfg(S, world, p, world.content.avatars[av.kind])), p.pack?.length || 0);   // the player's level stats (sim/levels.js), the family's town upgrades (the Beast's Spring paws, sim/town.js); a loaded pack slows the avatar
   const targets = waiter || av.tail || p.avIn?.tail ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
