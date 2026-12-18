@@ -8,7 +8,8 @@
 //   each frame while you are the Overseer outside: oout.frame(dt, { me, S, outside, move, look, keys })  -> true
 //   oout.hide() otherwise.
 //
-// Keys: Z drops a sprinkler, X a snare, R a lure, G a glowcap, C pours brew in, V salvages (the buttons: game/ui.js #ovBtns).
+// Keys: Z drops a sprinkler, X a snare, R a lure, G a glowcap, C pours brew in, V salvages (the buttons: game/ui.js #ovBtns);
+// 1 to 4 lay waymarks: a pin, a star, a warning, a trail (#wayBtns).
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,6 +21,9 @@ export function makeOverseerOut({ world, send, camera }) {
   const focus = new THREE.Vector3(), want = new THREE.Vector3(), pos = new THREE.Vector3();
   const KEYS = { KeyZ: { act: 'build', kind: 'sprinkler' }, KeyX: { act: 'build', kind: 'snare' }, KeyR: { act: 'build', kind: 'lure' }, KeyG: { act: 'build', kind: 'glowcap' }, KeyC: { act: 'pour' }, KeyV: { act: 'salvage' } };
   addEventListener('keydown', e => { if (!o.active || e.repeat || !KEYS[e.code]) return; send({ type: 'tower', ...KEYS[e.code] }); });
+  // waymarks (sim/waymarks.js): 1 a pin for the steerer, 2 a star, 3 a warning, 4 a trail on / off (the buttons: #wayBtns)
+  const WAY = { Digit1: 'pin', Digit2: 'star', Digit3: 'warn', Digit4: 'trail' };
+  addEventListener('keydown', e => { if (!o.active || e.repeat || !WAY[e.code]) return; send({ type: 'waymark', kind: WAY[e.code] }); });
 
   o.hide = () => { if (!o.active) return; o.active = false; o.sent = null; };
   // move: the move stick (x right, y down); look: the look stick; both -1..1

@@ -37,6 +37,10 @@ const P = {
   sound: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16 9.5l1.5 2.5-1.5 2.5M19 6.5l2.5 5.5-2.5 5.5"/>',
   mute: '<polygon points="3,9 8,9 13,4.5 13,19.5 8,15 3,15"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
   pin: '<path d="M12 22c-4-5-6.5-8.4-6.5-12a6.5 6.5 0 0 1 13 0c0 3.6-2.5 7-6.5 12z"/><polygon points="12,6.5 14.5,9.5 12,12.5 9.5,9.5" class="f"/>',
+  // ---- the Overseer's waymarks (sim/waymarks.js): a star for something good, a warning, a trail
+  star: '<polygon points="12,2.5 14.2,9.8 21.5,12 14.2,14.2 12,21.5 9.8,14.2 2.5,12 9.8,9.8" class="t"/><path d="M18.5 3.5v3M17 5h3"/>',
+  warn: '<polygon points="12,2.5 22,20.5 2,20.5"/><path d="M12 9v5.5"/><path d="M12 17v.5"/>',
+  trail: '<path d="M3 20.5c3.5 0 4-4 7.5-4s3-5 6.5-6" stroke-dasharray="1.8 2.2"/><polygon points="16,6 21.5,8.5 17.5,13" class="f"/><circle cx="3" cy="20.5" r="1.4" class="f"/>',
   center: '<polygon points="12,6 15.5,9 16,15 12,18.5 8,15 8.5,9"/><path d="M12 2v3M12 19v3M2 12h4M18 12h4"/>',
   // ---- watching (spectators, watch.js): pick who to follow, how the camera follows, inside or out; share the watch link
   watch: '<path d="M2 12l5-5.5h10L22 12l-5 5.5H7z"/><polygon points="12,8.5 15,12 12,15.5 9,12" class="f"/>',
