@@ -111,7 +111,6 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       case 'driftedOff': if (e.startled) toast('Drifted off', GREY); break;
       case 'nobodyWants': toast(`Nobody wants ${d.name}`, d.css); break;
       case 'outOf': case 'noAmmo': toast(`No ${d.name}`, d.css); break;
-      case 'cauldronBusy': toast('Brewor is brewing', '#c49bff'); break;
       case 'rackFull': toast('Rack full'); break;
       case 'lowGlow': toast('Low Glow', '#ff7a7a'); break;
       case 'whiteHit': if (e.by === me?.id) toast(`${e.hits}/${e.of}`, WHITE.css); break;
@@ -245,7 +244,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew && !C.botBrew);
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew)   // the Brewor's batch in its own pot doesn't stop you;
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
