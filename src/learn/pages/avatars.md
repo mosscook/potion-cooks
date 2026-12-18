@@ -12,7 +12,7 @@ There are three:
 
 - :beast: **The Beast**: a compact little fox-wolf with a cargo pack on its back. Fast, heavy, a great jumper and climber. Scouts and forages. See [The Beast](beast).
 - :waiter: **The Waiter**: a spirit-sized stick frame with a white brew mace, a bow and bombs. Feeds spirits directly. See [The Waiter](waiter).
-- :overseer: **The Overseer**: a little hot air balloon that floats over everything and builds towers. See [The Overseer and towers](overseer).
+- :overseer: **The UFO**: a little cloud UFO that floats over everything and builds towers, and morphs into a glider to fly anywhere. See [The UFO and towers](overseer).
 
 {{avatars}}
 
@@ -34,7 +34,7 @@ You can't wander forever: each avatar has a **leash** and stays within reach of 
 
 Outside, the view fades into black sooner than from inside the cafe (from about 10 away, gone by 40). The forest feels big and close. Things loom out of the dark, which is part of the fun and part of the danger.
 
-The Overseer floats high above, so its dark starts further out: the ground under its balloon stays clear, and the fog closes in around the edges of its view.
+The UFO floats high above, so its dark starts further out: the ground under it stays clear, and the fog closes in around the edges of its view. As the glider it sees farther still.
 
 ## The minimap
 

@@ -61,8 +61,9 @@ const P = {
   orb: '<circle cx="14.5" cy="12" r="7" class="t"/><path d="M11 8.8a4.6 4.6 0 0 1 5.6-.9" stroke-opacity=".6"/><path d="M2 21.5h20"/><path d="M1.5 9h3.5M1 12.5h3.5M2 16h3" stroke-dasharray="1.6 1.6"/>',   // the Beast's rolling orb
   camo: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12" stroke-dasharray="2.2 2.6"/><path d="M9.5 13.5h5" stroke-opacity=".45"/>',   // the Beast's camouflage
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
-  overseer: '<circle cx="12" cy="8.5" r="6.5" class="t"/><path d="M12 2v13M7.5 4l4.5 11M16.5 4L12 15"/><path d="M9.5 15.5h5l-.6 2.5h-3.8z"/><path d="M12 18v2.5M10.5 22l1.5-1.5 1.5 1.5"/>',
-  // ---- the Overseer's towers and what it does with them; swarm waves; the Glow ledger
+  overseer: '<polygon points="2.5,12.5 6,10 18,10 21.5,12.5 18,15 6,15" class="t"/><polygon points="8.5,10 10,6.5 14,6.5 15.5,10"/><path d="M2.5 12.5h19" stroke-opacity=".45"/><polygon points="12,7.4 13,8.6 12,9.8 11,8.6" class="f"/><path d="M9 15l-2.2 6.5M15 15l2.2 6.5" stroke-dasharray="1.6 1.8"/>',   // the UFO (id overseer)
+  glider: '<polygon points="3,13 7.5,10.5 16.5,10.5 21.5,12.5 16.5,14.8 7.5,14.8" class="t"/><polygon points="10,10.5 12.5,3.5 15.5,4.2 14.5,10.5"/><path d="M3 13L1.8 9l3.6 2.3"/><polygon points="17.6,9 18.6,10.2 17.6,11.4 16.6,10.2" class="f"/><path d="M5 18.5h4M11 20h5" stroke-dasharray="1.6 1.8"/>',   // the UFO's travel glider (the morph button)
+  // ---- the UFO's towers and what it does with them; swarm waves; the Glow ledger
   sprinkler: '<path d="M5.5 21.5h13l-1-5h-11z"/><path d="M7.5 16.5l.5-5.5h8l.5 5.5"/><path d="M12 11V8l5-3.5"/><path d="M19.5 2.5l1.2-1M20.5 6h2M19 8.5l1.2 1.2"/>',
   snare: '<circle cx="8" cy="15.5" r="3.6" class="t"/><circle cx="15.5" cy="13.5" r="4.6" class="t"/><circle cx="11.5" cy="7" r="2.2"/><circle cx="18.5" cy="5.5" r="1.4"/><path d="M2 21.5h20"/>',
   lure: '<path d="M6 21.5c0-6 1-11 5-15.5 1.6-1.8 3.6-2.5 5.5-2"/><path d="M16.5 4v3"/><circle cx="16.5" cy="9.5" r="2.5" class="t"/><circle cx="16.5" cy="14" r="2"/><path d="M3 21.5h7"/>',

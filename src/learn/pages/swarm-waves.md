@@ -51,9 +51,9 @@ Now and then, with no warning, a **frenzy** breaks out of the trees: a small pac
 
 - When the warning comes, **stop** somewhere good, so the cafe opens and the swarm is calmer.
 - Scout ahead with the **Beast** to find the next nest, and brew the drinks its pods show.
-- Send out the **Overseer** to drop towers between the nest and the cafe. See [The Overseer and towers](overseer).
+- Send out the **UFO** to drop towers between the nest and the cafe. See [The UFO and towers](overseer).
 - Have someone on **Counter**, someone on **Brew**, and (in a beetle) someone on **Launch**.
 - Don't spend everything first: the **savings bonus** rewards Glow in the sac when the wave clears.
 
 > [!build] Tuning
-> The wave numbers were tuned with a scripted Overseer: with no towers a run loses within four waves; two level 1 sprinklers start losing by wave six to eight; towers that keep growing clear the late waves.
+> The wave numbers were tuned with a scripted UFO: with no towers a run loses within four waves; two level 1 sprinklers start losing by wave six to eight; towers that keep growing clear the late waves.

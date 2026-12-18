@@ -1,4 +1,4 @@
-// The Overseer's waymarks in the game (sim/waymarks.js): its column of buttons, a star and a trail laid from above,
+// The UFO's waymarks in the game (sim/waymarks.js): its column of buttons (as the travel glider), a star and a trail laid from above,
 // the trail button lit while it lays one, and the Map station taking a star away with a tap.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const rect = (page, sel) => page.evaluate(s => { const r = document.querySelecto
 const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const onChart = (page, x, z) => page.evaluate(([x, z]) => { const s = __game.mapView.toScreen(x, z); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight }; }, [x, z]);
 
-for (const [w, h] of [[1180, 820], [820, 1180]]) test(`waymarks: the Overseer marks a star and a trail, the Map takes the star away (${w} x ${h})`, async () => {
+for (const [w, h] of [[1180, 820], [820, 1180]]) test(`waymarks: the UFO's glider marks a star and a trail, the Map takes the star away (${w} x ${h})`, async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: w, height: h });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
@@ -21,10 +21,12 @@ for (const [w, h] of [[1180, 820], [820, 1180]]) test(`waymarks: the Overseer ma
     await leaveGlade(page);
     await page.evaluate(() => { const g = __game; g.S.cafe.glow = 140; g.send({ type: 'avatarKind', kind: 'overseer' }); g.enterStation('exit'); });
     await page.waitForFunction(() => __game.me.mode === 'exit' && __game.me.av?.kind === 'overseer', null, { timeout: 10000 });
-    await page.waitForSelector('#wayBtns:not([hidden])', { timeout: 10000 });
+    assert.ok(await page.evaluate(() => document.querySelector('#wayBtns').hidden), 'no waymark buttons on the UFO (it builds)');
+    await page.click('#bMorph');   // the travel glider marks the forest
+    await page.waitForSelector('#wayBtns:not([hidden])', { timeout: 15000 });
     // the column sits clear of the tower buttons, the minimap and Leave
     const col = await rect(page, '#wayBtns');
-    for (const s of ['#bSprinkler', '#bSnare', '#bLure', '#bGlowcap', '#inset', '#bLeave']) assert.ok(!overlap(col, await rect(page, s)), `waymark buttons clear of ${s}`);
+    for (const s of ['#bMorph', '#bJump', '#inset', '#bLeave']) assert.ok(!overlap(col, await rect(page, s)), `waymark buttons clear of ${s}`);
     // a star off to the side of the path, under the Overseer
     const B = await page.evaluate(() => { const b = __game.S.beetle; return { x: b.x, z: b.z }; });
     await page.evaluate(([x, z]) => Object.assign(__game.me.av, { x, z, vx: 0, vz: 0 }), [B.x - 9, B.z + 20]);

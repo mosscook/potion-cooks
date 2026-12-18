@@ -9,7 +9,7 @@ import { trapsOf, trapHolder } from '../../sim/index.js';
 
 const BADGE = 0.075;   // the badge's size on screen (a share of the view's height), the same near and far
 const NAMES = { tangleroot: 'Tangleroot', tripsilk: 'Tripsilk', burrshot: 'Burrshot' };
-const AV_NAMES = { beast: 'the Beast', waiter: 'the Waiter', overseer: 'the Overseer' };
+const AV_NAMES = { beast: 'the Beast', waiter: 'the Waiter', overseer: 'the UFO' };
 const css = hex => '#' + hex.toString(16).padStart(6, '0');
 
 // the icon of an avatar on a dark paper disc ringed in the trap's colour: a texture for sprites (drawn once loaded)

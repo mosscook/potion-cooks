@@ -34,10 +34,10 @@ Small icons with a number at the top left tell you what needs attention:
 - **Steer**: left stick walks the beetle, right stick looks around. :rest: Rest beds the cafe down.
 - **Counter** and **Brew**: tap a drink. While brewing, the corner button stirs or pours, with your three tries above it.
 - **Launch**: looking is aiming. Turn to swivel, tilt to set the range, and press :fire: Fire (hold to keep throwing) or tap the view.
-- **Map**: drag the chart, tap visited ground to place a marker, tap a marker (or the Overseer's star, warning or trail) to remove it.
+- **Map**: drag the chart, tap visited ground to place a marker, tap a marker (or the UFO's star, warning or trail) to remove it.
 - **Automate**: one toggle per bot.
 - **Kite**: left stick drifts the kite, right stick looks round it. See [The Kite](kite).
-- **Outside**: each avatar has its own buttons. See [The Beast](beast), [The Waiter](waiter) and [The Overseer](overseer).
+- **Outside**: each avatar has its own buttons. See [The Beast](beast), [The Waiter](waiter) and [The UFO](overseer).
 
 ## Keyboard
 

@@ -371,7 +371,7 @@ function fireRepeat(dt) {
 // a game controller (gamepad.js): its sticks stand in for the touch sticks while no thumb is on them, its buttons press
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
-  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
+  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, glide: me.av?.form === 'glide', atExit: !$('avPick').hidden, action: padAction(),
     menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
@@ -450,7 +450,7 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
-  if (m === 'exit' && me?.av?.kind === 'overseer') sleepyBtn.sync(me, S); else sleepyBtn.hide();   // the Overseer's sleepy brew (sleepy-drop.js)
+  if (m === 'exit' && me?.av?.kind === 'overseer' && me.av.form !== 'glide') sleepyBtn.sync(me, S); else sleepyBtn.hide();   // the UFO's sleepy brew, an action-form button like the towers (sleepy-drop.js)
   if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
     watchView = watch.frame(dt, S, lastI, W / H);
     winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;
@@ -471,10 +471,10 @@ function updateCameras(dt, B) {
       updateDeckCam(m, k); return;
     }
   } else kout.hide();
-  if (m === 'exit' && me.av?.kind === 'overseer') {   // the Overseer looks down from above (overseer-out.js)
+  if (m === 'exit' && me.av?.kind === 'overseer') {   // the UFO looks down from above, the glider chases (overseer-out.js)
     chase = null; wout.hide();
     const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
-    if (oout.frame(dt, { me, S, outside, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y } })) {
+    if (oout.frame(dt, { me, S, outside, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y }, rise: (jumpBtn.down || keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) })) {
       camPos.copy(outCam.position); camLook.copy(oout.focus());
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
       winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
@@ -605,7 +605,7 @@ function nameTags(dt) {
 const FOG = PLOOK.fog || CONTENT.looks.outside?.fog || {};
 const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 let mainFog = 'inset';   // the fog the main view was last drawn with (tests read it)
-const fogKey = m => m === 'exit' && oout.active && FOG.overseer ? 'overseer' : m;
+const fogKey = m => m === 'exit' && oout.active ? (oout.gliding() && FOG.glide ? 'glide' : FOG.overseer ? 'overseer' : m) : m;   // the UFO's views (overseer-out.js)
 // out as an avatar, the mini view is a local map of the forest round you instead of the cabin (Moss, 2026-12-16):
 // the Map station's chart, centred on you and turned the way you look, with a pin on its edge pointing back to the
 // cafe while the beetle is off the map ("I want to be able to get only a bit lost")
@@ -642,7 +642,7 @@ function render(B) {
   if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
   mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
-  BEND.value = BEND.view = mS === outside.scene && !oout.active && !wout.fp ? PLOOK.bend?.[m] || 0 : 0;   // the rolling world, only in views where nobody taps the ground
+  BEND.value = BEND.view = mS === outside.scene && (!oout.active || oout.gliding()) && !wout.fp ? PLOOK.bend?.[m] || 0 : 0;   // the rolling world, only in views where nobody taps the ground
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC); BEND.value = 0;
   let mainTex = rtMain.texture;
   if (m === 'kite' && kout.pools()) mainTex = lightPools.render(renderer, rtMain, mC, kout.pools());   // only the cafe's light and the kite's own show
@@ -662,7 +662,7 @@ function render(B) {
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
-  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && !oout.active ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && (!oout.active || oout.gliding()) ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
   if (m !== 'title') {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);

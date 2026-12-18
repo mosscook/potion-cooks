@@ -109,8 +109,8 @@ A white-brew hit **dazzles** a bramble shadow spirit for a few seconds. And the 
 
 ## Shooting down mines
 
-Floating mines drift high over the route, up where the Overseer flies (see [Floating mines](overseer#floating-mines)). Only an arrow reaches that high. With the bow up, a mine can be locked on to like a spirit: lock on, tap Bow, and the arrow lobs up onto it and pops it for a little Glow. With the bow down, mines stay out of the way of your mace's lock-on.
+Floating mines drift high over the route, up where the UFO flies (see [Floating mines](overseer#floating-mines)). Only an arrow reaches that high. With the bow up, a mine can be locked on to like a spirit: lock on, tap Bow, and the arrow lobs up onto it and pops it for a little Glow. With the bow down, mines stay out of the way of your mace's lock-on.
 
 ## Traps
 
-The Waiter never sees a **Tripsilk** thread coming (jump it if someone calls it out): the Overseer winds it up. In return, the Waiter's mace, arrows and bombs are the only things that chop a **Tangleroot**, the trap laid for the Beast. See [Boobytraps](traps).
+The Waiter never sees a **Tripsilk** thread coming (jump it if someone calls it out): the UFO winds it up. In return, the Waiter's mace, arrows and bombs are the only things that chop a **Tangleroot**, the trap laid for the Beast. See [Boobytraps](traps).
