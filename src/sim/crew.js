@@ -15,10 +15,12 @@
 //              forage    with the Foragor, when the pantry runs low or a ticket wants a topping the shelf lacks, and
 //                        scouted ripe plants are in its reach: it stops (on the path beside them) and waits while the
 //                        Foragor picks them
-//              mark      a marker set at the Map station: it walks to it (round rocks), then on to the next
+//              mark      a marker set at the Map station (or a pin the Overseer dropped): it walks to it (round
+//                        rocks), then on to the next; with no markers, along the Overseer's oldest trail, point by
+//                        point (sim/waymarks.js)
 //              path      otherwise, the safe path as before (and its stops to open the cafe for lines and crowds)
 //            A goal it gets no closer to for a while is put aside for a few seconds (it goes back to the path); a
-//            marker it fails to reach twice is taken off the map.
+//            marker (or trail point) it fails to reach twice is taken off the map.
 //            It leaves all of this to a person at Steer.
 // Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone). With
 //            a person at the Counter it steps back and only rescues patrons about to give up, leaving the orders,
@@ -57,6 +59,7 @@ import { inPatch } from './brambles.js';
 import { ticketOf, takeOrder } from './orders.js';
 import { refusesWhite, flying } from './patrons.js';
 import { asked } from './asks.js';
+import { trailGoal, dropTrailPoint } from './waymarks.js';
 
 const CW = world => world.content.balance.crew;
 const AK = world => world.content.balance.asks?.brewor || 0;   // how much more the Brewor wants an asked drink
@@ -148,6 +151,8 @@ function decide(S, world, api, ev) {
   }
   const m = S.map?.marks?.[0];
   if (m && !skip('mark')) return { plan: 'mark', goal: { x: m.x, z: m.z, kind: 'mark' } };
+  const tr = trailGoal(S);   // then the Overseer's oldest trail, point by point (sim/waymarks.js)
+  if (tr && !skip('trail')) return { plan: 'mark', goal: { x: tr.x, z: tr.z, kind: 'trail' } };
   return { plan: 'path', goal: null };
 }
 
@@ -190,6 +195,7 @@ export function stepCrew(S, world, dt, ev, api) {
     X.fails = (X.fails || 0) + 1; X.skip[g.kind] = N.detour; X.goal = null; X.think = 0;
     const drop = g.kind === 'mark' && X.fails >= N.markTries && S.map?.marks.length;   // a marker it can't reach: given up
     if (drop) { S.map.marks.shift(); X.fails = 0; }
+    else if (g.kind === 'trail' && X.fails >= N.markTries) { dropTrailPoint(S); X.fails = 0; }   // the same for a trail point
     ev.push({ type: 'crewStuck', kind: g.kind, ...(drop && { dropped: true }) });
   }
 }

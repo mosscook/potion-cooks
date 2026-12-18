@@ -54,6 +54,7 @@ function newTower(S, world, kind, lvl, x, z) {
 export function towerCommand(S, world, p, c, ev, hooks) {
   const av = p.av; if (p.mode !== 'exit' || !av || av.kind !== 'overseer') return;
   const B = T(world), x = av.x, z = av.z, no = why => ev.push({ type: 'towerNo', why, pid: p.id });
+  if (av.form === 'glide') { no('form'); return; }   // only the UFO form works the ground (sim/overseer.js)
   if (c.act === 'build') {
     if (!TOWER_KINDS.includes(c.kind) || !B.kinds[c.kind]) return;
     const why = spotProblem(S, world, x, z); if (why) { no(why); return; }

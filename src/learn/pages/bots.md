@@ -29,9 +29,9 @@ A tall standing stone with a compass disc and a floating lantern stone. It walks
 - **Change.** A larva with its evolutions: it walks to a hollow and beds down there to change. See [Life stages](life-stages).
 - **Rest.** Under **30%** Glow it walks to a hollow up to 45 ahead (or 12 behind) and beds down until the sac is **90%** full. With no hollow in reach and under 15%, it rests where it is.
 - **Hide.** A swarm is coming (or on) and the sac is under half: it hides in a hollow if one is within **18**, and gets up when the swarm has passed. With none that close, it stays and opens up for the swarm.
-- **Wait for you.** An avatar is out more than **9** from the hatch, or the Overseer is out at all: it waits, for up to a minute, then moves on.
+- **Wait for you.** An avatar is out more than **9** from the hatch, or the UFO is out at all: it waits, for up to a minute, then moves on.
 - **Forage stop.** With the [Foragor](#foragor), when the pantry holds fewer than **6** (or a ticket wants a topping the shelf lacks): it stops on the path beside scouted ripe plants until the Foragor has picked them.
-- **Markers.** It walks to the next marker set at the [Map station](map-station), round the rocks, then on to the next. A marker it can't reach twice comes off the map.
+- **Markers.** It walks to the next marker set at the [Map station](map-station), round the rocks, then on to the next. A marker it can't reach twice comes off the map. With no markers, it follows the [UFO's](overseer#waymarks) oldest trail, arrow by arrow.
 - **The safe path**, otherwise. It stops to open the cafe when a line of three builds up or four spirits crave nearby, for most groups, for every swarm, and now and then on its own, holding it open for 8 to 24 seconds (longer for a swarm, until it thins out).
 
 A toast says what it's doing when its plan changes. It leaves all of this to a person at Steer.

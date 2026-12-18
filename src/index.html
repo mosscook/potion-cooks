@@ -211,16 +211,23 @@ body[data-m=launch] .drink{position:absolute;width:70px;height:70px;margin:-35px
 /* outside, Leave works only back at the hatch: dimmed while away, a shake if pressed (Q) anyway */
 #bLeave.nope{animation:nope .35s}
 @keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-/* Exit as the Overseer: drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
+/* Exit as the UFO (once the Overseer): the morph button left of the right-hand cluster (glider <-> UFO); as the UFO, drop a tower over open ground (Sprinkler in the corner, Snare above it, Lure beside it and
    Glowcap between them), or pour and salvage (corner and above) over a tower; the look stick moves up out of their way */
-body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 150px)}
+body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B) + 210px)}   /* above the sleepy brew and morph buttons */
 #ovBtns .ov{position:fixed;color:var(--ov,#ffe9a8);border-color:var(--ov,#ffe9a8)}
 #ovBtns .main{right:var(--R);bottom:var(--B);width:104px;height:104px}
 #ovBtns .alt{right:calc(var(--R) + 12px);bottom:calc(var(--B) + 124px);width:80px;height:80px}
 #ovBtns .side{right:calc(var(--R) + 124px);bottom:calc(var(--B) + 12px);width:80px;height:80px}
 #ovBtns .diag{right:calc(var(--R) + 108px);bottom:calc(var(--B) + 108px);width:72px;height:72px}
+#ovBtns .morph{right:calc(var(--R) + 216px);bottom:calc(var(--B) + 16px);width:72px;height:72px;--ov:#bfe8ff}
 #ovBtns .ov .ic{width:52%;height:52%}
 #ovBtns .ov.kit .n{background:var(--ov,#ffe9a8);color:#000}
+/* the UFO's waymarks (sim/waymarks.js), shown on the glider: a column on the right edge, under the minimap */
+#wayBtns{position:fixed;right:var(--R);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+#wayBtns .btn{width:56px;height:56px;color:var(--wc);border-color:var(--wc)}
+#wayBtns .btn .ic{width:54%;height:54%}
+#wayBtns .btn.on{background:var(--wc);color:#06100f}
+@media (max-height:520px){#wayBtns{gap:6px}#wayBtns .btn{width:44px;height:44px}}
 #bSnare{--ov:#d8f0e8}#bLure{--ov:#b6f08c}#bGlowcap{--ov:#ffcf6b}#bPour{--ov:#ffffff}#bSalvage{--ov:#ffcf6b}
 /* swarm waves: one dot per wave of this map (filled = cleared, hollow ring = passed, blinking = coming) */
 #waveBox{color:#ffd36b}
@@ -320,7 +327,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 @media (hover:none){#bKeys,#keysCard{display:none!important}}
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
-body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #overlay,
+body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
 body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
 body.watching #growBox{pointer-events:none}
 body.watching #hud{left:var(--L)}
@@ -399,14 +406,21 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <div id="stick" class="off"><div id="knobBase" class="ring idle"><i id="knob"></i></div></div>
 <div id="swivel" class="off"><div class="ring idle" id="swRing"><i id="swKnob"></i></div></div>
 <button class="btn" id="bLeave" aria-label="Leave" hidden data-icon="leave"></button>
-<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button><button class="btn" data-k="overseer" aria-label="Overseer" data-icon="overseer"></button></div>
+<div id="avPick" hidden role="group" aria-label="Avatar"><button class="btn" data-k="beast" aria-label="Beast" data-icon="beast"></button><button class="btn" data-k="waiter" aria-label="Waiter" data-icon="waiter"></button><button class="btn" data-k="overseer" aria-label="UFO" data-icon="overseer"></button></div>
 <div id="ovBtns" hidden role="group" aria-label="Towers">
+  <button class="btn ov morph" id="bMorph" data-ov="morph" aria-label="Glide" data-icon="glider"></button>
   <button class="btn ov main" id="bSprinkler" data-ov="build" data-kind="sprinkler" aria-label="Drop a sprinkler" data-icon="sprinkler"><span class="n"></span></button>
   <button class="btn ov alt" id="bSnare" data-ov="build" data-kind="snare" aria-label="Drop a snare" data-icon="snare"><span class="n"></span></button>
   <button class="btn ov side" id="bLure" data-ov="build" data-kind="lure" aria-label="Drop a lure" data-icon="lure"><span class="n"></span></button>
   <button class="btn ov diag" id="bGlowcap" data-ov="build" data-kind="glowcap" aria-label="Drop a glowcap" data-icon="glowcap"><span class="n"></span></button>
   <button class="btn ov main" id="bPour" data-ov="pour" aria-label="Pour brew in" data-icon="dose"><span class="n"></span></button>
   <button class="btn ov alt" id="bSalvage" data-ov="salvage" aria-label="Salvage" data-icon="salvage"><span class="n"></span></button>
+</div>
+<div id="wayBtns" hidden role="group" aria-label="Waymarks">
+  <button class="btn" id="bWayPin" data-way="pin" aria-label="Pin the next stop for the steerer" data-icon="pin" style="--wc:#ffd27a"></button>
+  <button class="btn" id="bWayStar" data-way="star" aria-label="Mark a star" data-icon="star" style="--wc:#ffe27a"></button>
+  <button class="btn" id="bWayWarn" data-way="warn" aria-label="Mark a warning" data-icon="warn" style="--wc:#ff6a4a"></button>
+  <button class="btn" id="bTrail" data-way="trail" aria-label="Lay a trail" data-icon="trail" style="--wc:#8fe8ff"></button>
 </div>
 <div id="ledger" hidden aria-live="polite"></div>
 <div id="evoCard" hidden role="dialog" aria-label="Evolutions"><div id="evoHead"></div><div id="evoList"></div><div id="evoInfo"></div><button class="btn" id="bEvoClose" aria-label="Close" data-icon="close"></button></div>
@@ -442,7 +456,7 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
   <b>WASD</b><span>move, drive</span><b>E · Q</b><span>enter, harvest · leave</span><b>Arrows · mouse</b><span>look</span>
   <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
-  <b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>M</b><span>sound on · off</span>
+  <b>U</b><span>UFO: morph into the glider · back</span><b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>Space · Shift</b><span>glider: climb · dive</span><b>1 to 4</b><span>waymarks: pin · star · warning · trail</span><b>M</b><span>sound on · off</span>
   <b>T (hold) · C · R</b><span>Beast: tail · camouflage · orb</span><b>P</b><span>pause · carry on, for everyone</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>

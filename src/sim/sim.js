@@ -20,7 +20,7 @@ import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { climbBefore } from './climb.js';
 import { swimBefore } from './swim.js';
 import { packCfg, matchingIngredient } from './forage.js';
-import { newOverseer, stepOverseer } from './overseer.js';
+import { newOverseer, stepOverseer, overseerLeash, isGliding } from './overseer.js';
 import { newKite, stepKite, kiteAnchor } from './kite.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
@@ -475,6 +475,8 @@ function stepSpirits(S, world, dt, ev) {
   const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
     const ox = s.x, oz = s.z; s.t += dt; s.hitCD -= dt; s.stun = Math.max(0, s.stun - dt);
+    // dozing (an Overseer's sleepy brew, sim/sleepy.js counts it down): stays put, wants and patience wait, no bites
+    if (s.sleep > 0 && s.state !== 'content' && s.state !== 'leave' && s.state !== 'decor') { if (s.state === 'feral') C.ferals++; s.wvx = 0; s.wvz = 0; continue; }
     const dB = Math.hypot(s.x - B.x, s.z - B.z), active = live && Math.abs(s.z - B.z) < SP.activeAhead, K = patronOf(world, s)?.sim;
     patronTick(S, world, s, dt, open, dB);
     let calmK = 1; for (const h of hollows) if (h !== s && Math.hypot(h.x - s.x, h.z - s.z) < HO.calmRadius) { calmK = HO.calmPatience; break; }
@@ -688,7 +690,7 @@ export function applyMove(p, c) {
   if (c.type === 'stick') { p.stick.x = clamp(+c.x || 0, -1, 1); p.stick.y = clamp(+c.y || 0, -1, 1); }
   else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
-    p.avIn = { x, z, jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, squeeze: !!c.squeeze, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    p.avIn = { x, z, y: clamp(finite(c.y), -1, 1), jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, squeeze: !!c.squeeze, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
     // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
     if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
     if (c.tail) { let tx = finite(c.tx), tz = finite(c.tz); const tl = Math.hypot(tx, tz); if (tl > 1) { tx /= tl; tz /= tl; } Object.assign(p.avIn, { tail: true, tx, tz }); }   // the Beast's tail swing (sim/beast.js)
@@ -732,14 +734,19 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   }
   if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties
 }
-// the Overseer floats over everything (no rocks, no perch walls) on its own shorter leash round the cafe
+// the UFO (Overseer) floats over everything (no rocks, no perch walls); as a glider on the walkers' leash, as a UFO on its own
+// shorter one round the cafe (sim/overseer.js)
 function stepOverseerOut(S, world, p, dt) {
   const av = p.av, cfg = levelCfg(S, world, p, world.content.avatars.overseer), B = S.beetle, h = p.avIn || {};
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     stepOverseer(av, cfg, h, dt / n, world.hgt);
     for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)
-    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
-    if (d > cfg.leash) { av.x = B.x + dx / d * cfg.leash; av.z = B.z + dz / d * cfg.leash; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
+    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz), L = overseerLeash(av, cfg);
+    if (d > L) { av.x = B.x + dx / d * L; av.z = B.z + dz / d * L; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
+    else if (!isGliding(av) && d > cfg.leash) {   // a UFO morphed far out drifts back in on its own, gently (no snap)
+      const pull = Math.min(d - cfg.leash, (cfg.glide?.pull ?? 6) * dt / n), vn = (av.vx * dx + av.vz * dz) / d;
+      av.x -= dx / d * pull; av.z -= dz / d * pull; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; }
+    }
     keepInBounds(world, av);
   }
 }

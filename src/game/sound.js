@@ -23,8 +23,10 @@ const KEY = 'potioncooks.muted';
 // sim event type -> bank id
 const ROUTE = {};
 for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
-ROUTE.squirt ??= 'splash';
-ROUTE.askBrew ??= 'bell';   // the Counter or Launcher asks the brewer for a drink (sim/asks.js), till the bank has a sound of its own   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
+ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
+ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/overseer.js), the same till it has its own
+ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
+ROUTE.askBrew ??= 'bell';   // the Counter or Launcher asks the brewer for a drink (sim/asks.js), till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
 const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them
