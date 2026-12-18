@@ -5,7 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
-- **The Overseer is now the UFO, and it morphs into a glider.** As the **UFO** it does what the Overseer did: floats over the cafe, looks down, and drops and tends towers. Press the new **morph** button (or [[F]]) and it stretches into a **glider**, a plump little bird of a blimp that flies anywhere, up and down, as far out as the Beast and the Waiter, with a camera that looks all round. Tip the view up and fly on to climb; Jump climbs too. It never flies higher than 26 over the ground. See [The UFO and towers](overseer).
+- **The Overseer is now the UFO, and it morphs into a glider.** As the **UFO** it does what the Overseer did: floats over the cafe, looks down, and drops and tends towers. Press the new **morph** button (or [[U]]) and it stretches into a **glider**, a plump little bird of a blimp that flies anywhere, up and down, as far out as the Beast and the Waiter, with a camera that looks all round. Tip the view up and fly on to climb; Jump climbs too. It never flies higher than 26 over the ground. See [The UFO and towers](overseer).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026

@@ -11,7 +11,7 @@ The UFO (it used to be called the Overseer) has **two forms**, and it morphs fro
 - **The UFO**, for building. A little saucer with cloud puffs round its rim. Your spirit sits in the hatch on top, and a single-line **pincher claw** hangs underneath to place, fill and pick up towers.
 - **The glider**, for travelling. The saucer stretches into a plump little blimp of a bird, the cloud puffs slide round into white feathered wings, a tail and a beak, and your spirit rides on its back.
 
-Press the **morph** button above the right-hand buttons (it shows the form you will turn into), or [[F]]. You step out of the hatch as the UFO. **Nothing can hit you** in either form.
+Press the **morph** button just left of the right-hand buttons (it shows the form you will turn into), or [[U]]; on a controller, click the left stick. You step out of the hatch as the UFO. **Nothing can hit you** in either form.
 
 {{model overseer The UFO morphing into its glider and back. As the UFO the claw hangs underneath; as the glider the puffs become wings.}}
 
@@ -19,7 +19,7 @@ Press the **morph** button above the right-hand buttons (it shows the form you w
 
 It **glides** flat over the ground: slow to start, drifting to a stop. It floats about 6.5 above the ground and ignores rocks and walls. It works close to the cafe, within 50. The camera looks down on it from above; the look stick turns the view and tips it a little, so the ring on the ground under it stays in the middle. Only the UFO can drop towers.
 
-![The UFO over its towers](img/overseer.jpg "The UFO looking down over a sprinkler and the cafe. The corner button pours brew into the tower below; the morph button sits above.")
+![The UFO over its towers](img/overseer.jpg "The UFO looking down over a sprinkler and the cafe. The corner button pours brew into the tower below; the morph button sits to the left of the cluster.")
 
 ### As the glider
 
