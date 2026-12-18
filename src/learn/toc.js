@@ -44,6 +44,7 @@ export const SECTIONS = [
     ['energy-caches', 'Shrubs, hives and cracked stones', 'glow'],
     ['tracks', 'Tracks and buried stashes', 'treasure'],
     ['traps', 'Boobytraps', 'trap'],
+    ['quests', 'Travellers and trinkets', 'talk'],
   ] },
   { id: 'patrons', title: 'Patrons', icon: 'spirit', blurb: 'The forest spirits you serve: how they behave, every kind, swarm waves.', pages: [
     ['patrons', 'How patrons behave', 'crave'],

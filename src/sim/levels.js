@@ -43,6 +43,7 @@ export function levelCfg(S, world, p, cfg) {
   if (kn && cfg.lock) out.lock = { ...cfg.lock, range: cfg.lock.range * (1 + kn), lose: cfg.lock.lose * (1 + kn) };
   if (sp && cfg.brew) out.brew = { ...cfg.brew, regen: cfg.brew.regen * (1 + sp) };
   if (sp && cfg.camo) out.camo = { ...cfg.camo, recharge: cfg.camo.recharge / (1 + sp) };
+  if (sp && cfg.orb) out.orb = { ...cfg.orb, reload: cfg.orb.reload / (1 + sp) };   // the Beast's rolling orb reloads sooner (sim/orb.js)
   return out;
 }
 // how much easier a player's hands make the station games (1 = no change; sim/brew.js, the launcher's reload)

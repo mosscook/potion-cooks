@@ -23,6 +23,7 @@ const KEY = 'potioncooks.muted';
 // sim event type -> bank id
 const ROUTE = {};
 for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
+ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
 const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them
@@ -88,6 +89,7 @@ export function makeSound({ bank = SOUNDS } = {}) {
       say(S.players[who].look, { ...sp, src: who === myPid ? null : (S && L ? sourceOf({ type: 'x', pid: who }, S, myPid) : null) });
     if (e.type === 'av') {
       if (!mine && !AV_SHARED.has(e.act)) return;
+      if (e.act === 'splash') { sfx.play(AMBIENT_SOUNDS.stepWater, { vol: Math.min(1, 0.6 + (e.impact || 0) / 12) }); return; }   // into deep water (sim/swim.js)
       if (!ROUTE[e.act]) return;
       let vol = e.act === 'land' ? Math.min(1, 0.35 + (e.impact || 0) / 18) : e.act === 'loose' ? 0.6 + 0.4 * (e.power || 0) : 1;
       // near the brambles your rolls and hard landings ring out: that is what the shadows hear

@@ -28,6 +28,7 @@ import { makeKite } from '../art/kite.js';
 import { makeTower } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
+import { makeTrinket, makeCamp, makeWish, TRINKET_IDS } from '../art/quests.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
 import { nestModel, podModel } from '../art/nest.js';
@@ -164,6 +165,21 @@ function tracks() {
   return { obj: g, box: new THREE.Box3(new THREE.Vector3(-3.4, 0, -1.2), new THREE.Vector3(3.4, 0.4, 1.2)), spin: false, view: { zoom: 0.85, phi: 1.0, theta: 0.2 },
     tick(t, dt) { field.begin(); for (const [x, z, h, side, i] of pts) field.add(x, 0.01, z, h, side, 0.82 + 0.18 * Math.sin(t * 3 - i * 0.42)); field.end(); stash.set({ reveal: 1, dig: 0 }, t, dt); } };
 }
+// every trinket the travellers lose and swap, in a row (art/quests.js)
+function trinkets() {
+  const T = C.balance.quests.trinkets;
+  const items = TRINKET_IDS.map(id => { const m = makeTrinket(id, T[id].color), w = group(m.root); w.scale.setScalar(3); return { obj: w, tick: (t, dt) => m.set({ reveal: 1 }, t, dt) }; });
+  return { ...row(items, 0.85), spin: false, box: new THREE.Box3(new THREE.Vector3(-4, 0, -0.5), new THREE.Vector3(4, 0.8, 0.5)), view: { theta: 0.1, phi: 1.15, zoom: 0.9 } };
+}
+// a traveller (Tink) at their camp, the copper button they want turning over their head
+function traveller(ctx) {
+  const Q = C.balance.quests, d = Q.folk.find(f => f.id === 'tink') || Q.folk[0], want = d.quest.wants || d.quest.trinket || 'marble', k = LOOKS.patrons.scale;
+  const p = makePatron(d.kind, { seed: 31, color: d.color }), holder = group(p.root), camp = makeCamp(d.color), wish = makeWish(want, Q.trinkets[want].color);
+  holder.scale.setScalar(k); camp.root.position.set(0, 0, -0.9); wish.root.position.y = 1.4 * k + 0.45;
+  const g = group(holder, camp.root, wish.root); g.scale.setScalar(1.6);
+  return { obj: g, view: { zoom: 0.9, phi: 1.2, theta: 0.5 }, spin: false,
+    tick(t, dt) { p.place(0, 0, 0, 0, { face: 0.5 }); p.tick(t, dt, ctx.cam); camp.set({ lit: true }, t, dt); wish.set({ show: true }, t, dt); } };
+}
 function shadow(ctx) {
   const s = makeShadowSpirit(5, 1.2); s.set('patrol'); s.rise(1); s.fan.visible = false;
   return { obj: s.g, view: { zoom: 1 }, tick(t, dt) { s.g.rotation.y = Math.sin(t * 0.6) * 0.8; s.e.drive(0, 0); s.e.tick(t, dt, ctx.cam); } };
@@ -206,7 +222,7 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
-  sky, tracks, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
+  sky, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
 // ---------------------------------------------------------------- the shared stage

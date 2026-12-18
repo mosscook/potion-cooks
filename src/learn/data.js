@@ -106,7 +106,7 @@ export const BLOCKS = {
       table(['Growth from', 'Amount'], [['A patron leaves content', `+${G.content}`], ['A brew that used an ingredient', `+${G.ingredient}`], ['A cleared swarm wave', `+${G.wave}`], ['First time standing on a Beast-only top', `+${G.find}`]]);
   },
 
-  // spirit levels (content/levels.js): the XP table, the level costs, and the five stats
+  // spirit levels (content/levels.js): the XP table, the level costs, and the stats
   levels() {
     const L = B.levels, X = L.xp, need = k => L.need.first + L.need.step * (k - 1);
     let tot = 0; const at = [2, 3, 5, 8, 10].map(lv => { tot = 0; for (let k = 1; k < lv; k++) tot += need(k); return [`Level ${lv}`, `${tot} XP`]; });
@@ -160,6 +160,16 @@ export const BLOCKS = {
     for (let k = 1; k <= W.count; k++) rows.push([k, n(W.b0 * W.growth ** (k - 1)), `+${W.bounty + W.perWave * k}`]);
     return table(['Wave', 'Spirit budget', 'Bounty'], rows) + facts([['First wave', `after ${W.first} s`], ['Then', `every ${W.every[0]} to ${W.every[1]} s`], ['Warning', `${W.warn} s, with the side it comes from`], ['Clear it within', `${W.maxTime} s, or it passes with no bounty`], ['Savings bonus', `${pct(W.interest)} of the Glow you hold, up to ${W.interestMax}`]]) +
       table(['Kind', 'Budget cost'], Object.entries(W.cost).map(([k, v]) => [k === 'spirit' ? 'Plain spirit' : esc(C.patrons.find(p => p.id === k)?.name || k), v]));
+  },
+
+  // the trinket quests' travellers in route order (content/quests.js), and every trinket
+  quests() {
+    const Q = B.quests, T = Q.trinkets, PN = Object.fromEntries(C.patrons.map(p => [p.id, p.name])), tn = t => t ? esc(T[t]?.name || t) : '';
+    const what = q => q.type === 'find' ? `Find their lost ${tn(q.trinket).toLowerCase()}` : q.type === 'trade' ? `Bring a ${tn(q.wants).toLowerCase()}` : 'Buys any trinket nobody else still wants';
+    const pays = q => [q.type === 'buy' ? 'its worth in pebbles' : '', q.glow ? `+${q.glow}${q.type === 'buy' ? ' each' : ''}` : '', q.pebbles ? `${q.pebbles} pebble${q.pebbles > 1 ? 's' : ''}` : '', q.gives ? `a ${tn(q.gives).toLowerCase()}` : ''].filter(Boolean).join(', ');
+    return table(['Traveller', 'Along the way', 'Wants', 'Gives'], Q.folk.map(d => [`${ic('talk')} ${esc(d.name)}<br><small>${esc(PN[d.kind] || d.kind)}</small>`, `${pct(d.at)} of the way`, what(d.quest), pays(d.quest)])) +
+      table(['Trinket', 'Curio pays'], Object.values(T).map(t => [esc(t.name), `${t.worth} pebble${t.worth > 1 ? 's' : ''}`])) +
+      facts([['They talk', `when the Waiter comes within ${Q.talk} m`], ['Again', `after you walk ${Q.leave} m off and come back`], ['Shy of the Beast', `within ${Q.shy} m`], ['Trinkets glint', `within ${Q.see} m of the Beast or the Waiter; ${Q.seek} m once their owner has asked for them`], ['Pick one up', 'stand on it'], ['The family bag', `${Q.bag} trinkets, and one a traveller is waiting for always fits`], ['Each traveller helped', `+${Q.xp} team XP`], ['Loose trinkets', `${Q.loose.length} more along the route`]]);
   },
 
   // swarm nests (sim/waves.js nestsOf): how many, and the rules for when the next one hatches
@@ -244,7 +254,33 @@ export const BLOCKS = {
   },
   'beast-reach'() {
     const F = B.forage, r = F.runReach?.beast || 0;
-    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)]]);
+    return facts([['Reach standing', n(F.pickReach)], ['Reach at a full gallop', n(F.pickReach + r)],
+      ['Harvest on the run', `the button shows ${sec(F.ahead)} early, and a tap waits up to ${sec(F.snatch)} for the plant to come into reach`]]);
+  },
+  'beast-move'() {
+    const A = C.avatars.beast, top = A.maxSpeed * A.speedScale;
+    return facts([['Top speed', `${n(top)} a second at a full gallop`], ['Turning at a gallop', `curves round on a circle about ${n(2 * top / A.turnFast, 0)} across`],
+      ['Jump', `${n(A.jumpHeight)} high from a stand, ${n(A.jumpHeightRun)} from a full gallop`],
+      ['In the air', 'it hangs a moment at the top while you hold Jump, then falls faster than it rose; let go early for a short hop'],
+      ['Air steering', `${Math.round(A.airControl * 100)}% of its grip on the ground: nudge a landing, or let go of the stick to stop short`]]);
+  },
+  'beast-orb'() {
+    const O = C.avatars.beast.orb;
+    return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
+      ['Stops', 'at the end of its roll, or on a rock or a high place wall'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
+  },
+
+  // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
+  'waiter-climb'() {
+    const K = B.climb;
+    return facts([['Where', 'a patch of vines down one side of every Beast-only stump and crag, facing the step below it on a climb'],
+      ['Climbing', `${n(K.speed)} a second up or down, ${n(K.shimmy)} a second sideways along the patch`],
+      ['Kick off', `Jump springs ${n(K.kickUp)} up and away from the wall, with the double jump still to come`]]);
+  },
+  'waiter-swim'() {
+    const W = B.swim, top = C.avatars.waiter.maxSpeed * (C.avatars.waiter.speedScale ?? 1), sw = B.levels.stats.find(s => s.id === 'swim');
+    return table(['In the creek', 'Speed', 'Compared with running'], [['Wading in the shallows', n(top * W.wadeSpeed), pct(W.wadeSpeed)], ['Dog paddle (deep water)', n(top * W.paddle), pct(W.paddle)],
+      ...Array.from({ length: sw?.max || 0 }, (_, k) => [`Front crawl, ${ic('swim', sw.c)} Swim ${k + 1}`, n(top * (W.crawl + W.perRank * k)), pct(W.crawl + W.perRank * k)])]);
   },
 
   glade() {
@@ -336,7 +372,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]]', 'Beast: tail swing (the move keys swing it), camouflage'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[Z]] [[X]] [[R]] [[G]]', 'Overseer: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'Overseer: pour, salvage'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 

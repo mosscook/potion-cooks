@@ -54,6 +54,7 @@ const P = {
   // ---- avatars
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   tail: '<path d="M3 21c4.5 0 8-2.2 10-6.5"/><circle cx="16.5" cy="8.5" r="5" class="t"/><path d="M13.6 5.6l5.8 5.8M19.4 5.6l-5.8 5.8" stroke-opacity=".55"/><path d="M8 4.5C5.5 5 4 6.5 3.5 9" stroke-dasharray="1.6 2"/>',   // the Beast's tail swing
+  orb: '<circle cx="14.5" cy="12" r="7" class="t"/><path d="M11 8.8a4.6 4.6 0 0 1 5.6-.9" stroke-opacity=".6"/><path d="M2 21.5h20"/><path d="M1.5 9h3.5M1 12.5h3.5M2 16h3" stroke-dasharray="1.6 1.6"/>',   // the Beast's rolling orb
   camo: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12" stroke-dasharray="2.2 2.6"/><path d="M9.5 13.5h5" stroke-opacity=".45"/>',   // the Beast's camouflage
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
   overseer: '<circle cx="12" cy="8.5" r="6.5" class="t"/><path d="M12 2v13M7.5 4l4.5 11M16.5 4L12 15"/><path d="M9.5 15.5h5l-.6 2.5h-3.8z"/><path d="M12 18v2.5M10.5 22l1.5-1.5 1.5 1.5"/>',
@@ -74,6 +75,8 @@ const P = {
   rest: '<polygon points="13,3 8.5,5.5 6.5,10.5 7.5,15.5 11.5,19.5 16.5,20 20.5,17.5 15,16 11.5,12.5 11,7.5" class="t"/><path d="M16 4h4l-4 4h4" stroke-width="1.6"/>',
   lock: '<path d="M5 11h14v10H5z"/><path d="M8 11V7.5L10 4h4l2 3.5V11"/><path d="M12 14.5v3"/>',
   legs: '<path d="M5 4l4 6.5L6 20M12 4l4 6.5-3 9.5M19 4l-1.5 6.5L20 20"/>',
+  // a swimmer's head and stroking arm over two ripples (the Swim level stat)
+  swim: '<polygon points="15.5,4 18.5,5.5 18.5,8.5 15.5,10 12.5,8.5 12.5,5.5" class="t"/><path d="M3.5 12.5l4.5-3.5 4 3"/><path d="M2 16c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/><path d="M2 20.5c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0c1.5-1.6 3.5-2 5-1"/>',
   sac: '<path d="M12 3c4.2 4.2 7 8 7 11.5a7 7 0 0 1-14 0C5 11 7.8 7.2 12 3z" class="t"/><path d="M8 15.5h8"/>',
   shell: '<path d="M3 17.5C3 11 7 6 12 6s9 5 9 11.5z" class="t"/><path d="M12 6v11.5M3 17.5h18M7 9.5l2.5 8M17 9.5l-2.5 8"/>',
   kitchen: '<path d="M3 20.5h18M3 12h18"/><path d="M6 12V8h3v4M14 12V6.5h3V12M7 20.5v-5h3v5M15 20.5v-4h3v4"/>',

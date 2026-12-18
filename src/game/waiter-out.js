@@ -7,13 +7,16 @@
 //   each frame while you are the Waiter outside: wout.frame(dt, { me, S, I, outside, move, look, jumpHeld, keys })
 //   wout.hide() otherwise. wout.tapAt(x, y, ...) for a tap on the 3D view (locks the spirit under it).
 //
-// Keys: J mace, K or Shift roll, L lock, Tab switches spirits, F (hold) bow, B (hold) bomb (arrows aim it); Space jumps (the game's own keys).
+// Keys: J mace (or squeezer: hold to keep squirting), K or Shift roll, L lock, Tab switches spirits, F (hold) bow, B (hold)
+// bomb (arrows aim it), 1-4 pick the brew (Ember, Dew, Moss, White), G swaps the mace and the bulb squeezer; Space jumps
+// (the game's own keys). The kit picker under the minimap does the same by touch (game/waiter-kit.js).
 // The held Bomb button is an aim stick: slide the thumb the way to throw, farther for a longer throw (a pad's right stick
 // does the same while X is held).
 import * as THREE from 'three';
 import { topSpeed, patchAt } from '../sim/index.js';
 import { makeChaseCam, SPEED_LOOKS } from './avatar-play.js';
-import { makeWaiterButtons, makeReticle, makeBombAim } from './waiter-play.js';
+import { makeWaiterButtons, makeReticle, makeBombAim, makeBowAim, ICONS } from './waiter-play.js';
+import { makeKitPicker } from './waiter-kit.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -32,7 +35,9 @@ function placeButtons(els, W, H, at) {
 export function makeWaiterOut({ world, send, camera, host = document.body }) {
   const cfg = world.content.avatars.waiter;
   const btns = makeWaiterButtons(host, placeButtons), reticle = makeReticle(host);
-  const bombAim = makeBombAim();
+  const bombAim = makeBombAim(), bowAim = makeBowAim({ camPitch: 0.42 });
+  const kit = makeKitPicker({ send, content: world.content, host });
+  let maceIcon = 'mace';
   btns.setVisible(false); reticle.set(false);
   const K = cfg.scale ?? 1;   // framing follows the body size
   const chase = makeChaseCam(camera, { height: 0.78 * K, dist: 2 + 3 * K, pitch: 0.42, groundAt: world.hgt, overAt: (x, z) => !!patchAt(world, x, z), speed: { ...SPEED_LOOKS.calm, fov: 6, dist: 0.8 } });
@@ -48,6 +53,8 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     if (KEY_TAPS[e.code]) tap(KEY_TAPS[e.code]);
     else if (e.code === 'Tab') { e.preventDefault(); tap('cycle', { dir: e.shiftKey ? -1 : 1 }); }
     else if (e.code === 'Space') tap('jump');
+    else if (/^Digit[1-4]$/.test(e.code)) kit.pick(+e.code.slice(5) - 1);   // the white brew's index is 3, so 4 is White
+    else if (e.code === 'KeyG') kit.toggleGear();
     keys.add(e.code);
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -55,9 +62,9 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
   o.jumpPressed = () => { if (o.active) tap('jump'); };
 
   const eye = new THREE.Vector3(), tPos = new THREE.Vector3(), lockP = new THREE.Vector3(), chasePos = new THREE.Vector3(), chaseQ = new THREE.Quaternion(), fpQ = new THREE.Quaternion(), look = new THREE.Vector3(), proj = new THREE.Vector3();
-  let wasBow = false, flick = 0, bowHeldWas = false, bowDownAt = 0;
+  let flick = 0, bowHeldWas = false, bowDownAt = 0;
 
-  o.hide = () => { if (!o.active) return; o.active = false; btns.setVisible(false); reticle.set(false); o.fpK = 0; o.fp = false; chase.inited = false; o.sent = null; wasBow = false; };
+  o.hide = () => { if (!o.active) return; o.active = false; btns.setVisible(false); kit.hide(); reticle.set(false); o.fpK = 0; o.fp = false; chase.inited = false; o.sent = null; bowAim.st.on = false; };
 
   // a tap on the 3D view: lock the spirit nearest it on screen (within 70 px of its middle)
   o.tapAt = (x, y, S, I, outside) => {
@@ -78,6 +85,10 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     const av = me.av, v = outside.avatarView(me.id), art = outside.avatarArt(me.id);
     if (!av || av.kind !== 'waiter' || !v || !art) { o.hide(); return false; }
     if (!o.active) { o.active = true; btns.setVisible(true); btns.home(); }
+    kit.sync(me, S);
+    // the Mace button shows the bulb squeezer while it is in hand
+    const gear = me.kit?.gear === 'squeezer' ? 'squeezer' : 'mace';
+    if (gear !== maceIcon) { maceIcon = gear; btns.els.mace.innerHTML = ICONS[gear]; btns.els.mace.setAttribute('aria-label', gear === 'squeezer' ? 'Squeezer' : 'Mace'); }
     const b = btns.read(), bowHeld = b.bow || keys.has('KeyF'), left = b.bowSide === 'L', inBow = av.mode === 'bow';
     // aim: follows the camera until the bow comes up; raising it while locked aims straight at that spirit
     const bowNow = inBow || bowHeld;
@@ -85,17 +96,13 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     if (bowHeld && !bowHeldWas) bowDownAt = performance.now();
     if (!bowHeld && bowHeldWas && av.lock != null && performance.now() - bowDownAt < 250) tap('shot');
     bowHeldWas = bowHeld;
-    if (bowNow && !wasBow) {
-      if (av.lock != null && outside.spiritPos(S, I, av.lock, tPos)) { art.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z, d = Math.hypot(dx, dz); o.aimYaw = Math.atan2(dx, dz); o.aimPitch = Math.atan2(dy, d) + 0.02 * d / 6; }
-      else { o.aimYaw = chase.yaw; o.aimPitch = 0.04; }
-    }
-    if (bowNow) {
-      o.aimYaw -= b.aimDX * 0.0045; o.aimPitch = clamp(o.aimPitch - b.aimDY * 0.0045, -1.1, 1.1);
-      const ax = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ay = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
-      o.aimYaw -= ax * 1.8 * dt; o.aimPitch = clamp(o.aimPitch - ay * 1.4 * dt, -1.1, 1.1);
-      if (!left) { o.aimYaw -= Math.sign(lookIn.x) * Math.abs(lookIn.x) ** 1.6 * 2.2 * dt; o.aimPitch = clamp(o.aimPitch - Math.sign(lookIn.y) * Math.abs(lookIn.y) ** 1.6 * 1.4 * dt, -1.1, 1.1); }
-    } else { o.aimYaw = chase.yaw; o.aimPitch = 0.04; }
-    wasBow = bowNow;
+    // (Moss 2026-12-17: it couldn't aim up well) the bow comes up aimed where the view looks, keeps its last aim for the
+    // next shot, and the drag climbs faster: makeBowAim in waiter-play.js
+    let lockAim = null;
+    if (bowNow && !bowAim.st.on && av.lock != null && outside.spiritPos(S, I, av.lock, tPos)) { art.eye(eye); const dx = tPos.x - eye.x, dy = tPos.y - eye.y, dz = tPos.z - eye.z, d = Math.hypot(dx, dz); lockAim = { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, d) + 0.02 * d / 6 }; }
+    const ax = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ay = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+    const aim = bowAim.frame(bowNow, chase, lockAim, { dx: b.aimDX, dy: b.aimDY, kx: ax, ky: ay, sx: left ? 0 : lookIn.x, sy: left ? 0 : lookIn.y }, dt);
+    o.aimYaw = aim.yaw; o.aimPitch = aim.pitch;
 
     // movement: with the left Bow button held, the right-hand stick moves (left-handed archery)
     const m = left ? { x: lookIn.x, y: -lookIn.y } : { x: move.x, y: -move.y };
@@ -105,10 +112,11 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
     // the bomb's aim: the Bomb button's thumb slide, else the right stick (a pad), else the arrow keys
     const akx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), aky = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
     const ba = bombAim.frame(bombHeld && !bowNow, chase.yaw, { px: { x: b.bombDX, y: b.bombDY }, stick: left ? null : lookIn, keys: { x: akx, y: aky } }, dt);
-    const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, bomb: bombHeld, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
+    const squeeze = gear === 'squeezer' && (btns.st.mace || keys.has('KeyJ'));   // the squeezer keeps squirting while held
+    const held = { x: +w.x.toFixed(3), z: +w.z.toFixed(3), jump: !!jumpHeld, bow: bowHeld, bomb: bombHeld, squeeze, aimYaw: +o.aimYaw.toFixed(3), aimPitch: +o.aimPitch.toFixed(3) };
     if (ba) { held.bombYaw = ba.yaw; held.bombDist = ba.dist; }
     const p = o.sent;
-    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || p.bomb !== held.bomb || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))
+    if (!p || Math.abs(p.x - held.x) > 0.01 || Math.abs(p.z - held.z) > 0.01 || p.jump !== held.jump || p.bow !== held.bow || p.bomb !== held.bomb || p.squeeze !== held.squeeze || (bowNow && (Math.abs(p.aimYaw - held.aimYaw) > 0.002 || Math.abs(p.aimPitch - held.aimPitch) > 0.002))
       || (ba && (p.bombYaw == null || Math.abs(p.bombYaw - ba.yaw) > 0.004 || Math.abs(p.bombDist - ba.dist) > 0.004))) { o.sent = held; send({ type: 'avatar', ...held }); }
     o.bombAim = ba;
     // locked and not aiming: flick the look stick sideways to switch spirits
@@ -127,6 +135,8 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       cv.x += (lockP.x - v.x) * 0.3 - Math.cos(chase.yaw) * 0.55; cv.z += (lockP.z - v.z) * 0.3 + Math.sin(chase.yaw) * 0.55; cv.vx = cv.vz = 0;
       lk = { x: 0, y: bowNow || bombHeld ? 0 : lookIn.y };
     }
+    // on the vines (sim/climb.js) the view swings round behind, looking at the wall: the stick toward it climbs
+    if ((av.cling || av.climb) && !locked && Math.abs(lk.x) < 0.05) chase.yaw += angDiff(chase.yaw, v.heading) * damp(2.4, dt);
     const fresh = !chase.inited;
     chase.update(dt, cv, lk, { x: 0, y: 0 }, topSpeed(cfg));
     if (fresh) {   // just out of the hatch: swing the camera off to the side so it isn't inside the cafe
@@ -159,13 +169,16 @@ export function makeWaiterOut({ world, send, camera, host = document.body }) {
       reticle.set(true, r, state, k);
     } else reticle.set(false);
     btns.els.lock.classList.toggle('on', av.lock != null); btns.els.lock.classList.toggle('ready', av.lock == null && av.soft != null);
-    for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', av.brew < bc.cost && Bw.phase !== 'draw');
+    // hands full: on the vines or swimming in deep water (sim/climb.js, sim/swim.js) the weapons wait
+    const busy = !!(av.cling || av.climb || av.swim === 'paddle' || av.swim === 'crawl');
+    for (const el of [btns.els.bowL, btns.els.bowR]) el.classList.toggle('dim', busy || (av.brew < bc.cost && Bw.phase !== 'draw'));
+    btns.els.mace.classList.toggle('dim', busy);
     const bph = av.bomb?.phase || 'none';
-    btns.els.bomb.classList.toggle('on', bph !== 'none'); btns.els.bomb.classList.toggle('dim', bph === 'none' && av.brew < (cfg.bomb?.cost ?? 0));
+    btns.els.bomb.classList.toggle('on', bph !== 'none'); btns.els.bomb.classList.toggle('dim', busy || (bph === 'none' && av.brew < (cfg.bomb?.cost ?? 0)));
     return true;
   };
   o.camPos = () => camera.position;
   o.focus = () => chase.focus;
-  o.buttons = btns;
+  o.buttons = btns; o.kit = kit; o.bowAim = bowAim;
   return o;
 }

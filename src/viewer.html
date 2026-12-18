@@ -212,6 +212,7 @@ import { makeOverseer } from './art/overseer.js';
 import { makeTower, makeMists } from './art/towers.js';
 import { makeSkyTreasure } from './art/sky.js';
 import { makePrintField, makeStash } from './art/tracks.js';
+import { makeTrinket, makeCamp, makeWish } from './art/quests.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
 import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
@@ -221,6 +222,7 @@ import { FLAME_FORMS, FORM_IDS } from './art/flame-forms.js';
 import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 import { makeBrambles, rayToWall } from './sim/brambles.js';
 import { newAvatar } from './sim/avatar.js';
+import { addVines } from './sim/climb.js';
 import { newOverseer } from './sim/overseer.js';
 import { CONTENT } from './content/index.js';
 import { makeTown } from './art/town.js';
@@ -589,6 +591,30 @@ function tracksModel() {
   return g;
 }
 
+// ---- trinket quests (art/quests.js): a traveller at their camp beside the path, the trinket they are after turning
+// over their head, and that trinket lying on the ground in front
+V.qfolk = CB.quests?.folk?.[0]?.id; V.qbeast = false; let questBits = [];
+const QUEST_VARIANTS = (CB.quests?.folk || []).map(d => { const q = d.quest, T = CB.quests.trinkets;
+  const what = q.type === 'find' ? `lost a ${T[q.trinket].name.toLowerCase()} nearby` : q.type === 'trade' ? `swaps a ${T[q.gives].name.toLowerCase()} for a ${T[q.wants].name.toLowerCase()}` : 'buys any trinket for pebbles';
+  return { id: d.id, name: d.name, desc: `${d.name}, ${PATRONS.find(p => p.id === d.kind)?.name.toLowerCase() || d.kind}, ${what}: "${d.lines.ask.replace(/\{way\}, \{where\}/, 'just over there')}"` }; });
+function questModel(id) {
+  const QB = CB.quests, d = QB.folk.find(f => f.id === id), q = d.quest, want = q.type === 'find' ? q.trinket : q.type === 'trade' ? q.wants : null;
+  const k = LOOKS.patrons.scale, p = makePatron(d.kind, { seed: 31, color: d.color }), holder = wrap(p.root), g = wrap(holder); holder.scale.setScalar(k); livePatrons.push(p); p.setMood('content');
+  const camp = makeCamp(d.color); camp.root.position.set(0, 0, -0.9); g.add(camp.root);
+  const head = { strider: 2.3, duskwing: 1.9, hopper: 1.35, inchling: 1.4, pillbug: 1.3, drifter: 1.55 };
+  const wish = want ? makeWish(want, QB.trinkets[want].color) : null; if (wish) { wish.root.position.y = (head[d.kind] ?? 1.4) * k + 0.45; g.add(wish.root); }
+  const shown = want || q.gives || 'seed', tr = makeTrinket(shown, QB.trinkets[shown].color); tr.root.position.set(0.75, 0, 0.7); g.add(tr.root);
+  const bit = { tr, taken: false }; questBits.push(bit);
+  let last = 0, duck = 0;
+  g.userData.tick = t => { const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
+    duck += ((V.qbeast ? 1 : 0) - duck) * Math.min(1, dt * 6);
+    p.place(0, 0, 0, 0, { face: 0, ...(d.kind === 'pillbug' && { curl: duck > 0.5 }), ...(d.kind === 'duskwing' && { alt: 0.15, altitude: 0.6 }) }); p.tick(t, dt, cam);
+    const sq = d.kind === 'pillbug' ? 0 : duck; holder.scale.set(k * (1 + sq * 0.12), k * (1 - sq * 0.45), k * (1 + sq * 0.12));
+    camp.set({ lit: true, hush: duck }, t, dt); wish?.set({ show: duck < 0.5, done: bit.taken }, t, dt); tr.set({ reveal: 1 }, t, dt); };
+  g.scale.setScalar(1.6);
+  return g;
+}
+
 // ---- ingredient plants (art/plants.js)
 V.plant = PLANT_IDS[0]; V.pripe = true; let plantPick = null;
 const HABITAT = { sand: 'on sun-warmed sand', creek: 'on the creek banks', rock: 'against rocks', clearing: 'in moonlit clearings', high: 'on high perches', shade: 'in deep shade', bramble: 'in the brambles' };
@@ -604,13 +630,13 @@ function plantModel(id) {
 V.perch = 'stair';
 const PERCH_VARIANTS = [
   { id: 'stump', name: 'Stump', desc: 'An old cut stump with growth rings and a split across its flat top. Low ones anyone can hop onto.' },
-  { id: 'crag', name: 'Crag', desc: 'A rock column with strata round it and moss on top. Tall ones only the Beast reaches, leaping at the wall and scrambling up: claw scratches up the side that faces the path give it away.' },
-  { id: 'stair', name: 'Stair', desc: 'A stair of stumps anyone can climb, up to a crag only the Beast can scramble up (as on the route). Rare ingredients grow on top.' },
+  { id: 'crag', name: 'Crag', desc: 'A rock column with strata round it and moss on top. Tall ones only the Beast reaches, leaping at the wall and scrambling up: claw scratches up the side that faces the path give it away. A patch of vines down one side is the Waiter\'s way up, hand over hand.' },
+  { id: 'stair', name: 'Stair', desc: 'A stair of stumps anyone can climb, up to a crag only the Beast can scramble up (as on the route); the Waiter climbs the vines from the top stump. Rare ingredients grow on top.' },
 ];
 function perchModel(id) {
   const list = id === 'stump' ? [{ x: 0, z: 0, r: 1.4, h: 1.2, kind: 'stump' }] : id === 'crag' ? [{ x: 0, z: 0, r: 1.8, h: 5.8, kind: 'crag', beastOnly: true }]
     : [{ x: 2.6, z: 1.4, r: 1, h: 1.1, kind: 'stump' }, { x: 1.1, z: 0.4, r: 1.1, h: 2.1, kind: 'stump' }, { x: -0.6, z: -0.7, r: 1.2, h: 3.1, kind: 'stump' }, { x: -2.9, z: -2.1, r: 1.6, h: 5.8, kind: 'crag', beastOnly: true }];
-  const B = makeBatch(); for (const o of list) addPerchBody(B, { ...o, top: o.h, base: 0, rim: 0, beastOnly: !!o.beastOnly, peak: true }); return B.build();
+  const B = makeBatch(); for (const o of addVines(list.map(o => ({ ...o, top: o.h, base: 0, rim: 0, beastOnly: !!o.beastOnly, peak: true })), CB.climb)) addPerchBody(B, o); return B.build();
 }
 
 // ---- a rest hollow (art/hollow.js)
@@ -679,7 +705,7 @@ const GOLEMS = {
 const BOT_IDS = [...GOLEM_IDS, 'forage'];
 const ASSETS = [
   { id: 'beast', group: 'Avatars', name: 'Beast', fn: 'makeBeast(opts) · stepAvatar(state, cfg, input)', panel: 'beast', play: true, ref: false,
-    desc: 'A wolf/feline line frame your spirit rides as its head. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
+    desc: 'A compact little fox-wolf your spirit rides as its head: a round body on short sturdy legs, a pale collar with two ears, a brush tail tipped with white brew. Left stick runs (the further you push, the faster the gait), right stick looks, Jump leaps.',
     build() { startPlay('beast'); return new THREE.Group(); } },
   { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
     desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
@@ -688,7 +714,7 @@ const ASSETS = [
     desc: 'A little hot air balloon: your spirit rides in a thimble carriage and its flame fills the orb balloon above, glowing through in your colour. A single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
     build: () => overseerModel(), ctl: () => [toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
   { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
-    desc: 'Two line-frame panniers slung either side of the Beast\'s spine with a strap over the back, and one glowing bundle per ingredient it carries, filling left, right, left, right. Shown at game size.',
+    desc: 'A saddle blanket strapped under the Beast\'s belly, a basket on each flank and a bedroll across the top, with one glowing bundle per ingredient it carries, filling left, right, left, right. It sits on the Beast\'s saddle point, so it rides the back as the Beast moves. Shown at game size.',
     build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
   { id: 'kite', group: 'Avatars', name: 'Kite', fn: 'makeKite({ spirit })', zoom: 0.8, ref: false,
     desc: 'Your spirit flying as a little diamond kite on a string tied to the cafe\'s back: nearly flat, nose a little up, the spirit riding where the spars cross. It dips and banks with its drift, a tail of bows streams behind, and the string sags when slack.',
@@ -803,6 +829,11 @@ const ASSETS = [
     desc: 'A burrower\'s three-toed prints, dusted with Glow, winding from the path to the mound where it buried its finds. Every toe points the way it went. In the game they only show close to an avatar on foot, and the mound is dug up by standing on it: Glow for the cafe, ingredients for the pack.',
     build: () => { V.tracksG = tracksModel(); return V.tracksG; },
     ctl: () => [slider('Dug', 'tdig', 0, 1, 0.05), toggle('Dug up', 'topen'), button('Burst', () => V.tracksG?.userData.burst())] },
+  { id: 'quests', group: 'Forest', name: 'Trinket quests', fn: 'makeCamp(color) · makeWish(id, color) · makeTrinket(id, color)', zoom: 0.8, minFit: 0.5,
+    desc: 'Friendly travellers camped beside the path, each by a lantern on a crooked stick. The trinket a traveller is after turns over their head; trinkets glint on the ground. In the game the Waiter talks to them by walking up (they duck from the Beast), picks trinkets up by standing on them, and swaps them for Glow, pebbles and other trinkets.',
+    variants: QUEST_VARIANTS, vkey: 'qfolk',
+    build() { livePatrons = []; questBits = []; return V.lineup ? row(QUEST_VARIANTS.map(v => questModel(v.id)), 4.2) : questModel(V.qfolk); },
+    ctl: () => [toggle('Beast near', 'qbeast'), button('Hand it over', () => questBits.forEach(b => { if (!b.taken) { b.taken = true; b.tr.take(); } }))] },
   { id: 'plant', group: 'Forest', name: 'Ingredient plants', fn: 'makePlant(id, color) · addPlantBody() + makeFruit()', zoom: 0.8, minFit: 0.5,
     desc: 'The plants foraged along the route, at game size.', variants: PLANT_VARIANTS, vkey: 'plant',
     build() { if (V.lineup) return row(PLANT_IDS.map(plantModel), 1.4); V.plantG = plantModel(V.plant); return V.plantG; },

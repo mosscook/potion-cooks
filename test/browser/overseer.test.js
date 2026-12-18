@@ -63,6 +63,8 @@ test('waves: the warning beacon and dot, the wave, and the ledger after it is cl
     await page.evaluate(() => { __game.S.waves.t = __game.CONTENT.balance.waves.warn + 0.5; });
     await page.waitForFunction(() => !!__game.S.waves.warn, null, { timeout: 15000 });
     await page.waitForFunction(() => __game.outside.scene.children.some(o => o.isGroup && o.visible && o.children.length === 8 && o.userData.ring), null, { timeout: 15000 });
+    // the beacon is up: skip the rest of the warning too (12 s of game time is over 30 s on a slow CI runner)
+    await page.evaluate(() => { const X = __game.S.waves; if (X.warn) X.t = Math.min(X.t, 0.5); });
     await page.waitForFunction(() => !!__game.S.waves.active, null, { timeout: 30000 });
     // everyone in it is content: it clears, pays, and the ledger card shows
     await page.waitForFunction(() => { const A = __game.S.waves.active; return A && A.made >= A.queue.length; }, null, { timeout: 30000 });

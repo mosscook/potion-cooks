@@ -114,7 +114,10 @@ export const SPEED_LOOKS = {
 // tilt: after aiming at the avatar the view tips up by this much (radians), so the avatar sits low in the frame
 // and you see farther ahead (Moss 2026-12-16 "angle view upwards more")
 export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled back and raised (Moss 2026-12-16; was 4.4, 0.32)
-   height = 1, speed = SPEED_LOOKS.rush, groundAt = null, tilt = 0.2, overAt = null } = {}) {
+   height = 1, speed = SPEED_LOOKS.rush, groundAt = null, tilt = 0.2, overAt = null, followCone = 0 } = {}) {
+  // followCone (radians): drift back behind the avatar only while it runs within this angle of the view, fading out
+  // toward the edge, so holding the stick to one side runs a straight line across the view instead of spiralling
+  // round as the camera chases the heading (0: always follow)
   // overAt(x, z): true where the camera should rise for a view from above (inside a bramble maze), easing in and out
   const c = { yaw: 0, pitch, dist, tilt, follow: true, idle: 0, focus: new THREE.Vector3(), fov: 52, inited: false, height, speed: { ...speed }, sp01: 0, over: 0 };
   c.update = (dt, v, look, mouse, maxSpeed) => {
@@ -126,7 +129,7 @@ export function makeChaseCam(camera, { dist = 5.4, pitch = 0.46,   // pulled bac
     c.yaw -= lx * 3.2 * dt + mouse.x * 0.006; c.pitch = clamp(c.pitch + ly * 1.8 * dt + mouse.y * 0.004, -0.15, 1.25);
     mouse.x = mouse.y = 0;
     c.idle = (Math.abs(lx) + Math.abs(ly) > 0.02) ? 0 : c.idle + dt;
-    if (c.follow && c.idle > 0.8 && sp > 2) c.yaw += angDiff(c.yaw, v.heading) * dt * 1.4 * sp01;
+    if (c.follow && c.idle > 0.8 && sp > 2) { const d = angDiff(c.yaw, v.heading); c.yaw += d * dt * 1.4 * sp01 * (followCone ? clamp(1 - Math.abs(d) / followCone, 0, 1) : 1); }
     const tx = v.x + v.vx * 0.12, ty = v.y + h * 1.05, tz = v.z + v.vz * 0.12;
     if (!c.inited) { c.focus.set(tx, ty, tz); c.yaw = v.heading; c.inited = true; }
     const kh = damp(14, dt), kv = damp(v.ground ? 10 : 5, dt);

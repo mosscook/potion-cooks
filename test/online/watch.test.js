@@ -37,7 +37,8 @@ test('a watcher flies a kite, or follows a player inside and out, and changes no
   try {
     await W.page.waitForFunction(() => __game.watching && __game.online?.status === 'open' && __game.S.phase === 'play', null, { timeout: 30000 });
     // by default the watcher flies a kite of its own: a 'w' player at the Kite station, with the kite's sticks
-    await W.page.waitForFunction(() => __game.pid === 'w1' && __game.me.mode === 'kite' && document.body.classList.contains('kiting'), null, { timeout: 8000 });
+    // the page asks for its kite from its frame loop (every 2 s): on the slow CI runner that took longer than 8 s twice, so it gets 20
+    await W.page.waitForFunction(() => __game.pid === 'w1' && __game.me.mode === 'kite' && document.body.classList.contains('kiting'), null, { timeout: 20000 });
     assert.equal(await g(W, () => !!__game.maker), false, 'no spirit maker for a watcher');
     assert.equal(await g(W, () => getComputedStyle(document.getElementById('stick')).display), 'block');
     assert.equal(await g(W, () => getComputedStyle(document.getElementById('wNext')).display), 'none');
