@@ -104,6 +104,9 @@ const P = {
   rumour: '<path d="M3.5 4.5h17v11h-9l-5 4.5v-4.5h-3z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="2.4"/>',
   clock: '<polygon points="12,2.5 18.7,5.3 21.5,12 18.7,18.7 12,21.5 5.3,18.7 2.5,12 5.3,5.3"/><path d="M12 6.5V12l3.5 2.5"/>',
   trap: '<polygon points="12,2.5 13.8,7.6 18.7,5.3 16.4,10.2 21.5,12 16.4,13.8 18.7,18.7 13.8,16.4 12,21.5 10.2,16.4 5.3,18.7 7.6,13.8 2.5,12 7.6,10.2 5.3,5.3 10.2,7.6"/><polygon points="12,9.5 14.5,12 12,14.5 9.5,12" class="f"/>',
+  // a thistle mine floating on its down (sim/mines.js), and the Overseer's sleepy brew bottle with its z (sim/sleepy.js)
+  mine: '<path d="M12 9.5V6M12 6L8 2.5M12 6l4-3.5M12 6V2"/><polygon points="12,9.5 15.5,11 17,14.5 15.5,18 12,19.5 8.5,18 7,14.5 8.5,11" class="t"/><path d="M12 19.5V22M17 14.5h3M4 14.5h3M15.5 18l2 2M8.5 18l-2 2M15.5 11l2-1.5M8.5 11l-2-1.5"/>',
+  sleepy: '<g transform="translate(-2 -1)"><path d="M8 9h5v2l2.5 2.5V22h-10v-8.5L8 11z" class="t"/><path d="M8.5 9V7.5h4V9"/></g><path d="M16 3h5l-5 5h5"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
   // the Waiter's buddy (its floating mind eye) with a basket under it: the buddy ferry (sim/ferry.js)
   buddy: '<circle cx="12" cy="7.5" r="3.5" class="t"/><path d="M8.5 6.5C6 4 3.5 4.5 2.5 6.5c1.5 1.5 3.5 2 6 1.5M15.5 6.5C18 4 20.5 4.5 21.5 6.5c-1.5 1.5-3.5 2-6 1.5"/><path d="M10 11l-2 4.5M14 11l2 4.5"/><path d="M6.5 15.5h11l-1.5 5.5h-8z" class="t"/>',

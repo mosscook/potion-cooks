@@ -5,6 +5,7 @@ updated: 2026-12-18
 ---
 ## 18 December 2026
 
+- **Floating mines and sleepy brew for the Overseer.** Spiky thistle mines now drift high over the route at the Overseer's height: glide into one and it bursts, costing Glow and sending the balloon reeling for a moment. They creep toward an Overseer that hovers too long. Only the Waiter can shoot them down: raise the bow, lock on and loose. And the Overseer has a new button above its towers that drops a bottle of soothing sleepy white brew: every patron in the splash dozes off for a few seconds, ferals included. See [Sleepy brew](overseer#sleepy-brew) and [Floating mines](overseer#floating-mines).
 - **Every cafe starts over as a larva.** The family cafe is back to its first life stage, with no evolutions and an empty Growth bar, so the climb from larva to beetle starts again. Pebbles, town upgrades and the regulars you know are kept. Testers can start the cafe over any time with `?dev`: tap the dashed larva button twice. See [Growth and evolutions](growth).
 
 ## 17 December 2026

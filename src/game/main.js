@@ -19,6 +19,7 @@ import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeBeastOut } from './beast-out.js';
 import { makeOverseerOut } from './overseer-out.js';
+import { makeSleepyButton } from './sleepy-drop.js';
 import { makeKiteOut } from './kite-out.js';
 import { kiteView } from './features/kite.js';
 import { makeLightPools } from './light-pools.js';
@@ -130,6 +131,7 @@ const townUI = makeTownUI(world, { send, toast: ui.toast, onEvo: ui.openEvo, pro
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const bout = makeBeastOut({ send });   // the Beast outside: Tail (hold: rooted, the look stick swings it) and Camo
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
+const sleepyBtn = makeSleepyButton({ send, world });   // the Overseer's sleepy brew drops (sleepy-drop.js, sim/sleepy.js)
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
@@ -447,6 +449,7 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
+  if (m === 'exit' && me?.av?.kind === 'overseer') sleepyBtn.sync(me, S); else sleepyBtn.hide();   // the Overseer's sleepy brew (sleepy-drop.js)
   if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
     watchView = watch.frame(dt, S, lastI, W / H);
     winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;

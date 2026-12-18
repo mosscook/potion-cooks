@@ -475,6 +475,8 @@ function stepSpirits(S, world, dt, ev) {
   const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
     const ox = s.x, oz = s.z; s.t += dt; s.hitCD -= dt; s.stun = Math.max(0, s.stun - dt);
+    // dozing (an Overseer's sleepy brew, sim/sleepy.js counts it down): stays put, wants and patience wait, no bites
+    if (s.sleep > 0 && s.state !== 'content' && s.state !== 'leave' && s.state !== 'decor') { if (s.state === 'feral') C.ferals++; s.wvx = 0; s.wvz = 0; continue; }
     const dB = Math.hypot(s.x - B.x, s.z - B.z), active = live && Math.abs(s.z - B.z) < SP.activeAhead, K = patronOf(world, s)?.sim;
     patronTick(S, world, s, dt, open, dB);
     let calmK = 1; for (const h of hollows) if (h !== s && Math.hypot(h.x - s.x, h.z - s.z) < HO.calmRadius) { calmK = HO.calmPatience; break; }
