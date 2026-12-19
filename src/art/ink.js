@@ -21,10 +21,11 @@ import { halo, DRINKS } from './assets.js';
 import { PAPER } from './paper.js';
 import { newFrame, genPrims, seeded, marchSquares, chainLoops } from './flames.js';
 import { HAIR_DEFAULTS, addHair } from './hair.js';
+import { accessoryStrand } from './accessories.js';
 import { INK_LOD, inkLodFor } from './ink-lod.js';
 import { genForm } from './flame-forms.js';
 import { traceEdges } from './ink-edge.js';
-import { makeClaySpirit, EYE_DARK } from './clay-spirit.js';
+import { makeClaySpirit, EYE_DARK, wireColor } from './clay-spirit.js';
 export { EYE_DARK };
 
 // Moss's first pick from the Flame lab (boiling ink), kept as a preset
@@ -37,7 +38,7 @@ export const INK_DEFAULTS = { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hoo
   flicker: 2.5, sway: 2, speed: 0.5, seed: 1, color: 0xff5a4a, heat: 0.7, fps: 8, glow: 0, eye: true, legs: true, legLen: 0.6, stance: 0.04, foot: 0.05, knee: 0.2,
   res: 20, chunk: 4, jitter: 0, boil: 24, passes: 3, dark: 1, view: 1, roil: 0, roilFreq: 0.5, roilSpeed: 0, climb: 0, climbSpeed: 0.1, blobs: 2, blobSize: 1.5, blobRise: 3,
   overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 1.1, spring: 0.55, stretch: 2, squash: 2, jump: 2,
-  move: 'legs', ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
+  move: 'legs', acc: 'none', accSize: 1, accTilt: 0, wire: -1, ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
 // pinch-off blobs mostly travel with the spirit: they slip back this share of its speed (1 = left behind in the world)
 const TRAIL = 0.4;
 // [min, max, step, label, group]; shape sliders come from FLAME_SHAPE_RANGES in flames.js
@@ -263,6 +264,14 @@ export class InkBody {
     if (INK_LOD.on) { INK_LOD.frameMs += performance.now() - t0; INK_LOD.frameTraced++; }
     return true;
   }
+  // the wire accessory (accessories.js), bent with the flame like its parts (lean, stream, squash): one strand of points
+  // in body space (the space solid() fills, the flame's base at 0), or null when it wears none
+  wirePts() {
+    const o = this.o, F = this.F; if (!o.acc || o.acc === 'none' || !F.n) return null;
+    const pts = accessoryStrand(o, F, this.T || 0, { sx: this.d[0], sz: this.d[1], vy: this.ground ? 0 : this.vy, walk: this.walk }); if (!pts) return null;
+    const rB = F.rB, L = F.L, sy = this.s, sx = 1 / Math.sqrt(Math.max(0.3, sy)), d0 = this.d[0], d1 = this.d[1];
+    return pts.map(([x, y, z]) => { const h = Math.max(0, Math.min(1.3, (y - rB * 0.6) / L)), bb = h * h * L * 0.9; return [(x + d0 * bb) * sx, y * sy, (z + d1 * bb) * sx]; });
+  }
   // the outline straight from the parts (ink-edge.js): each part's exact outline, cut where it meets another, plus
   // the inner flame (the body parts again, shrunk about the pivot) and the dark fill
   edges(nq, res, def) {
@@ -329,18 +338,23 @@ export class InkBody {
     return true;
   }
   // how the spirit gets about (o.move; o.legs false = it floats): line parts in spirit space, no feet (Moss 2026-12-15)
-  //   legs: two stick legs   quad: four, trotting   spider: six splayed legs, scuttling   pogo: one springy stick, hopping
-  //   slither: a snake tail on the ground with the flame reared up on its neck like a cobra   wheel: a spoked wheel on a fork
+  //   legs: two stick legs   quad: four, trotting, every knee bent forward, and a tail   spider: six splayed legs, scuttling
+  //   slither: one line, a snake tail on the ground with the flame reared up on its neck like a cobra   wheel: a spoked wheel on a fork
   //   tentacles: dangling wavy strands under a floating flame. All tuck up or trail in the air.
   legs(put) {
     const o = this.o, m = this.walk, air = this.ground ? 0 : 1, L = o.legLen, lift = this.lift, mv = o.move || 'legs', ph = this.phase, t = this.t || 0;
     const knee = (a, b, k, sx = 0) => [(a[0] + b[0]) / 2 + sx, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + k];
     if (mv === 'quad') {
+      // the back knees bend the same way as the front ones (Moss 2026-12-19)
+      const zb = Math.max(0.1, o.stance + 0.06);
       for (const [sx, sz, off] of [[1, 1, 0], [-1, 1, Math.PI], [1, -1, Math.PI], [-1, -1, 0]]) {
-        const p = ph + off, z0 = sz * Math.max(0.1, o.stance + 0.06), sw = Math.sin(p) * 0.07 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.05 * m * (1 - air);
+        const p = ph + off, z0 = sz * zb, sw = Math.sin(p) * 0.07 * m * (1 - air), up = Math.max(0, Math.cos(p)) * 0.05 * m * (1 - air);
         const hip = [sx * o.stance * 0.8, lift + 0.03, z0 * 0.8], ank = [sx * o.stance * 0.9, this.y + 0.004 + up + air * L * 0.4, z0 + sw - air * 0.03 * sz];
-        const k = knee(hip, ank, sz * o.knee * L * 0.4 + air * 0.04 * sz, sx * 0.01); put(hip, k); put(k, ank);
+        const k = knee(hip, ank, o.knee * L * 0.4 + air * 0.04, sx * 0.01); put(hip, k); put(k, ank);
       }
+      // the tail: one line from the rump, arching up and back, wagging (faster as it trots)
+      const n = 6, tl = 0.16 + L * 0.35, wag = Math.sin(t * (4 + 6 * m)) * (0.05 + 0.04 * m); let prev = [0, lift + 0.03, -zb * 0.8];
+      for (let i = 1; i <= n; i++) { const u = i / n, q = [wag * u * u + Math.sin(t * 1.3) * 0.01 * u, lift + 0.03 + Math.sin(u * 2.2) * tl * 0.55 - air * u * u * 0.05, -zb * 0.8 - tl * u * 0.85]; put(prev, q); prev = q; }
     } else if (mv === 'spider') {
       for (let i = 0; i < 6; i++) {
         const sx = i < 3 ? 1 : -1, a = sx * (0.55 + (i % 3) * 1.0), p = ph * 1.4 + (i % 2 ? Math.PI : 0), up = Math.max(0, Math.cos(p)) * 0.06 * m * (1 - air);
@@ -348,22 +362,15 @@ export class InkBody {
         const hip = [ca * 0.08, lift + 0.04, sa * 0.08], ank = [ca * reach * (1 - air * 0.4) - sa * sw, this.y + 0.004 + up + air * L * 0.3, sa * reach * (1 - air * 0.4) + ca * sw];
         const kn = [ca * reach * 0.55, lift + 0.08 + L * 0.25 + o.knee * 0.06, sa * reach * 0.55]; put(hip, kn); put(kn, ank);
       }
-    } else if (mv === 'pogo') {
-      // one stick with a coil spring in the middle, squashing as it lands
-      const top = [0, lift + 0.03, 0], foot = [0, this.y + (air ? Math.min(0.12, this.vy * 0.03 + 0.06) : 0.004), 0], n = 6, c0 = 0.35, c1 = 0.7;
-      const at = u => [0, top[1] + (foot[1] - top[1]) * u, 0]; put(top, at(c0)); put(at(c1), foot);
-      for (let i = 0; i < n; i++) { const a = at(c0 + (c1 - c0) * i / n), b = at(c0 + (c1 - c0) * (i + 1) / n), w = (i % 2 ? -1 : 1) * 0.045; a[0] += i ? -w : 0; b[0] += w; put(a, b); }
     } else if (mv === 'slither') {
       // cobra: the neck rises from the ground under the flame; the tail runs back along the ground in S waves
-      const n = 12, len = 0.55 + L * 1.4, wav = 0.05 + 0.1 * m, sp = ph * 1.6, w0 = 0.05 + o.stance * 0.3;
+      const n = 12, len = 0.55 + L * 1.4, wav = 0.05 + 0.1 * m, sp = ph * 1.6;
       const pts = [];
       for (let i = 0; i <= 4; i++) { const u = i / 4; pts.push([Math.sin(t * 1.3) * 0.02 * u, lift + 0.02 - (lift - this.y - 0.02) * Math.sin(u * Math.PI / 2), 0.03 - 0.1 * u * u]); }
       for (let i = 1; i <= n; i++) { const u = i / n, z = -0.07 - len * u, lift2 = air * u * u * 0.25;
         pts.push([Math.sin(z * 9 + sp) * wav * u * 1.6 + Math.sin(t * 0.9 + u * 3) * 0.03 * (1 - m), this.y + 0.012 + lift2 + (i === n ? 0.04 * (1 - m) : 0), z]); }
-      // two lines, a body width apart, closing to a point at the tail tip
-      for (const sx of [1, -1]) for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], b = pts[i + 1], wa = w0 * (1 - i / (pts.length - 1)), wb = w0 * (1 - (i + 1) / (pts.length - 1));
-        put([a[0] + sx * wa, a[1], a[2]], [b[0] + sx * wb, b[1], b[2]]); }
+      // one line down the middle, neck to tail tip (Moss 2026-12-19)
+      for (let i = 0; i < pts.length - 1; i++) put(pts[i], pts[i + 1]);
     } else if (mv === 'wheel') {
       const R = Math.max(0.08, (lift - this.y) * 0.42), cy = this.y + R, rot = this.dist / R, N = 10;
       for (const sx of [0.05, -0.05]) put([sx, lift + 0.03, 0], [sx, cy, 0]);   // fork
@@ -385,14 +392,13 @@ export class InkBody {
       }
     }
   }
-  // how high the flame rides: on its legs, reared up on a cobra neck, bouncing on a pogo, bobbing as it floats
+  // how high the flame rides: on its legs, reared up on a cobra neck, bobbing as it floats
   get lift() {
     if (this.mounted) return 0;
     const o = this.o, m = this.walk, walking = this.ground && m > 0.02, t = this.t || 0;
     if (!o.legs) return 0.16 + this.y;
     switch (o.move) {
       case 'slither': return o.legLen * 0.9 + 0.12 + this.y + Math.sin(t * 1.6) * 0.015;
-      case 'pogo': return o.legLen + this.y + (walking ? Math.abs(Math.sin(this.phase * 0.8)) * 0.12 * m : Math.abs(Math.sin(t * 3)) * 0.02);
       case 'spider': return o.legLen * 0.55 + 0.06 + this.y + (walking ? Math.abs(Math.sin(this.phase * 1.4)) * 0.015 * m : 0);
       case 'tentacles': return o.legLen * 0.85 + 0.1 + this.y + Math.sin(t * 2) * 0.03;
       case 'wheel': return o.legLen + this.y;
@@ -409,7 +415,7 @@ export function restLift(o) {
 // how far its legs or tail reach out from its middle (slither tails run back along the ground)
 export function moveReach(o) {
   if (!o.legs) return 0;
-  return { slither: 0.62 + o.legLen * 1.4, spider: 0.2 + o.legLen * 0.55 + o.stance, quad: Math.max(0.1, o.stance + 0.06) }[o.move] ?? o.stance;
+  return { slither: 0.62 + o.legLen * 1.4, spider: 0.2 + o.legLen * 0.55 + o.stance, quad: Math.max(0.1, o.stance + 0.06) + 0.16 + o.legLen * 0.35 }[o.move] ?? o.stance;
 }
 // growable line buffer with colours
 class LineBuf {
@@ -434,7 +440,7 @@ export function makeInkSpirit(opts = {}) {
   const glow = halo(0xffffff, 1, 1); glow.material.color = B.pal.outer; body.add(glow);
   const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); bb.add(eye);
   const hist = []; let lastPos = null;
-  const tmpV = new THREE.Vector3(), M = new THREE.Matrix4();
+  const tmpV = new THREE.Vector3(), M = new THREE.Matrix4(), tmpC = new THREE.Color();
   const e = { root, body: B, opts: o,
     drive(vx, vz) { B.want.set(vx, vz); },
     jump(p) { return B.jump(p); }, act(n) { B.act(n); },
@@ -462,8 +468,9 @@ export function makeInkSpirit(opts = {}) {
           const ox = lx * r.x + lz * r.z, oy = lx * u.x + lz * u.z + h.age * 0.25, f = 0.55 / (k + 1.5);
           for (let i = 0; i < h.n; i++) ghosts.v(h.P[i * 3] + ox, h.P[i * 3 + 1] + oy, -0.01, h.C[i * 3] * f, h.C[i * 3 + 1] * f, h.C[i * 3 + 2] * f); }); }
       ghosts.end();
-      legs.begin(); legs.obj.visible = !!o.legs;
+      legs.begin(); const wp = B.wirePts(); legs.obj.visible = !!o.legs || !!wp;
       if (o.legs) { const c = B.pal.outer; B.legs((a, b) => { legs.v(a[0], a[1], a[2], c.r, c.g, c.b); legs.v(b[0], b[1], b[2], c.r, c.g, c.b); }); }
+      if (wp) { const c = wireColor(o, B.pal, tmpC), ly = B.lift; for (let i = 1; i < wp.length; i++) { const a = wp[i - 1], b = wp[i]; legs.v(a[0], a[1] + ly, a[2], c.r, c.g, c.b); legs.v(b[0], b[1] + ly, b[2], c.r, c.g, c.b); } }
       legs.end();
       const f = B.basis.f, rB = B.F.rB; glow.position.set(-f.x * rB * 1.6, rB * B.s, -f.z * rB * 1.6); glow.scale.setScalar(rB * 9 * (0.3 + o.glow) * (1 + B.flare * 0.5)); glow.material.opacity = o.glow * (1 + B.flare);
     },

@@ -142,3 +142,25 @@ test('waiter: keys work and the frame stays cheap to draw', async () => {
     assert.deepEqual(errors, [], JSON.stringify(await diag(page)));
   } finally { await close(); }
 });
+
+// Moss 2026-12-19: "keep leg style when using waiter avatar but still add the arms": the Waiter walks on its spirit's
+// own legs (four legs, a cobra tail, a wheel...) or floats with it, arms and all; two legs are the frame's running legs
+test("the Waiter walks on its spirit's own legs, and keeps its arms", async () => {
+  const { page, errors, close } = await open();
+  try {
+    const drawn = () => page.evaluate(() => { const w = __viewer.play.waiter; let n = 0, bad = 0;
+      w.root.traverse(o => { if (o.type !== 'LineSegments' || !o.visible) return; const a = o.geometry.attributes.position; n += o.geometry.drawRange.count === Infinity ? a.count : o.geometry.drawRange.count;
+        for (let i = 0; i < a.count * 3; i++) if (!Number.isFinite(a.array[i])) bad++; });
+      return { style: w.legStyle, n, bad }; });
+    const after = async patch => { await page.evaluate(p => __viewer.play.waiter.set({ spirit: p }), patch); await page.waitForTimeout(400); return drawn(); };
+    const two = await after({ legs: true, move: 'legs' });
+    assert.equal(two.style, null);
+    for (const move of ['quad', 'spider', 'slither', 'wheel', 'tentacles']) {
+      const d = await after({ legs: true, move, legLen: 0.4 });
+      assert.equal(d.style, move); assert.equal(d.bad, 0, move); assert.notEqual(d.n, two.n, `${move} draws its own legs`);
+    }
+    const float = await after({ legs: false });
+    assert.equal(float.style, 'float'); assert.ok(float.n < two.n, 'floating: no legs, but the arms are still there'); assert.ok(float.n > 0);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});

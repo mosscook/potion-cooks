@@ -1,5 +1,5 @@
 // Player spirit styles: the look a player builds in the spirit maker (src/spirit.html), as plain data.
-// A style is a small object of ink-spirit settings (art/ink.js INK_DEFAULTS keys, hair from art/hair.js).
+// A style is a small object of ink-spirit settings (art/ink.js INK_DEFAULTS keys, wire accessories from art/accessories.js).
 // It travels as a short style code ("PC1-...") that players copy and paste to save and share looks, and that the
 // game sends to the room so everyone sees everyone's own spirit. Every field is quantised to one base-36 digit
 // (colours take five), so a code is short, and anything pasted is clamped to these ranges before use.
@@ -11,12 +11,18 @@
 //   licks, lickSize, around   small teeth that climb the flanks: how many, how big, sides only or all round
 //   side, spread   size of the side parts (side petals, buns) and how far out they sit
 //   crackle        how jagged the upper outline is (small teeth sliding up it; 0 = a clean line)
-// Codes from before base looks (no form digit) keep their colour, hair, legs and moves and take the starter shape.
+// Codes from before base looks (no form digit) keep their colour, legs and moves and take the starter shape.
+//
+// Hair cuts are gone (Moss 2026-12-19): a spirit wears a single-strand wire accessory instead (acc, accSize, accTilt,
+// wire = its colour, -1 a bright wire from the flame). The hair fields stay in the code order so old codes still
+// read, but every style is cleaned to no hair. Pogo is gone too: a pogo style walks on two legs.
 
 // how a spirit gets about (art/ink.js InkBody.legs); legs: false still means it floats
+// ('pogo' stays in the list only so the codes keep their digits: cleanStyle turns it into legs)
 export const MOVES = ['legs', 'quad', 'spider', 'pogo', 'slither', 'wheel', 'tentacles'];
 export const FORM_IDS = ['drop', 'duo', 'tulip', 'crown', 'bun', 'puff', 'ears', 'cloud', 'horns', 'sprout', 'blaze'];   // = art/flame-forms.js FORM_IDS
-export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS
+export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS (old codes only)
+export const ACC_IDS = ['none', 'crown', 'halo', 'tophat', 'witch', 'bow', 'flower', 'antenna', 'horns', 'wings', 'scarf'];   // = art/accessories.js ACC_IDS
 
 // field -> [min, max] (quantised to 35 levels, so a range's middle is exact), { int: [min, max] }, { enum: [...] }, 'color', 'color?' (-1 = none) or 'bool'.
 // Order is the code order: only ever append new fields (old codes then still load, new fields keep their defaults).
@@ -30,6 +36,7 @@ export const STYLE_FIELDS = {
   chunk: { int: [1, 5] }, passes: { int: [1, 3] }, jitter: [0, 0.05], roil: [0, 1.5], gradient: [0, 1], dark: 'bool', seed: { int: [1, 36] },
   move: { enum: MOVES },
   form: { enum: FORM_IDS }, side: [0.5, 1.5], spread: [0.5, 1.5], crackle: [0, 2],
+  acc: { enum: ACC_IDS }, accSize: [0.6, 1.6], accTilt: [-1, 1], wire: 'color?',
 };
 const KEYS = Object.keys(STYLE_FIELDS);
 const D36 = '0123456789abcdefghijklmnopqrstuvwxyz', Q = 34;
@@ -41,6 +48,7 @@ export const STYLE_DEFAULT = {
   hairSize: 1, hairLen: 1, hairDroop: 0.75, hairSide: 0, hairSwing: 1, legs: true, legLen: 0.6, stance: 0.04, knee: 0.2,
   flicker: 1, sway: 1, blobs: 0.6, core: 0.5, heat: 0.7, glow: 0, chunk: 3, passes: 1, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1, move: 'legs',
   form: 'drop', side: 1, spread: 1, crackle: 1,
+  acc: 'none', accSize: 1, accTilt: 0, wire: -1,
 };
 // the fields that shaped the flame before base looks: a style without a form takes the starter's values for these
 const LEGACY_SHAPE = ['height', 'width', 'taper', 'lean', 'hook', 'licks', 'lickSize', 'around', 'goo', 'flicker', 'sway', 'blobs', 'core', 'chunk', 'passes'];
@@ -60,6 +68,8 @@ function snap(f, v, fallback) {
 export function cleanStyle(s = {}) {
   const out = {}; if (!s || typeof s !== 'object') s = {};
   for (const k of KEYS) out[k] = snap(STYLE_FIELDS[k], s[k], STYLE_DEFAULT[k]);
+  out.hair = 'none';   // hair cuts are retired: wire accessories took their place
+  if (out.move === 'pogo') out.move = 'legs';   // so is the pogo stick
   return out;
 }
 export function encodeStyle(s) {

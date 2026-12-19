@@ -1,22 +1,52 @@
 // Player spirit styles (content/spirit-style.js): style codes round-trip, anything pasted is made safe, the sim
-// keeps each player's look, and the hair cuts the code knows are the ones art/hair.js draws.
+// keeps each player's look, and the wire accessories the code knows are the ones art/accessories.js draws.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, MOVES, NAME_MAX, cleanName, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
+import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, ACC_IDS, MOVES, NAME_MAX, cleanName, cleanStyle, encodeStyle, decodeStyle, isStyleCode } from '../../src/content/spirit-style.js';
 import { HAIR_IDS as ART_HAIR, HAIR_STYLES, HAIR_DEFAULTS, addHair } from '../../src/art/hair.js';
+import { ACC_IDS as ART_ACC, ACCESSORIES, accessoryStrand } from '../../src/art/accessories.js';
 import { setup } from './helpers.js';
 
-test('the style code knows every hair cut the art draws, in the same order', () => {
-  assert.deepEqual(HAIR_IDS, ART_HAIR);
+test('the style code knows every hair cut the art draws (for old codes), and every wire accessory, in the same order', () => {
+  assert.deepEqual(HAIR_IDS, ART_HAIR); assert.deepEqual(ACC_IDS, ART_ACC);
+});
+
+test('hair cuts and the pogo stick are retired: every style is cleaned to no hair, and a pogo walks on legs', () => {
+  assert.equal(cleanStyle({ hair: 'mohawk' }).hair, 'none');
+  assert.equal(cleanStyle({ move: 'pogo' }).move, 'legs');
+  const old = encodeStyle({ ...STYLE_DEFAULT, move: 'slither' }).replace(/^PC1-./, 'PC1-5');   // an old code with a mohawk
+  assert.equal(decodeStyle(old).hair, 'none'); assert.equal(decodeStyle(old).move, 'slither');
+  // codes from before accessories wear none
+  const KEYS = Object.keys(STYLE_FIELDS), full = encodeStyle({ ...STYLE_DEFAULT, color: 0x5cc8ff });
+  const before = decodeStyle(full.slice(0, full.length - (KEYS.length - KEYS.indexOf('acc')) - 4));
+  assert.equal(before.acc, 'none'); assert.equal(before.wire, -1); assert.equal(before.color, 0x5cc8ff);
+});
+
+test('every wire accessory is one strand of wire, round the head', () => {
+  // a frame like a Drop base look's: the belly, then the flame up to its tip
+  const rB = 0.3, F = { P: new Float32Array(80 * 8), G: new Float32Array(80), n: 2, rB, L: 0.56, tip: [0, 0.86, 0, 0.004] };
+  F.P.set([0, rB, 0, rB, 0, 0.5, 0, 0.2, 0, 0.5, 0, 0.2, 0, 0.86, 0, 0.004]);
+  for (const id of ACC_IDS) {
+    for (const k of [0.6, 1, 1.6]) for (const tilt of [-1, 0, 1]) {
+      const pts = accessoryStrand({ acc: id, accSize: k, accTilt: tilt }, F, 1.3, { sx: 0.2, sz: -0.3, vy: -2, walk: 1 });
+      if (id === 'none') { assert.equal(pts, null); continue; }
+      assert.ok(Array.isArray(pts) && pts.length >= 8, id);
+      for (const p of pts) { assert.equal(p.length, 3, id); assert.ok(p.every(Number.isFinite), id); assert.ok(Math.hypot(p[0], p[1] - rB * 2, p[2]) < rB * 5, `${id} stays near the head`); }
+      // one strand: no jump between neighbours longer than a hat is wide
+      for (let i = 1; i < pts.length; i++) assert.ok(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]) < rB * 1.6, `${id} has no gap at ${i}`);
+    }
+  }
+  assert.ok(Object.values(ACCESSORIES).every(a => a.name && a.desc));
 });
 
 test('style codes round-trip, and stay short', () => {
-  const looks = [STYLE_DEFAULT, { ...STYLE_DEFAULT, hair: 'mohawk', color: 0x7fe0d0, hairColor: 0xffffff, legs: false, dark: false, lean: -1, seed: 36 }];
+  const looks = [STYLE_DEFAULT, { ...STYLE_DEFAULT, acc: 'flower', color: 0x7fe0d0, wire: 0xffffff, legs: false, dark: false, lean: -1, seed: 36 }];
   for (const h of HAIR_IDS) looks.push({ ...STYLE_DEFAULT, hair: h, hairSide: 0.5, hairLen: 1.7 });
+  for (const a of ACC_IDS) looks.push({ ...STYLE_DEFAULT, acc: a, accSize: 1.3, accTilt: -0.5, wire: 0xffe066 });
   for (const m of MOVES) looks.push({ ...STYLE_DEFAULT, move: m, legLen: 0.5 });
   for (const s of looks) {
     const code = encodeStyle(s), back = decodeStyle(code);
-    assert.ok(isStyleCode(code), code); assert.ok(code.length < 60, code);
+    assert.ok(isStyleCode(code), code); assert.ok(code.length < 70, code);
     assert.deepEqual(back, cleanStyle(s)); assert.equal(encodeStyle(back), code);
   }
   // the middle of a symmetric range survives (lean 0, side 0)
@@ -28,17 +58,17 @@ test('pasted junk is refused or clamped', () => {
   const s = decodeStyle('{"hair":"afro?","height":99,"color":"#00ff00","licks":-3,"legs":"yes"}');
   assert.equal(s.hair, 'none'); assert.equal(s.height, STYLE_FIELDS.height[1]); assert.equal(s.color, 0x00ff00); assert.equal(s.licks, 0); assert.equal(s.legs, STYLE_DEFAULT.legs);
   // a shorter (older) code still loads: missing fields keep their defaults
-  const short = encodeStyle({ ...STYLE_DEFAULT, hair: 'braid' }).slice(0, 12);
-  assert.equal(decodeStyle(short).hair, 'braid'); assert.equal(decodeStyle(short).seed, STYLE_DEFAULT.seed);
+  const short = encodeStyle({ ...STYLE_DEFAULT, color: 0xb070ff }).slice(0, 12);
+  assert.equal(decodeStyle(short).color, 0xb070ff); assert.equal(decodeStyle(short).seed, STYLE_DEFAULT.seed);
   assert.equal(decodeStyle(short).move, 'legs');
   assert.equal(decodeStyle('{"move":"hover-car"}').move, 'legs'); assert.equal(decodeStyle('{"move":"slither"}').move, 'slither');
   // codes are typed by hand too: spaces and capitals are fine
-  const c = encodeStyle({ ...STYLE_DEFAULT, hair: 'puff' });
-  assert.equal(decodeStyle(' ' + c.toUpperCase().replace('PC1-', 'PC1- ') + ' ').hair, 'puff');
+  const c = encodeStyle({ ...STYLE_DEFAULT, acc: 'horns' });
+  assert.equal(decodeStyle(' ' + c.toUpperCase().replace('PC1-', 'PC1- ') + ' ').acc, 'horns');
 });
 
 test('the look command sets a player look at any time, and ignores bad codes', () => {
-  const { S, cmd } = setup({ phase: 'title' }), code = encodeStyle({ ...STYLE_DEFAULT, hair: 'pigtails' });
+  const { S, cmd } = setup({ phase: 'title' }), code = encodeStyle({ ...STYLE_DEFAULT, acc: 'wings' });
   cmd('look', { code }); assert.equal(S.players.p1.look, code);
   cmd('look', { code: 'PC1-!!' }); cmd('look', { code: { evil: true } }); cmd('look', { code: 'x'.repeat(5000) });
   assert.equal(S.players.p1.look, code);

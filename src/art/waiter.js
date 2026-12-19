@@ -7,6 +7,10 @@
 // The spirit's mind eye does not sit in the head: it floats beside the frame like a little fairy and flies over the
 // targeted spirit (api.fairy, a world-space group the caller adds to the scene).
 // Everything here is visual: it reads the waiter's sim state (src/sim/waiter.js) and animates procedurally.
+// Legs follow the player's own spirit (Moss 2026-12-19: "keep leg style when using waiter avatar but still add the
+// arms"): two legs use the frame's own running legs; four legs, a scuttler's six, a cobra tail, a wheel or jelly
+// tentacles are the spirit's own (art/ink.js InkBody.legs) scaled to the hub's height and driven by the run; a floating
+// spirit floats, arms and all. Climbing and swimming always use the frame's legs (their poses are made for them).
 // On a vine patch (s.cling, sim/climb.js) it faces the wall and climbs hand over hand, feet pushing below; pulling over
 // the lip (s.climb) its hands are on the top. In the creek (s.swim, sim/swim.js) it wades, dog-paddles with its head up,
 // or swims a front crawl lying along the surface, arms wheeling over and legs fluttering; ripples ring it at the surface.
@@ -15,7 +19,7 @@
 //   each frame: w.update(view, dt, t, camera, events, { soft, lock })   // soft / lock: { x, y, z } of those targets or null
 //   w.eye(out) -> world position of the eyes (the first-person camera);  w.setFirstPerson(on)
 import * as THREE from 'three';
-import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
+import { makeInkSpirit, INK_DEFAULTS, InkBody, restLift } from './ink.js';
 import { halo, makeBottle } from './assets.js';
 import { bombThrow } from '../sim/waiter.js';
 import { DRINKS, WHITE } from '../content/drinks.js';
@@ -128,6 +132,21 @@ export function makeWaiter(opts = {}, move = null) {
     headOff.add(ink.root); inkTop = Math.max(0.2, ink.body.F.tip?.[1] || 0.5);
   };
   buildHead();
+  // the spirit's own way of getting about under the hub: null = the frame's two running legs (also for climbing and
+  // swimming), 'float' = no legs, else an InkBody that only draws legs, its hips held at the hub's height
+  let legStyle = null, legBody = null, legK = 1;
+  const buildLegs = () => {
+    const sp = o.spirit || {}, mv = sp.legs === false ? 'float' : sp.move || 'legs';
+    legStyle = mv === 'legs' ? null : mv; legBody = null;
+    if (legStyle && legStyle !== 'float') {
+      const lo = { ...INK_DEFAULTS, ...sp, legs: true, mounted: false };
+      legBody = new InkBody(lo); legBody.ground = true; legBody.y = 0; legBody.t = 0; legBody.dist = 0;
+      // its own legs at their own proportions, scaled so the hips meet the hub (within reason)
+      legK = clamp(o.leg * 1.86 / Math.max(0.12, restLift(lo)), 0.8, 1.8);
+      Object.defineProperty(legBody, 'lift', { configurable: true, get() { return legBody.liftNow ?? restLift(lo); } });
+    }
+  };
+  buildLegs();
   // the fairy: the spirit's mind eye, a little white orb with a glow, a short trail and a tether when locked
   const fairy = new THREE.Group(); fairy.name = 'waiter-fairy';
   const fOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -313,7 +332,15 @@ export function makeWaiter(opts = {}, move = null) {
     const vl = Math.hypot(lx, lz), sdx = vl > 0.05 ? lx / vl : 0, sdz = vl > 0.05 ? lz / vl : 1;
     const reach = 2 * Math.sqrt(Math.max(0, (o.leg * 2 * 0.99) ** 2 - (hub.y - 0.02) ** 2));
     const sweep = moving * Math.min(duty * strideLen, reach) * (1 - A.air), lift = (0.07 + 0.1 * A.run) * moving;
-    for (let i = 0; i < 2; i++) {
+    const ownLegs = legStyle && A.clK < 0.5 && A.swK < 0.5;
+    if (ownLegs && legBody) {
+      // the spirit's own legs: hips at the hub, stepping with the frame's stride, in the spirit's proportions (legK)
+      const L = legBody, dPh = frac(A.phase - (A.lastPh ?? A.phase)); A.lastPh = A.phase;
+      L.walk = moving; L.phase += dPh * TAU; L.ground = A.air < 0.5; L.vy = s.vy || 0; L.y = 0; L.t = t;
+      L.dist += sp / K / legK * dt; L.lx = clamp(lx / K / legK, -1.5, 1.5); L.lz = clamp(lz / K / legK, -1.5, 1.5); L.liftNow = Math.max(0.05, hub.y / legK);
+      L.legs((a, b) => { knee.set(a[0] * legK + hub.x, a[1] * legK, a[2] * legK + hub.z); end.set(b[0] * legK + hub.x, b[1] * legK, b[2] * legK + hub.z); lines.seg(knee, end, c); });
+    } else if (!ownLegs) A.lastPh = A.phase;
+    if (!ownLegs) for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 1 : -1, hip = i === 0 ? hipL : hipR, p = frac(A.phase + i * 0.5);
       hip.set(hub.x + side * o.stance, hub.y, hub.z);
       let fx2 = side * o.stance * 1.05, fy = -s.y * 0, fz = 0, along = 0;
@@ -335,7 +362,7 @@ export function makeWaiter(opts = {}, move = null) {
       ik(hip, foot, o.leg, o.leg * 1.02, KNEE, knee, end);
       lines.seg(hip, knee, c); lines.seg(knee, end, c);
     }
-    lines.seg(hipL, hipR, c);
+    if (!ownLegs) lines.seg(hipL, hipR, c);
 
     // ---- gear: mace and bow, in hand or slung on the back. bowK blends the arms between the two
     macePose(s.swing, M, G, D, A.run, t);
@@ -586,6 +613,8 @@ export function makeWaiter(opts = {}, move = null) {
     root, fairy, opts: o, anim: A,
     update,
     get head() { return ink; },
+    // how its legs go: null = the frame's two running legs, 'float', or the spirit's own move (quad, spider, ...)
+    get legStyle() { return legStyle; },
     // eye position in world space (follows bob, lean and squash)
     eye(out = new THREE.Vector3()) { out.set(hub.x, hub.y + o.eyeUp, hub.z + 0.03); inner.localToWorld(out); return out; },
     get fairyPos() { return A.fairy; },
@@ -600,7 +629,7 @@ export function makeWaiter(opts = {}, move = null) {
     setPack(colors = []) { const k = colors.join(','); if (k === A.packKey) return; A.packKey = k; A.pack = colors.map(c => new THREE.Color(c)); },
     set(patch = {}) {
       const sp = patch.spirit; Object.assign(o, patch); if (sp) o.spirit = { ...o.spirit, ...sp };
-      if (sp) { if (Object.keys(sp).some(k => !['color', 'heat'].includes(k))) buildHead(); else ink.set(sp); }
+      if (sp) { if (Object.keys(sp).some(k => !['color', 'heat'].includes(k))) { buildHead(); buildLegs(); } else ink.set(sp); }
       if ('color' in patch || 'metal' in patch || sp) { setColors(); orbLines.material.color.copy(col.metal); }
       return true;
     },

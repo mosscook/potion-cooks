@@ -1,8 +1,15 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-18
+updated: 2026-12-19
 ---
+## 19 December 2026
+
+- **Wire accessories instead of hair.** The spirit maker's Hair tab is now **Wear**: ten accessories each bent from one strand of wire, from a crown, halo and top hat to a ribbon bow, wings and a streaming scarf, with Size, Tilt and a wire colour. Hair cuts are gone; old codes load without them. See [Accessories](spirit-maker#accessories).
+- **New legs.** Four legs now bend all their knees the same way and have a wagging tail, the cobra is one long line, and the pogo stick is gone (a pogo look walks on two legs). See [The tabs](spirit-maker#the-tabs).
+- **Your legs on the Waiter.** The Waiter walks on your spirit's own legs, tail, wheel or tentacles (or floats with it) and still has its arms. See [Your legs on the Waiter](spirit-maker#your-legs-on-the-waiter).
+- **Colour swatches in rows again.** In the game the spirit maker's colour swatches had fallen into one tall column; they are back in rows.
+
 ## 18 December 2026
 
 - **Spring paws: the Beast's double jump.** Auntie Loop in Mushroom Hollow now sells **Spring paws** (25 pebbles). Once the family has them, the Beast can press Jump again in the air to jump once more and turn toward the stick, and it does a little somersault. See [The Beast](beast#moving).

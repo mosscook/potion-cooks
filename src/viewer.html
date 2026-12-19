@@ -219,6 +219,7 @@ import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
 import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from './art/brambles.js';
 import { HAIR_STYLES, HAIR_IDS } from './art/hair.js';
+import { ACCESSORIES, ACC_IDS } from './art/accessories.js';
 import { FLAME_FORMS, FORM_IDS } from './art/flame-forms.js';
 import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 import { makeBrambles, rayToWall } from './sim/brambles.js';
@@ -430,7 +431,10 @@ const PLAYER_INK = { ...INK_DEFAULTS, ...styleInk(STYLE_DEFAULT) };
 const FORM_VARIANTS = FORM_IDS.map(id => ({ id, name: FLAME_FORMS[id].name, desc: FLAME_FORMS[id].desc + ' One of the base looks in the spirit maker.' }));
 // ---- hair cuts (art/hair.js), on the player's ink spirit
 V.hcut = 'ponytail';
-const HAIR_VARIANTS = HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, desc: HAIR_STYLES[id].desc + ' One of the hair cuts in the spirit maker; your spirit wears it in the game.' }));
+const HAIR_VARIANTS = HAIR_IDS.map(id => ({ id, name: HAIR_STYLES[id].name, desc: HAIR_STYLES[id].desc + ' Retired from the spirit maker on 2026-12-19 (wire accessories took their place).' }));
+// ---- wire accessories (art/accessories.js): one strand of wire each, on the player's spirit
+V.acc = 'crown';
+const ACC_VARIANTS = ACC_IDS.filter(id => id !== 'none').map(id => ({ id, name: ACCESSORIES[id].name, desc: ACCESSORIES[id].desc + ' One of the wire accessories in the spirit maker; your spirit wears it in the game.' }));
 
 // ---- shadow spirits (art/brambles.js), one up close
 V.smood = 'patrol'; V.sfan = true;
@@ -805,6 +809,11 @@ const ASSETS = [
     desc: 'Hair cuts for ink spirits: extra flame parts on the crown that join the body\'s outline in one silhouette and stream behind as it runs.',
     variants: HAIR_VARIANTS, vkey: 'hcut',
     build() { liveInks = []; const base = { ...PLAYER_INK, hairColor: -1 }; if (V.lineup) return row(HAIR_IDS.map((id, i) => inkModel({ ...base, hair: id, seed: 3 + i })), 1.9); return inkModel({ ...base, hair: V.hcut }); },
+    ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
+  { id: 'acc', group: 'Spirits', name: 'Wire accessories', fn: "makeInkSpirit({ acc })", zoom: 0.62, ref: false,
+    desc: 'Wire accessories for the player spirit: each one a single strand of wire (a crown, a halo, a hat, a bow, wings...) that bends with the flame as it moves.',
+    variants: ACC_VARIANTS, vkey: 'acc',
+    build() { liveInks = []; if (V.lineup) return row(ACC_VARIANTS.map((v, i) => inkModel({ ...PLAYER_INK, acc: v.id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, acc: V.acc }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
   { id: 'shadow', group: 'Spirits', name: 'Shadow spirit', fn: 'makeShadowSpirit(seed, k)', zoom: 0.8,
     desc: 'The shadow spirits that sleep under the bramble mazes and rise when an avatar steps in.', variants: SHADOW_VARIANTS, vkey: 'smood',
