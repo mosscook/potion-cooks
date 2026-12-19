@@ -10,7 +10,7 @@ after(() => browser?.close());
 
 const PAGES = [['prototype', 'index.html', () => !!window.__game], ['viewer', 'viewer.html', () => !!window.__viewer], ['diorama', 'diorama.html', () => !!document.querySelector('canvas')], ['sfx', 'sfx.html', () => !!window.__sfx],
   ['spirit', 'spirit.html', () => !!window.__maker], ['styles', 'styles.html', () => !!window.__lab?.ready],
-  ['dream', 'dream.html', () => !!window.__dream?.ready]];
+  ['dream', 'dream.html', () => !!window.__dream?.ready], ['clouds', 'clouds.html', () => !!window.__clouds?.ready]];
 
 // iPad: no page pinch-zoom or double-tap zoom. Safari ignores user-scalable=no, so each page cancels
 // Safari's pinch gesture events itself; touch-action stops the rest (none on the page, manipulation on taps).

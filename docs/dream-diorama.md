@@ -21,7 +21,10 @@ is a list of puffs `{ x, y, z, r, squash?, tint? }` passed to `makeCloud(puffs, 
 method in `METHODS` in `clouds.js`: `(puffs, opts) => Object3D`, with optional `obj.update(t)` each frame and
 `obj.userData.refresh()` to re-read moved puffs. Add a method there and it appears on the page's Clouds switch
 (`?clouds=<id>` too); every cloud is rebuilt with it. Today: `spheres` (one instanced draw call per cloud, balls
-that breathe along their normals, wrapped light, bounce-tinted bellies, silver lining) and `faceted`.
+that breathe along their normals, wrapped light, bounce-tinted bellies, silver lining), `faceted`, and the cloud lab's
+pick: `soft` and `fluffy` (frayed balls blurred over the scene through `src/art/clouds.js`; fluffy adds puff cards
+to the heaps). Those two draw into a cloud layer first: `drawCloudLayer()` in the page's frame loop, and
+`cloudLayer.quad` in the scene. See `docs/cloud-lab.md`.
 
 ## Cloud ground and the airship
 
@@ -35,6 +38,6 @@ its dock (Sailing / Moored, `?sail=0`); moored, its saucer still sits in the clo
 About 32 draw calls and 170k triangles (most of them the cloud ground's balls). The scene is drawn into a picture
 about 900 lines tall (`?lines=` to try others) with 4x MSAA, then finished full size.
 
-URL options: `?sky=moonlit|dusk|deep`, `?clouds=spheres|faceted`, `?facets`, `?sail=0`, `?focus=airship|elf|patron|potions|bot|sea`, `?bare`.
+URL options: `?sky=moonlit|dusk|deep`, `?clouds=spheres|faceted|soft|fluffy`, `?facets`, `?sail=0`, `?focus=airship|elf|patron|potions|bot|sea`, `?bare`.
 
 Tests: `test/browser/dream.test.js`; the page is also in `pages.test.js` and `artifacts.json` (`dream`).

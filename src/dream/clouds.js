@@ -4,9 +4,11 @@
 // without touching the models: add a builder to METHODS and it shows up on the page's Clouds switch.
 //
 // A method: (puffs, opts) => THREE.Object3D, with optional obj.update(t) each frame. opts: { detail, name }.
+// Methods: spheres, faceted (plain balls), soft, fluffy (the cloud lab's soft cloud layer, art/clouds.js).
 // Puffs can be changed after building: obj.userData.puffs is the list; call obj.userData.refresh?.() after editing.
 import * as THREE from 'three';
-import { cloudMat } from './look.js';
+import { cloudMat, U } from './look.js';
+import { CloudLayer, SKY } from '../art/clouds.js';
 
 const BALLS = {};
 const ball = (detail) => (BALLS[detail] ||= new THREE.IcosahedronGeometry(1, detail));
@@ -32,8 +34,22 @@ function spheres(puffs, { detail = 2 } = {}) {
 // 2. faceted: the same puffs as chunky low-poly gems, a cheaper toy-like read to compare against
 function faceted(puffs) { return spheres(puffs, { detail: 0 }); }
 
-export const METHODS = { spheres, faceted };
-export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted' };
+// 3. soft, 4. fluffy: the cloud lab's pick (art/clouds.js, clouds.html). The balls are drawn with frayed outlines into
+// a small picture of their own, which is blurred and laid over the scene by depth: soft, wispy edges with no sorting,
+// while the toys stay crisp. Fluffy adds puff cards to the heaps (not to the wide cloud ground) for a lumpier outline.
+// Tuned to keep the models' shapes: the balls stay their own size and only lightly lumpy, and anything resting on a
+// cloud (the patron's face, its nightcap) shows through from 0.14 deep.
+export const cloudLayer = new CloudLayer({ scale: 0.75, grow: 1.02, bias: 0.14, halo: 0.3, wisp: 0.85, wispSize: 0.14 });
+const layered = (cards) => (puffs, { detail = 2, name = '' } = {}) => {
+  const field = /cloud-ground|cloud-far/.test(name);   // a wide field of cloud, not one heap
+  const obj = cloudLayer.cloud(puffs, { detail, flat: field, puffs: cards && !field, dynamic: true });
+  obj.userData = { puffs, refresh: () => obj.setBlobs(puffs), cloud: true };
+  return obj;
+};
+const soft = layered(false), fluffy = layered(true);
+
+export const METHODS = { spheres, faceted, soft, fluffy };
+export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted', soft: 'Soft', fluffy: 'Fluffy' };
 let current = 'spheres';
 export const cloudMethod = () => current;
 
@@ -60,6 +76,18 @@ export function setCloudMethod(id) {
 // before rebuilding the whole scene: forget the old clouds
 export function resetClouds() { all.length = 0; }
 export function updateClouds(t) { for (const h of all) h.userData.obj.update?.(t); }
+// The cloud layer (soft, fluffy): call each frame before the scene is drawn into a picture w x h pixels. The scene
+// must hold cloudLayer.quad. The layer's light follows the diorama's sky mood (look.js U).
+export function drawCloudLayer(renderer, scene, camera, w, h) {
+  const on = current === 'soft' || current === 'fluffy';
+  cloudLayer.quad.visible = on; if (!on) return;
+  SKY.uMoonDir.value.copy(U.uMoon.value); SKY.uLit.value.copy(U.uCloud.value);
+  SKY.uShade.value.copy(U.uCloudShade.value).lerp(U.uCloud.value, 0.6); SKY.uDeep.value.copy(U.uCloudShade.value);
+  SKY.uLump.value = 0.14; SKY.uBillow.value = 0.45;
+  SKY.uRim.value.copy(U.uRim.value); SKY.uGlow.value.copy(U.uBounce.value);
+  SKY.uFog.value.copy(U.uFog.value); SKY.uFogNear.value = U.uFogNear.value; SKY.uFogFar.value = U.uFogFar.value;
+  cloudLayer.update(U.uTime.value); cloudLayer.render(renderer, scene, camera, w, h);
+}
 
 // ---- puff recipes ----
 // a round fluffy blob (body, canopy): a big core and a ring of smaller puffs over its surface
