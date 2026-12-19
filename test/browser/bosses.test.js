@@ -16,7 +16,8 @@ test('bosses: the dev button calls Thornback, it coils and a launched drink serv
     await page.click('#sm [data-a="close"]');
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await page.evaluate(() => { Object.assign(__game.S.beetle, { x: -6, z: 60 }); __game.S.cafe.glow = 140; });
-    await page.click('#bDevBoss');
+    await page.click('#bMenu'); await page.click('#bDev'); await page.click('[data-dev="thornback"]');   // the dev panel (game/dev.js)
+    await page.click('#bDevClose');
     await page.waitForFunction(() => __game.S.bosses.list.some(b => b.kind === 'thornback'), null, { timeout: 15000 });
     // bring it close: it coils round the cafe and is drawn there
     await page.evaluate(() => { const b = __game.S.bosses.list[0]; b.x = __game.S.beetle.x + 1; b.z = __game.S.beetle.z + 6; });
@@ -34,7 +35,8 @@ test('bosses: the dev button calls Thornback, it coils and a launched drink serv
     // the Matriarch
     await page.evaluate(() => { const b = __game.S.bosses.list[0]; b.segs.forEach(s => { s.ok = true; }); b.head.ok = true; });
     await page.waitForFunction(() => __game.S.bosses.said.thornback === 'won', null, { timeout: 10000 });
-    await page.click('#bDevBoss');
+    await page.click('#bMenu'); await page.click('#bDev'); await page.click('[data-dev="matriarch"]');
+    await page.click('#bDevClose');
     await page.waitForFunction(() => __game.S.bosses.list.some(b => b.kind === 'matriarch'), null, { timeout: 15000 });
     await page.waitForFunction(() => !!__game.outside.scene.getObjectByName('patron:matriarch'), null, { timeout: 15000 });
     assert.equal(await page.evaluate(() => __game.S.spirits.filter(s => s.rider).length), CONTENT.balance.bosses.matriarch.riders);

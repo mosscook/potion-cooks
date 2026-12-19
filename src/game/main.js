@@ -40,7 +40,8 @@ import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
 import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
-import { makeDevToggles } from './dev.js';
+import { makeDev, CORE as DEV_CORE } from './dev.js';
+import { makeMenu } from './menu.js';
 import { makePause } from './pause.js';
 import { makeLobbyHud, hazeTo } from './lobby.js';
 import { makeLevelsUI } from './levels-ui.js';
@@ -143,14 +144,15 @@ const showSound = () => { for (const id of SOUND_BTNS) { $(id).classList.toggle(
 for (const id of SOUND_BTNS) $(id).addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
 // watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
-const share = ROOM && !WATCH ? makeWatchShare({ row: $('hudRow'), before: $('bSound'), toast: ui.toast, linkOf: watchLink }) : null;
-// players: the invite that brings another iPad into this very cafe, in the top bar and by the room's flames (invite.js)
-const invite = ROOM && !WATCH ? makeInvite({ row: $('hudRow'), before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
-const devToggles = makeDevToggles({ send, row: $('hudRow') });   // ?dev only: tester toggles (dev.js)
+// the top bar's menu: Sound, Invite, the watch link, Growth, Level and (?dev) the dev panel, out of the way (menu.js)
+const menu = makeMenu({ button: $('bMenu'), card: $('menuCard') });
+const share = ROOM && !WATCH ? makeWatchShare({ row: menu.buttons, before: null, toast: ui.toast, linkOf: watchLink }) : null;
+// players: the invite that brings another iPad into this very cafe, in the menu and by the room's flames (invite.js)
+const invite = ROOM && !WATCH ? makeInvite({ row: menu.buttons, before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
 const pause = makePause({ send, button: $('bPause'), veil: $('pauseVeil') });   // the shared pause, anyone pauses for everyone (pause.js)
 // the practice lobby's screen: logo, Learn, practice switches, tutorial, countdown, the mirror, daylight (lobby.js)
 const lobbyHud = makeLobbyHud({ world, send, toast: ui.toast, row: $('hudRow2'), before: $('hudRow2').firstChild, onWardrobe: () => openMaker(false) });
-const levels = makeLevelsUI({ world, send, row: $('hudRow2') });   // the team's level and my own stat points (levels-ui.js)
+const levels = makeLevelsUI({ world, send, row: $('hudRow2'), menuRow: menu.progress });   // the team's level and my own stat points (levels-ui.js)
 showSound();
 
 // ---------------------------------------------------------------- interpolation between ticks
@@ -376,7 +378,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, glide: me.av?.form === 'glide', atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || !$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu() }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || dev.menu() || menu.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -706,9 +708,16 @@ function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; 
 // adaptive ink detail (art/ink-lod.js): on unless ?nolod
 const INK_LOD_ON = !/[?&]nolod\b/.test(location.search); configureInkLod(CONTENT.looks.inkLod);
 const perf = { frames: 0, simMs: 0, drawMs: 0, ticks: 0, calls: 0, triangles: 0, lines: 0, points: 0, maxFrameMs: 0, recent: [] };
-const perfHud = /[?&]perf\b/.test(location.search) ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perfHud' }) : null;
-if (perfHud) Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
-  color: '#9ff5e6', background: 'rgba(0,0,0,.7)', border: '1px solid #2b3a40', borderRadius: '6px', zIndex: 9, pointerEvents: 'none' });
+let perfHud = null;
+// (also the dev panel's Frame stats switch)
+function setPerf(on) {
+  if (!on) { perfHud?.remove(); perfHud = null; return; }
+  if (perfHud) return;
+  perfHud = Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perfHud' });
+  Object.assign(perfHud.style, { position: 'fixed', left: '50%', top: '4px', transform: 'translateX(-50%)', margin: 0, padding: '4px 8px', font: '12px ui-monospace,monospace',
+    color: '#9ff5e6', background: 'rgba(0,0,0,.7)', border: '1px solid #2b3a40', borderRadius: '6px', zIndex: 9, pointerEvents: 'none' });
+}
+setPerf(/[?&]perf\b/.test(location.search));
 let hudT = 0;
 // second ?perf line: what the page and the 3D view think the screen is, to chase zoom reports on the iPad
 // (page zoom and its offset, window vs page vs canvas size in CSS px, drawing buffer, camera lens, view)
@@ -730,20 +739,28 @@ function perfFrame(dt, n, simMs, drawMs) {
     perfHud.textContent = `${(1000 / avg).toFixed(0)} fps  frame ${avg.toFixed(1)} ms  js ${(simMs + drawMs).toFixed(1)} ms  draws ${r.calls}  tris ${r.triangles}  lines ${r.lines}  spirits ${S.spirits.length}\n${inkReadout()}  ${viewReadout()}`;
   }
 }
+// dev mode (?dev, dev.js): the tester's panel, opened from the menu. Its controls: the cafe-wide ones and every client
+// feature's own (features/<f>.js dev). Playing alone it can also run the sim faster (speed).
+let devSpeed = 1;
+const dev = makeDev({ menu, controls: [...DEV_CORE, ...Object.values(CLIENT_FEATURES).flatMap(f => f.dev || [])], ctx: {
+  send, world, toast: (t, c) => ui.toast(t, c), get S() { return S; }, get me() { return me; }, get online() { return !!ROOM; },
+  page: { get speed() { return devSpeed; }, setSpeed: v => { devSpeed = v; }, get perf() { return !!perfHud; }, setPerf },
+} });
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
-  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); devToggles.sync(S); pause.sync(S); levels.sync(S, me); backCard?.sync();
+  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); dev.sync(S); pause.sync(S); menu.sync(!$('hud').hidden); menu.dot(share?.count ? '#7fe0d0' : ''); levels.sync(S, me); backCard?.sync();
   sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
   if (net) { net.flush(now); if (PID) { pred.advance(S, dt); usePredicted(); } }
   else {
-    acc += dt;
-    while (acc >= TICK && n < 5) { stepTicks(1); acc -= TICK; n++; }
-    if (n === 5) acc = 0;   // a long stall: drop the backlog rather than fast-forward
+    acc += dt * devSpeed;   // (faster only with the dev panel's speed, playing alone)
+    const most = 5 * devSpeed;
+    while (acc >= TICK && n < most) { stepTicks(1); acc -= TICK; n++; }
+    if (n === most) acc = 0;   // a long stall: drop the backlog rather than fast-forward
   }
   const t1 = performance.now();
   // online, draw between the last two states from the room

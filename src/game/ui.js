@@ -43,7 +43,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   // whole tree any time, so the family can look ahead and plan (Moss, 2026-12-16); when the bar is full, tapping an
   // evolution it can take molts into it at the next stop. Any other node just shows what it does and what it needs.
   const openEvo = () => { evoOpen = !evoOpen; evoInfo = null; lastEvo = ''; };
-  $('growBox').addEventListener('click', openEvo);
+  $('growBox').addEventListener('click', openEvo); $('mGrow').addEventListener('click', openEvo);
   $('bEvoTree').addEventListener('click', openEvo);
   $('bEvoClose').addEventListener('click', () => { evoOpen = false; });
   let evoPick = () => false;   // set each frame: may this node be picked right now?
@@ -204,7 +204,6 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     const steering = Object.values(S.players).some(p => p.mode === 'steer');
     const chip = (ic, color, n = '', blink = false, label = '') => `<span style="color:${color}"${blink ? ' class="blink"' : ''} aria-label="${label}">${icon(ic)}${n}</span>`;
     const alerts = m === 'title' ? '' : [
-      C.open && chip('counter', '#ffc070', '', false, 'Cafe open'),
       S.crowd?.rush && chip('rush', '#ffd36b', '', true, 'Rush hour'),
       waiting && chip('wait', '#ffc070', waiting, false, 'At the window'),
       imp && chip('sip', '#ff7a7a', imp, true, 'Sipping Glow'),
@@ -293,12 +292,16 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     });
     // ---- the cafe grows: the Growth bar fills toward the next molt (then shows the molt itself), the card picks it
     const G = S.grow, P = S.prog;
-    $('growBox').hidden = !play || !G;
+    // The bar lives in the menu (game/menu.js) and comes out into the HUD only while there is something to see there:
+    // an evolution to pick, or the molt under way (Moss 2026-12-19: tuck what isn't needed every moment)
     const ready = !!(play && G && growthReady(S, world) && !G.molt), mo = play && G?.molt;
+    $('growBox').hidden = !play || !G || !((ready && !G.next) || mo);
+    $('mGrow').hidden = !play || !G;
     if (play && G) {
-      $('growBar').style.width = (mo ? clamp(mo.t / MOLT.time, 0, 1) : clamp(G.pts / nextCost(S, world), 0, 1)) * 100 + '%';
-      $('growBox').classList.toggle('ready', ready && !G.next); $('growBox').classList.toggle('molting', !!mo);
-      const nTxt = String(P.evo.length || ''); if ($('evoN').textContent !== nTxt) $('evoN').textContent = nTxt;
+      const w = (mo ? clamp(mo.t / MOLT.time, 0, 1) : clamp(G.pts / nextCost(S, world), 0, 1)) * 100 + '%';
+      $('growBar').style.width = $('mGrowBar').style.width = w;
+      for (const id of ['growBox', 'mGrow']) { $(id).classList.toggle('ready', ready && !G.next); $(id).classList.toggle('molting', !!mo); }
+      const nTxt = String(P.evo.length || ''); if ($('evoN').textContent !== nTxt) $('evoN').textContent = $('mEvoN').textContent = nTxt;
     }
     const evoBtn = $('bEvoTree') || $('bEvoEnd'); if (evoBtn) evoBtn.hidden = !P;   // the title card's or end card's grow button
     if (!P) evoOpen = false;

@@ -14,8 +14,12 @@ test('Growth: the bar fills, the card picks Bigger sac, the cafe molts and the s
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
-    await page.waitForSelector('#growBox:not([hidden])', { timeout: 10000 });
-    assert.ok(!(await page.$eval('#growBox', el => el.classList.contains('ready'))));
+    // the bar sits in the menu until there's an evolution to pick; then it comes out into the HUD, pulsing
+    assert.ok(await page.$eval('#growBox', el => el.hidden), 'tucked away while the bar fills');
+    await page.click('#bMenu');
+    await page.waitForSelector('#mGrow:not([hidden])', { timeout: 10000 });
+    assert.ok(!(await page.$eval('#mGrow', el => el.classList.contains('ready'))));
+    await page.click('#bMenu');
     await page.evaluate(() => { __game.S.grow.pts = 45; });
     await page.waitForFunction(() => document.querySelector('#growBox').classList.contains('ready'), null, { timeout: 15000 });
     await page.click('#growBox');
@@ -44,9 +48,11 @@ test('the evolution card shows the whole tree any time, to plan ahead: from the 
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     await page.click('#sm [data-a="close"]');
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
-    await page.waitForSelector('#growBox:not([hidden])', { timeout: 10000 });
-    assert.ok(!(await page.$eval('#growBox', el => el.classList.contains('ready'))), 'the bar is not full');
-    await page.click('#growBox');
+    assert.ok(await page.$eval('#growBox', el => el.hidden), 'not in the HUD while the bar fills');
+    await page.click('#bMenu');
+    await page.waitForSelector('#mGrow:not([hidden])', { timeout: 10000 });
+    assert.ok(!(await page.$eval('#mGrow', el => el.classList.contains('ready'))), 'the bar is not full');
+    await page.click('#mGrow');
     await page.waitForSelector('#evoCard:not([hidden]) [data-evo]', { timeout: 15000 });
     const states = await page.$$eval('#evoList [data-evo]', bs => Object.fromEntries(bs.map(b => [b.dataset.evo, b.dataset.state])));
     const all = await page.evaluate(() => __game.CONTENT.evolutions.map(e => e.id));

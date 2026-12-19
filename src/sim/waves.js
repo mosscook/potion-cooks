@@ -182,4 +182,16 @@ export const feature = {
   id: 'waves', version: 2, order: 15, live: true,
   init: world => newWaves(world),
   step: (S, world, dt, ev, api) => stepWaves(S, world, dt, ev, api),
+  commands: {
+    devWave: { doc: 'a tester brings the next wave now: its warning starts at once, a nest holding it lets it go (sim/waves.js)', frozen: true, run: devWave },
+  },
 };
+// devWave (the ?dev panel, game/dev.js): the next wave's clock jumps to its warning, and a nest holding it lets it go.
+// The glade and the last stretch before town still hold it, as they always do.
+export function devWave(S, world, p, c, ev) {
+  const W = world.content.balance.waves, X = S.waves; if (!W?.on || !X) return;
+  const what = X.active ? 'a wave is on already' : X.n >= W.count ? "this map's waves are done" : X.warn ? 'the wave is on its way'
+    : S.glade?.in ? 'wave waits for the cafe to leave the glade' : 'wave coming';
+  if (!X.active && !X.warn && X.n < W.count) { X.t = Math.min(X.t, W.warn); X.ripe = W.nests?.hold ?? X.ripe; }
+  ev.push({ type: 'devDone', what, pid: p.id });
+}

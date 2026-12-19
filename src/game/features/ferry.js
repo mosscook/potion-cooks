@@ -4,6 +4,9 @@ const ING_COLOR = (world, g) => world.content.ingredients?.[g]?.color ?? 0xfffff
 
 export const client = {
   id: 'ferry',
+  // the dev panel (game/dev.js): the buddy ferry without the town upgrades, kept on this device (sim/ferry.js devFerry)
+  dev: [{ id: 'ferry', group: 'Spirits', label: 'Buddy ferry', icon: 'buddy', color: '#9fb4ff', kind: 'cycle', keep: true, options: ['Off', 'Basket', 'All'],
+    get: S => S.ferry?.dev | 0, set: (lv, c) => c.send({ type: 'devFerry', lv }) }],
   toasts: {
     ferried: (e, me, ui) => ui.toast(`Buddy: pantry +${e.n}`, '#e9f3f1'),
     ferryFull: (e, me, ui) => ui.toast('Pantry full', ui.GREY),

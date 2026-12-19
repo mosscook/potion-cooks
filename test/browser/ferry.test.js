@@ -15,7 +15,8 @@ test('buddy ferry: the dev button turns it on, the buddy flies the sling to the 
     await page.click('#sm [data-a="close"]');
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await leaveGlade(page);
-    await page.click('#bDevFerry');
+    await page.click('#bMenu'); await page.click('#bDev'); await page.click('[data-dev="ferry"]');   // the dev panel (game/dev.js)
+    await page.click('#bDevClose');
     await page.waitForFunction(() => __game.S.ferry.dev === 1, null, { timeout: 15000 });
     await page.evaluate(() => __game.send({ type: 'enter', station: 'exit', kind: 'waiter' }));
     await page.waitForFunction(() => __game.me.mode === 'exit' && __game.me.av?.kind === 'waiter', null, { timeout: 10000 });

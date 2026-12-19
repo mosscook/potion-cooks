@@ -14,14 +14,16 @@ test('the Level pill shows the team level and my points; the card spends them on
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
     assert.equal(await page.$eval('#lvlBox', b => b.hidden), true, 'no Level pill before the run');
     await page.click('#sm [data-a="close"]');
-    await page.waitForFunction(() => __game.S.phase === 'play' && !document.getElementById('lvlBox').hidden, null, { timeout: 15000 });
+    // in a run the Level pill sits in the menu; it comes out into the HUD only with points to spend
+    await page.waitForFunction(() => __game.S.phase === 'play' && !document.getElementById('mLvl').hidden, null, { timeout: 15000 });
+    assert.equal(await page.$eval('#lvlBox', b => b.hidden), true, 'no points: not in the HUD');
     assert.equal(await page.$eval('#lvlN', b => b.textContent), '1');
     assert.equal(await page.$eval('#lvlPts', b => b.textContent), '');
     // two levels up (the tester's command): two points for me
     await page.evaluate(() => { __game.send({ type: 'devLevel' }); });
     await page.waitForFunction(() => __game.S.levels.lvl === 2, null, { timeout: 15000 });
     await page.evaluate(() => { __game.send({ type: 'devLevel' }); });
-    await page.waitForFunction(() => document.getElementById('lvlN').textContent === '3' && document.getElementById('lvlPts').textContent === '2', null, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('lvlN').textContent === '3' && document.getElementById('lvlPts').textContent === '2' && !document.getElementById('lvlBox').hidden, null, { timeout: 15000 });
     assert.equal(await page.$eval('#lvlBox', b => b.classList.contains('ready')), true, 'it pulses while I have points');
     await page.click('#lvlBox');
     await page.waitForFunction(() => !document.getElementById('lvlCard').hidden, null, { timeout: 15000 });

@@ -10,6 +10,7 @@
 //     positions(S, put) { put('h', shadow); },     // things to interpolate between ticks: put(kind letter, { id, x, y, z })
 //                                                 // (main.js); views read them back with I.pos(kind, obj)
 //     chart({ scene, world, over }) { return { sync(S, time) }; },   // marks on the Map chart and minimap (map-view.js)
+//     dev: [control, ...],                         // its tools in the ?dev panel (game/dev.js has the control shape)
 //     view(ctx) { return { sync, onEvent, spiritAt }; },   // its part of the forest view (world-view.js), made once:
 //       sync(S, I, dt, time, cam)                  every frame (I.beetle = the interpolated beetle)
 //       onEvent(e)                                 a sim event: return true if it was yours (no one else sees it then)
