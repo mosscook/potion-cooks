@@ -6,6 +6,7 @@
     { "name": "diorama", "title": "Spirit cafe diorama", "entry": "src/diorama.html" },
     { "name": "spirit", "title": "Spirit maker", "entry": "src/spirit.html" },
     { "name": "sfx", "title": "Spirit cafe sound generator", "entry": "src/sfx.html" },
-    { "name": "styles", "title": "Potion Cooks style lab", "entry": "src/styles.html" }
+    { "name": "styles", "title": "Potion Cooks style lab", "entry": "src/styles.html" },
+    { "name": "dream", "title": "Potion Cooks dream diorama", "entry": "src/dream.html" }
   ]
 }
