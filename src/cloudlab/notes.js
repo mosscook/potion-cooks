@@ -141,8 +141,27 @@ area, and puffs come up within about 55 of the middle. Over the sea's own patch 
 where the sea has 440 balls, so with lean shells that patch is roughly a fifth of the triangles and a quarter of
 the pixel work. The sheet itself covers each pixel once.</p>
 <p>What it costs instead: each of the sheet's 62,000 corners reads the noise about 18 times in the vertex shader,
-and JavaScript asks which of about 1,800 puff places are open each frame (well under a millisecond here). Neither
-has been timed on an iPad yet: run Benchmark with Cloud floor chosen.</p>
+and JavaScript asks which of about 1,800 puff places are open each frame (well under a millisecond here).</p>
+<p>Frames a second on a 120 Hz iOS device (this page's Benchmark, cloud floor, 1048 x 720; 120 is the screen's
+cap). A real scene is about load x1. In this scene the load widens everything by as far as the camera pulls back,
+about 7 times the area at x16, so only x1 compares directly with the cloud sea's table above.</p>
+<table>
+<tr><th>Puffs drawn as</th><th class="n">x1</th><th class="n">x4</th><th class="n">x16</th></tr>
+<tr><td>Faceted</td><td class="n">120</td><td class="n">120</td><td class="n">119</td></tr>
+<tr><td>Plain balls</td><td class="n">120</td><td class="n">120</td><td class="n">116</td></tr>
+<tr><td>Frayed</td><td class="n">120</td><td class="n">120</td><td class="n">109</td></tr>
+<tr><td>Soft layer</td><td class="n">119</td><td class="n">120</td><td class="n">94</td></tr>
+<tr><td><b>Lean shells</b></td><td class="n">120</td><td class="n">120</td><td class="n">85</td></tr>
+<tr><td>Soft rim</td><td class="n">120</td><td class="n">120</td><td class="n">93</td></tr>
+<tr><td>Soft layer + puffs</td><td class="n">120</td><td class="n">118</td><td class="n">74</td></tr>
+<tr><td>Puff cards</td><td class="n">120</td><td class="n">104</td><td class="n">51</td></tr>
+<tr><td>Shell fluff</td><td class="n">119</td><td class="n">63</td><td class="n">34</td></tr>
+<tr><td>Ray-marched volume (its puffs do not move here)</td><td class="n">119</td><td class="n">120</td><td class="n">120</td></tr>
+</table>
+<p>In that run more gaps were open than in the table before it: lean shells were 232k triangles at x1, 574k at x4
+and 1.2 million at x16. At x16 the cheapest looks dip a little below the screen's cap, which they did not on the
+cloud sea; what part of the floor's own work that is (the sheet's corners, or asking about 12,000 puff places a
+frame) has not been measured. Puff cards fall furthest because they are re-sorted every frame.</p>
 <p>Limits: this sheet is fixed round the middle of the scene, fine underfoot and coarse at the rim; a game map
 that travels would lay it as tiles fixed in the world. Far gaps (beyond the puffs) show only the glow. The puffs
 of the ray-marched volume do not move in this scene. The floor does not yet take light from lanterns.</p>

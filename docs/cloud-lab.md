@@ -104,6 +104,6 @@ from `__clouds.stats`, overdraw from `__clouds.measureFill()` (the overdraw view
 a little red with nothing hidden). `measureFill('tested')` counts the fragments that get past solid balls drawn
 first, which is what lean shells really pay, and `measureFill(true)` those that reach shading. The page's benchmark on
 a 120 Hz iOS device (cloud sea, 1048 x 720, loads x1 / x4 / x16): soft layer 120 / 120 / 120 frames a second, lean
-shells 120 / 120 / 60, full shells 120 / 52 / 18. A real scene is about x1. An older, 60 Hz iPad has not been tried.
+shells 120 / 120 / 60, full shells 120 / 52 / 18. A real scene is about x1. An older, 60 Hz iPad has not been tried. The cloud floor on the same device (its load grows the area about 7 times at x16, not 16): faceted 120 / 120 / 119, plain balls 120 / 120 / 116, soft layer 119 / 120 / 94, lean shells 120 / 120 / 85, full shells 119 / 63 / 34, puff cards 120 / 104 / 51.
 
 Tests: `test/browser/clouds.test.js`; the page is also in `pages.test.js` and `artifacts.json` (`clouds`).
