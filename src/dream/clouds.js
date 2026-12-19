@@ -8,7 +8,7 @@
 // Puffs can be changed after building: obj.userData.puffs is the list; call obj.userData.refresh?.() after editing.
 import * as THREE from 'three';
 import { cloudMat, U } from './look.js';
-import { CloudLayer, SKY } from '../art/clouds.js';
+import { CloudLayer, ShellClouds, SKY } from '../art/clouds.js';
 
 const BALLS = {};
 const ball = (detail) => (BALLS[detail] ||= new THREE.IcosahedronGeometry(1, detail));
@@ -48,8 +48,17 @@ const layered = (cards) => (puffs, { detail = 2, name = '' } = {}) => {
 };
 const soft = layered(false), fluffy = layered(true);
 
-export const METHODS = { spheres, faceted, soft, fluffy };
-export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted', soft: 'Soft', fluffy: 'Fluffy' };
+// 5. fuzzy: shell fluff, the lean way (art/clouds.js ShellClouds). Each ball is drawn again a little bigger, five
+// times, with tufts cut out of each skin: a plush, furry cloud drawn straight into the scene, no layer and no blur.
+export const shellClouds = new ShellClouds({ fluff: 0.22, tuft: 0.5 });
+function fuzzy(puffs, { detail = 2, name = '' } = {}) {
+  const obj = shellClouds.cloud(puffs, { detail, flat: /cloud-ground|cloud-far/.test(name) });
+  obj.userData = { puffs, refresh: () => obj.setBlobs(puffs), cloud: true };
+  return obj;
+}
+
+export const METHODS = { spheres, faceted, soft, fluffy, fuzzy };
+export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted', soft: 'Soft', fluffy: 'Fluffy', fuzzy: 'Fuzzy' };
 let current = 'spheres';
 export const cloudMethod = () => current;
 
@@ -76,17 +85,18 @@ export function setCloudMethod(id) {
 // before rebuilding the whole scene: forget the old clouds
 export function resetClouds() { all.length = 0; }
 export function updateClouds(t) { for (const h of all) h.userData.obj.update?.(t); }
-// The cloud layer (soft, fluffy): call each frame before the scene is drawn into a picture w x h pixels. The scene
-// must hold cloudLayer.quad. The layer's light follows the diorama's sky mood (look.js U).
+// The cloud lab's clouds (soft, fluffy, fuzzy): call each frame before the scene is drawn into a picture w x h pixels.
+// The scene must hold cloudLayer.quad. Their light follows the diorama's sky mood (look.js U).
 export function drawCloudLayer(renderer, scene, camera, w, h) {
   const on = current === 'soft' || current === 'fluffy';
-  cloudLayer.quad.visible = on; if (!on) return;
+  cloudLayer.quad.visible = on; if (!on && current !== 'fuzzy') return;
   SKY.uMoonDir.value.copy(U.uMoon.value); SKY.uLit.value.copy(U.uCloud.value);
   SKY.uShade.value.copy(U.uCloudShade.value).lerp(U.uCloud.value, 0.6); SKY.uDeep.value.copy(U.uCloudShade.value);
   SKY.uLump.value = 0.14; SKY.uBillow.value = 0.45;
   SKY.uRim.value.copy(U.uRim.value); SKY.uGlow.value.copy(U.uBounce.value);
   SKY.uFog.value.copy(U.uFog.value); SKY.uFogNear.value = U.uFogNear.value; SKY.uFogFar.value = U.uFogFar.value;
-  cloudLayer.update(U.uTime.value); cloudLayer.render(renderer, scene, camera, w, h);
+  shellClouds.update(U.uTime.value, h);
+  if (on) cloudLayer.render(renderer, scene, camera, w, h);
 }
 
 // ---- puff recipes ----

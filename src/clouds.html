@@ -138,7 +138,7 @@ initSky();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
 const byId = Object.fromEntries(METHODS.map(m => [m.id, m]));
 
-const S = { m: byId[q.get('m')] ? q.get('m') : 'layer', kind: q.get('scene') === 'sea' ? 'sea' : 'set', load: Math.max(1, Math.min(32, +q.get('load') || 1)),
+const S = { m: byId[q.get('m')] ? q.get('m') : 'lean', kind: q.get('scene') === 'sea' ? 'sea' : 'set', load: Math.max(1, Math.min(32, +q.get('load') || 1)),
   lines: q.get('lines') || '720', compare: q.has('compare'), spin: !q.has('still'), bands: false, debug: false, shimmer: false, freeze: q.has('t') ? +q.get('t') : null };
 const cam = { yaw: +(q.get('yaw') ?? 0.55), pitch: 0.2, dist: 13, zoom: +(q.get('zoom') || 1), target: new THREE.Vector3(0, 1.25, 0) };
 for (const kv of (q.get('p') || '').split(',')) { const [k, v] = kv.split(':'), m = byId[S.m]; if (!k) continue; if (m.u[k]) m.u[k].value = +v; else if (k in m.n) m.n[k] = +v; else if (k in m.on) { m.on[k] = v !== '0'; m.apply?.(m); } else if (SKY[k]) SKY[k].value = +v; }
@@ -167,7 +167,7 @@ function draw(v, x, y, w, h) {
   const pr = renderer.getPixelRatio(), m = v.m;
   camera.aspect = w / h; camera.fov = 2 * Math.atan(Math.tan(Math.PI / 12) * Math.max(1, 1.3 / camera.aspect)) * 180 / Math.PI; camera.updateProjectionMatrix();   // a narrow cell sees as wide as a wide one
   renderer.setRenderTarget(null); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
-  v.sky.visible = !S.debug;
+  v.sky.visible = !S.debug; SKY.uViewH.value = h * pr;
   if (m.cl) m.cl.quad.visible = !S.debug;
   if (S.debug) { camera.layers.set(m.layer ? 2 : 1); renderer.render(v.scene, camera); return; }
   // a layered technique draws its clouds small into the cloud layer first (art/clouds.js); its quad lays them over the scene
@@ -204,7 +204,7 @@ function placeCamera(t) {
 
 // ---- panels
 const tags = [];
-function grid() { const n = METHODS.length, cols = W > H * 1.15 ? 4 : W > H * 0.7 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: W / cols, ch: H / rows }; }
+function grid() { const n = METHODS.length, cols = W > H * 1.15 ? (n === 9 ? 3 : 4) : W > H * 0.7 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: W / cols, ch: H / rows }; }
 function placeTags() {
   const g = grid(), card = $('top').getBoundingClientRect();
   METHODS.forEach((m, i) => {   // a name over each cell, below the top card where that covers the cell
@@ -282,13 +282,24 @@ function frame(now) {
   }
 }
 
-// ---- how much cloud is drawn: cloud fragments per screen pixel, from the overdraw view (each fragment adds 8/255 red)
-lab.measureFill = () => {
+// ---- how much cloud is drawn: cloud fragments per screen pixel, from the overdraw view (each fragment adds 2/255 red).
+// measureFill(true) counts only fragments that reach shading: depth test and cut-outs as in the real draw (it is only
+// meaningful for techniques whose shaders carry GLSL_DEBUG_LATE: balls, shells, lean shells). measureFill('tested')
+// counts the fragments that run a shader at all, when solid balls drawn first hide what is behind them.
+lab.measureFill = (shaded = false) => {
   const v = view(S.m), buf = renderer.getDrawingBufferSize(size), w = buf.x, h = buf.y, rt = new THREE.WebGLRenderTarget(w, h), was = S.debug;
-  setDebug(v, true); SKY.uDebug.value = 1; if (v.m.cl) v.m.cl.quad.visible = false; camera.aspect = W / H; camera.updateProjectionMatrix(); camera.layers.set(v.m.layer ? 2 : 1); v.sky.visible = false;
-  renderer.setRenderTarget(rt); renderer.setScissorTest(false); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(v.scene, camera);
-  const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); rt.dispose(); setDebug(v, was); v.sky.visible = true;
-  let sum = 0, cover = 0, peak = 0; for (let i = 0; i < px.length; i += 4) { const n = px[i] / 8; sum += n; if (n > 0) cover++; if (n > peak) peak = n; }
+  // 'tested': fragments that get past what is already drawn in front and so run their cut-out test (skins write no depth here)
+  const mats = new Set(v.clouds.flatMap(c => c.mats));   // clouds share materials: touch each one once
+  if (shaded) { setDebug(v, false); for (const mat of mats) { mat.userData.blend = mat.blending; mat.userData.dw = mat.depthWrite; mat.blending = THREE.AdditiveBlending; if (shaded === 'tested' && mat.defines?.SHELLS) mat.depthWrite = false; mat.needsUpdate = true; } }
+  else setDebug(v, true);
+  SKY.uDebug.value = shaded === 'tested' ? 2 : shaded ? 3 : 2; SKY.uViewH.value = h; if (v.m.cl) v.m.cl.quad.visible = false; camera.aspect = W / H; camera.updateProjectionMatrix(); camera.layers.set(v.m.layer ? 2 : 1); v.sky.visible = false;
+  renderer.setRenderTarget(rt); renderer.setScissorTest(false); renderer.setClearColor(0x000000, 1);
+  renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.clear();   // a clear obeys the masks the last material left behind
+  renderer.render(v.scene, camera);
+  const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(null); rt.dispose(); v.sky.visible = true;
+  if (shaded) for (const mat of mats) { mat.blending = mat.userData.blend; mat.depthWrite = mat.userData.dw; mat.needsUpdate = true; }
+  setDebug(v, was);
+  let sum = 0, cover = 0, peak = 0; for (let i = 0; i < px.length; i += 4) { const n = px[i] / 2; sum += n; if (n > 0) cover++; if (n > peak) peak = n; }
   const scale = v.m.layer ? v.m.n.scale * v.m.n.scale : 1;
   return { perPixel: sum / (w * h) * scale + (v.m.layer ? 1 : 0), layers: cover ? sum / cover : 0, peak, cover: cover / (w * h) };
 };

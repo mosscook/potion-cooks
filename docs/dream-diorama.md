@@ -38,6 +38,6 @@ its dock (Sailing / Moored, `?sail=0`); moored, its saucer still sits in the clo
 About 32 draw calls and 170k triangles (most of them the cloud ground's balls). The scene is drawn into a picture
 about 900 lines tall (`?lines=` to try others) with 4x MSAA, then finished full size.
 
-URL options: `?sky=moonlit|dusk|deep`, `?clouds=spheres|faceted|soft|fluffy`, `?facets`, `?sail=0`, `?focus=airship|elf|patron|potions|bot|sea`, `?bare`.
+URL options: `?sky=moonlit|dusk|deep`, `?clouds=spheres|faceted|soft|fluffy|fuzzy`, `?facets`, `?sail=0`, `?focus=airship|elf|patron|potions|bot|sea`, `?bare`.
 
 Tests: `test/browser/dream.test.js`; the page is also in `pages.test.js` and `artifacts.json` (`dream`).

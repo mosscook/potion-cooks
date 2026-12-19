@@ -2,8 +2,8 @@
 //   make(blobs, { tint, seed, dynamic }) -> { group, mats, setBlobs(list), update(camera)?, tris() }
 // A technique with `layer: true` is drawn into the small cloud layer and laid over the picture (see clouds.html).
 import * as THREE from 'three';
-import { SKY, GLSL_SKY, GLSL_DEBUG, GLSL_BLOB_VARY, blobMesh, cloudMaterial } from '../art/cloud-kit.js';
-import { CloudLayer, FRAG_FRAY, VERT_PUFF, FRAG_PUFF, puffMesh } from '../art/clouds.js';
+import { SKY, GLSL_SKY, GLSL_DEBUG, GLSL_DEBUG_LATE, GLSL_BLOB_VARY, blobMesh, cloudMaterial } from '../art/cloud-kit.js';
+import { CloudLayer, ShellClouds, FRAG_FRAY, VERT_PUFF, FRAG_PUFF, puffMesh } from '../art/clouds.js';
 
 const U = (v) => ({ value: v });
 const head = `${GLSL_SKY}\n${GLSL_BLOB_VARY}\n`;
@@ -16,6 +16,7 @@ const handle = (meshes, extra = {}) => {
 const FRAG_SOLID = head + /* glsl */`
 void main() {
   ${GLSL_DEBUG}
+  ${GLSL_DEBUG_LATE}
   vec3 V = normalize(cameraPosition - vW);
   float lift, crease = billow(vO + vSeed * 7.0, lift);
   gl_FragColor = vec4(cloudFog(cloudShade(normalize(vN), V, max(vAO, crease * 0.5), vTint, lift), vW), 1.0);
@@ -32,6 +33,7 @@ void main() {
   float ndv = max(dot(normalize(vNs), V), 0.0);
   float keep = nz - mix(0.1, 0.86, pow(vH, uThin)) - (1.0 - ndv) * 0.1 * vH;
   if (vH > 0.001 && keep < (ign(gl_FragCoord.xy) - 0.5) * 0.14) discard;
+  ${GLSL_DEBUG_LATE}
   float lift, crease = billow(vO + vSeed * 7.0, lift);
   vec3 col = cloudShade(normalize(vN), V, max(max(vAO, crease * 0.5), (1.0 - vH) * 0.22), vTint, lift);
   gl_FragColor = vec4(col * mix(0.9, 1.06, vH), 1.0);
@@ -129,6 +131,19 @@ export const METHODS = [
     counts: [['shells', 'Skins', [4, 6, 8, 12, 16], 8]],
     init(m) { m.mat = cloudMaterial({ fragmentShader: FRAG_SHELL, uniforms: m.u, defines: { SHELLS: 1 } }); },
     make(m, blobs, o) { return handle([blobMesh(blobs, m.mat, { ...o, shells: m.n.shells, detail: 2 })]); },
+  },
+  {
+    id: 'lean', faceOut: 0.2, name: 'Lean shells', short: 'Lean shells',
+    blurb: 'The shell look with most of its work taken out: a solid ball drawn first, five skins on a coarser ball, and far away the skins that would sit within a couple of pixels of each other are dropped.',
+    params: [['uFluff', 'Fluff length', 0.05, 0.6, 0.3], ['uFreq', 'Tuft size', 0.08, 1.2, 0.38], ['uThin', 'Tapering', 0.4, 2, 0.8], ['uShellPx', 'Drop skins closer than (px)', 0, 8, 2]],
+    counts: [['shells', 'Skins', [3, 4, 5, 6, 8], 5]],
+    toggles: [['coarse', 'Coarse skins', true, true]],
+    // this one is the game's own module, art/clouds.js: the sliders here drive its uniforms
+    init(m) {
+      const v = (k) => m.u[k].value, sc = m.sc = new ShellClouds({ skins: m.n.shells, fluff: v('uFluff'), tuft: v('uFreq'), taper: v('uThin'), skinPx: v('uShellPx'), coarse: !!m.on.coarse });
+      Object.assign(m.u, sc.u);
+    },
+    make(m, blobs, o) { m.sc.skins = m.n.shells; m.sc.u.uShells.value = m.n.shells; m.sc.coarse = !!m.on.coarse; const c = m.sc.cloud(blobs, o); return { group: c, mats: c.mats, setBlobs: c.setBlobs, tris: c.tris }; },
   },
   {
     id: 'puff', faceOut: 0.1, name: 'Puff cards', short: 'Puffs',

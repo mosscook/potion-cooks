@@ -2,28 +2,37 @@
 // measured with window.__clouds.stats and __clouds.measureFill() (see docs/cloud-lab.md).
 export const NOTES = `
 <h2>Cloud lab: which fluffy cloud?</h2>
-<p>Eight ways to draw the same clouds, on the same moonlit toy scene. Every cloud here is just a handful of balls
+<p>Nine ways to draw the same clouds, on the same moonlit toy scene. Every cloud here is just a handful of balls
 (a centre and a size each), so the placeholder ball clouds in the dream diorama can switch to any of these without
 being remodelled. Tap a name at the top left to see one alone, <b>All</b> to see them side by side, <b>Cloud sea</b>
 for the ground layer the airship ploughs through, and <b>Benchmark</b> to time them on this device.</p>
 
 <h3>Recommendation</h3>
-<p><b>Use the soft layer for every cloud, and add puff cards to the few clouds that matter most.</b></p>
+<p><b>Two looks are worth keeping. Seen on the device, the shell look was the favourite, so Lean shells is the
+first pick if the benchmark here says it is fast enough; the soft layer is the cheaper one to fall back on.</b></p>
 <ul>
+<li><b>Lean shells.</b> The plush, furry look of Shell fluff with most of its work taken out. The solid ball is
+drawn first, so it hides every skin buried in a neighbouring ball before that skin costs anything. There are five
+skins, not eight, crowded towards the base where the tufts are dense, on a coarser ball whose corners the cut-outs
+hide. Far away, skins that would sit within two pixels of each other are dropped in the vertex shader. Against
+the full shells that is 2.5 times fewer triangles and, on the cloud sea, about a sixth of the pixel work. It is
+still the dearest of the looks worth using: roughly three times the triangles of plain balls.</li>
 <li><b>Soft layer.</b> The balls are drawn with frayed, dotted outlines into a small picture of their own, which is
 then blurred and laid over the scene. The blur turns the dots into real softness. It needs no sorting, it costs the
 same whether there are ten clouds or a whole sea, and solid toys (eyes, cheeks, a nightcap, potions, the airship)
-stay crisp in front of and inside the fluff, which is the plastic-against-cotton contrast the style wants.</li>
-<li><b>Puff cards on top</b> (Layer + puffs) give a lumpier, more cotton-wool outline. Worth it on a patron seen up
-close or a hero cloud; not worth it on the cloud sea, where they double the work for little change.</li>
+stay crisp in front of and inside the fluff. <b>Puff cards on top</b> (Layer + puffs) give a lumpier, more
+cotton-wool outline on a hero cloud.</li>
+<li><b>They mix.</b> Both are the same balls and the same light, so lean shells can go on characters and the clouds
+near the camera while a far cloud sea uses the soft layer or plain frayed balls.</li>
 <li><b>Fallback: Frayed.</b> The same balls drawn straight into the scene with no layer. Outlines are dotted
-instead of soft, and it is the cheapest fluffy option, about the cost of plain balls. The module can switch to it
-with one option if an old iPad struggles.</li>
+instead of soft, and it is the cheapest fluffy option, about the cost of plain balls.</li>
 </ul>
-<p>Shell fluff looks lovely on one character but multiplies the triangles by the number of skins, so a cloud sea
-of it is about 670,000 triangles. The ray-marched volume is the most cloud-like and the softest, but it is blurry at
-the size it has to be drawn, cannot be reshaped cheaply every frame, and hides the ball shapes that make a toy cloud
-read as a toy. Soft rim blends without sorting, so nearer and farther skins show through each other.</p>
+<p>Full Shell fluff multiplies the triangles by the number of skins, so a cloud sea of it is about 670,000
+triangles, and on the 120 Hz device it was benchmarked on it fell to 52 frames a second at four times the sea and
+18 at sixteen times, where every other technique held 77 or more. The ray-marched volume is the most cloud-like and
+the softest, but it is blurry at the size it has to be drawn, cannot be reshaped cheaply every frame, and hides the
+ball shapes that make a toy cloud read as a toy. Soft rim blends without sorting, so nearer and farther skins show
+through each other.</p>
 
 <h3>What each one costs</h3>
 <p>Patron scene at load x1 (72 balls) and the cloud sea (467 balls), picture 1036 x 720. Overdraw is how many cloud
@@ -34,13 +43,17 @@ rates here: press Benchmark on the iPad for those.</p>
 <tr><th>Technique</th><th class="n">Draw calls</th><th class="n">Triangles</th><th class="n">Overdraw</th><th class="n">Sea triangles</th><th class="n">Sea overdraw</th><th>Sorting</th></tr>
 <tr><td>Plain balls</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.5</td><td class="n">84k</td><td class="n">4.6</td><td>none</td></tr>
 <tr><td>Frayed</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.7</td><td class="n">84k</td><td class="n">5.7</td><td>none</td></tr>
-<tr><td>Soft rim</td><td class="n">23</td><td class="n">26.7k</td><td class="n">1.1</td><td class="n">169k</td><td class="n">9.1</td><td>needed, not done</td></tr>
-<tr><td>Shell fluff (8 skins)</td><td class="n">18</td><td class="n">104k</td><td class="n">4.9</td><td class="n">673k</td><td class="n">16.5</td><td>none</td></tr>
-<tr><td>Puff cards</td><td class="n">23</td><td class="n">14.5k</td><td class="n">1.2</td><td class="n">88k</td><td class="n">8.8</td><td>every frame</td></tr>
+<tr><td>Soft rim</td><td class="n">23</td><td class="n">26.7k</td><td class="n">1.1</td><td class="n">169k</td><td class="n">9.3</td><td>needed, not done</td></tr>
+<tr><td>Shell fluff (8 skins)</td><td class="n">18</td><td class="n">104k</td><td class="n">5.6</td><td class="n">673k</td><td class="n">43</td><td>none</td></tr>
+<tr><td><b>Lean shells</b> (5 skins)</td><td class="n">23</td><td class="n">42.5k</td><td class="n">1.9 *</td><td class="n">271k</td><td class="n">6.9 *</td><td>none</td></tr>
+<tr><td>Puff cards</td><td class="n">23</td><td class="n">14.5k</td><td class="n">1.2</td><td class="n">88k</td><td class="n">8.9</td><td>every frame</td></tr>
 <tr><td><b>Soft layer</b></td><td class="n">19</td><td class="n">13.7k</td><td class="n">0.4 + 1</td><td class="n">84k</td><td class="n">3.2 + 1</td><td>none</td></tr>
-<tr><td><b>Soft layer + puffs</b></td><td class="n">24</td><td class="n">14.5k</td><td class="n">0.8 + 1</td><td class="n">88k</td><td class="n">6.0 + 1</td><td>none</td></tr>
+<tr><td><b>Soft layer + puffs</b></td><td class="n">24</td><td class="n">14.5k</td><td class="n">0.8 + 1</td><td class="n">88k</td><td class="n">6.3 + 1</td><td>none</td></tr>
 <tr><td>Ray-marched volume</td><td class="n">19</td><td class="n">0.8k</td><td class="n">0.1 + 1</td><td class="n">0.6k</td><td class="n">0.3 + 1</td><td>per cloud</td></tr>
 </table>
+<p>* Lean shells draw their solid balls first, and those hide every skin behind them before it costs anything, so
+this is what gets past the balls. Counted the worst-case way, like the other rows, they are 4.0 and 34. The skins of
+the full shells have nothing solid in front of them until the very end, so their worst case is what they pay.</p>
 <p>"+ 1" is the one full-screen pass that blurs the layer over the picture (14 texture reads a pixel). The layer
 itself is drawn at 75% size, the volume at 33%; each volume pixel is 16 steps of three texture reads. Draw calls
 include the scene's toys and sky; each cloud object is one call (two with a core or puff cards) however many balls
@@ -76,6 +89,9 @@ resting on the surface (faces) are kept visible by letting the cloud sit slightl
 <li>See-through toys (glass, glow halos) must be drawn after the cloud layer; the module's quad is ordered so
 three.js does that by itself.</li>
 <li>Lantern light pools from the diorama do not light the soft clouds yet.</li>
+<li>Lean shells cover things resting on a cloud with a little fur (a face shows through fine tufts); shorten the
+fluff on characters, or lift the face out by the fluff length. Their tufts are cut out, not blended, so very close
+up they have hard edges, which suits the toy look more than the soft one.</li>
 <li>Thin wisps made of small balls blur away at a small layer size; keep the layer at 75% or draw wisps with puff
 cards.</li>
 </ul>
@@ -88,9 +104,14 @@ const c = clouds.cloud(puffBall(1), { tint: 0xffd3e6, puffs: true });
 scene.add(c);                                 // move, scale, parent it like any object
 // each frame, before renderer.render(scene, camera):
 clouds.update(seconds); clouds.render(renderer, scene, camera);</pre>
+<p>Lean shells need no layer and no quad:</p>
+<pre>import { ShellClouds, puffBall } from '../art/clouds.js';
+const fuzz = new ShellClouds();               // { skins: 5, fluff: 0.3, tuft: 0.38, skinPx: 2 }
+scene.add(fuzz.cloud(puffBall(1), { tint: 0xffd3e6 }));
+// each frame: fuzz.update(seconds, pictureHeightInPixels);</pre>
 <p>A cloud is a list of balls, as <code>[x, y, z, r]</code> or <code>{ x, y, z, r, tint, squash }</code>;
-<code>c.setBlobs(list)</code> reshapes it. In the dream diorama it is already on the Clouds switch as
-<b>Soft</b> and <b>Fluffy</b>.</p>
+<code>c.setBlobs(list)</code> reshapes it. In the dream diorama they are already on the Clouds switch as
+<b>Soft</b>, <b>Fluffy</b> (soft layer, with puff cards on the heaps) and <b>Fuzzy</b> (lean shells).</p>
 
 <h3>What I read</h3>
 <ul>

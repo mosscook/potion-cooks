@@ -1,4 +1,4 @@
-// Fluffy clouds for the game: the technique the cloud lab (clouds.html) recommends.
+// Fluffy clouds for the game: the techniques the cloud lab (clouds.html) recommends.
 //
 // A cloud is a handful of balls, [x, y, z, r]. The balls are drawn "frayed" (their outlines break up into drifting
 // dots) into a small picture of their own, the cloud layer, which is then blurred and laid over the scene by depth.
@@ -19,8 +19,10 @@
 // The moonlight, colours and look sliders are the SKY uniforms in cloud-kit.js.
 // new CloudLayer({ direct: true }) skips the layer: the same frayed balls drawn straight into the scene (crisper,
 // dotted outlines, cheapest).
+//
+// The other look is ShellClouds, further down: plush, furry clouds from cut-out skins, drawn straight into the scene.
 import * as THREE from 'three';
-import { SKY, initSky, GLSL_SKY, GLSL_DEBUG, GLSL_PUSH, GLSL_BLOB_VARY, blobMesh, cloudMaterial, cloudBounds, readBlob, rng } from './cloud-kit.js';
+import { SKY, initSky, GLSL_SKY, GLSL_DEBUG, GLSL_DEBUG_LATE, GLSL_PUSH, GLSL_BLOB_VARY, blobMesh, cloudMaterial, cloudBounds, readBlob, rng } from './cloud-kit.js';
 export { SKY, puffBall, cloudBank, cloudSea, wisp } from './cloud-kit.js';
 
 // ---- the frayed ball: one layer, no blending. Near its outline the ball breaks up into drifting noise, as dots
@@ -148,6 +150,60 @@ void main() {
   gl_FragColor = vec4(col + uRim * uHalo * c.a * (1.0 - c.a) * 2.4 * dot(col, vec3(0.4)), c.a);
 }`;
 const U = (v) => ({ value: v });
+// ---- shell fluff, the lean way. The fur trick from plush game characters: the ball is drawn again a little bigger,
+// several times, and tufts are cut out of each skin by a noise that thins towards the tips. Drawn the plain way that is
+// the dearest look in the lab (every ball eight times over). This version keeps the look and drops most of the work:
+//   - the ball itself is a separate solid draw with no cut-outs, first, so it hides every skin buried in a neighbour
+//   - fewer skins (5), on a coarser ball (80 triangles, not 180): the cut-outs hide the corners
+//   - far away, skins closer together than a few pixels are thrown out in the vertex shader before any work
+// const fuzz = new ShellClouds(); scene.add(fuzz.cloud(puffBall(1)));  each frame: fuzz.update(seconds, pictureHeight)
+export const FRAG_SHELLS = `${GLSL_SKY}\n${GLSL_BLOB_VARY}\n` + /* glsl */`
+uniform float uFreq, uThin;
+void main() {
+  ${GLSL_DEBUG}
+  vec3 V = normalize(cameraPosition - vW);
+  #ifndef CORE
+  float keep = fluffNoise(vO * uFreq + vSeed) - mix(0.1, 0.86, pow(vH, uThin)) - (1.0 - max(dot(normalize(vNs), V), 0.0)) * 0.1 * vH;
+  if (keep < (ign(gl_FragCoord.xy) - 0.5) * 0.14) discard;
+  #endif
+  ${GLSL_DEBUG_LATE}
+  float lift, crease = billow(vO + vSeed * 7.0, lift) * 0.5;
+  vec3 col = cloudShade(normalize(vN), V, max(max(vAO, crease), (1.0 - vH) * 0.22), vTint, lift);
+  gl_FragColor = vec4(cloudFog(col * mix(0.9, 1.06, vH), vW), 1.0);
+}`;
+export class ShellClouds {
+  // skins: how many (3..8). fluff: their reach, in ball radii. tuft: tuft size (bigger number, finer tufts).
+  // taper: how fast tufts thin towards the tips. coarse: skins on the 80-triangle ball. skinPx: far away, keep only
+  // as many skins as have this many pixels each (0: always all of them).
+  constructor({ skins = 5, fluff = 0.3, tuft = 0.38, taper = 0.8, coarse = true, skinPx = 2 } = {}) {
+    initSky();
+    this.skins = skins; this.coarse = coarse;
+    this.u = { uFluff: { value: fluff }, uFreq: { value: tuft }, uThin: { value: taper }, uShells: { value: skins }, uShellPx: { value: skinPx } };
+    this.core = cloudMaterial({ fragmentShader: FRAG_SHELLS, uniforms: this.u, defines: { CORE: 1 } });
+    this.mat = null; this.far = null;   // far: the `coarse` the skin material was made with
+  }
+  // the skins' material is made on first use, and again when `coarse` changes (it is baked into the shader)
+  skinMat() {
+    if (!this.mat || this.far !== this.coarse) {
+      this.mat?.dispose(); this.far = this.coarse;
+      this.mat = cloudMaterial({ fragmentShader: FRAG_SHELLS, uniforms: this.u, defines: { SHELLS: 1, SHELL_LOD: 1, SHELL_LIFT: this.coarse ? '0.03' : '0.0', SHELL_BIAS: '1.3' } });
+    }
+    return this.mat;
+  }
+  cloud(blobs, o = {}) {
+    const g = new THREE.Group(), core = blobMesh(blobs, this.core, o), skins = blobMesh(blobs, this.skinMat(), { ...o, skins: this.skins, detail: this.coarse ? 1 : 2 });
+    skins.renderOrder = 1;      // after every core, so a skin inside a neighbouring ball is never shaded
+    g.add(core, skins);
+    g.setBlobs = (list) => { core.setBlobs(list); skins.setBlobs(list); };
+    g.mats = [core.material, skins.material]; g.tris = () => core.userData.tris + skins.userData.tris;
+    return g;
+  }
+  push(i, x, y, z, radius, strength = 1) { SKY.uPush.value[i].set(x, y, z, radius); SKY.uPushK.value[i] = strength; }
+  // pictureHeight: the height in pixels of what the scene is drawn into (for thinning the skins far away)
+  update(seconds, pictureHeight) { SKY.uTime.value = seconds; if (pictureHeight) SKY.uViewH.value = pictureHeight; }
+  dispose() { this.core.dispose(); this.mat?.dispose(); }
+}
+
 export class CloudLayer {
   // scale: the layer's size beside the picture (0.5 softer and cheaper, 1 crisper). blur: in layer pixels.
   // halo: the silver lining. swirl: a slow wobble of the outlines. wisp, edge, wispSize: how far, how softly and how

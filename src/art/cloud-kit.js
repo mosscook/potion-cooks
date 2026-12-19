@@ -75,6 +75,7 @@ export const SKY = {
   uWind: { value: new THREE.Vector3(0.012, 0.003, 0.008) },
   uFog: { value: new THREE.Color(0x3e3378) }, uFogNear: { value: 1e5 }, uFogFar: { value: 1e6 },   // far clouds fade to this (off until the distances are set)
   // things that push clouds aside (an airship's hull, and the fading wake behind it): world xyz + radius, and strength 0..1
+  uViewH: { value: 720 },   // height in pixels of the picture being drawn (shell skins thin out by their size on screen)
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uPushK: { value: [0, 0, 0, 0, 0, 0] },
 };
 export function initSky() { SKY.uNoise.value = noiseTexture(); return SKY; }
@@ -111,7 +112,10 @@ vec3 cloudShade(vec3 N, vec3 V, float ao, vec3 tint, float lift, float rim) {
 vec3 cloudShade(vec3 N, vec3 V, float ao, vec3 tint, float lift) { return cloudShade(N, V, ao, tint, lift, 1.0); }
 vec3 cloudShade(vec3 N, vec3 V, float ao, vec3 tint) { return cloudShade(N, V, ao, tint, 0.0, 1.0); }`;
 // the overdraw view: put first in main() of every cloud fragment shader
-export const GLSL_DEBUG = /* glsl */`if (uDebug > 0.5) { gl_FragColor = vec4(8.0 / 255.0, 3.0 / 255.0, 1.0 / 255.0, 1.0); return; }`;
+// the overdraw view. uDebug 1: every cloud fragment adds a little light (2: a quarter as much, for counting deep piles).
+// uDebug 3 counts only the fragments that get as far as being shaded: put GLSL_DEBUG_LATE after a shader's discards.
+export const GLSL_DEBUG = /* glsl */`if (uDebug > 0.5 && uDebug < 2.5) { gl_FragColor = vec4(vec3(8.0, 3.0, 1.0) / (uDebug > 1.5 ? 1020.0 : 255.0), 1.0); return; }`;
+export const GLSL_DEBUG_LATE = /* glsl */`if (uDebug > 2.5) { gl_FragColor = vec4(2.0 / 255.0, 0.0, 0.0, 1.0); return; }`;
 
 // clouds part round the pushers: where a cloud bit centred at world point c should move to, and how much it shrinks
 export const GLSL_PUSH = /* glsl */`
@@ -139,9 +143,21 @@ attribute vec4 iBlob, iCloud, iTint; attribute float iSquash;
 attribute float iShell;
 #endif
 uniform sampler3D uNoise; uniform float uTime, uGrow, uFluff, uLump, uRound; uniform vec3 uWind;
+#ifdef SHELL_LOD
+uniform float uShells, uShellPx, uViewH;
+#endif
 varying vec3 vN, vNs, vW, vO, vTint; varying float vAO, vH, vSeed;
 ${GLSL_PUSH}
 void main() {
+  #ifdef SHELL_LOD
+  // far away the skins sit closer together than a pixel or two, so most of them are thrown out before any work:
+  // of uShells skins, keep as many as have uShellPx pixels each, and spread those over the same fluff
+  vec4 cv = viewMatrix * modelMatrix * vec4(iBlob.xyz, 1.0);
+  float fluffPx = iBlob.w * uFluff * projectionMatrix[1][1] * uViewH * 0.5 / max(-cv.z, 0.01);
+  float keepN = clamp(floor(fluffPx / max(uShellPx, 0.001)), 1.0, uShells), si = floor(iShell * uShells + 0.5);
+  if (si > keepN + 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  float hLod = si / keepN * mix(0.6, 1.0, min(keepN - 1.0, 1.0));   // a lone skin sits mid-way, where tufts are still dense
+  #endif
   vec3 n = normalize(position), sq = vec3(1.0, iSquash, 1.0);
   float squash; vec3 push = pushAway((modelMatrix * vec4(iBlob.xyz, 1.0)).xyz, squash);
   float seed = iTint.w, r = iBlob.w * uGrow * (1.0 - 0.55 * squash);
@@ -154,7 +170,11 @@ void main() {
   float h = 0.0;
   #ifdef SHELLS
   h = iShell;
-  o += n * iBlob.w * uFluff * h;
+  #ifdef SHELL_LOD
+  h = hLod;
+  #endif
+  h = pow(h, SHELL_BIAS);       // skins crowd towards the base, where the tufts are dense and hide the ball underneath
+  o += n * iBlob.w * (uFluff * h + SHELL_LIFT);
   o += vec3(sin(uTime * 0.9 + seed * 6.0 + o.y * 1.7), 0.0, cos(uTime * 0.7 + seed * 4.0 + o.x * 1.3)) * iBlob.w * uFluff * 0.16 * h * h;
   #endif
   vec3 toC = iCloud.xyz - iBlob.xyz; float dc = length(toC);
@@ -189,31 +209,36 @@ export function cloudBounds(blobs) {
 
 // An instanced mesh of blobs drawn with `material` (a ShaderMaterial using GLSL_BLOB_VERT).
 // shells > 1 draws every blob that many times with iShell 0..1 (for shell fur). mesh.setBlobs(blobs) refills it.
+// skins: N draws only the N skins above the surface (iShell 1/N..1), for a separate solid core.
 // flat: the blobs are a field (a cloud sea), not one heap.
-export function blobMesh(blobs, material, { detail = 2, shells = 1, tint = 0xffffff, seed = 1, max = blobs.length, flat = false } = {}) {
+export function blobMesh(blobs, material, { detail = 2, shells = 1, skins = 0, tint = 0xffffff, seed = 1, max = blobs.length, flat = false } = {}) {
+  if (skins) shells = skins;
   const base = ball(detail), geo = new THREE.InstancedBufferGeometry();
   geo.index = base.index; geo.setAttribute('position', base.getAttribute('position'));
   const n = max * shells, aBlob = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aCloud = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aTint = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
   const aSquash = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), rb = [];
   geo.setAttribute('iBlob', aBlob); geo.setAttribute('iCloud', aCloud); geo.setAttribute('iTint', aTint); geo.setAttribute('iSquash', aSquash);
   let aShell = null;
-  if (shells > 1) { aShell = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('iShell', aShell); }
+  if (shells > 1 || skins) { aShell = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('iShell', aShell); }
   const col = new THREE.Color(tint), own = new THREE.Color(), R = rng(seed * 977 + 13), seeds = Array.from({ length: max }, () => R());
   const mesh = new THREE.Mesh(geo, material);
   mesh.setBlobs = (list) => {
     const B = cloudBounds(list), m = Math.min(list.length, max);
     // shells go outermost first, so the depth buffer can reject the layers underneath
-    for (let s = 0, i = 0; s < shells; s++) for (let k = 0; k < m; k++, i++) {
-      const b = readBlob(list[k], rb), t = b[4] !== undefined ? own.set(b[4]) : col; aSquash.setX(i, b[5]);
+    let i = 0;
+    for (let s = 0; s < shells; s++) for (let k = 0; k < m; k++) {
+      const b = readBlob(list[k], rb), t = b[4] !== undefined ? own.set(b[4]) : col;
+      aSquash.setX(i, b[5]);
       aBlob.setXYZW(i, b[0], b[1], b[2], b[3]); aTint.setXYZW(i, t.r, t.g, t.b, seeds[k]);
       // a flat field of cloud (a cloud sea) has no middle: each blob shades as if the cloud's heart were right below it
       if (flat) aCloud.setXYZW(i, b[0], b[1] - b[3] * 2.5, b[2], b[3] * 2.5); else aCloud.setXYZW(i, B.cx, B.cy, B.cz, B.r);
-      if (aShell) aShell.setX(i, 1 - s / (shells - 1));
+      if (aShell) aShell.setX(i, skins ? 1 - s / skins : 1 - s / (shells - 1));
+      i++;
     }
-    geo.instanceCount = m * shells;
+    geo.instanceCount = i;
     aBlob.needsUpdate = aCloud.needsUpdate = aTint.needsUpdate = aSquash.needsUpdate = true; if (aShell) aShell.needsUpdate = true;
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(B.cx, B.cy, B.cz), B.r * 1.5 + 0.5);
-    mesh.userData.tris = (base.index ? base.index.count : base.getAttribute('position').count) / 3 * m * shells;
+    mesh.userData.tris = (base.index ? base.index.count : base.getAttribute('position').count) / 3 * i;
   };
   mesh.setBlobs(blobs);
   return mesh;
@@ -223,7 +248,7 @@ export function blobMesh(blobs, material, { detail = 2, shells = 1, tint = 0xfff
 export function cloudMaterial({ vertexShader = GLSL_BLOB_VERT, fragmentShader, uniforms = {}, defines = {}, ...rest }) {
   // `uniforms` are { value } objects, so one object can drive many materials (a slider in the lab, say)
   const u = { ...SKY, uGrow: { value: 1 }, uFluff: { value: 0 }, ...uniforms };
-  return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, defines, ...rest });
+  return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, defines: { SHELL_LIFT: '0.0', SHELL_BIAS: '1.0', ...defines }, ...rest });
 }
 
 // ---- blob shapes (all [x, y, z, r], around the origin, y up)
