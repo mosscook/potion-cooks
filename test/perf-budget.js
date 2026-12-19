@@ -18,7 +18,8 @@ export const PERF_BUDGET = {
   },
   render: {
     viewport: { width: 1180, height: 820 },   // iPad Air landscape, CSS pixels
-    drawCalls: 560,          // paper models: 220 to 430 depending on the view (paper look before them: 300 to 540; the wire look: 730 to 1030). iPad goal: under 400
+    drawCalls: 400,          // the iPad goal. Rocks batched by stretch of route (2026-12-19): 225 to 320 by view (before: 330 to 495, the rocks one draw each;
+                             // paper models before that: 220 to 430; the paper look before them: 300 to 540; the wire look: 730 to 1030)
     triangles: 90000,        // was 86000, raised 2026-12-17: the same commit measures 79k to 85k from run to run (what is on screen when the test looks
                              // shifts with the runner's speed), CI's map view read 84.9k on main and 87.6k on the next branch, which added no
                              // triangles to it. Paper models: 70k to 81k. Solid models and paper strips are triangles where the wire look drew lines:
