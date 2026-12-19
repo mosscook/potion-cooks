@@ -161,7 +161,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       const side = i % 2 ? 1 : -1, x = side * R(F - 6, F + 4), z = R(20, TOWN_Z - 12);
       if (Math.abs(z - CZ) < 10) continue;
       const m = makeMushroom(R(0.8, 1.6), [0x6fa8ff, 0x9ff5e6, 0xc49bff][i % 3]); m.position.set(x, hgt(x, z), z);
-      if ((world.brambles || []).some(b => inPatch(b, x, z, 1))) { R(0, 6); continue; }   // not in a thicket (the same draws either way) m.rotation.y = R(0, 6); scene.add(m);
+      if ((world.brambles || []).some(b => inPatch(b, x, z, 1))) { R(0, 6); continue; }   // not in a thicket (the same draws either way)
+      m.rotation.y = R(0, 6); scene.add(m); farCull(m, z - 4, z + 4);
     }
     for (const [x, z] of route.town.houses) { const m = makeMushroom(R(2.4, 3.2), [0xff9f6b, 0xc49bff, 0x6fa8ff][Math.floor(R(0, 3))], true); m.position.set(x, hgt(x, z), z); m.lookAt(0, m.position.y, TOWN_Z + 18); scene.add(m); }
     for (let x = -24; x <= 24; x += 4) { const lan = makeLantern(); lan.position.set(x, hgt(x, TOWN_Z), TOWN_Z); scene.add(lan); }
