@@ -44,7 +44,7 @@ test('beast: hold Tail to root and swing the ball with the keys, let go to run; 
     await page.waitForFunction(() => __game.me.av.camo > 0, null, { timeout: 15000 });
     await page.waitForSelector('#bCamo.on', { timeout: 5000 });
     await page.waitForFunction(() => { let lo = 1; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial || o.material?.isShaderMaterial) lo = Math.min(lo, o.material.opacity); }); return lo < 0.4; }, null, { timeout: 15000 });
-    await page.waitForSelector('#bCamo.wait', { timeout: 20000 });
+    await page.waitForSelector('#bCamo.wait', { timeout: 60000 });   // (camouflage lasts 7 s of game time, and CI's slow runner plays the game slower than real time)
     await page.waitForFunction(() => { let hi = 0; __game.outside.avatarArt(__game.pid ?? __game.me.id).root.traverse(o => { if (o.material?.isLineBasicMaterial || o.material?.isShaderMaterial) hi = Math.max(hi, o.material.opacity); }); return hi > 0.9; }, null, { timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally { await close(); }
