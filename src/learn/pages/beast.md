@@ -1,18 +1,18 @@
 ---
-summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, the rolling orb, scouting the fog, and carrying ingredients home.
+summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage and the stealth pounce, the rolling orb, scouting the fog, and carrying ingredients home.
 status: live
-code: src/sim/avatar.js, src/sim/beast.js, src/sim/orb.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js, src/game/features/orb.js
-updated: 2026-12-17
+code: src/sim/avatar.js, src/sim/beast.js, src/sim/pounce.js, src/sim/orb.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js, src/game/features/orb.js, src/game/features/pounce.js
+updated: 2026-12-19
 ---
 ## A small, sturdy fox
 
-The Beast is a compact little fox-wolf with a round body on short, sturdy legs, a pale collar with two pointed ears, and a full brush of a tail tipped with white brew. Your spirit rides as its head, and the ears' tips take your spirit's colour. On its back it wears the cargo pack: a saddle blanket strapped under the belly, with a basket on each flank where the ingredients you pick show up. It is heavy: it takes a moment to get going and carries its momentum, but it still steers round the trees at a gallop.
+The Beast is a compact little fox-wolf with a round body on short, sturdy legs, a pale collar round its neck, and a full brush of a tail tipped with white brew. The tail leaves the body at the rump and holds its shape, with a slow, calm sway when the Beast walks. Your spirit rides as its head. On its back it wears the cargo pack: a saddle blanket strapped under the belly, with a basket on each flank where the ingredients you pick show up. It is heavy: it takes a moment to get going and carries its momentum, but it still steers round the trees at a gallop.
 
 {{model beast The Beast with its cargo pack carrying three ingredients.}}
 
 ## Moving
 
-The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, **trot**, **lope** and **gallop**. A gallop takes about a second to build. The right stick looks around.
+The left stick sets how fast it goes, through five gaits: **stalk**, **walk**, **trot**, **lope** and **gallop**. Most of the stick's travel is for the slow gaits: a small push stalks, half way walks, and only the last bit at the edge gallops, so it is easy to creep along. A gallop takes about a second to build. The right stick looks around.
 
 **Jump** (the corner button or [[Space]]) leaps about 1 high from a stand and 1.8 from a full gallop, with a burst forward on a running leap. Hold Jump for the full height: the Beast hangs a moment at the top, which helps you line up a landing, then drops quickly. Tap it for a short hop. You can nudge a leap with the stick in the air, or let go of the stick to land short.
 
@@ -34,9 +34,15 @@ A ball moving fast enough is a **white brew hit** on any spirit it swings throug
 
 ## Camouflage
 
-**Camo** (the button next to Jump, [[C]], or Y) makes the Beast **vanish** for a few seconds. No spirit can see it, hear it or catch it, and that includes the shadow spirits in the bramble mazes: a shadow chasing it loses it and goes to look where it last saw it, and a thicket doesn't wake up for a Beast that slips in unseen. You still see your Beast as a faint shimmer. Then it has to **recharge**: the ring round the button fills back up.
+**Camo** (the button next to Jump, [[C]], or Y) makes the Beast **vanish** for a while. No spirit can see it, hear it or catch it, and that includes the shadow spirits in the bramble mazes: a shadow chasing it loses it and goes to look where it last saw it, and a thicket doesn't wake up for a Beast that slips in unseen. You still see your Beast as a faint shimmer. Then it has to **recharge**: the ring round the button fills back up.
 
 {{beast-camo}}
+
+## Stealth pounce
+
+While the Beast is camouflaged, a **Pounce** button shows up to the left of Camo ([[F]] on a keyboard, or press [[C]] or Y again). **Hold** it and the Beast drops flat into a crouch with a **bottle of white brew in its mouth**, wiggling its hips, and a ring on the ground shows where it will land. The longer you hold, the farther the ring goes; or slide your thumb on the button to aim it, like the Waiter's bomb. Otherwise it pounces the way you are looking. **Let go** and it leaps in an arc onto the ring, and the bottle **bursts** where it lands: every spirit in the splash takes white brew hits, and it cracks open the stones only a bomb could break. The burst gives the Beast away, so its camouflage ends there and starts to recharge. Sneak up on a crowd, then pounce into the middle of it.
+
+{{beast-pounce}}
 
 ## Rolling orb
 
@@ -63,6 +69,7 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 > [!kids] Beast tips
 > Run, jump, then jump again at the wall to climb it. Big jumps need a running start.
 > Hold Tail and wiggle the other stick to swing your tail ball at spirits. Press Camo to hide from shadows.
+> Hidden with Camo, hold Pounce, then let go to jump on the spirits with a splash of white brew.
 > Look down a line of spirits and press Orb to bowl them all over with white brew.
 
 ## Traps

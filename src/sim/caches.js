@@ -85,7 +85,7 @@ export function cacheTargets(S, world, x, z, reach, out = []) {
   return out;
 }
 export const cacheIndex = id => typeof id === 'string' && id[0] === 'c' ? +id.slice(1) : -1;
-// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'squirt' | 'tail', the Beast's tail ball) does; roll() gives 0..1 (the sim's own generator).
+// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'squirt' | 'tail', the Beast's tail ball | 'pounce', its pounce's burst) does; roll() gives 0..1 (the sim's own generator).
 // Changes S.caches and returns { act: 'energy', glow, brew } | { act: 'rustle' } (a shrub with nothing for you this
 // time) | { act: 'clank' } (a crack wants a bomb) | null (nothing there)
 export function cacheHit(S, world, k, by, roll) {
@@ -97,7 +97,7 @@ export function cacheHit(S, world, k, by, roll) {
     return pay(C.regrow);
   }
   if (c.kind === 'hive') return T[k] > 0 ? null : pay(C.regrow);
-  if (c.kind === 'crack') return by === 'bomb' ? pay(-1) : { act: 'clank' };
+  if (c.kind === 'crack') return by === 'bomb' || by === 'pounce' ? pay(-1) : { act: 'clank' };   // (the Beast's pounce bursts a bottle too, sim/pounce.js)
   return null;
 }
 
