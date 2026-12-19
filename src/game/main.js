@@ -416,6 +416,7 @@ function onEvents(evs) {
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
     sound.onEvent(e, PID, S);
+    if (e.type === 'sapped' && e.pid === PID && e.h != null) { if (chase) chase.yaw = e.h; wout.chase.yaw = e.h; }   // thrown out of a bramble maze: the view turns with you, toward the path
     if (e.type === 'feralHit') shake = e.braced ? 0.2 : 0.5;
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }

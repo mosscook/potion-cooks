@@ -184,7 +184,7 @@ from the world seed, with two doors on the side facing the path and a glowing br
   `S.brambles`: asleep until an avatar steps inside, then patrol cell to cell. They see in a cone in front
   (`clearView`: hedges block it), feel anything right beside them, hear an avatar moving faster than a share of its top
   speed (through hedges), chase through the maze, search where they last saw or heard you, and never leave their
-  thicket. A catch saps Glow, spills the pack and sends the player back to the deck. A white-brew hit from the Waiter
+  thicket. A catch saps Glow, spills the pack and throws the avatar out at the nearest entrance (nearestDoor, throwOut). A white-brew hit from the Waiter
   dazzles a shadow (`stunShadow`). Hedges stop avatars (`hedgeWalls`, also in client prediction); the beetle walks
   round thickets (`patchFence`). Shadows use negative ids so they never clash with patrons.
 - `src/art/brambles.js`: hedges (a dark skin wound with thorny vines and a crest line), a black floor, door arches,

@@ -49,7 +49,11 @@ export const client = {
       for (const [id, v] of shadowViews) if (!seen.has(id)) { scene.remove(v.g, v.fan); v.dispose(); shadowViews.delete(id); }
     }
     function onEvent(e) {
-      if (e.type === 'shadowStun' || e.type === 'sapped') { shadowViews.get(e.sid)?.e.act('flare'); return true; }
+      if (e.type === 'shadowStun' || e.type === 'sapped') {
+        shadowViews.get(e.sid)?.e.act('flare');
+        if (e.type === 'sapped' && e.x != null) pop(0xc08aff, e.x, e.y + 0.5, e.z);   // a violet puff at the entrance it was thrown out of
+        return true;
+      }
       if (e.type === 'bramHeart') { const b = world.brambles[e.patch]; if (b) pop(0xffcf6b, b.heart.x, b.heart.y + 0.8, b.heart.z); return true; }   // the plant-pick flash, in gold
       return false;
     }

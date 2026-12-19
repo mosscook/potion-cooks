@@ -5,6 +5,7 @@ updated: 2026-12-19
 ---
 ## 19 December 2026
 
+- **Caught in a maze? Out the door, not home.** A shadow spirit that catches you in a bramble maze still saps Glow and spills your pack, but now it throws you out at the maze's nearest entrance instead of sending you back into the cafe, so you can catch your breath and try again. See [Getting caught](brambles#getting-caught).
 - **Wire accessories instead of hair.** The spirit maker's Hair tab is now **Wear**: ten accessories each bent from one strand of wire, from a crown, halo and top hat to a ribbon bow, wings and a streaming scarf, with Size, Tilt and a wire colour. Hair cuts are gone; old codes load without them. See [Accessories](spirit-maker#accessories).
 - **New legs.** Four legs now bend all their knees the same way and have a wagging tail, the cobra is one long line, and the pogo stick is gone (a pogo look walks on two legs). See [The tabs](spirit-maker#the-tabs).
 - **Your legs on the Waiter.** The Waiter walks on your spirit's own legs, tail, wheel or tentacles (or floats with it) and still has its arms. See [Your legs on the Waiter](spirit-maker#your-legs-on-the-waiter).

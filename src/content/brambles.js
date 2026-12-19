@@ -10,6 +10,7 @@ export const BRAMBLE = {
   search: 4,                                       // seconds it looks round where it heard you, or lost sight of you
   reach: 0.6, reachUp: 1.2,                        // the catch: this close (inside the Waiter's mace lunge), and not more than reachUp above it (jump over one!)
   sapGlow: 5, spill: true, sated: 4,               // a catch saps this much Glow, spills the pack, then the shadow rests this long
+  door: 0.6,                                       // a caught avatar is thrown out this far past its nearest entrance (which is half a cell outside the fence)
   stun: 2.5,                                       // a white-brew hit (the Waiter's mace or an arrow) dazzles a shadow this long
   heart: { glow: 12, regrow: 120, reach: 1.1 },    // the bramble heart in each maze's deepest cell
 };
