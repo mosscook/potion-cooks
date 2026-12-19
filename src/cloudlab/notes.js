@@ -15,8 +15,8 @@ on.</b></p>
 <li><b>Lean shells.</b> The plush, furry look of Shell fluff with most of its work taken out. The solid ball is
 drawn first, so it hides every skin buried in a neighbouring ball before that skin costs anything. There are five
 skins, not eight, crowded towards the base where the tufts are dense, on a coarser ball whose corners the cut-outs
-hide. Far away, skins that would sit within two pixels of each other are dropped in the vertex shader. Against
-the full shells that is 2.5 times fewer triangles and, on the cloud sea, about a sixth of the pixel work. It is
+hide. Far away, skins that would sit within two pixels of each other are dropped in the vertex shader. A cloud sea's skins are only drawn on the upper part of each ball. Against
+the full shells that is 2.5 to 3 times fewer triangles and, on the cloud sea, about a sixth of the pixel work. It is
 still the dearest of the looks worth using: roughly three times the triangles of plain balls.</li>
 <li><b>Soft layer.</b> The balls are drawn with frayed, dotted outlines into a small picture of their own, which is
 then blurred and laid over the scene. The blur turns the dots into real softness. It needs no sorting, it costs the
@@ -46,14 +46,14 @@ rates; those are in the second table, and Benchmark times this device.</p>
 <tr><td>Frayed</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.7</td><td class="n">84k</td><td class="n">5.7</td><td>none</td></tr>
 <tr><td>Soft rim</td><td class="n">23</td><td class="n">26.7k</td><td class="n">1.1</td><td class="n">169k</td><td class="n">9.3</td><td>needed, not done</td></tr>
 <tr><td>Shell fluff (8 skins)</td><td class="n">18</td><td class="n">104k</td><td class="n">5.6</td><td class="n">673k</td><td class="n">43</td><td>none</td></tr>
-<tr><td><b>Lean shells</b> (5 skins)</td><td class="n">23</td><td class="n">42.5k</td><td class="n">1.9 *</td><td class="n">271k</td><td class="n">6.9 *</td><td>none</td></tr>
+<tr><td><b>Lean shells</b> (5 skins)</td><td class="n">23</td><td class="n">42.5k</td><td class="n">1.9 *</td><td class="n">218k</td><td class="n">6.7 *</td><td>none</td></tr>
 <tr><td>Puff cards</td><td class="n">23</td><td class="n">14.5k</td><td class="n">1.2</td><td class="n">88k</td><td class="n">8.9</td><td>every frame</td></tr>
 <tr><td><b>Soft layer</b></td><td class="n">19</td><td class="n">13.7k</td><td class="n">0.4 + 1</td><td class="n">84k</td><td class="n">3.2 + 1</td><td>none</td></tr>
 <tr><td><b>Soft layer + puffs</b></td><td class="n">24</td><td class="n">14.5k</td><td class="n">0.8 + 1</td><td class="n">88k</td><td class="n">6.3 + 1</td><td>none</td></tr>
 <tr><td>Ray-marched volume</td><td class="n">19</td><td class="n">0.8k</td><td class="n">0.1 + 1</td><td class="n">0.6k</td><td class="n">0.3 + 1</td><td>per cloud</td></tr>
 </table>
 <p>* Lean shells draw their solid balls first, and those hide every skin behind them before it costs anything, so
-this is what gets past the balls. Counted the worst-case way, like the other rows, they are 4.0 and 34. The skins of
+this is what gets past the balls. Counted the worst-case way, like the other rows, they are 4.0 and 31. The skins of
 the full shells have nothing solid in front of them until the very end, so their worst case is what they pay.</p>
 <p>"+ 1" is the one full-screen pass that blurs the layer over the picture (14 texture reads a pixel). The layer
 itself is drawn at 75% size, the volume at 33%; each volume pixel is 16 steps of three texture reads. Draw calls
@@ -72,7 +72,8 @@ A real scene is about load x1.</p>
 <tr><td>Shell fluff</td><td class="n">120</td><td class="n">52</td><td class="n">18</td></tr>
 <tr><td>Ray-marched volume</td><td class="n">120</td><td class="n">120</td><td class="n">120</td></tr>
 </table>
-<p>At x16 lean shells are 3.9 million triangles and the full shells 9.7 million. An older, 60 Hz iPad has not been
+<p>In that run lean shells were 3.9 million triangles at x16 and the full shells 9.7 million; the sea's skins have
+since lost their undersides, a fifth fewer triangles. An older, 60 Hz iPad has not been
 tried.</p>
 
 <h3>What makes it look like cloud</h3>

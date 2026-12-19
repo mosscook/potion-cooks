@@ -178,30 +178,29 @@ export class ShellClouds {
   constructor({ skins = 5, fluff = 0.3, tuft = 0.38, taper = 0.8, coarse = true, skinPx = 2 } = {}) {
     initSky();
     this.skins = skins; this.coarse = coarse;
-    this.u = { uFluff: { value: fluff }, uFreq: { value: tuft }, uThin: { value: taper }, uShells: { value: skins }, uShellPx: { value: skinPx } };
+    this.u = { uFluff: { value: fluff }, uFreq: { value: tuft }, uThin: { value: taper }, uShellPx: { value: skinPx } };
     this.core = cloudMaterial({ fragmentShader: FRAG_SHELLS, uniforms: this.u, defines: { CORE: 1 } });
-    this.mat = null; this.far = null;   // far: the `coarse` the skin material was made with
+    this.mats = {};   // the skins' materials, one per skin count and coarseness (both are baked in)
   }
-  // the skins' material is made on first use, and again when `coarse` changes (it is baked into the shader)
-  skinMat() {
-    if (!this.mat || this.far !== this.coarse) {
-      this.mat?.dispose(); this.far = this.coarse;
-      this.mat = cloudMaterial({ fragmentShader: FRAG_SHELLS, uniforms: this.u, defines: { SHELLS: 1, SHELL_LOD: 1, SHELL_LIFT: this.coarse ? '0.03' : '0.0', SHELL_BIAS: '1.3' } });
-    }
-    return this.mat;
+  skinMat(skins = this.skins) {
+    const key = skins + (this.coarse ? 'c' : 'f');
+    return this.mats[key] || (this.mats[key] = cloudMaterial({ fragmentShader: FRAG_SHELLS, uniforms: { ...this.u, uShells: { value: skins } },
+      defines: { SHELLS: 1, SHELL_LOD: 1, SHELL_LIFT: this.coarse ? '0.03' : '0.0', SHELL_BIAS: '1.3' } }));
   }
-  cloud(blobs, o = {}) {
-    const g = new THREE.Group(), core = blobMesh(blobs, this.core, o), skins = blobMesh(blobs, this.skinMat(), { ...o, skins: this.skins, detail: this.coarse ? 1 : 2 });
-    skins.renderOrder = 1;      // after every core, so a skin inside a neighbouring ball is never shaded
-    g.add(core, skins);
-    g.setBlobs = (list) => { core.setBlobs(list); skins.setBlobs(list); };
-    g.mats = [core.material, skins.material]; g.tris = () => core.userData.tris + skins.userData.tris;
+  // Options per cloud: tint, seed, detail (the solid ball's), flat (a cloud sea: no middle, and its skins are only
+  // drawn on the upper part of each ball), skins (fewer for clouds that stay small or far: 2 is enough for a backdrop).
+  cloud(blobs, { skins = this.skins, ...o } = {}) {
+    const g = new THREE.Group(), core = blobMesh(blobs, this.core, o), fur = blobMesh(blobs, this.skinMat(skins), { ...o, skins, detail: this.coarse ? 1 : 2, top: !!o.flat });
+    fur.renderOrder = 1;        // after every core, so a skin inside a neighbouring ball is never shaded
+    g.add(core, fur);
+    g.setBlobs = (list) => { core.setBlobs(list); fur.setBlobs(list); };
+    g.mats = [core.material, fur.material]; g.tris = () => core.userData.tris + fur.userData.tris;
     return g;
   }
   push(i, x, y, z, radius, strength = 1) { SKY.uPush.value[i].set(x, y, z, radius); SKY.uPushK.value[i] = strength; }
   // pictureHeight: the height in pixels of what the scene is drawn into (for thinning the skins far away)
   update(seconds, pictureHeight) { SKY.uTime.value = seconds; if (pictureHeight) SKY.uViewH.value = pictureHeight; }
-  dispose() { this.core.dispose(); this.mat?.dispose(); }
+  dispose() { this.core.dispose(); for (const m of Object.values(this.mats)) m.dispose(); }
 }
 
 export class CloudLayer {

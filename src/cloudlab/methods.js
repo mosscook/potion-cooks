@@ -143,7 +143,7 @@ export const METHODS = [
       const v = (k) => m.u[k].value, sc = m.sc = new ShellClouds({ skins: m.n.shells, fluff: v('uFluff'), tuft: v('uFreq'), taper: v('uThin'), skinPx: v('uShellPx'), coarse: !!m.on.coarse });
       Object.assign(m.u, sc.u);
     },
-    make(m, blobs, o) { m.sc.skins = m.n.shells; m.sc.u.uShells.value = m.n.shells; m.sc.coarse = !!m.on.coarse; const c = m.sc.cloud(blobs, o); return { group: c, mats: c.mats, setBlobs: c.setBlobs, tris: c.tris }; },
+    make(m, blobs, o) { m.sc.skins = m.n.shells; m.sc.coarse = !!m.on.coarse; const c = m.sc.cloud(blobs, o); return { group: c, mats: c.mats, setBlobs: c.setBlobs, tris: c.tris }; },
   },
   {
     id: 'puff', faceOut: 0.1, name: 'Puff cards', short: 'Puffs',

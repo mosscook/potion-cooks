@@ -189,7 +189,18 @@ void main() {
 export const GLSL_BLOB_VARY = /* glsl */`varying vec3 vN, vNs, vW, vO, vTint; varying float vAO, vH, vSeed;`;
 
 const BALLS = {};
-export function ball(detail = 2) { return BALLS[detail] || (BALLS[detail] = new THREE.IcosahedronGeometry(1, detail)); }
+// top: only the triangles of the upper part (down to a little below the middle), for things never seen from underneath
+export function ball(detail = 2, top = false) {
+  const key = detail + (top ? 't' : '');
+  if (BALLS[key]) return BALLS[key];
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  if (top) {
+    const p = g.getAttribute('position').array, keep = [];
+    for (let i = 0; i < p.length; i += 9) if ((p[i + 1] + p[i + 4] + p[i + 7]) / 3 > -0.3) keep.push(...p.slice(i, i + 9));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  }
+  return (BALLS[key] = g);
+}
 
 // A blob is [x, y, z, r, tint?, squash?] or { x, y, z, r, tint?, squash? }: read one into `out` (an array) either way
 export function readBlob(b, out) {
@@ -210,10 +221,10 @@ export function cloudBounds(blobs) {
 // An instanced mesh of blobs drawn with `material` (a ShaderMaterial using GLSL_BLOB_VERT).
 // shells > 1 draws every blob that many times with iShell 0..1 (for shell fur). mesh.setBlobs(blobs) refills it.
 // skins: N draws only the N skins above the surface (iShell 1/N..1), for a separate solid core.
-// flat: the blobs are a field (a cloud sea), not one heap.
-export function blobMesh(blobs, material, { detail = 2, shells = 1, skins = 0, tint = 0xffffff, seed = 1, max = blobs.length, flat = false } = {}) {
+// flat: the blobs are a field (a cloud sea), not one heap. top: draw only the upper part of each ball.
+export function blobMesh(blobs, material, { detail = 2, shells = 1, skins = 0, tint = 0xffffff, seed = 1, max = blobs.length, flat = false, top = false } = {}) {
   if (skins) shells = skins;
-  const base = ball(detail), geo = new THREE.InstancedBufferGeometry();
+  const base = ball(detail, top), geo = new THREE.InstancedBufferGeometry();
   geo.index = base.index; geo.setAttribute('position', base.getAttribute('position'));
   const n = max * shells, aBlob = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aCloud = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aTint = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
   const aSquash = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), rb = [];

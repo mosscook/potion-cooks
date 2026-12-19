@@ -4,7 +4,8 @@
 // without touching the models: add a builder to METHODS and it shows up on the page's Clouds switch.
 //
 // A method: (puffs, opts) => THREE.Object3D, with optional obj.update(t) each frame. opts: { detail, name }.
-// Methods: spheres, faceted (plain balls), soft, fluffy (the cloud lab's soft cloud layer, art/clouds.js).
+// Methods: fuzzy (the default: the cloud lab's lean shells), spheres, faceted (plain balls), soft, fluffy (the cloud
+// lab's soft cloud layer). The lab's methods are in art/clouds.js.
 // Puffs can be changed after building: obj.userData.puffs is the list; call obj.userData.refresh?.() after editing.
 import * as THREE from 'three';
 import { cloudMat, U } from './look.js';
@@ -48,18 +49,20 @@ const layered = (cards) => (puffs, { detail = 2, name = '' } = {}) => {
 };
 const soft = layered(false), fluffy = layered(true);
 
-// 5. fuzzy: shell fluff, the lean way (art/clouds.js ShellClouds). Each ball is drawn again a little bigger, five
-// times, with tufts cut out of each skin: a plush, furry cloud drawn straight into the scene, no layer and no blur.
+// 5. fuzzy, the default: shell fluff, the lean way (art/clouds.js ShellClouds). Each ball is drawn again a little
+// bigger, up to five times, with tufts cut out of each skin: a plush, furry cloud drawn straight into the scene, no
+// layer and no blur. The toys and trees get all five skins, the cloud ground four, the far backdrop two.
 export const shellClouds = new ShellClouds({ fluff: 0.22, tuft: 0.5 });
 function fuzzy(puffs, { detail = 2, name = '' } = {}) {
-  const obj = shellClouds.cloud(puffs, { detail, flat: /cloud-ground|cloud-far/.test(name) });
+  const field = /cloud-ground|cloud-far/.test(name), far = /cloud-far|far-cloud/.test(name);
+  const obj = shellClouds.cloud(puffs, { detail, flat: field, skins: far ? 2 : field ? 4 : 5 });
   obj.userData = { puffs, refresh: () => obj.setBlobs(puffs), cloud: true };
   return obj;
 }
 
 export const METHODS = { spheres, faceted, soft, fluffy, fuzzy };
 export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted', soft: 'Soft', fluffy: 'Fluffy', fuzzy: 'Fuzzy' };
-let current = 'spheres';
+let current = 'fuzzy';
 export const cloudMethod = () => current;
 
 // every cloud built through makeCloud, so a method switch can rebuild them all in place

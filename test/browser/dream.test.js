@@ -16,8 +16,12 @@ test('dream diorama: every toy is there, in a few dozen draw calls', async () =>
   try {
     await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: 30000 });
     const s = await stats(page);
-    assert.ok(s.calls > 10 && s.calls <= 45, `${s.calls} draw calls`);
-    assert.ok(s.tris < 220000, `${s.tris} triangles`);
+    // the default clouds are fuzzy (lean shells): two draw calls a cloud, and skins on top of every ball
+    assert.ok(s.calls > 10 && s.calls <= 52, `${s.calls} draw calls`);
+    assert.ok(s.tris < 360000, `${s.tris} triangles`);
+    await page.evaluate(() => { __dream.setClouds('spheres'); __dream.stats = null; });
+    const plain = await stats(page);
+    assert.ok(plain.calls <= 45 && plain.tris < 220000, `plain spheres: ${plain.calls} draw calls, ${plain.tris} triangles`);
     const parts = await page.evaluate(() => Object.keys(__dream.world.parts));
     for (const name of ['island', 'skyworld', 'elf', 'potions', 'patron', 'bot', 'airship']) assert.ok(parts.includes(name), `has ${name}`);
     assert.deepEqual(errors, []);

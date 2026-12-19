@@ -20,11 +20,13 @@ Everything cloudy (the patron's body, tree canopies, the cloud ground, far banks
 is a list of puffs `{ x, y, z, r, squash?, tint? }` passed to `makeCloud(puffs, opts)`. How they are drawn is a
 method in `METHODS` in `clouds.js`: `(puffs, opts) => Object3D`, with optional `obj.update(t)` each frame and
 `obj.userData.refresh()` to re-read moved puffs. Add a method there and it appears on the page's Clouds switch
-(`?clouds=<id>` too); every cloud is rebuilt with it. Today: `spheres` (one instanced draw call per cloud, balls
-that breathe along their normals, wrapped light, bounce-tinted bellies, silver lining), `faceted`, and the cloud lab's
-pick: `soft` and `fluffy` (frayed balls blurred over the scene through `src/art/clouds.js`; fluffy adds puff cards
-to the heaps). Those two draw into a cloud layer first: `drawCloudLayer()` in the page's frame loop, and
-`cloudLayer.quad` in the scene. See `docs/cloud-lab.md`.
+(`?clouds=<id>` too); every cloud is rebuilt with it. The default is `fuzzy`, the cloud lab's lean shells
+(`ShellClouds` in `src/art/clouds.js`): each ball drawn again a little bigger with tufts cut out of each skin, five
+skins on the toys and trees, four on the cloud ground, two on the far backdrop. The others: `spheres` (the first
+placeholder: one instanced draw call per cloud, balls that breathe along their normals, wrapped light, bounce-tinted
+bellies, silver lining), `faceted`, and `soft` and `fluffy` (frayed balls blurred over the scene; fluffy adds puff
+cards to the heaps). Those two draw into a cloud layer first; `drawCloudLayer()` in the page's frame loop serves all
+three lab methods, and `cloudLayer.quad` is in the scene. See `docs/cloud-lab.md`.
 
 ## Cloud ground and the airship
 
@@ -35,7 +37,8 @@ its dock (Sailing / Moored, `?sail=0`); moored, its saucer still sits in the clo
 
 ## Numbers
 
-About 32 draw calls and 170k triangles (most of them the cloud ground's balls). The scene is drawn into a picture
+About 46 draw calls and 340k triangles with the fuzzy clouds (34 and 170k with plain spheres); most of them are the
+cloud ground. The scene is drawn into a picture
 about 900 lines tall (`?lines=` to try others) with 4x MSAA, then finished full size.
 
 URL options: `?sky=moonlit|dusk|deep`, `?clouds=spheres|faceted|soft|fluffy|fuzzy`, `?facets`, `?sail=0`, `?focus=airship|elf|patron|potions|bot|sea`, `?bare`.
