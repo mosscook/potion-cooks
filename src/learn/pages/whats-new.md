@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-18
+updated: 2026-12-19
 ---
+## 19 December 2026
+
+- **More to forage, and a bigger map.** Four new ingredients: **Firecress** on the creek banks, **Fiddleheads** in beds of tall ferns, **Dozy poppies** that open late in the night, and rare **Bramblenuts** deep inside the bramble mazes. The valley is wider (more room on each side of the path) and the route is longer: the new **Fernwood**, a stretch of fern beds with a fifth bramble maze, a rest hollow and a mossy climb only the Beast can top, now lies before Mushroom Hollow, so a run takes a few minutes more. See [Foraging](foraging#where-the-new-ones-grow) and [The route](the-route#along-the-way).
+
 ## 18 December 2026
 
 - **Spring paws: the Beast's double jump.** Auntie Loop in Mushroom Hollow now sells **Spring paws** (25 pebbles). Once the family has them, the Beast can press Jump again in the air to jump once more and turn toward the stick, and it does a little somersault. See [The Beast](beast#moving).

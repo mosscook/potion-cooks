@@ -9,8 +9,10 @@ import { makeWorld, newSave, reveal, ripe, foragorTarget, pantryCount } from '..
 
 const FO = CONTENT.balance.foragor, world = makeWorld(CONTENT);
 const quiet = { balance: { crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
-// a plain ground plant (no moonbeam) away from the route's start, and a night time when it is ripe
-const K = world.plants.findIndex(p => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - world.hgt(p.x, p.z) < 0.5 && p.z > 60 && Math.abs(p.x) < 18; });
+// a plain ground plant (no moonbeam) away from the route's start, with no other plant near it (the cafe's own sight
+// would scout that one too), and a night time when it is ripe
+const K = world.plants.findIndex((p, k) => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - world.hgt(p.x, p.z) < 0.5 && p.z > 60 && Math.abs(p.x) > 8 && Math.abs(p.x) < 18
+  && !world.plants.some((q, j) => j !== k && Math.hypot(q.x - p.x, q.z - p.z) < 14); });
 const G = CONTENT.ingredients[world.plants[K].g];
 
 // on: switch it on at the Automate station (bot 4), as a player would; it only takes when the family owns the Foragor

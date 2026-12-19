@@ -24,5 +24,5 @@ export const WAVES = {
   bounty: 6, perWave: 3, interest: 0.05, interestMax: 8,
   cost: { spirit: 1, drifter: 1, hopper: 1.5, strider: 2, inchling: 2.5, pillbug: 3, duskwing: 3 },
   sides: ['ahead', 'ahead', 'left', 'right', 'behind'],
-  nests: { count: 10, from: 58, gap: [27, 34], side: [10, 19], r: 3, behind: 12, reach: 46, hold: 45, poke: 5 },
+  nests: { count: 12, from: 58, gap: [27, 34], side: [10, 19], r: 3, behind: 12, reach: 46, hold: 45, poke: 5 },
 };

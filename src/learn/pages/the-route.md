@@ -2,7 +2,7 @@
 summary: The first route, from the Lantern Glade to Mushroom Hollow, and everything along it.
 status: live
 code: src/content/route.js, src/sim/world.js, src/sim/terrain.js, src/sim/glade.js
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 ## One long corridor
 
@@ -32,7 +32,7 @@ These landmarks come from the game's route data, in order:
 
 {{route}}
 
-Between them are dozens of rocks and boulders, mushrooms, grass, and the plants that ingredients grow on. The same route data and the same seed always make the same forest, so every family's Hollow run looks alike.
+Between them are dozens of rocks and boulders, fern beds, grass, and the plants that ingredients grow on. The valley floor is about 56 wide before its banks climb. The same route data and the same seed always make the same forest, so every family's Hollow run looks alike.
 
 ## Ground that slows you
 

@@ -13,8 +13,9 @@ export const PERF_BUDGET = {
     msPerTick: 0.5,          // baseline about 0.04 ms (36 spirits) on a dev container
     crowdSpirits: 300,       // a big horde, for later milestones
     msPerTickCrowd: 4,       // baseline about 0.5 ms
-    stateBytes: 20 * 1024,   // JSON size of the whole state after a minute with every bot; main was at 16.3 KB of 16 (2026-12-16), most of it
-                             // the spirits alive at that moment, which shifts with any gameplay change
+    stateBytes: 22 * 1024,   // JSON size of the whole state after a minute with every bot; main was at 16.3 KB of 16 (2026-12-16), most of it
+                             // the spirits alive at that moment, which shifts with any gameplay change. Raised from 20 KB 2026-12-19: the
+                             // longer route (Fernwood) adds a fifth bramble's shadows and 30 more map rows; main read 18.6 KB, the branch 20.6 KB
   },
   render: {
     viewport: { width: 1180, height: 820 },   // iPad Air landscape, CSS pixels
