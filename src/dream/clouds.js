@@ -1,0 +1,86 @@
+// Clouds for the dream diorama. Everything cloudy (the cloud folk patron's body, tree canopies, the cloud sea,
+// the airship's steam puffs) is described the same way: a list of puffs { x, y, z, r, tint? } in the cloud's own
+// space. HOW those puffs are drawn is a swappable method, so the cloud material research can plug in a better one
+// without touching the models: add a builder to METHODS and it shows up on the page's Clouds switch.
+//
+// A method: (puffs, opts) => THREE.Object3D, with optional obj.update(t) each frame. opts: { detail, name }.
+// Puffs can be changed after building: obj.userData.puffs is the list; call obj.userData.refresh?.() after editing.
+import * as THREE from 'three';
+import { cloudMat } from './look.js';
+
+const BALLS = {};
+const ball = (detail) => (BALLS[detail] ||= new THREE.IcosahedronGeometry(1, detail));
+
+// 1. spheres: one instanced draw call per cloud, each puff a ball that breathes a little (look.js cloudMat)
+function spheres(puffs, { detail = 2 } = {}) {
+  const mesh = new THREE.InstancedMesh(ball(detail), cloudMat, puffs.length);
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  const refresh = () => {
+    puffs.forEach((p, i) => {
+      m.makeScale(p.r, p.r * (p.squash ?? 1), p.r).setPosition(p.x, p.y, p.z);
+      mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.setHex(p.tint ?? 0xffffff));
+    });
+    mesh.count = puffs.length;
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  };
+  refresh();
+  mesh.userData = { puffs, refresh, cloud: true };
+  return mesh;
+}
+
+// 2. faceted: the same puffs as chunky low-poly gems, a cheaper toy-like read to compare against
+function faceted(puffs) { return spheres(puffs, { detail: 0 }); }
+
+export const METHODS = { spheres, faceted };
+export const METHOD_NAMES = { spheres: 'Spheres', faceted: 'Faceted' };
+let current = 'spheres';
+export const cloudMethod = () => current;
+
+// every cloud built through makeCloud, so a method switch can rebuild them all in place
+const all = [];
+export function makeCloud(puffs, opts = {}) {
+  const holder = new THREE.Group(); holder.name = opts.name || 'cloud';
+  holder.userData = { puffs, opts, cloud: true };
+  const build = () => {
+    holder.clear();
+    const obj = (METHODS[current] || spheres)(puffs, opts);
+    holder.add(obj); holder.userData.obj = obj;
+  };
+  build(); holder.userData.rebuild = build;
+  holder.userData.refresh = () => holder.userData.obj.userData.refresh?.();
+  all.push(holder);
+  return holder;
+}
+export function setCloudMethod(id) {
+  if (!METHODS[id]) return;
+  current = id;
+  for (const h of all) h.userData.rebuild();
+}
+// before rebuilding the whole scene: forget the old clouds
+export function resetClouds() { all.length = 0; }
+export function updateClouds(t) { for (const h of all) h.userData.obj.update?.(t); }
+
+// ---- puff recipes ----
+// a round fluffy blob (body, canopy): a big core and a ring of smaller puffs over its surface
+export function blob(r, n = 14, seed = 1, o = {}) {
+  let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const out = [{ x: 0, y: 0, z: 0, r: r * 0.86, tint: o.tint }];
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + 0.5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996 + R() * 0.4;
+    const k = r * (0.62 + R() * 0.12), q = r * (0.36 + R() * 0.16) * (o.bottomFlat && y < -0.3 ? 0.7 : 1);
+    out.push({ x: Math.cos(a) * rr * k, y: y * k * (o.squash ?? 1), z: Math.sin(a) * rr * k, r: q, tint: o.tint });
+  }
+  return out;
+}
+// a long low bank of cloud (the sea, drifting islands): puffs scattered over a disc or ring, bigger in the middle
+export function bank({ r0 = 0, r1 = 20, n = 60, y = 0, size = [1.5, 3.5], seed = 3, tint, flat = 0.55 } = {}) {
+  let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(r0 * r0 + R() * (r1 * r1 - r0 * r0));
+    const r = size[0] + R() * (size[1] - size[0]);
+    out.push({ x: Math.cos(a) * d, y: y + (R() - 0.3) * r * 0.5, z: Math.sin(a) * d, r, squash: flat + R() * 0.2, tint });
+  }
+  return out;
+}
