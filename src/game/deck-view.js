@@ -5,13 +5,11 @@ import { makeCabin } from '../art/cabin.js';
 import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad, workerAt } from '../sim/index.js';
 import { playerSpirit } from './world-view.js';
-import { makeDeckAsks } from './ask-alerts.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
   const cabin = makeCabin(stations, rackMax), { root, padRings, bots, bottles } = cabin; scene.add(root);
   for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
-  const asks = makeDeckAsks(drinks, cabin.cauldronGlow.position, root);   // drinks the Counter or Launcher asked for, over the cauldron
   const avatars = new Map();   // pid -> { holder, ink }
   function avatarFor(p) {
     let a = avatars.get(p.id); if (a && a.ink.look === (p.look ?? null)) return a;
@@ -58,7 +56,6 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     }
     // rack bottles and cauldron colour
     bottles.forEach((b, i) => setBottle(b, i < C.rack.length ? C.rack[i] : -1));
-    asks.sync(S, t);
     const brewing = C.brew || C.botBrew;
     cabin.tick(t, dt, { glow: C.glow, max: C.max, ref: world.content.balance.glow.max, brewing: brewing ? drinks[brewing.type].color : null, hatchOpen: Object.values(S.players).some(p => p.mode === 'exit'), kites: Object.values(S.players).filter(p => p.mode === 'kite').length,
       phase: S.beetle.phase, moving: Math.min(1, Math.abs(S.beetle.speed) / 2), marks: S.map?.marks.length || 0 });   // the tank sloshes with the walk

@@ -28,7 +28,7 @@ You can't brew when the rack is full. The [Brewor](bots#brewor) never gets in yo
 
 ## The three games
 
-- **Ember: Stir.** A ladle sweeps round the pot. Tap as it passes the white-hot arc on the rim; the arc flares while the ladle is in it. The ladle speeds up and the arc narrows each time.
+- **Ember: Stir.** A ladle sweeps round the pot. Tap as it passes the bright arc on the rim; the arc flares while the ladle is in it. The ladle speeds up and the arc narrows each time.
 - **Dew: Pour.** Hold to tip a leaf of dew into the pot, and let go while the level is between the two bright rings. They show through the side of the pot and blaze when the dew sits between them.
 - **Moss: Pick.** Bulbs grow round the rim. Tap each one while it is ripe (it glows white with a ring at its foot), before it wilts.
 
@@ -43,7 +43,7 @@ Finished drinks wait on the rack until they're served or launched. A grown beetl
 
 At the :counter: Counter or the :launch: Launcher, a drink the rack has none of goes dim, but you can still tap it: that **asks the brewer** for more. A bell rings and everyone in the cafe sees who needs what, such as *Launcher needs Dew*, with a chip in the top bar showing the station and the bottle. The button you tapped wears a little :bell: bell.
 
-At :brew: Brew, the brewer can't miss it: a big banner pops up (*Counter → Dew*), the wanted jar on the shelf bobs with a glowing ring and a bubble showing the station that asked (tap the bubble to brew it), and its button pulses with the same station icon. In the cabin, the wanted bottles float over the cauldron so anyone walking past sees Brew is needed. A **Brewor** brews asked drinks first. The ask clears as soon as that drink is back on the rack, or after 45 seconds; tap again to keep it up.
+At :brew: Brew, little bubbles of the wanted bottle float up from its button and fade, the first wearing the icon of the station that asked, and one more drifts up every few seconds until it's brewed. The button pulses with the same station icon. A **Brewor** brews asked drinks first. The ask clears as soon as that drink is back on the rack, or after 45 seconds; tap again to keep it up.
 
 ## Ingredients make more
 

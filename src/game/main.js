@@ -135,7 +135,7 @@ const bout = makeBeastOut({ send });   // the Beast outside: Tail (hold: rooted,
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
 const sleepyBtn = makeSleepyButton({ send, world });   // the Overseer's sleepy brew drops (sleepy-drop.js, sim/sleepy.js)
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
-const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks, nook, send });   // empty drinks asked for, where the brewer looks (ask-alerts.js)
+const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks });   // empty drinks asked for: bubbles float up at Brew (ask-alerts.js)
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const SOUND_BTNS = ['bSound', 'bTownSound'];   // the run's top bar and the town's (game/town-ui.js)
@@ -773,7 +773,7 @@ function frame(now) {
   if (lobbyHud.frame(S, me, dt, { maker: !!maker })) hazeTo(renderer, [outside.scene, deck.scene, nook.scene, mapView.scene]);   // daylight in the lobby (art/paper.js)
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); lobbyHud.drawLogo(renderer, H, dt); }   // the spirit maker draws over everything
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
-  askAlerts.frame(S, me, maker ? 'maker' : m, W, H);
+  askAlerts.frame(S, me, maker ? 'maker' : m, W, H, dt);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
