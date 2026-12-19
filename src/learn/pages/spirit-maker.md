@@ -1,22 +1,22 @@
 ---
-summary: Making your own spirit: base look, hair, fire, colour, moves, names, and style codes to share a look.
+summary: Making your own spirit: base look, wire accessory, fire, colour, moves, names, and style codes to share a look.
 status: live
-code: src/game/spirit-maker.js, src/content/spirit-style.js, src/art/flame-forms.js, src/art/ink-edge.js, src/art/hair.js, src/art/ink.js, src/spirit.html
-updated: 2026-12-16
+code: src/game/spirit-maker.js, src/content/spirit-style.js, src/art/flame-forms.js, src/art/ink-edge.js, src/art/accessories.js, src/art/ink.js, src/art/waiter.js, src/spirit.html
+updated: 2026-12-19
 ---
 ## Your spirit
 
 Every player is a little flame spirit, and you design your own. The game opens on the **spirit maker**, and you can open it on its own at [potioncooks.com/spirit](/spirit).
 
-![The spirit maker](img/spirit-maker.jpg "The spirit maker: your spirit on the left; tabs for its base look, hair, fire, colour, moves and saving, with picture tiles drawn on your own spirit.")
+![The spirit maker](img/spirit-maker.jpg "The spirit maker: your spirit on the left; tabs for its base look, accessory, fire, colour, moves and saving, with picture tiles drawn on your own spirit.")
 
 ## The tabs
 
 - **Look**: the base look, which is the shape of your flame. See [Base looks](#base-looks).
-- **Hair**: a cut for your flame, from ponytail and pigtails to mohawk, spikes, braid and curl. Hair is part of the flame's outline, so it streams behind you when you run and bounces when you jump.
+- **Wear**: a wire accessory, bent from a single strand of wire. See [Accessories](#accessories).
 - **Fire**: how it burns, from **Still** to **Wild**. See [How it burns](#how-it-burns).
-- **Colour**: your flame and hair colours.
-- **Moves**: how you get about: two legs, four legs, spider legs, a pogo, slithering like a cobra, a wheel, tentacles, or floating with no legs.
+- **Colour**: your flame and wire colours.
+- **Moves**: how you get about: two legs, four legs (with a tail), spider legs, slithering like a cobra on one long line, a wheel, tentacles, or floating with no legs. Outside as the Waiter you keep them: see [Your legs on the Waiter](#your-legs-on-the-waiter).
 - **Save**: your style code, a wardrobe of kept looks, and a box to paste a code.
 
 Each tab has picture tiles drawn on your own spirit and a few sliders. **Surprise me** rolls a random look, **Undo** steps back, and Hop, Flare, Bow and Strut try your spirit out.
@@ -53,10 +53,34 @@ The **Fire** tab sets how lively the flame is. Pick **Still**, **Calm**, **Livel
 - **Climbing licks** and **Lick size**: little sharp flames that climb the sides and vanish at the top.
 - **Sparks**: small drops that leave the tips and rise.
 
-Hair cuts keep a clean line, so hair reads as hair on a crackling flame.
-
 > [!note] Looks saved before base looks
-> A style code from before 16 December 2026 keeps its colours, hair, legs and way of moving, and takes the Drop base look. Pick a new look and your code updates.
+> A style code from before 16 December 2026 keeps its colours, legs and way of moving, and takes the Drop base look. Pick a new look and your code updates.
+
+## Accessories
+
+Each accessory is bent from **one strand of wire**, like a little wire sculpture, and drawn as a thin wire line over your flame. Where it has two halves (two wings, two horns) the same strand runs from one to the other.
+
+| Accessory | What it is |
+|---|---|
+| **Crown** | A zigzag crown round the flame. |
+| **Halo** | A ring floating over the tip. |
+| **Top hat** | A top hat with the flame poking up through it like a chimney. |
+| **Pointy hat** | A tall hat that spirals up and flops at the tip. |
+| **Ribbon bow** | A bow on one side: two loops and two tails. |
+| **Flower** | A five-petal flower tucked on one side. |
+| **Bobble** | A springy stalk with a coiled bobble that bounces as you go. |
+| **Curly horns** | Two curly ram horns on a band over the top. |
+| **Wings** | Little wings on your back that flap faster when you run. |
+| **Scarf** | Wound twice round, its end streaming out behind you. |
+
+**Size** makes it bigger or smaller, and **Tilt · side** tips it over or picks the side a bow or flower sits on. The wire is a bright version of your flame's colour unless you pick a **Wire colour** on the Wear or Colour tab.
+
+> [!note] Hair cuts are gone
+> Hair cuts were replaced by accessories on 19 December 2026. A style code with a hair cut still loads, without the hair. So does one with the old pogo stick: it walks on two legs.
+
+## Your legs on the Waiter
+
+The Waiter keeps your spirit's way of getting about and adds its arms, mace and bow. Two legs are the Waiter's own running legs. Four legs, spider legs, a cobra tail, a wheel or tentacles are yours, grown to the Waiter's height and stepping with its run. A floating spirit floats, arms and all. On a vine or in the creek the Waiter climbs and swims on two legs.
 
 ## Names
 

@@ -25,17 +25,21 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     assert.deepEqual(await page.evaluate(() => [__maker.style.crackle, __maker.style.licks, __maker.style.blobs]), [0, 0, 0]);
     await page.click('#sm [data-a="undo"]'); await page.click('#sm [data-a="undo"]');
     assert.equal(await page.evaluate(() => __maker.code), encodeStyle(STYLE_DEFAULT));
-    // the hair tab's picture tiles get drawn
-    await page.click('#sm .tabs [data-tab="hair"]');
-    await page.waitForFunction(() => document.querySelectorAll('#sm .tile img[src^="data:image"]').length >= 14, null, { timeout: 30000 });
-    await page.click('#sm [data-tile="ponytail"]');
-    assert.equal(await page.evaluate(() => __maker.style.hair), 'ponytail');
-    await page.waitForFunction(() => __maker.spirit.body.F.hairTo > __maker.spirit.body.F.hairFrom, null, { timeout: 15000 });
+    // no hair tab any more: the Wear tab's wire accessories (one strand each) get their picture tiles, and one goes on
+    assert.equal(await page.$('#sm .tabs [data-tab="hair"]'), null);
+    await page.click('#sm .tabs [data-tab="wear"]');
+    await page.waitForFunction(() => document.querySelectorAll('#sm .tile img[src^="data:image"]').length >= 11, null, { timeout: 30000 });
+    await page.click('#sm [data-tile="crown"]');
+    assert.equal(await page.evaluate(() => __maker.style.acc), 'crown');
+    await page.waitForFunction(() => (__maker.spirit.body.wirePts() || []).length > 8, null, { timeout: 15000 });
+    // its wire colour swatches sit in a row (the game page's .sw switches once stacked them: Moss 2026-12-19)
+    const row = await page.evaluate(() => [...document.querySelectorAll('#sm [data-sw="wire"] button')].slice(0, 4).map(b => Math.round(b.getBoundingClientRect().top)));
+    assert.equal(new Set(row).size, 1, `swatches in a row: ${row}`);
     // the framing holds still through hops, flares, sparks and small tweaks; it only moves for a real size change
     await page.waitForFunction(() => { const v = __maker.view; return v && (window.__v = window.__v || []).push(JSON.stringify(v)) > 3 && new Set(window.__v.slice(-3)).size === 1; }, null, { timeout: 10000, polling: 300 });
     const v0 = await page.evaluate(() => __maker.view);
     await page.click('#sm [data-a="hop"]'); await page.click('#sm [data-a="flare"]'); await page.click('#sm [data-a="strut"]');
-    await page.evaluate(() => __maker.apply({ hairLen: __maker.style.hairLen + 0.05 }));
+    await page.evaluate(() => __maker.apply({ accSize: __maker.style.accSize + 0.05 }));
     await page.waitForTimeout(1500);
     assert.deepEqual(await page.evaluate(() => __maker.view), v0);
     await page.evaluate(() => __maker.apply({ height: 2, legLen: 0.6 }));
@@ -57,7 +61,7 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     await page.click('#sm .tabs [data-tab="save"]');
     const shown = await page.inputValue('#sm [data-code]');
     assert.equal(shown, await page.evaluate(() => __maker.code));
-    const other = encodeStyle({ ...STYLE_DEFAULT, hair: 'mohawk', color: 0xb070ff, legs: false });
+    const other = encodeStyle({ ...STYLE_DEFAULT, acc: 'halo', color: 0xb070ff, legs: false });
     await page.fill('#sm [data-paste]', other); await page.click('#sm [data-a="load"]');
     assert.equal(await page.evaluate(() => __maker.code), other);
     await page.fill('#sm [data-paste]', 'not a code'); await page.click('#sm [data-a="load"]');
@@ -72,13 +76,17 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
 });
 
 test('the game opens on the maker wearing the saved spirit and name, Play goes in, others see names', async () => {
-  const saved = encodeStyle({ ...STYLE_DEFAULT, hair: 'buns', color: 0xffe066 });
+  const saved = encodeStyle({ ...STYLE_DEFAULT, acc: 'bow', color: 0xffe066 });
   const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo', { init: `localStorage.setItem('potion-cooks.spirit', '${saved}'); localStorage.setItem('potion-cooks.name', 'Pip')` });
   try {
     await page.waitForFunction(() => window.__game?.me?.look && __game.maker?.apply, null, { timeout: 20000 });
     assert.equal(await page.evaluate(() => __game.me.look), saved);
     assert.equal(await page.inputValue('#sm [data-name]'), 'Pip');
-    await page.evaluate(() => __game.maker.apply({ hair: 'braid' }));
+    // the colour swatches sit in rows on the game page too (its practice switches are .sw: they once stacked them)
+    await page.evaluate(() => __game.maker.setTab('colour'));
+    const row = await page.evaluate(() => [...document.querySelectorAll('#sm [data-sw="color"] button')].slice(0, 4).map(b => Math.round(b.getBoundingClientRect().top)));
+    assert.equal(new Set(row).size, 1, `swatches in a row: ${row}`);
+    await page.evaluate(() => __game.maker.apply({ acc: 'scarf' }));
     await page.fill('#sm [data-name]', '  Sprout <b>  ');
     await page.click('#sm [data-a="close"]');
     const now = await page.evaluate(() => __game.myLook);

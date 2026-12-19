@@ -1,6 +1,6 @@
 // The paper look's spirit: the same flame parts ink.js outlines (InkBody: base looks, hair cuts, sparks, the springs
 // that stream, stretch and squash the flame), built as one solid faceted mass instead of a traced outline. One mesh
-// and one draw call per spirit: the flame, its hair, its sparks, its stick legs and its mind eye.
+// and one draw call per spirit: the flame, its hair, its sparks, its stick legs, its wire accessory and its mind eye.
 // The mind eye is a plain dark spot on the front of the belly (Moss 2026-12-17: "just black spot, not inner white
 // spot"), so a spirit now has a front: you see the spot when it faces you.
 // Rebuilt at the spirit's own frame rate (on twos, like stop-motion); ink-lod.js lowers sides and rate far away.
@@ -9,9 +9,14 @@ import { ClayBuf } from './claymesh.js';
 import { Halo } from './halos.js';
 
 export const EYE_DARK = 0x1d1426;
-const HOT = new THREE.Color(0xffc46b), PALE = new THREE.Color(0xf2fff4), _top = new THREE.Color(), _leg = new THREE.Color(), _hot = new THREE.Color(), _hsl = { h: 0, s: 0, l: 0 };
+const HOT = new THREE.Color(0xffc46b), PALE = new THREE.Color(0xf2fff4), _top = new THREE.Color(), _leg = new THREE.Color(), _wire = new THREE.Color(), _hot = new THREE.Color(), _hsl = { h: 0, s: 0, l: 0 };
 // the colour a flame burns up to at its tips: warm hues go toward yellow, cool ones go pale
 const tipOf = (c, heat, out) => { c.getHSL(_hsl); return out.copy(c).lerp(_hsl.h < 0.17 || _hsl.h > 0.9 ? HOT : PALE, 0.25 + 0.45 * heat); };
+
+// the colour of a spirit's wire accessory (accessories.js): its own wire colour, or (wire -1) a bright wire from the
+// flame's colour
+const PALE_WIRE = new THREE.Color(0xfff6dc);
+export function wireColor(o, pal, out = new THREE.Color()) { return o.wire != null && o.wire >= 0 ? out.set(o.wire) : out.copy(pal.outer).lerp(PALE_WIRE, 0.6); }
 
 // o: the spirit's options (INK_DEFAULTS + overrides), B: its InkBody, lod: { INK_LOD, inkLodFor } from ink-lod.js
 export function makeClaySpirit(o, B, lod) {
@@ -43,6 +48,8 @@ export function makeClaySpirit(o, B, lod) {
     // legs (or a tail, a wheel, tentacles): thin three-sided sticks, no feet
     if (o.legs) { const lift = B.lift, lr = 0.018 * (o.legThick ?? 1); buf.flat(_leg.copy(p.outer).multiplyScalar(0.8));
       B.legs((a, b) => buf.stick([a[0], a[1] - lift, a[2]], [b[0], b[1] - lift, b[2]], lr)); }
+    // the wire accessory (accessories.js): one strand, a thin tube a little finer than the legs
+    const wp = B.wirePts(); if (wp && wp.length > 1) { buf.flat(wireColor(o, p, _wire), 0.15); buf.wire(wp, 0.011 * (o.wireThick ?? 1), far ? 3 : 4); }
     buf.end();
   }
   const e = { root, body: B, opts: o, eye, mesh: buf.mesh,
