@@ -90,12 +90,13 @@ export function puffMesh(blobs, material, { tint = 0xffffff, seed = 1, size = 0.
   mesh.setBlobs = (list) => {
     const B = cloudBounds(list), rb = [], ro = []; let n = 0, rmax = 0; for (const b of list) rmax = Math.max(rmax, readBlob(b, rb)[3]);
     for (let b = 0; b < list.length && b * per < dirs.length; b++) {
-      const [bx, by, bz, br, bt, bs] = readBlob(list[b], rb); if (br <= 0.001) continue;
+      const [bx, by, bz, br, bt, bs, slot] = readBlob(list[b], rb); if (br <= 0.001) continue;
+      const own0 = (slot >= 0 ? slot % blobs.length : b) * per;      // a blob that comes and goes keeps its own cards
       const t = bt !== undefined ? own.set(bt) : col, use = Math.max(3, Math.round(per * Math.min(1, 0.35 + 0.65 * br / rmax)));
       const ccx = flat ? bx : B.cx, ccy = flat ? by - br * 2.5 : B.cy, ccz = flat ? bz : B.cz;
       const tcx = ccx - bx, tcy = ccy - by, tcz = ccz - bz, dc = Math.hypot(tcx, tcy, tcz), off = flat ? 1 : Math.min(1, dc / Math.max(B.r, 1e-3) * 2.2);
       for (let i = 0; i < use; i++) {
-        const d = dirs[b * per + i], px = bx + d[0] * br * 0.9, py = by + d[1] * br * bs * 0.9, pz = bz + d[2] * br * 0.9;
+        const d = dirs[own0 + i], px = bx + d[0] * br * 0.9, py = by + d[1] * br * bs * 0.9, pz = bz + d[2] * br * 0.9;
         let hidden = false;
         if (!dynamic) for (let o = 0; o < list.length; o++) { if (o === b) continue; const q = readBlob(list[o], ro); if (Math.hypot(px - q[0], (py - q[1]) / q[5], pz - q[2]) < q[3] * 0.82) { hidden = true; break; } }
         for (const c of clear) if (Math.hypot(px - c[0], py - c[1], pz - c[2]) < c[3]) { hidden = true; break; }   // keep the face clear

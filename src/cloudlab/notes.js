@@ -109,10 +109,24 @@ world angular; Lean shells puts fuzzy puffs in a faceted floor).</p>
 <li><b>Merged, with windlife.</b> The sheet's shape is worked out on the graphics chip from the same small noise
 texture as everything else, so nothing is rebuilt or uploaded each frame. The mounds drift and slowly morph, and
 long swells roll across the map, stronger where a slow gust pattern says the wind is up.</li>
-<li><b>Patches, gaps and swirls.</b> A second, larger noise decides where the sheet is open. Along an opening the
-edge sinks away, whole facets vanish (so the edge stays angular), and puffs rise in the hole and churn. Two slow
+<li><b>Patches, gaps and swirls.</b> A second, larger noise decides where the sheet is open. Two slow
 swirls wind the pattern into spiral arms. The Gaps slider sets how much of the floor is broken up; at its
 default between a tenth and a fifth is open at any moment.</li>
+<li><b>From sheet to puffs by degrees.</b> Towards a hole the sheet eases down and breaks into lumps a few facets
+across, and the light from below reaches in under them. Big flat buns come up through the sinking edge, and the
+puffs get smaller, rounder and livelier the further into the open they are. A facet at the edge does not blink
+out at the surface: it has sunk under the puffs by the time it shrinks away. With Faceted puffs the buns at the
+edge are lit like the sheet and the small ones deep in the hole are dimmer. The Broken, lumpy edge slider turns
+the sheet's part of this up or down.</li>
+<li><b>Nothing steps.</b> The first version twitched, for four reasons, all fixed. Each time one puff appeared or
+vanished, every puff after it in the list was handed a different puff's lumps and tufts (now a puff carries its
+own place number, so its shape stays its own). A puff's turning was worked out from the clock times its speed, so
+when the speed changed near the airship the puff leapt round, more wildly the longer the page had run (now the
+turning is added to, a little each frame). Puffs followed the gap pattern in twenty steps a second (now they swell
+and sink over about a third of a second). And in the cloud sea, a new wake point appeared at full strength on top
+of the hull every 0.6 seconds and the older ones changed size in steps (now the wake points slide along behind
+the ship, each with a fixed strength and size). Over 15 seconds at 60 frames a second no puff changes size by more
+than 4.5% of its full size in a frame or moves more than 0.04, and none ever changes shape.</li>
 <li><b>The cafe's comet.</b> The airship's hull forces the sheet open under it, and nine fading points behind it
 keep it open for a while, each wider and weaker than the last, so the hole is a comet: round at the hull, a tail
 of churning puffs behind, healing back into smooth floor. The puffs in it part round the hull as in the cloud
@@ -127,12 +141,12 @@ of faceted cloud towers stand at different distances and fade into the horizon h
 other as the view turns.</li>
 </ul>
 <p><b>Does it lower the load? Yes, mostly in pixel work.</b> Measured like the first table (1036 x 720, no graphics
-chip, so no frame rates), at a moment with 234 puffs up; it runs between about 220 and 460 as the gaps drift.</p>
+chip, so no frame rates), at a moment with 241 puffs up; it runs between about 220 and 460 as the gaps drift.</p>
 <table>
 <tr><th>Puffs drawn as</th><th class="n">Floor to the horizon: triangles</th><th class="n">Overdraw *</th><th class="n">Cloud sea patch: triangles</th><th class="n">Overdraw *</th></tr>
-<tr><td>Faceted</td><td class="n">63k</td><td class="n">1.2</td><td class="n">38k</td><td class="n">1.9</td></tr>
-<tr><td>Plain balls</td><td class="n">89k</td><td class="n">1.2</td><td class="n">84k</td><td class="n">2.0</td></tr>
-<tr><td>Lean shells</td><td class="n">152k</td><td class="n">1.8</td><td class="n">218k</td><td class="n">7.2</td></tr>
+<tr><td>Faceted</td><td class="n">64k</td><td class="n">1.3</td><td class="n">38k</td><td class="n">1.9</td></tr>
+<tr><td>Plain balls</td><td class="n">91k</td><td class="n">1.3</td><td class="n">84k</td><td class="n">2.0</td></tr>
+<tr><td>Lean shells</td><td class="n">155k</td><td class="n">2.2</td><td class="n">218k</td><td class="n">7.2</td></tr>
 </table>
 <p>* Counted with the solid things drawn first hiding what is behind them, for both scenes. The floor scene's
 triangles are the sheet (21k), the far towers (21k), three standing heaps and the puffs; it draws 24 to 29 times

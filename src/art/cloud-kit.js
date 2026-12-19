@@ -230,10 +230,13 @@ export function ball(detail = 2, top = false) {
   return (BALLS[key] = g);
 }
 
-// A blob is [x, y, z, r, tint?, squash?] or { x, y, z, r, tint?, squash? }: read one into `out` (an array) either way
+// A blob is [x, y, z, r, tint?, squash?, slot?] or { x, y, z, r, tint?, squash?, slot? }: read one into `out` (an array)
+// either way. slot: for lists whose blobs come and go (the puffs of a cloud floor), a whole number that stays with the
+// blob, so that its lumps and tufts stay its own whatever place it has in the list this frame. Without one, a blob's
+// place in the list is its slot.
 export function readBlob(b, out) {
-  if (b.length !== undefined) { out[0] = b[0]; out[1] = b[1]; out[2] = b[2]; out[3] = b[3]; out[4] = b[4]; out[5] = b[5] ?? 1; }
-  else { out[0] = b.x; out[1] = b.y; out[2] = b.z; out[3] = b.r; out[4] = b.tint; out[5] = b.squash ?? 1; }
+  if (b.length !== undefined) { out[0] = b[0]; out[1] = b[1]; out[2] = b[2]; out[3] = b[3]; out[4] = b[4]; out[5] = b[5] ?? 1; out[6] = b[6] ?? -1; }
+  else { out[0] = b.x; out[1] = b.y; out[2] = b.z; out[3] = b.r; out[4] = b.tint; out[5] = b.squash ?? 1; out[6] = b.slot ?? -1; }
   return out;
 }
 // blobs -> { cx, cy, cz, r } of the whole cloud (weighted by blob size)
@@ -268,7 +271,7 @@ export function blobMesh(blobs, material, { detail = 2, shells = 1, skins = 0, t
     for (let s = 0; s < shells; s++) for (let k = 0; k < m; k++) {
       const b = readBlob(list[k], rb), t = b[4] !== undefined ? own.set(b[4]) : col;
       aSquash.setX(i, b[5]);
-      aBlob.setXYZW(i, b[0], b[1], b[2], b[3]); aTint.setXYZW(i, t.r, t.g, t.b, seeds[k]);
+      aBlob.setXYZW(i, b[0], b[1], b[2], b[3]); aTint.setXYZW(i, t.r, t.g, t.b, seeds[b[6] >= 0 ? b[6] % max : k]);
       // a flat field of cloud (a cloud sea) has no middle: each blob shades as if the cloud's heart were right below it
       if (flat) aCloud.setXYZW(i, b[0], b[1] - b[3] * 2.5, b[2], b[3] * 2.5); else aCloud.setXYZW(i, B.cx, B.cy, B.cz, B.r);
       if (aShell) aShell.setX(i, skins ? 1 - s / skins : 1 - s / (shells - 1));

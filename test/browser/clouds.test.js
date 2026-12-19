@@ -103,6 +103,50 @@ test('cloud lab: the cloud floor is one sheet with puffs only where it is open, 
   } finally { await close(); }
 });
 
+
+test('cloud lab: puffs swell, turn and sink smoothly, and each keeps its own shape while others come and go', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'clouds.html?scene=sea&still&t=14&lines=480&m=spheres');
+  try {
+    await page.waitForFunction(() => window.__clouds?.ready, null, { timeout: 120000 });
+    // 15 seconds at 60 frames a second, late on the clock, with a hull and its trail ploughing through
+    const r = await page.evaluate(async () => {
+      const { CloudFloor } = await import('./art/cloud-floor.js'), SKY = window.__clouds.SKY, keep = SKY.uTime.value;
+      const fl = new CloudFloor({ radius: 60 }), sites = fl.sites(46, 46), list = [], prev = new Map(), seen = new Set();
+      let size = 0, move = 0, born = 0, changes = 0, lastLen = -1, noSlot = 0;
+      for (let f = 0; f < 900; f++) {
+        const t = 600 + f / 60; SKY.uTime.value = t;
+        for (let i = 0; i < 6; i++) { const a = (t - i * 0.55) * 0.34; fl.stir(i, Math.sin(a) * 9, Math.sin(a * 2) * 4.8, 4.4 * (1 + 0.05 * i), Math.pow(1 - i / 6, 0.6)); }
+        fl.puffs(sites, list);
+        if (f && list.length !== lastLen) changes++; lastLen = list.length;
+        const now = new Map();
+        for (const b of list) { if (!Number.isInteger(b[6]) || now.has(b[6])) noSlot++; now.set(b[6], b.slice()); seen.add(b[6]); }
+        if (f) for (const [slot, b] of now) {
+          const p = prev.get(slot), full = sites[slot].r * 1.45;
+          if (!p) { born = Math.max(born, b[3] / full); continue; }
+          size = Math.max(size, Math.abs(b[3] - p[3]) / full); move = Math.max(move, Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]));
+        }
+        prev.clear(); for (const [k, v] of now) prev.set(k, v);
+      }
+      SKY.uTime.value = keep; fl.dispose();
+      return { size, move, born, changes, noSlot, seen: seen.size, sites: sites.length };
+    });
+    assert.ok(r.changes > 50 && r.seen > 40 && r.seen < r.sites, `puffs came and went: ${JSON.stringify(r)}`);
+    assert.equal(r.noSlot, 0, 'every puff says which place it is, and no two say the same');
+    assert.ok(r.size < 0.08, `no puff changes size by more than 8% of its full size in a frame: ${r.size}`);
+    assert.ok(r.move < 0.08, `no puff moves more than 0.08 in a frame: ${r.move}`);
+    assert.ok(r.born < 0.2, `puffs come up small: ${r.born}`);
+    // the sea's wake: its points slide behind the ship, and none changes strength or size from frame to frame
+    const wake = await page.evaluate(async () => {
+      const L = window.__clouds, v = L.views.spheres, out = [];
+      for (const t of [14, 14.31, 14.62]) { L.SKY.uTime.value = t; v.update(t, null); out.push({ k: [...L.SKY.uPushK.value], r: L.SKY.uPush.value.map(p => p.w), x: L.SKY.uPush.value.map(p => p.x) }); }
+      return out;
+    });
+    assert.deepEqual(wake[1].k, wake[0].k); assert.deepEqual(wake[2].r, wake[0].r);
+    for (let i = 1; i < 6; i++) assert.ok(Math.abs(wake[1].x[i] - wake[0].x[i]) < 1.5 && wake[1].x[i] !== wake[0].x[i], `wake point ${i} slides: ${wake[0].x[i]} to ${wake[1].x[i]}`);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('cloud lab: all ten side by side', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'clouds.html?compare&still&t=3&lines=480');
   try {

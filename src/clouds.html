@@ -231,7 +231,7 @@ function ui() {
   for (const [k, label] of m.toggles || []) tog(label, m.on[k], v => { m.on[k] = v; m.apply?.(m); });
   if (S.kind === 'floor') {     // the cloud floor's own settings (cloudlab/scene.js FLOOR)
     ctl.append(el('h3', { textContent: 'Cloud floor' }));
-    for (const [u, label, min, max] of [[FLOOR.u.uGap, 'Gaps', 0, 1], [FLOOR.u.uGapSize, 'Patch fineness', 0.008, 0.05], [FLOOR.u.uAmp, 'Mound height', 0, 3], [FLOOR.u.uSwell, 'Rolling swells', 0, 1.5], [FLOOR.u.uCrumble, 'Crumbling edge', 0, 1],
+    for (const [u, label, min, max] of [[FLOOR.u.uGap, 'Gaps', 0, 1], [FLOOR.u.uGapSize, 'Patch fineness', 0.008, 0.05], [FLOOR.u.uAmp, 'Mound height', 0, 3], [FLOOR.u.uSwell, 'Rolling swells', 0, 1.5], [FLOOR.u.uEdge, 'Broken, lumpy edge', 0, 1.6], [FLOOR.u.uCrumble, 'Crumbling edge', 0, 1],
       [FLOOR.u.uDim, 'Light from above', 0, 1.5], [FLOOR.u.uIrid, 'Pearl in the moonlight', 0, 1], [FLOOR.u.uMoonK, 'Moonlight', 0, 1.5], [FLOOR.u.uShadow, 'Shadows', 0, 1], [FLOOR.under, 'Light from below', 0, 2.5]]) {
       const val = el('b', { textContent: u.value.toFixed(2) }), r = el('input', { type: 'range', min, max, step: (max - min) / 100, value: u.value, oninput: () => { u.value = +r.value; val.textContent = (+r.value).toFixed(2); } });
       ctl.append(el('div', {}, [el('div', { className: 'lab' }, [label, val]), r]));

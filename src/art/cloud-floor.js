@@ -9,11 +9,15 @@
 //   - stirs: points that force the sheet open (a cafe's hull and the trail behind it: a comet-shaped hole)
 // Small cloud puffs live only in the open parts. Which parts are open is asked on the CPU with the very same noise
 // (floor.open(x, z)), so a puff list for any cloud technique can be filled each frame: floor.puffs(sites, out).
+// The change from sheet to puffs is graded: towards a hole the sheet eases down and breaks into lumps, big flat buns
+// come up through its edge, and the puffs get smaller, rounder and livelier the further into the open they are.
 //
 //   const floor = new CloudFloor();  scene.add(floor.mesh, floor.under);
 //   const sites = floor.sites(60, 44);                     // where puffs may come up
 //   const puffs = shell.cloud(floor.puffs(sites, []), { flat: true, max: sites.length });
 //   each frame: floor.stir(0, ship.x, ship.z, 4.2, 1); puffs.setBlobs(floor.puffs(sites, list));
+// Move stirs smoothly (a trail is the points where the hull was 0.5, 1, 1.5 ... seconds ago, each with its own fixed
+// strength). A stir that jumps or changes strength in one step makes everything round it twitch.
 //
 // The look (GLSL_FACET, also used by faceted cloud balls): dim from above, moonlight only on the facets that face the
 // moon, with a pearly shift of colour, hard shadows, and the light from below (SKY.uUnder) on everything low.
@@ -60,7 +64,7 @@ export function facetMaterial(uniforms = {}) {
 // ---- the floor's shape, in the vertex shader. p is world xz.
 const GLSL_FIELD = /* glsl */`
 uniform highp sampler3D uNoise; uniform float uTime; uniform vec3 uMoonDir;
-uniform float uY, uAmp, uBump, uSwell, uGap, uGapSize, uSink, uBow, uCrumble, uLong;
+uniform float uY, uAmp, uBump, uSwell, uGap, uGapSize, uSink, uBow, uCrumble, uLong, uEdge;
 uniform vec2 uDrift; uniform vec4 uStir[STIRS], uSwirl[SWIRLS];
 // swirls twist the gap pattern round their middles, most at the middle, and open two spiral arms there
 vec2 swirlAt(vec2 p, out float arms) {
@@ -72,15 +76,16 @@ vec2 swirlAt(vec2 p, out float arms) {
   }
   return p;
 }
-// 0 closed .. 1 open, from the drifting pattern
-float gapAt(vec2 p) {
+// 0 closed .. 1 open, from the drifting pattern. raw: how far past the edge the pattern is (below 0 the sheet is whole)
+float gapAt(vec2 p, out float raw) {
   float arms; vec2 q = swirlAt(p, arms);
   vec2 w = textureLod(uNoise, vec3(q * 0.021, uTime * 0.006 + 0.3), 0.0).rg - 0.5;
   vec2 g = (q + w * 9.0 + uDrift * uTime) * uGapSize;
   // two looks at the noise, blended: how much of the floor is open then stays steadier as the pattern drifts
   float n = textureLod(uNoise, vec3(g, uTime * 0.008 + 0.71), 0.0).r * 0.6 + textureLod(uNoise, vec3(g.yx * 1.7 + 0.37, uTime * 0.006 + 0.23), 0.0).r * 0.4 + arms * 0.1;
   float th = mix(0.7, 0.46, uGap);        // half way opens about a seventh of the floor
-  return smoothstep(th - 0.03, th + 0.03, n);
+  raw = n - th;
+  return smoothstep(-0.03, 0.03, raw);
 }
 // 0..1 open because something stirred it. bow: the heaped rim round the stir
 float stirAt(vec2 p, out float bow) {
@@ -105,28 +110,36 @@ float swellAt(vec2 p) {
   float s = sin(dot(p, vec2(0.21, 0.09)) - uTime * 0.7) * 0.6 + sin(dot(p, vec2(-0.07, 0.17)) - uTime * 0.45 + 1.3) * 0.4;
   return s * (0.3 + 1.4 * gust);
 }
-float heightAt(vec2 p) { return uY + (bumpsAt(p) - 0.62) * uAmp + swellAt(p) * uSwell; }`;
+float heightAt(vec2 p) { return uY + (bumpsAt(p) - 0.62) * uAmp + swellAt(p) * uSwell; }
+// the lumps the sheet breaks into near a hole: small domes, a few facets across
+float lumpsAt(vec2 p) {
+  float a = textureLod(uNoise, vec3((p + uDrift * uTime) * 0.1, uTime * 0.02 + 0.6), 0.0).b;
+  return (1.0 - (1.0 - a) * (1.0 - a)) - 0.55;
+}`;
 
 const VERT_FLOOR = /* glsl */`
 attribute vec2 aCentre;      // the middle of this corner's triangle: what a whole facet agrees on is worked out there
 ${GLSL_FIELD}
 varying vec3 vW; varying float vOpen, vShade, vRnd;
 void main() {
-  vec2 p = position.xz, c = aCentre; float bowC, bowP;
-  float openC = max(gapAt(c), stirAt(c, bowC));
-  // an open facet is gone; along the edge facets shrink towards their middles before they go
-  float keep = 1.0 - smoothstep(0.5 - 0.3 * uCrumble, 0.52, openC);
+  vec2 p = position.xz, c = aCentre; float bowC, bowP, rawC, rawP;
+  float openC = max(gapAt(c, rawC), stirAt(c, bowC));
+  // An open facet is gone. It does not blink out at the surface: by the time it goes it has sunk under the puffs, and
+  // there it shrinks to its middle. (uCrumble starts the shrinking earlier, up at the surface.)
+  float keep = 1.0 - smoothstep(0.5 - 0.3 * uCrumble, 0.8, openC);
   if (keep < 0.02) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  float openP = max(gapAt(p), stirAt(p, bowP));
+  float openP = max(gapAt(p, rawP), stirAt(p, bowP));
+  // towards a hole the sheet eases down and breaks into lumps, well before its edge
+  float nearP = max(smoothstep(-0.17, 0.0, rawP), bowP) * uEdge, nearC = max(smoothstep(-0.17, 0.0, rawC), bowC) * uEdge;
   float hC = heightAt(c);
-  float yP = heightAt(p) - smoothstep(0.05, 0.6, openP) * uSink + bowP * uBow;
-  float yC = hC - smoothstep(0.05, 0.6, openC) * uSink + bowC * uBow - (1.0 - keep) * 0.6;
+  float yP = heightAt(p) + (lumpsAt(p) * 1.5 - 0.45) * nearP - (smoothstep(0.05, 0.6, openP) + smoothstep(0.5, 0.85, openP)) * uSink + bowP * uBow;
+  float yC = hC + (lumpsAt(c) * 1.5 - 0.45) * nearC - (smoothstep(0.05, 0.6, openC) + smoothstep(0.5, 0.85, openC)) * uSink + bowC * uBow;
   vec3 w = mix(vec3(c.x, yC, c.y), vec3(p.x, yP, p.y), keep);
   // hard shadows: is there floor between this facet and the moon? Two looks along the moon's bearing
   vec2 l = normalize(uMoonDir.xz); float rise = uMoonDir.y / max(length(uMoonDir.xz), 0.05) * uLong;
   float s1 = heightAt(c + l * 1.5) - hC - rise * 1.5, s2 = heightAt(c + l * 3.8) - hC - rise * 3.8;
   vShade = smoothstep(-0.12, 0.22, max(s1, s2));
-  vOpen = openP; vRnd = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+  vOpen = max(openP, nearP * 0.62); vRnd = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);   // the glow from below reaches a little way in under the lumps
   vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 const FRAG_FLOOR = `${GLSL_SKY}\n${GLSL_FACET}\n` + /* glsl */`
@@ -191,13 +204,14 @@ export class CloudFloor {
   // (beyond it they grow towards the rim). y: the floor's level. amp, bump: the mounds' height and size (a mound is
   // about 1 / (3 * bump) across). swell: the rolling swells' height. gap: how much of the floor is open (0..1),
   // gapSize: the size of the patches (smaller number, bigger patches). sink: how far the edge of a hole dips.
-  // crumble: how wide the band of shrinking facets along an edge is (0 = a clean cut). dim, irid, moon, shadow: the
+  // crumble: how wide the band of shrinking facets along an edge is (0 = a clean cut). edge: how much the sheet eases
+  // down and breaks into lumps towards a hole (0 = it stays smooth right up to the cut). dim, irid, moon, shadow: the
   // look. leak: how much of the light from below shows round the holes. underY: how far down the glowing lands lie.
   constructor({ radius = 170, cell = 1.4, even = 46, y = -0.2, amp = 2.2, bump = 1 / 22, swell = 0.45, gap = 0.45, gapSize = 0.02, sink = 1.7, bow = 0.5,
-    crumble = 0, dim = 0.5, irid = 0.45, moon = 0.6, shadow = 0.9, long = 0.6, leak = 0.55, underY = -9, drift = [0.35, 0.18], seed = 7, uniforms = {} } = {}) {
+    crumble = 0, edge = 1, dim = 0.5, irid = 0.45, moon = 0.6, shadow = 0.9, long = 0.6, leak = 0.55, underY = -9, drift = [0.35, 0.18], seed = 7, uniforms = {} } = {}) {
     initSky();
     this.radius = radius;
-    this.u = { uY: U(y), uAmp: U(amp), uBump: U(bump), uSwell: U(swell), uGap: U(gap), uGapSize: U(gapSize), uSink: U(sink), uBow: U(bow), uCrumble: U(crumble),
+    this.u = { uY: U(y), uAmp: U(amp), uBump: U(bump), uSwell: U(swell), uGap: U(gap), uGapSize: U(gapSize), uSink: U(sink), uBow: U(bow), uCrumble: U(crumble), uEdge: U(edge),
       uLong: U(long), uDrift: U(new THREE.Vector2(drift[0], drift[1])), uDim: U(dim), uIrid: U(irid), uMoonK: U(moon), uShadow: U(shadow), uLeak: U(leak),
       uStir: U(Array.from({ length: STIRS }, () => new THREE.Vector4())), uSwirl: U(Array.from({ length: SWIRLS }, () => new THREE.Vector4(0, 0, 1, 0))),
       uCast: U(Array.from({ length: CASTS }, () => new THREE.Vector4())), uFloorFog: U(new THREE.Vector2(radius * 0.22, radius * 0.96)),
@@ -218,8 +232,9 @@ export class CloudFloor {
   swirl(i, x, z, radius, twist) { this.u.uSwirl.value[i].set(x, z, Math.max(radius, 0.001), twist); }
   // shadow caster i (0..5): a ball of radius r at a world point (0 = off)
   cast(i, x, y, z, r) { this.u.uCast.value[i].set(x, y, z, r); }
-  // ---- the same field on the CPU: 0 closed .. 1 open at world (x, z), now
-  gapAt(x, z) {
+  // ---- the same field on the CPU. gapRaw: how far past a hole's edge the drifting pattern is at world (x, z), now
+  // (below 0 the sheet is whole; the edge band is about 0.06 wide). gapAt: the same as 0 closed .. 1 open
+  gapRaw(x, z) {
     const u = this.u, t = SKY.uTime.value;
     let arms = 0;
     for (const s of u.uSwirl.value) {
@@ -230,8 +245,9 @@ export class CloudFloor {
     const wz = t * 0.006 + 0.3, wr = noiseSample(x * 0.021, z * 0.021, wz, 0) - 0.5, wg = noiseSample(x * 0.021, z * 0.021, wz, 1) - 0.5, d = u.uDrift.value, gs = u.uGapSize.value;
     const gx = (x + wr * 9 + d.x * t) * gs, gz = (z + wg * 9 + d.y * t) * gs;
     const n = noiseSample(gx, gz, t * 0.008 + 0.71, 0) * 0.6 + noiseSample(gz * 1.7 + 0.37, gx * 1.7 + 0.37, t * 0.006 + 0.23, 0) * 0.4 + arms * 0.1, th = 0.7 + (0.46 - 0.7) * u.uGap.value;
-    return smooth(th - 0.03, th + 0.03, n);
+    return n - th;
   }
+  gapAt(x, z) { return smooth(-0.03, 0.03, this.gapRaw(x, z)); }
   stirAt(x, z) {
     let o = 0;
     for (const s of this.u.uStir.value) { if (s.w <= 0) continue; const d = Math.hypot(x - s.x, z - s.y) / s.z; o = Math.max(o, s.w * (1 - smooth(0.55, 1, d))); }
@@ -245,18 +261,30 @@ export class CloudFloor {
       out.push({ x: cx + x + (R() - 0.5) * spacing * 0.7, z: cz + z + (R() - 0.5) * spacing * 0.7, r: r * (0.7 + R() * 0.6), a: R() * 6.283, s: R() });
     return out;
   }
-  // fill `out` with the balls ([x, y, z, r]) of the puffs that are up now: none where the floor is whole, small ones
-  // along an edge, full churning ones in the open. Returns out (its length is the number of puffs). The drifting gap
-  // pattern is slow, so each call asks it afresh for only a sixth of the sites; stirs are asked for all of them.
+  // Fill `out` with the balls of the puffs that are up now: none where the floor is whole, big flat buns coming up
+  // through the edge of a hole, smaller rounder livelier ones the further into the open they are. Returns out (its
+  // length is the number of puffs). Each ball is [x, y, z, r, , squash, slot]: the slot is the puff's place in `sites`,
+  // so every technique keeps a puff's own lumps and tufts while others come and go round it.
+  // Nothing here steps: a puff swells up and sinks away over about a third of a second, and its turning is a phase
+  // that is added to, never worked out afresh from the clock. (The drifting gap pattern is slow, so each call asks it
+  // for only a sixth of the sites; stirs are asked for all of them.) Call it once a frame per list of sites.
   puffs(sites, out = []) {
-    const t = SKY.uTime.value, y0 = this.u.uY.value, tick = sites.tick = (sites.tick || 0) + 1; let n = 0;
+    const t = SKY.uTime.value, y0 = this.u.uY.value, sw = this.u.uSwell.value, tick = sites.tick = (sites.tick || 0) + 1;
+    const dt = sites.t === undefined ? -1 : t - sites.t, snap = dt < 0 || dt > 0.5, e = snap ? 1 : 1 - Math.exp(-dt / 0.3); sites.t = t;
+    let n = 0;
     for (let i = 0; i < sites.length; i++) {
-      const s = sites[i]; if (s.g === undefined || (i + tick) % 6 === 0) s.g = this.gapAt(s.x, s.z);
-      const st = this.stirAt(s.x, s.z), o = Math.max(st, s.g), k = smooth(0.25, 0.62, o);
-      if (k < 0.06) continue;
-      const churn = 0.5 + st, a = s.a + t * (0.25 + s.s * 0.5) * churn, b = out[n] || (out[n] = [0, 0, 0, 0]), r = s.r * k * (0.86 + 0.14 * Math.sin(t * 1.3 * churn + s.a * 2));
-      b[0] = s.x + Math.cos(a) * 0.4 * k; b[2] = s.z + Math.sin(a) * 0.4 * k;
-      b[1] = y0 - 0.25 - r * 0.5 - (1 - k) * 1.2 + Math.sin(t * 0.8 * churn + s.a) * 0.22; b[3] = r; n++;
+      const s = sites[i]; if (s.g === undefined || snap || (i + tick) % 6 === 0) s.g = this.gapRaw(s.x, s.z);
+      const st = this.stirAt(s.x, s.z), rate = 0.25 + s.s * 0.5;
+      const up = smooth(0.25, 0.62, Math.max(st, smooth(-0.03, 0.03, s.g))), deep = Math.max(smooth(0.0, 0.1, s.g), smooth(0.55, 1, st));
+      if (snap) { s.up = up; s.deep = deep; s.st = st; s.ph = t * rate * 0.5; }      // first call, or the clock jumped: no easing
+      else { s.up += (up - s.up) * e; s.deep += (deep - s.deep) * e; s.st += (st - s.st) * e; s.ph += dt * rate * (0.5 + s.st); }
+      if (s.up < 0.06) continue;
+      const k = s.up, d = s.deep, q = 0.6 + 0.4 * d, a = s.a + s.ph, b = out[n] || (out[n] = [0, 0, 0, 0, undefined, 1, 0]);
+      const r = s.r * k * (1.45 - 0.6 * d) * (0.9 + 0.1 * Math.sin(s.ph * 2.6 + s.a * 2));
+      // they ride the same long swells as the sheet
+      const swell = (Math.sin(s.x * 0.21 + s.z * 0.09 - t * 0.7) * 0.6 + Math.sin(-s.x * 0.07 + s.z * 0.17 - t * 0.45 + 1.3) * 0.4) * sw;
+      b[0] = s.x + Math.cos(a) * (0.12 + 0.3 * d) * k; b[2] = s.z + Math.sin(a) * (0.12 + 0.3 * d) * k;
+      b[1] = y0 - 0.25 - r * q * 0.5 - (1 - k) * 1.2 + swell + Math.sin(s.ph * 1.6 + s.a) * (0.08 + 0.14 * d); b[3] = r; b[5] = q; b[6] = i; n++;
     }
     out.length = n;
     return out;

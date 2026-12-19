@@ -17,7 +17,7 @@ recommends, ready to use: lean shells (the plush, furry look) and the soft cloud
 | `src/cloudlab/notes.js` | the write-up shown by the page's Notes button (recommendation, numbers, limits, sources) |
 | `src/clouds.html` | the page: tabs, side by side, settings, overdraw view, benchmark, `window.__clouds` for tests |
 
-A cloud is a list of balls, `[x, y, z, r, tint?, squash?]` or `{ x, y, z, r, tint?, squash? }`, in the cloud's own
+A cloud is a list of balls, `[x, y, z, r, tint?, squash?, slot?]` or `{ x, y, z, r, tint?, squash?, slot? }`, in the cloud's own
 space. One cloud object is one instanced draw call (two with puff cards) however many balls it has.
 
 ## Using the cloud layer
@@ -58,7 +58,7 @@ Clouds switch's **Fuzzy** (`?clouds=fuzzy`).
 ```js
 import { CloudFloor } from './art/cloud-floor.js';
 import { dreamSky } from './art/dream-sky.js';
-const floor = new CloudFloor();               // options: radius 170, cell 1.4, even 46, y, amp, bump, swell, gap, gapSize, sink, crumble, dim, irid, moon, shadow, leak, underY
+const floor = new CloudFloor();               // options: radius 170, cell 1.4, even 46, y, amp, bump, swell, gap, gapSize, sink, crumble, edge, dim, irid, moon, shadow, leak, underY
 scene.add(floor.mesh, floor.under, dreamSky());
 const places = floor.sites(46, 46), list = [];             // where puffs may come up
 const puffs = fuzz.cloud(places.map(() => [0, -50, 0, 0]), { flat: true });   // any technique: it is just a ball list
@@ -78,7 +78,25 @@ edge stays angular. The flat colour of a facet comes from screen-space derivativ
 
 `floor.gapAt(x, z)`, `stirAt` and `open` are the same field on the CPU (`noiseSample` reads the noise texture's own
 data, filtered and tiled like the shader does), which is how `puffs()` knows where to raise puffs with no read-back.
-The slow gap pattern is asked afresh for a sixth of the places each call; stirs for all of them.
+The slow gap pattern is asked afresh for a sixth of the places each call; stirs for all of them. `gapRaw(x, z)` is
+how far past a hole's edge the pattern is (below 0 the sheet is whole), which grades the change from sheet to puffs.
+
+From sheet to puffs by degrees: within about 0.17 of `gapRaw` before an edge the sheet eases down and breaks into
+lumps (`lumpsAt`, the `edge` option) and the light from below reaches in; a facet past the edge sinks twice as deep
+and only then shrinks to its middle, under the puffs. `puffs()` raises big flat buns (squash 0.6, 1.45 times the
+place's size) through the edge and smaller round ones (0.85 times) deep in the open, which turn and bob more.
+
+Nothing may step, or the puffs twitch. Three rules keep them smooth:
+
+- A puff list changes length all the time, so each ball carries its place as a seventh entry (`slot`). `blobMesh`
+  and `puffMesh` take a ball's seed and cards from its slot, not from where it sits in the list this frame.
+- `puffs()` eases a puff up and down over about 0.3 s and adds to its turning each call (`ph += dt * rate`). It
+  never works a phase out as clock times a speed that changes. The first call, or a jump in the clock, snaps.
+  Call it once a frame per list of places.
+- Stirs and pushers slide. A trail is the points where the hull was 0.55, 1.1 ... seconds ago, each with a fixed
+  strength and size (the lab works them out from the ship's path; a game would keep the hull's last few seconds
+  and read them back). A point that appears at full strength, or changes size in one step, shakes everything round
+  it. The cloud sea's wake had that fault and now follows the same rule.
 
 Light: `SKY.uUnder` (strength, the height where it is full, the height where it is gone, how fast its colour
 wanders) and `uUnderA/B/C` are the light from below. `cloudFog()` adds it to every technique by height, so puffs of

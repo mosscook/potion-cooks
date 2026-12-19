@@ -122,7 +122,9 @@ function airship() {
 }
 // the cloud sea: a field of blobs with the airship ploughing a figure of eight through it. Its hull and five fading
 // points of wake behind it are the "pushers" every cloud technique parts round (SKY.uPush).
-export const SEA_PUSH = { r: 3.6, every: 0.6, fade: [1, 0.82, 0.62, 0.42, 0.22, 0] };
+// The wake is the points where the hull was `every`, 2 x `every` ... seconds ago. They slide along behind the ship and each
+// keeps its own strength (fade) and size, so nothing steps and nothing twitches.
+export const SEA_PUSH = { r: 3.6, every: 0.6, fade: [1, 0.85, 0.68, 0.5, 0.33, 0.16] };
 function buildSea(method, sets) {
   const scene = new THREE.Scene(), clouds = [], k = Math.sqrt(sets), W = 30 * k, D = 22 * k;
   scene.add(new THREE.HemisphereLight(0x8f9cff, 0x4a2f6a, 1.5));
@@ -138,17 +140,16 @@ function buildSea(method, sets) {
     add(puffBall(21 + i, { r: 1.3, buds: 7 }), { tint: PASTEL[(i * 2 + 3) % PASTEL.length], seed: 30 + i }, heap);
   }
   const ship = airship(); scene.add(ship);
-  const trail = [], pos = new THREE.Vector3(); let last = -9;
+  const pos = new THREE.Vector3(), was = new THREE.Vector3();
   const at = (t, v) => { const a = t * 0.34; return v.set(Math.sin(a) * W * 0.3, -0.35 + Math.sin(t * 0.9) * 0.12, Math.sin(a * 2) * D * 0.22); };
   const ahead = new THREE.Vector3();
   return { scene, clouds, sky: sk, ship, sea,
     update(t, camera) {
       mood('lab'); at(t, pos); at(t + 0.05, ahead); ship.position.copy(pos); ship.rotation.y = Math.atan2(-(ahead.z - pos.z), ahead.x - pos.x); ship.rotation.z = Math.sin(t * 0.9) * 0.04;
-      if (t - last > SEA_PUSH.every || t < last) { last = t; trail.unshift(pos.clone()); trail.length = Math.min(trail.length, 6); }
-      const P = SKY.uPush.value, K = SKY.uPushK.value, f = Math.min(1, (t - last) / SEA_PUSH.every);
+      const P = SKY.uPush.value, K = SKY.uPushK.value;
       P[0].set(pos.x, pos.y, pos.z, SEA_PUSH.r); K[0] = 1;
-      // the wake: where the hull was a moment ago, each point fading smoothly to the next one's strength
-      for (let i = 1; i < 6; i++) { const p = trail[i - 1]; if (!p) { K[i] = 0; continue; } P[i].set(p.x, p.y, p.z, SEA_PUSH.r * (1 - i * 0.07)); K[i] = SEA_PUSH.fade[i - 1] + (SEA_PUSH.fade[i] - SEA_PUSH.fade[i - 1]) * f; }
+      // the wake (worked out from the path here; a game would keep the hull's last few seconds and read them back)
+      for (let i = 1; i < 6; i++) { at(t - i * SEA_PUSH.every, was); P[i].set(was.x, was.y, was.z, SEA_PUSH.r * (1 - i * 0.07)); K[i] = SEA_PUSH.fade[i]; }
       scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera);
     },
     dispose() { for (const c of clouds) c.group.traverse(n => { if (n.isMesh) n.geometry.dispose(); }); } };
@@ -158,7 +159,7 @@ function buildSea(method, sets) {
 // chosen technique only in the open parts and in the comet-shaped hole the airship drags behind it. Round it, rings
 // of far formations; over it, the deep sky (art/dream-sky.js). FLOOR holds the settings every built floor shares.
 const V = (v) => ({ value: v });
-export const FLOOR = { u: { uGap: V(0.45), uGapSize: V(0.02), uAmp: V(2.2), uSwell: V(0.45), uCrumble: V(0), uSink: V(1.7), uDim: V(0.5), uIrid: V(0.45), uMoonK: V(0.85), uShadow: V(0.9), uLeak: V(0.55) },
+export const FLOOR = { u: { uGap: V(0.45), uGapSize: V(0.02), uAmp: V(2.2), uSwell: V(0.45), uCrumble: V(0), uEdge: V(1), uSink: V(1.7), uDim: V(0.5), uIrid: V(0.45), uMoonK: V(0.85), uShadow: V(0.9), uLeak: V(0.55) },
   under: V(1.2), puffs: true, far: true };
 export const FLOOR_STIR = { r: 4.4, every: 0.55 };
 function buildFloor(method, sets) {
@@ -190,6 +191,7 @@ function buildFloor(method, sets) {
   // the puffs' tint: for the ramp-shaded techniques it lifts their shaded blue to a pale periwinkle (as dim as the floor, not
   // darker); faceted puffs are lit like the floor already, so they are only dimmed to match it
   const TINT = method.id === 'facet' ? new THREE.Color().setRGB(0.62, 0.62, 0.68) : new THREE.Color().setRGB(1.3, 1.18, 1.0);
+  const EDGE = method.id === 'facet' ? new THREE.Color().setRGB(0.9, 0.9, 0.96) : null;
   const fields = [[near, {}], [mid, method.id === 'lean' ? { skins: 2 } : {}]].filter(([sites]) => sites.length).map(([sites, o]) => {
     const list = [], h = add(still ? floor.puffs(sites, list).map(b => b.slice()) : sites.map(() => [0, -50, 0, 0]), { tint: TINT, seed: 5, flat: true, dynamic: !still, ...o });
     return { sites, list, h };
@@ -200,26 +202,30 @@ function buildFloor(method, sets) {
     add(puffBall(21 + i, { r: 1.3, buds: 7 }), { tint: new THREE.Color().setRGB(...[[1.5, 1.25, 1.1], [1.25, 1.35, 1.15], [1.55, 1.2, 1.05]][i]).multiplyScalar(method.id === 'facet' ? 0.5 : 1), seed: 30 + i }, heap); heaps.push([heap.position, s * 1.75]);
   }
   const ship = airship(); scene.add(ship);
-  const trail = [], pos = new THREE.Vector3(), ahead = new THREE.Vector3();
+  const pos = new THREE.Vector3(), ahead = new THREE.Vector3(), was = new THREE.Vector3();
   const at = (t, v) => { const a = t * 0.34; return v.set(Math.sin(a) * 9, -0.2 + Math.sin(t * 0.9) * 0.12, Math.sin(a * 2) * 4.8); };
   return { scene, clouds, sky: sk, ship, floor, fields, sites: near.length + mid.length, puffs: () => fields.reduce((n, f) => n + f.list.length, 0), count: () => fields.reduce((n, f) => n + f.list.length, 0) + farBalls + 27,
     update(t, camera) {
       mood('floor', k);
       at(t, pos); at(t + 0.05, ahead); ship.position.copy(pos); ship.rotation.y = Math.atan2(-(ahead.z - pos.z), ahead.x - pos.x); ship.rotation.z = Math.sin(t * 0.9) * 0.04;
-      // where the hull was at each of the last few beats (worked out from the path, so a frozen time shows its trail too)
-      const last = Math.floor(t / FLOOR_STIR.every) * FLOOR_STIR.every; for (let i = 0; i < STIRS - 1; i++) at(last - i * FLOOR_STIR.every, trail[i] || (trail[i] = new THREE.Vector3()));
-      const f = Math.min(1, (t - last) / FLOOR_STIR.every), P = SKY.uPush.value, K = SKY.uPushK.value;
-      // the hull opens the floor, and the hole trails off behind it like a comet: older points are wider and weaker
+      const P = SKY.uPush.value, K = SKY.uPushK.value;
+      // the hull opens the floor, and the hole trails off behind it like a comet: the points where the hull was a moment
+      // ago, the older the wider and weaker. They slide along behind it (nothing steps, so nothing twitches)
       floor.stir(0, pos.x, pos.z, FLOOR_STIR.r, 1);
-      for (let i = 1; i < STIRS; i++) { const p = trail[i - 1]; if (!p) { floor.stir(i, 0, 0, 1, 0); continue; } const age = (i - 1 + f) / (STIRS - 1); floor.stir(i, p.x, p.z, FLOOR_STIR.r * (1 + 0.3 * age), Math.pow(1 - age, 0.6)); }
+      for (let i = 1; i < STIRS; i++) { const age = i / STIRS; at(t - i * FLOOR_STIR.every, was); floor.stir(i, was.x, was.z, FLOOR_STIR.r * (1 + 0.3 * age), Math.pow(1 - age, 0.6)); }
       // and the puffs that come up in it part round the hull, as in the cloud sea
       P[0].set(pos.x, pos.y, pos.z, SEA_PUSH.r); K[0] = 1;
-      for (let i = 1; i < 6; i++) { const p = trail[i - 1]; if (!p) { K[i] = 0; continue; } P[i].set(p.x, p.y, p.z, SEA_PUSH.r * (1 - i * 0.09)); K[i] = SEA_PUSH.fade[i - 1] + (SEA_PUSH.fade[i] - SEA_PUSH.fade[i - 1]) * f; }
+      for (let i = 1; i < 6; i++) { at(t - i * FLOOR_STIR.every, was); P[i].set(was.x, was.y, was.z, SEA_PUSH.r * (1 - i * 0.09)); K[i] = SEA_PUSH.fade[i]; }
       // two slow swirls wind the gaps into spirals
       floor.swirl(0, -17, 9, 15, 3.6 + Math.sin(t * 0.06) * 1.6); floor.swirl(1, 21, -15, 12, -3.2 + Math.sin(t * 0.05 + 2) * 1.4);
       floor.cast(0, pos.x, pos.y + 0.2, pos.z, 2.0); floor.cast(1, pos.x, pos.y + 3.0, pos.z, 2.5);
       heaps.forEach(([p, r], i) => floor.cast(2 + i, p.x, p.y + r * 0.3, p.z, r));
-      if (!still) for (const f of fields) f.h.setBlobs(floor.puffs(f.sites, f.list));
+      if (!still) for (const f of fields) {
+        floor.puffs(f.sites, f.list);
+        // faceted puffs are the sheet's own stuff: the buns at a hole's edge are lit like the sheet, the small ones deep in it dimmer
+        if (EDGE) for (const b of f.list) { const s = f.sites[b[6]]; b[4] = (s.c || (s.c = new THREE.Color())).copy(EDGE).lerp(TINT, s.deep); }
+        f.h.setBlobs(f.list);
+      }
       scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera);
     },
     dispose() { for (const c of clouds) c.group.traverse(n => { if (n.isMesh) n.geometry.dispose(); }); floor.mat.dispose(); floor.underMat.dispose(); } };
