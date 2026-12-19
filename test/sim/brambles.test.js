@@ -1,9 +1,10 @@
 // Bramble mazes: dark thickets at the route's edges, with shadow spirits that wake when an avatar steps in, see in a
-// cone, hear fast movement, chase, and sap a caught avatar back to the cafe (Moss, 2026-12-16).
+// cone, hear fast movement, chase, and sap a caught avatar, throwing it out at the nearest entrance (Moss, 2026-12-16;
+// the entrance rather than the cafe, Moss 2026-12-19).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { makeWorld, inPatch, clearView, cellOf } from '../../src/sim/index.js';
+import { makeWorld, inPatch, clearView, cellOf, nearestDoor } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const K = CONTENT.balance.bramble;
@@ -138,19 +139,46 @@ test('a shadow hears fast movement nearby, through hedges, but not a slow sneak'
   assert.ok(!types(quiet.ev).includes('shadowHear'), 'a stalk is not');
 });
 
-test('a caught avatar is sapped: Glow, its pack, and its player is back in the cafe', () => {
+test('a caught avatar is sapped: Glow, its pack, and it is thrown out at the nearest entrance', () => {
   const g = setup(), b = g.world.brambles[0], P = g.S.brambles[0], k = b.heart.cell, hc = centre(b, k);
   const p = outIn(g, b, hc.x, hc.z); g.run(g.secs(K.rise + 0.2));
   p.pack = [0, 1]; const glow = g.S.cafe.glow;
   Object.assign(P.shadows[0], { x: hc.x + 0.3, z: hc.z, st: 'patrol' });
-  place(g, hc.x, hc.z);
+  place(g, hc.x, hc.z, { vx: 2, vz: 1, speed: 2 });
+  const want = b.doors[nearestDoor(b, hc.x, hc.z)];
   const ev = g.run(1).find(e => e.type === 'sapped');
   assert.ok(ev); assert.equal(ev.pid, 'p1'); assert.equal(ev.lost, 2);
-  assert.equal(p.mode, 'deck'); assert.ok(!p.av);
+  assert.equal(p.mode, 'exit', 'still outside: not sent back into the cafe'); assert.ok(p.av);
+  assert.equal(b.doors[ev.door], want);
+  assert.ok(!inPatch(b, p.av.x, p.av.z), 'out of the thicket');
+  assert.ok(Math.hypot(p.av.x - want.x, p.av.z - want.z) < 1.5, `by the entrance (${p.av.x}, ${p.av.z} vs ${want.x}, ${want.z})`);
+  assert.ok(Math.sign(p.av.x - b.x) === Math.sign(want.x - b.x), 'on the path side');
+  assert.ok(Math.abs(p.av.vx) + Math.abs(p.av.vz) < 0.5, 'standing still');
+  assert.ok(Math.cos(p.av.heading - Math.atan2(want.nx, 0)) > 0.9, 'facing away from the maze');
   assert.deepEqual(p.pack, []);
   assert.ok(g.S.cafe.glow <= glow - K.sapGlow + 0.5, 'Glow sapped');
   assert.equal(P.shadows[0].st, 'stun', 'the shadow rests after a catch');
+  // safe out there: a few seconds standing at the door, nobody catches it again
+  const later = g.run(g.secs(3));
+  assert.ok(!types(later).includes('sapped')); assert.equal(p.mode, 'exit');
 });
+
+test('the nearest entrance is the nearest along the maze, from every cell', () => {
+  for (const b of makeWorld(CONTENT).brambles) {
+    assert.ok(b.doors.length >= 1);
+    for (let k = 0; k < b.links.length; k++) {
+      const c = centre(b, k), d = b.doors[nearestDoor(b, c.x, c.z)];
+      assert.equal(b.dist[k], bfsSteps(b, d.cell, k), `cell ${k}: the door with the shortest way out`);
+    }
+    // next to a door, that door
+    for (const d of b.doors) assert.equal(b.doors[nearestDoor(b, ...b.centres[d.cell])], d);
+  }
+});
+function bfsSteps(b, from, to) {
+  const d = new Array(b.links.length).fill(Infinity), q = [from]; d[from] = 0;
+  for (let h = 0; h < q.length; h++) for (const o of b.links[q[h]]) if (d[o] === Infinity) { d[o] = d[q[h]] + 1; q.push(o); }
+  return d[to];
+}
 
 test('jumping over a shadow is not a catch', () => {
   const g = setup(), b = g.world.brambles[0], P = g.S.brambles[0], hc = centre(b, b.heart.cell);
@@ -173,7 +201,7 @@ test('a chasing shadow follows through the maze, and never leaves its thicket', 
   let caught = false;
   for (let i = 0; i < g.secs(20) && !caught; i++) { place(g, d.x, d.z); caught = types(g.run(1)).includes('sapped'); assert.ok(inPatch(b, sh.x, sh.z)); }
   assert.ok(caught, `caught after following ${d0} cells`);
-  assert.equal(p.mode, 'deck');
+  assert.equal(p.mode, 'exit'); assert.ok(!inPatch(b, p.av.x, p.av.z), 'thrown out of the maze');
   // outside the thicket you are safe: it does not follow
   const g2 = setup(), P2 = g2.S.brambles[0], q = outIn(g2, b, d.x, d.z); g2.run(g2.secs(K.rise + 0.2));
   for (const s of P2.shadows) s.st = 'hidden';

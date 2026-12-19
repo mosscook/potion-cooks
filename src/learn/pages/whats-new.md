@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-18
+updated: 2026-12-19
 ---
+## 19 December 2026
+
+- **Caught in a maze? Out the door, not home.** A shadow spirit that catches you in a bramble maze still saps Glow and spills your pack, but now it throws you out at the maze's nearest entrance instead of sending you back into the cafe, so you can catch your breath and try again. See [Getting caught](brambles#getting-caught).
+
 ## 18 December 2026
 
 - **Spring paws: the Beast's double jump.** Auntie Loop in Mushroom Hollow now sells **Spring paws** (25 pebbles). Once the family has them, the Beast can press Jump again in the air to jump once more and turn toward the stick, and it does a little somersault. See [The Beast](beast#moving).

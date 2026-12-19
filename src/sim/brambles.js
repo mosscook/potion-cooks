@@ -1,8 +1,9 @@
 // Bramble mazes and their shadow spirits (Moss, 2026-12-16): dark, maze-like thickets at the outer edges of the
 // route. A few shadow spirits sleep under each one and rise only when an avatar steps inside. They see in a cone
 // in front of them (hedges block the view), hear fast movement near them (through hedges), chase what they find,
-// and a shadow that catches an avatar saps it: some Glow, the pack's contents, and the player is back in the cafe.
-// They never leave their thicket, so stepping back out is always an escape. A glowing bramble heart grows in the
+// and a shadow that catches an avatar saps it: some Glow and the pack's contents, and throws it out of the maze at
+// its nearest entrance (Moss 2026-12-19; it used to send the player back into the cafe). They never leave their
+// thicket, so stepping back out is always an escape. A glowing bramble heart grows in the
 // deepest cell of each maze: the reason to go in.
 //
 //   route.brambles   [{ x, z, cols, rows, cell, shadows }]: centre of the patch, maze size in cells, cell size,
@@ -175,7 +176,7 @@ export function stepBrambles(S, world, dt, ev, hooks) {
 }
 
 function stepShadow(S, world, b, P, sh, inside, dt, ev, hooks, K) {
-  sh.t += dt; inside = inside.filter(p => p.mode === 'exit' && p.av && !camouflaged(p.av));   // someone sapped earlier this tick is home already; a Beast that has just vanished can't be sensed
+  sh.t += dt; inside = inside.filter(p => p.mode === 'exit' && p.av && inPatch(b, p.av.x, p.av.z) && !camouflaged(p.av));   // someone sapped earlier this tick is out at a door already; a Beast that has just vanished can't be sensed
   if (sh.st === 'hidden') return;
   if (sh.st === 'rise') { if (sh.t >= K.rise) { sh.st = 'patrol'; sh.t = 0; } return; }
   if (sh.st === 'sink') {   // back down into its lair
@@ -260,16 +261,38 @@ export function awakeShadows(S) {
   return out;
 }
 
+// the entrance a caught avatar is thrown out of: the door nearest (along the maze's own paths) to where it was caught,
+// the nearer as the crow flies when two are as far. Returns the door's index in b.doors.
+export function nearestDoor(b, x, z) {
+  const k = cellOf(b, x, z); let best = 0, bd = Infinity;
+  b.doors.forEach((d, i) => {
+    const steps = bfs(b.links, [d.cell])[k], key = steps * 1000 + Math.hypot(d.x - x, d.z - z);
+    if (key < bd) { bd = key; best = i; }
+  });
+  return best;
+}
+// put avatar av outside door d (sim/brambles.js doors sit half a cell outside the fence), standing still and facing
+// away from the maze: whatever it was doing (a roll, an orb ride, a jump) stops there
+export function throwOut(av, d, world, out = 0) {
+  const x = +(d.x + d.nx * out).toFixed(4), z = d.z;
+  Object.assign(av, { x, z, y: +world.hgt(x, z).toFixed(3), vx: 0, vy: 0, vz: 0, speed: 0, accel: 0, yawRate: 0,
+    heading: +Math.atan2(d.nx, 0).toFixed(4), ground: true, rising: false, air: 0, sinceGround: 0, jumpBuf: 0 });
+  if ('roll' in av) av.roll = 0;
+  delete av.ride;   // an orb with no rider bursts (sim/orb.js)
+}
+
 // ---------------------------------------------------------------- the feature (sim/features.js)
-// what the thickets need from the rest of the game: a caught avatar is sapped (Glow, its pack) and its player is back
-// in the cafe; a bramble heart's Glow; how fast an avatar can go (fast movement is what a shadow hears)
+// what the thickets need from the rest of the game: a caught avatar is sapped (Glow, its pack) and thrown out at the
+// nearest entrance; a bramble heart's Glow; how fast an avatar can go (fast movement is what a shadow hears)
 function hooksFor(S, world, ev, api) {
   const K = world.content.balance.bramble;
   return {
     sap(p, sh, b) {
       const lost = K.spill ? (p.pack?.length || 0) : 0; if (K.spill) p.pack = [];
-      api.addGlow(S, -K.sapGlow); api.leave(S, p.id);   // no world: nothing is unloaded on the way in
-      ev.push({ type: 'sapped', pid: p.id, sid: sh.id, patch: b.i, glow: K.sapGlow, lost });
+      api.addGlow(S, -K.sapGlow);
+      const door = nearestDoor(b, p.av.x, p.av.z), d = b.doors[door];
+      throwOut(p.av, d, world, K.door ?? 0);
+      ev.push({ type: 'sapped', pid: p.id, sid: sh.id, patch: b.i, glow: K.sapGlow, lost, door, x: p.av.x, y: p.av.y, z: p.av.z, h: p.av.heading });
     },
     glow: v => api.addGlow(S, v),
     top: av => topSpeed(world.content.avatars[av.kind]),

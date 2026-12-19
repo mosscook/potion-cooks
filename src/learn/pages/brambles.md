@@ -2,7 +2,7 @@
 summary: Dark thorny mazes at the edges of the route, the shadow spirits that guard them, and the glowing hearts inside.
 status: live
 code: src/sim/brambles.js, src/art/brambles.js, src/content/brambles.js
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 ## Thickets in the dark
 
@@ -27,7 +27,7 @@ Their colour tells you their mood: **violet** on patrol, **amber** searching, **
 
 ## Getting caught
 
-A shadow that catches you **saps Glow** from the cafe, **spills your pack**, and sends you back to the deck. Then it rests a moment. You can jump over one; it can't reach far up.
+A shadow that catches you **saps Glow** from the cafe, **spills your pack**, and throws you out of the maze at the **nearest entrance**, still on foot and facing the path. Then it rests a moment. Catch your breath and try again, or head home. You can jump over one; it can't reach far up.
 
 ## Getting through
 
