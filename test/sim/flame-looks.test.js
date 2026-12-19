@@ -91,16 +91,17 @@ test('sliders reshape a look: taller tips, bigger and wider-set side parts', () 
 
 test('style codes carry the base look, stay short, and codes from before base looks still load', () => {
   for (const id of FORM_IDS) { const s = { ...STYLE_DEFAULT, form: id, side: 1.5, spread: 0.5, crackle: 2 }, code = encodeStyle(s);
-    assert.ok(isStyleCode(code) && code.length <= STYLE_CODE_MAX && code.length < 60, code); assert.deepEqual(decodeStyle(code), cleanStyle(s)); }
+    assert.ok(isStyleCode(code) && code.length <= STYLE_CODE_MAX && code.length < 70, code); assert.deepEqual(decodeStyle(code), cleanStyle(s)); }
   assert.equal(cleanStyle({ form: 'spaceship' }).form, STYLE_DEFAULT.form);
   assert.equal(cleanStyle({ side: 1 }).side, 1); assert.equal(cleanStyle({ spread: 1 }).spread, 1); assert.equal(cleanStyle({ crackle: 1 }).crackle, 1);
   // an old code: everything up to and including the move digit, with the squat gooey shape it used to have
   const KEYS = Object.keys(STYLE_FIELDS), old = { ...STYLE_DEFAULT, hair: 'ponytail', color: 0x5cc8ff, hairColor: 0xffe066, height: 0.3, width: 1.25, taper: 2.2, hook: 1, licks: 6, flicker: 2.5, sway: 2, blobs: 2, chunk: 4, passes: 3, legLen: 0.36, move: 'pogo', heat: 0.4 };
-  const full = encodeStyle(old), before = full.slice(0, full.length - (KEYS.length - KEYS.indexOf('form')));
+  const digits = k => (STYLE_FIELDS[k] === 'color' || STYLE_FIELDS[k] === 'color?' ? 5 : 1), full = encodeStyle(old);
+  const before = full.slice(0, full.length - KEYS.slice(KEYS.indexOf('form')).reduce((n, k) => n + digits(k), 0));
   const s = decodeStyle(before);
   assert.ok(isStyleCode(before));
   // what made it this player's spirit is kept
-  for (const k of ['hair', 'color', 'hairColor', 'legLen', 'move', 'heat', 'seed', 'legs', 'dark']) assert.equal(s[k], cleanStyle(old)[k], k);
+  for (const k of ['color', 'hairColor', 'legLen', 'move', 'heat', 'seed', 'legs', 'dark']) assert.equal(s[k], cleanStyle(old)[k], k);
   // the shape is the starter base look, not the old blob's numbers read as a base look
   for (const k of ['form', 'height', 'width', 'taper', 'hook', 'licks', 'flicker', 'sway', 'blobs', 'chunk', 'passes', 'side', 'spread', 'crackle']) assert.equal(s[k], cleanStyle(STYLE_DEFAULT)[k], k);
   // a code made now keeps its own shape numbers

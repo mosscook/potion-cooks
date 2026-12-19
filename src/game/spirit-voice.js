@@ -8,7 +8,7 @@
 import { decodeStyle, STYLE_DEFAULT, FORM_IDS } from '../content/spirit-style.js';
 
 const VOWEL_SETS = ['aeo', 'iea', 'oua', 'eio', 'uoa', 'aiy', 'eya', 'ouo', 'aoi', 'iye', 'uae'];
-const WAVE_FOR = { legs: 'triangle', quad: 'sine', spider: 'square', pogo: 'triangle', slither: 'sawtooth', wheel: 'square', tentacles: 'sawtooth' };
+const WAVE_FOR = { legs: 'triangle', quad: 'sine', spider: 'square', slither: 'sawtooth', wheel: 'square', tentacles: 'sawtooth' };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function lcg(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 

@@ -324,7 +324,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       return { kind, art, remove() { scene.remove(art.root); art.dispose(); } };
     }
     if (kind === 'waiter') {   // the Waiter at the viewer's size: about a head taller than a patron
-      const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: headInk(code, WAITER_DEFAULTS.spirit) }, cfg), shots = makeShots();
+      // the Waiter walks on the spirit's own legs (or floats with it): only its head is the avatar's to mount
+      const art = makeWaiter({ ...WAITER_DEFAULTS, ...looks.waiter, spirit: { ...headInk(code, WAITER_DEFAULTS.spirit), legs: playerInk(looks, code).legs } }, cfg), shots = makeShots();
       scene.add(art.root, art.fairy, shots.root);
       return { kind, art, shots, remove() { scene.remove(art.root, art.fairy, shots.root); art.dispose?.(); shots.dispose(); } };
     }
