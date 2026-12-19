@@ -130,10 +130,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const chunks = new Map(), CHUNK = 40;
     for (const o of world.rocks) {
       const key = Math.floor(o.z / CHUNK) * 2 + (o.x < 0 ? 0 : 1);   // a stretch of the route, each side of the path on its own
-      let B = chunks.get(key); if (!B) chunks.set(key, B = makeBatch());
-      addRock(B, o.r, o.x * 0.37 + o.z, { p: [o.x, hgt(o.x, o.z) + o.r * 0.2, o.z], r: [0, o.rot, 0] });
+      let c = chunks.get(key); if (!c) chunks.set(key, c = { B: makeBatch(), z0: Infinity, z1: -Infinity });
+      addRock(c.B, o.r, o.x * 0.37 + o.z, { p: [o.x, hgt(o.x, o.z) + o.r * 0.2, o.z], r: [0, o.rot, 0] });
+      c.z0 = Math.min(c.z0, o.z - o.r); c.z1 = Math.max(c.z1, o.z + o.r);
     }
-    for (const B of chunks.values()) { const g = B.build(); g.name = 'rocks'; scene.add(g); }
+    for (const c of chunks.values()) { const g = c.B.build(); g.name = 'rocks'; scene.add(g); farCull(g, c.z0, c.z1); }   // hidden past the fog, like the ground strips
   }
   // grass
   // (clumps by the same density as before the valley grew: 110 over the first 460 x 66; one mesh per CHUNK of route,
