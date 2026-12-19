@@ -50,6 +50,30 @@ test('beast: hold Tail to root and swing the ball with the keys, let go to run; 
   } finally { await close(); }
 });
 
+test('beast: camouflaged, Pounce shows; hold it to crouch with a bottle and an aim ring, let go to leap and burst', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
+  try {
+    await outAs(page, 'beast');
+    await page.waitForSelector('#bCamo:not([hidden])', { timeout: 10000 });
+    assert.equal(await page.isVisible('#bPounce'), false, 'no Pounce until camouflaged');
+    await page.click('#bCamo');
+    await page.waitForFunction(() => __game.me.av.camo > 0, null, { timeout: 15000 });
+    await page.waitForSelector('#bPounce:not([hidden])', { timeout: 10000 });
+    const r = await page.locator('#bPounce').boundingBox();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down();
+    await page.waitForFunction(() => __game.me.av.pounce?.ph === 'crouch', null, { timeout: 15000 });
+    // the bottle in its mouth shows through the camouflage
+    await page.waitForFunction(() => { const r = __game.outside.avatarArt(__game.pid ?? __game.me.id).root, m = r.userData.mouth; return !!m && r.children.includes(m); }, null, { timeout: 15000 });
+    await page.mouse.up();
+    await page.waitForFunction(() => __game.me.av.pounce?.ph === 'leap', null, { timeout: 15000 });
+    await page.waitForFunction(() => !__game.me.av.pounce, null, { timeout: 15000 });
+    await page.waitForFunction(() => !(__game.me.av.camo > 0), null, { timeout: 15000 });   // the burst gave it away
+    await page.waitForSelector('#bPounce', { state: 'hidden', timeout: 10000 });
+    assert.equal(await page.evaluate(() => { const r = __game.outside.avatarArt(__game.pid ?? __game.me.id).root; return r.children.includes(r.userData.mouth); }), false, 'the bottle is gone');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('beast: the Waiter has no Tail or Camo buttons', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {

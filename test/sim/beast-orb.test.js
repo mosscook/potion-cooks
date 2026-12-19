@@ -109,7 +109,7 @@ test('foraging on the move: a Harvest tap just before a plant comes into reach p
   assert.ok(!types(ev).includes('harvested') && !types(ev).includes('notRipe'), 'not yet');
   assert.ok(p.snatch > g.S.time, 'waiting for it');
   const later = [];
-  for (let i = 0; i < g.secs(F.snatch) && !later.some(e => e.type === 'harvested'); i++) later.push(...g.run(1, [{ pid: 'p1', type: 'avatar', x: 0, z: 0.7 }]));
+  for (let i = 0; i < g.secs(F.snatch) && !later.some(e => e.type === 'harvested'); i++) later.push(...g.run(1, [{ pid: 'p1', type: 'avatar', x: 0, z: 0.9 }]));   // (a lope: about the trot it started at before the speed curve gave the slow gaits more stick, 2026-12-19)
   assert.ok(later.some(e => e.type === 'harvested'), 'picked on the way past');
   assert.equal(p.snatch, undefined);
   // a tap with nothing coming: it gives up after a moment

@@ -218,9 +218,10 @@ const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's s
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
   if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter' || me.av?.kind === 'overseer') return;   // the Waiter and the Overseer send their own (waiter-out.js, overseer-out.js)
-  const a = bout.input({ move: inputVec(), look: swivel, chase, jump: jumpBtn.down || keys.has('Space') });   // running, or rooted swinging the tail (beast-out.js)
+  const a = bout.input({ move: inputVec(), look: swivel, chase, jump: jumpBtn.down || keys.has('Space') });   // running, or rooted swinging the tail, or its pounce (beast-out.js)
   const moved = (k, e = 0.01) => Math.abs((a[k] || 0) - (sentAv[k] || 0)) > e;
-  if (moved('x') || moved('z') || moved('tx', 0.02) || moved('tz', 0.02) || a.jump !== sentAv.jump || !!a.tail !== !!sentAv.tail) { sentAv = a; send({ type: 'avatar', ...a }); }
+  if (moved('x') || moved('z') || moved('tx', 0.02) || moved('tz', 0.02) || a.jump !== sentAv.jump || !!a.tail !== !!sentAv.tail
+    || a.pounce !== sentAv.pounce || a.pounceN !== sentAv.pounceN || (a.pounce && (moved('pounceYaw', 0.01) || moved('pounceDist', 0.01)))) { sentAv = a; send({ type: 'avatar', ...a }); }
 }
 let steerYaw = 0;   // steering view offset from the beetle's heading (client-only; the sim steers the beetle)
 // view tilt at Launch and the look offsets at the Counter window (client-only; reset when you enter the station)

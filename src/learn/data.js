@@ -279,6 +279,12 @@ export const BLOCKS = {
     return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}, faster than a gallop`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
       ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
+  // the stealth potion pounce (sim/pounce.js)
+  'beast-pounce'() {
+    const P = C.avatars.beast.pounce;
+    return facts([['When', 'only while camouflaged'], ['Distance', `${n(P.minDist)} for a tap, up to ${n(P.maxDist)} when held for ${sec(P.charge)}, or slide your thumb on the button to aim it`],
+      ['Splash', `${P.hits} white brew hits on every spirit within ${n(P.splash)} of where it lands; it breaks cracked stones like a bomb`], ['Afterwards', 'the camouflage ends and starts to recharge']]);
+  },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
   'waiter-climb'() {
@@ -382,7 +388,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[F]] or [[C]] again (hold)', 'Beast, while camouflaged: pounce (let go to leap)'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 
