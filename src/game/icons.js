@@ -26,6 +26,12 @@ const P = {
   pause: '<polygon points="6,4 10,4 10,20 6,20" class="f"/><polygon points="14,4 18,4 18,20 14,20" class="f"/>',
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
+  // the top bar's menu (game/menu.js): three bars, the middle one shorter
+  menu: '<path d="M4 6.5h16M4 12h11M4 17.5h16"/><polygon points="18.5,10 20.5,12 18.5,14 16.5,12" class="f"/>',
+  // the tester's panel (?dev, game/dev.js): a wrench
+  dev: '<path d="M14.5 3.5a5 5 0 0 0-4.6 6.8L3.5 16.7l3.8 3.8 6.4-6.4a5 5 0 0 0 6.8-4.6l-3 3-3.3-1-1-3.3z"/>',
+  // skip ahead (dev): two chevrons
+  skip: '<path d="M4 5l7 7-7 7M12 5l7 7-7 7"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
   // ---- the practice lobby (game/lobby.js): the Learn guide, the practice switches, the tutorial
   learn: '<path d="M12 6.5C9.5 4.5 6 4 2.5 4.5v14c3.5-.5 7 0 9.5 2 2.5-2 6-2.5 9.5-2v-14C18 4 14.5 4.5 12 6.5z"/><path d="M12 6.5v14"/><path d="M5 8.5c1.6-.2 3.2 0 4.6.6M5 12c1.6-.2 3.2 0 4.6.6M14.4 9.1c1.4-.6 3-.8 4.6-.6" stroke-opacity=".55"/>',

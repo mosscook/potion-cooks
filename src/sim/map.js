@@ -106,5 +106,10 @@ export const feature = {
     mark: { doc: 'x, z: at the Map station, set the next navigation marker there (visited ground only), or take away the marker already there',
       run: (S, world, p, c, ev) => addMark(S, world, p, +c.x, +c.z, ev) },
     unmark: { doc: 'i: at the Map station, take marker i away', run: (S, world, p, c, ev) => removeMark(S, world, p, c.i, ev) },
+    // the ?dev panel (game/dev.js): the whole chart uncovered
+    devReveal: { doc: 'a tester lifts all the fog off the map (sim/map.js)', frozen: true, run: (S, world, p, c, ev) => {
+      if (!S.map) return; const G = mapGrid(world), all = (2 ** G.cols - 1) >>> 0;
+      S.map.seen = S.map.seen.map(() => all); ev.push({ type: 'devDone', what: 'map revealed', pid: p.id });
+    } },
   },
 };

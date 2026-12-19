@@ -11,6 +11,7 @@ its own files and plugs into the game through small registries, instead of editi
 | Balance numbers | `src/content/glowworms.js` exporting `GLOWWORMS` | `src/content/features.js` (`export { GLOWWORMS as glowworms } ...`) |
 | Sim exports for the client | `src/sim/glowworms.js` | `src/sim/index.js` (`export * from './glowworms.js'`) |
 | Toasts, its part of the forest view, interpolated positions | `src/game/features/glowworms.js` exporting `client` | `src/game/features/index.js` |
+| Tester tools in the ?dev panel | `dev: [...]` in that same `client` (control shape in `src/game/dev.js`); the sim command named `dev*` in `src/sim/glowworms.js` with `frozen: true`, answering `devDone { what }` | nothing |
 | Models | `src/art/glowworms.js` | (imported by the client file) |
 | Asset viewer page | an entry in `ASSETS` in `src/viewer.html` (its group in `GROUPS`; the viewer test fails while an art module has no page) | |
 | Sim tests | `test/sim/glowworms.test.js` | |

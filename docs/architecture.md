@@ -218,7 +218,7 @@ many runs; the family's save keeps what lasts.
 - `src/sim/ferry.js` (feature `ferry`): the Waiter's buddy (its floating mind eye) ferries what the Waiter picks to the
   pantry, once the family owns the Buddy basket from Auntie Loop's shop (`content/town.js`; Buddy wings: faster,
   Bigger basket: more a trip; an item's `needs` names the one it waits for). State `S.ferry.by[pid]` for a buddy on a
-  trip; `devFerry` gives it to testers (the ?dev button). Drawn by `game/features/ferry.js` through the Waiter art's
+  trip; `devFerry` gives it to testers (the dev panel's Buddy ferry). Drawn by `game/features/ferry.js` through the Waiter art's
   `setFerry`.
 
 ## The town
@@ -370,13 +370,18 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   'hero'`, at most `heroFloor` levels) and steps back up after a few quiet seconds; and each spirit re-traces at its
   own moment so a crowd doesn't all trace on one frame. Chunky and colours are never touched. Off in the asset viewer
   and spirit maker; `?nolod` turns it off in the game, and `?perf` shows `ink ms, level, spirits, traced, reduced`.
-- Testers can open the game with `?dev` (e.g. potioncooks.com/play/?dev): a dashed button beside the sound button
-  forces the Automate station open for the run even where the cafe's stage locks it (the larva). The choice is kept on
-  the device until turned off; the client sends the `dev` command (src/sim/dev.js) whenever a run differs from it,
-  so it works online too. Forced stations never go into the family's save. A dashed larva button beside it starts
-  the cafe over (`devReset`): the first tap arms it (red), a second within 3 s puts the cafe back to the larva with no
-  evolutions or Growth and writes that to the family's save, even from the practice lobby (`saveMoment(ev, lobby)`).
-  Pebbles, town upgrades and regulars stay.
+- Dev mode (`src/game/dev.js`): open the game once with `?dev` (e.g. potioncooks.com/play/?dev) and the device stays
+  in dev mode (localStorage `potionCooks.dev`) until the panel's "Dev mode off" (or `?dev=0`). The menu then has a
+  dashed wrench that opens the dev panel (` on a keyboard). The panel is a registry: `CORE` in dev.js (the cafe as a
+  whole: all bots, Glow, rack, pantry, Growth, next life stage, pebbles, reset to larva, skip ahead, send spirits home;
+  and the page's tools: sim speed when playing alone, frame stats, dev mode off) plus each client feature's `dev` list
+  (`game/features/<f>.js`: bosses, waves, map, levels, ferry), grouped Cafe / Run / Spirits / Page. A control is an
+  action (optionally `confirm`: two taps), a toggle or a cycle; `keep` ones are remembered on the device and sent again
+  into every run that differs (so they work online too: the room takes dev commands from anyone). Sim side, each dev
+  command lives with the rules it bends, named `dev*`, `frozen: true` (works while paused), answering `devDone { what }`
+  for the tester's toast (`game/features/dev.js`). Forced stations never go into the family's save. Reset to larva
+  (`devReset`) and Next life stage (`devStage`, sent as `metamorphosed`) do write the save, even from the practice
+  lobby (`saveMoment(ev, lobby)`). Pebbles, town upgrades and regulars stay through a reset.
 
 ## Artifacts
 

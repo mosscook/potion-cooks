@@ -25,7 +25,7 @@ test('sound: game events play, someone else\'s moves do not, and mute sticks', a
     assert.deepEqual(played, ['entered', 'brewStart', 'jump', 'feral']);
     assert.equal(await page.evaluate(() => __game.sound.sfx.ctx?.state), 'running');
 
-    await page.click('#bSound');
+    await page.click('#bMenu'); await page.click('#bSound');   // Sound sits in the top bar's menu (game/menu.js)
     assert.equal(await page.evaluate(() => __game.sound.muted), true);
     assert.equal(await page.evaluate(() => __game.sound.play('served')), null, 'nothing plays while muted');
     await page.reload();
