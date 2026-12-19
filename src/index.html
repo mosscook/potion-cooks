@@ -156,13 +156,16 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bHarvest.full{animation:none;opacity:.5}
 /* Exit as the Beast: Tail (hold) on the left over the move stick roots it and turns the look stick into the tail swing;
    Camo beside Jump, its ring filling back up while it recharges */
-#bTail,#bCamo,#bOrb{position:fixed;color:var(--avatar);border-color:var(--avatar);touch-action:none}
+#bTail,#bCamo,#bOrb,#bPounce{position:fixed;color:var(--avatar);border-color:var(--avatar);touch-action:none}
 #bTail{left:var(--L);top:42%;width:96px;height:96px;margin-top:-48px}
-#bTail .ic,#bCamo .ic,#bOrb .ic{width:54%;height:54%}
+#bTail .ic,#bCamo .ic,#bOrb .ic,#bPounce .ic{width:54%;height:54%}
 #bTail.down{background:color-mix(in srgb,var(--avatar) 24%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo{right:calc(var(--R) + 124px);bottom:var(--B);width:80px;height:80px;--k:1}
 #bOrb{right:calc(var(--R) + 128px);bottom:calc(var(--B) + 100px);width:74px;height:74px;--k:1}   /* above Camo, round the Jump corner */
-#bCamo::before,#bOrb::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
+/* Pounce: only while camouflaged, to the left of Camo; its ring is the camouflage time left */
+#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;animation:p .9s infinite;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+#bPounce.down,#bPounce.on{animation:none;background:color-mix(in srgb,var(--avatar) 30%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
+#bCamo::before,#bOrb::before,#bPounce::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
 #bCamo.wait,#bOrb.wait{opacity:.45}
 #bCamo.on{animation:p .5s infinite;background:color-mix(in srgb,var(--avatar) 20%,rgba(6,10,12,.6))}
 /* the Waiter's buttons fill the right corner: Harvest sits on top of its arc, above the right Bow */
@@ -327,7 +330,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 @media (hover:none){#bKeys,#keysCard{display:none!important}}
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
-body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
+body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bPounce,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
 body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
 body.watching #growBox{pointer-events:none}
 body.watching #hud{left:var(--L)}
@@ -441,6 +444,7 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <button class="btn" id="bTail" aria-label="Tail swing" hidden data-icon="tail"></button>
 <button class="btn" id="bCamo" aria-label="Camouflage" hidden data-icon="camo"></button>
 <button class="btn" id="bOrb" aria-label="Rolling orb" hidden data-icon="orb"></button>
+<button class="btn" id="bPounce" aria-label="Pounce" hidden data-icon="pounce"></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
 <button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>

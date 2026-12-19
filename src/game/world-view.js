@@ -339,7 +339,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       } else if (v.kind === 'overseer') { w.morph = (P.morph ?? 1) + ((C.morph ?? 1) - (P.morph ?? 1)) * a; w.form = C.form; v.art.update(w, dt, t, cam, hgt(w.x, w.z)); }   // glider <-> UFO (art/overseer.js)
       else {
         // the Beast's tail swing and camouflage (sim/beast.js): the ball's angle and growth between ticks too
-        const pt = P.tail, ct = C.tail; w.camo = C.camo || 0; w.ride = C.ride || null;   // (curled up in its rolling orb: sim/orb.js)
+        const pt = P.tail, ct = C.tail; w.camo = C.camo || 0; w.ride = C.ride || null; w.pounce = C.pounce || null;   // (curled up in its rolling orb: sim/orb.js; crouched or leaping in its pounce: sim/pounce.js)
         w.tail = ct ? { on: ct.on, g: (pt?.g ?? 0) + (ct.g - (pt?.g ?? 0)) * a, a: pt ? pt.a + Math.atan2(Math.sin(ct.a - pt.a), Math.cos(ct.a - pt.a)) * a : ct.a } : null;
         v.at.y = C.climb ? Math.min(w.y, C.climb.y0) : w.y; v.art.update(w, dt, t, cam, v.events); if (v.pack) { v.pack.set((p.pack || []).map(g => ING[g]?.color ?? 0xffffff)); v.pack.follow(v.art.anim); } }
       v.events.length = 0;
@@ -463,7 +463,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // effects for sim events
   function onEvent(e) {
     if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
-      const a = avViews.get(e.pid); if (!a || a.kind !== 'waiter') return;
+      const a = avViews.get(e.pid);
+      if (a?.kind === 'beast') { for (const l of layers) if (l.onEvent?.(e)) return; return; }   // the Beast's (its pounce: features/pounce.js)
+      if (!a || a.kind !== 'waiter') return;
       a.events.push({ ...e, type: e.act }); if (e.act === 'hit') a.shots.burst(e.x, e.y, e.z, e.power, e.potion);
       if (e.act === 'boom') a.shots.boom(e.x, e.y, e.z, world.content.avatars.waiter.bomb?.splash ?? 1.6, e.potion);
       return;

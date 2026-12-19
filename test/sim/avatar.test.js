@@ -17,7 +17,7 @@ test('the stick sets the speed: dead zone, then every gait in order', () => {
   for (let m = 0.12; m <= 1; m += 0.01) { const v = speedForStick(B, m); assert.ok(v >= last, `speed never drops as the stick goes out (${m})`); last = v; }
   assert.equal(speedForStick(B, 1), B.maxSpeed);
   const seen = [];
-  for (const m of [0.2, 0.4, 0.62, 0.82, 1]) { const a = newAvatar(); run(a, secs(4), fwd(m)); seen.push(a.gait); }
+  for (const m of [0.2, 0.5, 0.7, 0.86, 1]) { const a = newAvatar(); run(a, secs(4), fwd(m)); seen.push(a.gait); }
   assert.deepEqual(seen, ['stalk', 'walk', 'trot', 'lope', 'gallop']);
 });
 
@@ -135,7 +135,7 @@ test('speed scale slows every gait alike and keeps the gait order', () => {
   assert.equal(topSpeed(S), S.maxSpeed * k);
   for (const m of [0.2, 0.5, 1]) assert.ok(Math.abs(speedForStick(S, m) - k * speedForStick(B, m)) < 1e-9);
   const seen = [];
-  for (const m of [0.2, 0.4, 0.62, 0.82, 1]) { const a = newAvatar(); run(a, secs(4), fwd(m), S); seen.push(a.gait); }
+  for (const m of [0.2, 0.5, 0.7, 0.86, 1]) { const a = newAvatar(); run(a, secs(4), fwd(m), S); seen.push(a.gait); }
   assert.deepEqual(seen, ['stalk', 'walk', 'trot', 'lope', 'gallop']);
   // build-up time is the same as at scale 1: a full gallop after about 1.75 s
   const a = newAvatar(); run(a, secs(1.75), fwd(1), S); assert.ok(a.speed > topSpeed(S) * 0.97, `full gallop (${a.speed.toFixed(3)})`);

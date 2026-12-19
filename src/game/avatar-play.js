@@ -220,7 +220,7 @@ export function makeField({ makeRock, makeMushroom } = {}, { tile = 64, seed = 3
 }
 
 // ---------------------------------------------------------------- the play session
-const DEMO = { stalk: 0.2, walk: 0.42, trot: 0.64, lope: 0.83, gallop: 1 };
+const DEMO = { stalk: 0.25, walk: 0.5, trot: 0.7, lope: 0.86, gallop: 1 };   // (the middle of each band of the Beast's speed curve)
 export function makeAvatarPlay({ scene, camera, host = document.body, makeBeast, beastOpts = {}, cfg, props = {} }) {
   const root = new THREE.Group(); scene.add(root);
   const field = makeField(props); root.add(field.root);
