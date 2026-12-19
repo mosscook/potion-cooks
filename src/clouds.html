@@ -206,8 +206,11 @@ function placeCamera(t) {
 const tags = [];
 function grid() { const n = METHODS.length, cols = W > H * 1.15 ? 4 : W > H * 0.7 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: W / cols, ch: H / rows }; }
 function placeTags() {
-  const g = grid();
-  METHODS.forEach((m, i) => { const t = tags[i]; if (!t) return; t.style.left = ((i % g.cols) + 0.5) * g.cw + 'px'; t.style.top = (Math.floor(i / g.cols) * g.ch + (i < g.cols ? 62 : 8)) + 'px'; });
+  const g = grid(), card = $('top').getBoundingClientRect();
+  METHODS.forEach((m, i) => {   // a name over each cell, below the top card where that covers the cell
+    const t = tags[i]; if (!t) return; const x = ((i % g.cols) + 0.5) * g.cw, y = Math.floor(i / g.cols) * g.ch;
+    t.style.left = x + 'px'; t.style.top = (y < card.bottom && (i % g.cols) * g.cw < card.right ? card.bottom + 8 : y + 8) + 'px';
+  });
 }
 function ui() {
   const tabs = $('tabs'); tabs.replaceChildren();

@@ -1,6 +1,6 @@
 # Cloud lab and the cloud layer
 
-Moss, 2026-12-19: the dreamworld idea "rests upon a very cool cloud material", so `src/clouds.html` tests eight ways
+The dreamworld idea rests on a very good cloud material, so `src/clouds.html` tests eight ways
 to draw fluffy, wispy clouds for characters, landscape and effects, and `src/art/clouds.js` is the one it recommends,
 ready to use. Nothing in the game uses it yet; the dream diorama (`src/dream.html`) has it on its Clouds switch.
 
