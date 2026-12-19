@@ -17,6 +17,17 @@ const NOOK_Y = 2.8, NOOK_R = 2.0, IDLE_C = 0xc49bff;
 function levelAt(L) { const d = (1 - L) * NOOK_R * 0.86; return { y: NOOK_Y - d, r: Math.sqrt(NOOK_R ** 2 - d * d) * 0.96 }; }
 function arcPts(r, y, a0, a1, n = 16) { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return p; }
 function tint(o, c) { o.traverse(m => { if (m.isLine) m.material.color.setHex(c); }); }
+// The games' targets (the stir arc, the pour rings, a ripe bulb) are drawn as glowing ribbons over
+// everything (Moss, 2026-12-19: "make brewing game highlighted target elements brighter", then "reduce the highlights a bit"): thin wire lines in the
+// drink's own colour vanished against a cauldron of that colour on the paper look, and the pot's walls hid them.
+const HOT = 0xfff6d8;   // the white-hot core every target shares, so it reads on any brew colour
+const glowMat = (color, op, over = true) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending,
+  depthWrite: false, depthTest: !over, side: THREE.DoubleSide, fog: false });
+// a flat ring (or a piece of one, from angle a0 for len) lying level, radius r, width w; drawn over the pot when `over`
+function ribbon(r, w, color, op, { a0 = 0, len = Math.PI * 2, over = true } = {}) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r - w / 2, r + w / 2, Math.max(6, Math.ceil(len / (Math.PI * 2) * 40)), 1, a0, len), glowMat(color, op, over));
+  m.rotation.x = Math.PI / 2; m.renderOrder = 20; return m;   // RingGeometry's (cos a, sin a) -> (cos a, 0, sin a), the rim's own angles
+}
 
 export function makeNookView({ drinks, looks }) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
@@ -63,8 +74,10 @@ export function makeNookView({ drinks, looks }) {
   const leafTip = new THREE.Object3D(); leafTip.position.set(-2.25, 0, 0); leafPivot.add(leafTip);
   const drops = Array.from({ length: 18 }, () => { const d = wire(new THREE.OctahedronGeometry(0.09, 0), 0x9fe2ff, 0x5cc8ff, { fo: 0.6, add: true }); d.visible = false; g.add(d); return { m: d, v: 0, on: false }; });
   const band = new THREE.Group(); g.add(band);
-  const bandLo = polyline(circlePts(1, 24), 0x5cc8ff, { loop: true }), bandHi = polyline(circlePts(1, 24), 0x5cc8ff, { loop: true });
-  const bandFill = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x5cc8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  // the two rings the dew must settle between: white-hot cores in a blue glow, seen through the cauldron's wall
+  const bandRing = () => { const r = new THREE.Group(), glow = ribbon(1, 0.18, 0x5cc8ff, 0.55); r.add(glow, ribbon(1, 0.06, HOT, 0.75)); r.userData.glow = glow; return r; };
+  const bandLo = bandRing(), bandHi = bandRing();
+  const bandFill = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), glowMat(0x5cc8ff, 0.16)); bandFill.renderOrder = 19;
   band.add(bandLo, bandHi, bandFill);
   // Moss: bulbs that sprout on the rim
   const spores = Array.from({ length: 3 }, (_, k) => {
@@ -72,8 +85,11 @@ export function makeNookView({ drinks, looks }) {
     const stalk = polyline([[0, 0, 0], [0.05, 0.3, 0], [-0.04, 0.6, 0]], 0x8be36b); s.add(stalk);
     const bulb = wire(new THREE.IcosahedronGeometry(0.3, 0), 0x8be36b, 0x0a1a08); bulb.position.y = 0.75; s.add(bulb);
     const h = halo(0x8be36b, 1.8, 0.2); h.position.y = 0.75; s.add(h);
+    // ripe: a white-hot heart in the bulb and a ring round its foot, over everything
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), glowMat(0xf2ffd8, 0)); core.renderOrder = 21; core.position.y = 0.75; s.add(core);
+    const foot = ribbon(0.42, 0.12, 0xd8ffb8, 0); foot.position.y = 0.04; s.add(foot);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.6; hit.userData.k = k; s.add(hit);
-    return { g: s, bulb, h, hit, stalk };
+    return { g: s, bulb, h, hit, stalk, core, foot };
   });
   // the player spirit on a stool, and the Brewor at its kettle when it is brewing
   const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); g.add(stool);
@@ -102,9 +118,12 @@ export function makeNookView({ drinks, looks }) {
   }
   function setArc(b) {
     const key = b.zone + ':' + b.w; if (key === arcKey) return; arcKey = key; arc.clear();
-    const [a0, a1] = [b.zone, b.zone + b.w], c = drinks[0].color;
-    for (const dr of [-0.08, 0, 0.08]) arc.add(polyline(arcPts(NOOK_R + 0.06 + dr, NOOK_Y + 0.16, a0, a1), c));
-    for (let k = 0; k <= 2; k++) { const a = a0 + (a1 - a0) * k / 2, h = halo(c, 1.5, 0.55); h.position.set(Math.cos(a) * (NOOK_R + 0.06), NOOK_Y + 0.2, Math.sin(a) * (NOOK_R + 0.06)); arc.add(h); }
+    const [a0, a1] = [b.zone, b.zone + b.w], c = drinks[0].color, r = NOOK_R + 0.06;
+    // a white-hot band on the rim inside a wide glow, with a bright cap at each end
+    const glow = ribbon(r, 0.5, c, 0.45, { a0, len: b.w }), core = ribbon(r, 0.16, HOT, 0.8, { a0, len: b.w });
+    glow.position.y = core.position.y = NOOK_Y + 0.18; arc.add(glow, core); arc.userData = { glow, core };
+    for (const a of [a0, a1]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), glowMat(HOT, 0.8)); cap.renderOrder = 21; cap.position.set(Math.cos(a) * r, NOOK_Y + 0.2, Math.sin(a) * r); arc.add(cap); }
+    for (let k = 0; k <= 2; k++) { const a = a0 + (a1 - a0) * k / 2, h = halo(c, 1.6, 0.7); h.position.set(Math.cos(a) * r, NOOK_Y + 0.2, Math.sin(a) * r); arc.add(h); }
   }
 
   // b = player's brew game (S.cafe.brew, in the cauldron), bb = Brewor's batch (in its kettle); alpha = fraction of a tick since the last one
@@ -128,8 +147,13 @@ export function makeNookView({ drinks, looks }) {
     jars.forEach((j, i) => { j.h.material.opacity = picking ? 0.45 + 0.2 * Math.sin(t * 4 + i * 2) : 0.15; j.g.position.y = 3.47 + (picking ? Math.abs(Math.sin(t * 3 + i * 1.3)) * 0.08 : 0); });
     // Ember: ladle circles the rim
     arc.visible = !!(b && b.type === 0);
-    if (b && b.type === 0) { setArc(b); arc.children.forEach((c, k) => { if (c.isSprite) c.material.opacity = 0.45 + 0.25 * Math.sin(t * 8 + k); }); }
     const la = b && b.type === 0 ? b.a + b.speed * ahead : 2.4, lr = b && b.type === 0 ? NOOK_R * 0.72 : NOOK_R * 0.62;
+    if (b && b.type === 0) {   // the arc burns brighter and fatter while the ladle is in it: now!
+      setArc(b); const off = ((la - b.zone) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), now = off <= b.w, { glow, core } = arc.userData;
+      glow.material.opacity = now ? 0.75 : 0.38 + 0.1 * Math.sin(t * 8); core.material.opacity = now ? 0.9 : 0.7;
+      glow.position.y = core.position.y = NOOK_Y + (now ? 0.24 : 0.18);
+      arc.children.forEach((c, k) => { if (c.isHalo || c.isSprite) c.material.opacity = now ? 0.85 : 0.55 + 0.15 * Math.sin(t * 8 + k); });
+    }
     ladle.position.set(Math.cos(la) * lr, L.y, Math.sin(la) * lr); ladle.rotation.set(0, -la, b && b.type === 0 ? -0.35 : -0.55);
     // Dew: hold to pour
     band.visible = !!(b && b.type === 1);
@@ -140,7 +164,8 @@ export function makeNookView({ drinks, looks }) {
       bandLo.position.y = lo.y; bandLo.scale.set(lo.r, 1, lo.r); bandHi.position.y = hi.y; bandHi.scale.set(hi.r, 1, hi.r);
       bandFill.position.y = (lo.y + hi.y) / 2; bandFill.scale.set((lo.r + hi.r) / 2, hi.y - lo.y, (lo.r + hi.r) / 2);
       const inBand = dewLevel >= b.band[0] && dewLevel <= b.band[1];
-      bandFill.material.opacity = inBand ? 0.32 + 0.12 * Math.sin(t * 16) : 0.14;
+      bandFill.material.opacity = inBand ? 0.3 + 0.1 * Math.sin(t * 16) : 0.15;
+      for (const r of [bandLo, bandHi]) r.userData.glow.material.opacity = inBand ? 0.8 : 0.45 + 0.1 * Math.sin(t * 6);
     }
     N.dropT -= dt;
     if (pouring && N.dropT <= 0) { N.dropT = 0.045; const d = drops.find(o => !o.on); if (d) { d.on = true; d.m.visible = true; leafTip.getWorldPosition(d.m.position); d.m.position.x += (Math.random() - 0.5) * 0.15; d.v = -1; } }
@@ -152,12 +177,16 @@ export function makeNookView({ drinks, looks }) {
       if (!sp.g.visible) return;
       const age = bt - s.born, r = NOOK_R + 0.08;
       sp.g.position.set(Math.cos(s.a) * r, NOOK_Y + 0.12, Math.sin(s.a) * r);
-      let sc = 1, col = 0x8be36b, glow = 0.2, droop = 0;
+      let sc = 1, col = 0x8be36b, glow = 0.2, droop = 0, hot = 0;
       if (s.res) { const rt = s.rt + ahead; sc = s.res === 'good' ? 1 + rt * 2 : 1 - rt * 1.6; glow = s.res === 'good' ? 0.9 * (1 - rt * 2) : 0; col = s.res === 'good' ? 0xeaffd8 : 0x3a4a30; sp.bulb.position.y = 0.75 + (s.res === 'good' ? rt * 3 : 0); }
       else if (age < s.grow) { sc = 0.25 + 0.6 * age / s.grow; col = 0x4f8a3c; glow = 0.12; sp.bulb.position.y = 0.75; }
-      else if (age < s.grow + s.ripe) { const u = (age - s.grow) / s.ripe; sc = 1.05 + 0.12 * Math.sin(u * Math.PI * 4); col = 0xd8ffb8; glow = 0.75 + 0.25 * Math.sin(t * 18); sp.bulb.position.y = 0.75; }
+      else if (age < s.grow + s.ripe) { const u = (age - s.grow) / s.ripe; sc = 1.05 + 0.12 * Math.sin(u * Math.PI * 4); col = 0xeaffd0; glow = 1; hot = 0.55 + 0.2 * Math.sin(t * 18); sp.bulb.position.y = 0.75; }
       else { const u = clamp((age - s.grow - s.ripe) / s.wilt, 0, 1); sc = 1 - u * 0.4; col = 0x4a5a38; glow = 0.08; droop = u * 1.1; }
+      if (s.res === 'good') hot = glow;
       sp.bulb.scale.setScalar(Math.max(0.05, sc)); tint(sp.bulb, col); sp.h.material.opacity = glow; sp.g.rotation.set(0, -s.a, droop);
+      sp.h.scale.setScalar(hot ? 2.2 + 0.3 * hot : 1.8); sp.h.position.y = sp.bulb.position.y;
+      sp.core.material.opacity = hot; sp.core.position.y = sp.bulb.position.y; sp.core.scale.setScalar(Math.max(0.05, sc) * 0.8);
+      sp.foot.material.opacity = s.res ? 0 : hot * 0.7; sp.foot.scale.setScalar(1 + 0.25 * hot);
     });
     // bottles fly to the shelf
     for (const f of [...fly]) {
