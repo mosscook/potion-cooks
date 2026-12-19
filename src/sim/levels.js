@@ -98,7 +98,7 @@ export const feature = {
   commands: {
     train: { doc: 'stat: spend one of your level points on a rank of that stat (content/levels.js; sim/levels.js)', frozen: true,
       run: (S, world, p, c, ev) => trainCommand(S, world, p, c.stat, ev) },
-    // for testers (the ?dev page's button on the level card, game/levels-ui.js): fill the bar to the next level
+    // for testers (the ?dev panel's Level up, game/features/levels.js): fill the bar to the next level
     devLevel: { doc: 'tester: the team gains enough XP for the next level (sim/levels.js)',
       run: (S, world, p, c, ev) => { if (S.levels) addXp(S, world, levelNeed(world, S.levels.lvl) - S.levels.xp, ev); } },
   },

@@ -7,12 +7,15 @@
 //   habitat   where it grows: sand (sand edges and sun-warmed rocks), creek (banks and low wet hollows), rock (against
 //             boulders), clearing (open ground away from rocks), log (the log bridge and big border roots), high (on
 //             top of the tall stumps and crags only the Beast can scramble up, route.perches), bramble (bramble
-//             patches, none yet), gift (only dropped by served spirits, later)
+//             patches: deep inside the mazes, where the shadow spirits sleep), fern (the fern beds, route.ferns, most of
+//             them in the Fernwood before the town), gift (only dropped by served spirits, later)
 //   ripe      [from, to] as a share of the night (0 dusk .. 1 small hours), see balance.forage.night
 //   moonlit   only ripe while a moonbeam rests on it
 //   regrow    seconds a gently picked plant takes to grow back
 //   count     how many grow along the route
 //   harvest   the harvest mini game it will use (tug, dig, shake, pop); every harvest is a single tap until those land
+// New ones go at the end (the pantry and packs hold ingredients by their place in this list). Moss 2026-12-19: "add
+// more foraging items": Firecress, Fiddlehead, Dozy poppy and Bramblenut.
 export const INGREDIENTS = [
   { id: 'emberberry', name: 'Emberberry', color: 0xff7a3a, css: '#ff7a3a', drink: 'ember', trait: 'warm',
     habitat: 'sand', ripe: [0, 0.6], regrow: 75, count: 10, harvest: 'tug' },
@@ -27,9 +30,17 @@ export const INGREDIENTS = [
   { id: 'ambersap', name: 'Amber sap', color: 0xffc45a, css: '#ffc45a', drink: null, trait: 'thick',
     habitat: 'log', ripe: [0, 1], regrow: 150, count: 5, harvest: 'shake' },
   { id: 'thornrose', name: 'Thornrose', color: 0xff5a8a, css: '#ff5a8a', drink: null, trait: 'sharp',
-    habitat: 'high', ripe: [0, 1], regrow: 180, count: 4, harvest: 'tug', rare: true },   // up where only the Beast goes
+    habitat: 'high', ripe: [0, 1], regrow: 180, count: 6, harvest: 'tug', rare: true },   // up where only the Beast goes
   { id: 'starmoth', name: 'Starmoth dust', color: 0xfff2a8, css: '#fff2a8', drink: null, trait: 'glimmer',
     habitat: 'gift', ripe: [0, 1], regrow: 0, count: 0, harvest: null, rare: true },
+  { id: 'firecress', name: 'Firecress', color: 0xff4f4f, css: '#ff4f4f', drink: 'ember', trait: 'spicy',
+    habitat: 'creek', ripe: [0, 0.7], regrow: 70, count: 6, harvest: 'tug' },          // peppery red cress on the creek banks
+  { id: 'fiddlehead', name: 'Fiddlehead', color: 0x4fe8c0, css: '#4fe8c0', drink: 'moss', trait: 'fresh',
+    habitat: 'fern', ripe: [0, 0.55], regrow: 85, count: 9, harvest: 'tug' },          // curled fern tips: pick before they unroll
+  { id: 'dozypoppy', name: 'Dozy poppy', color: 0x7f8cff, css: '#7f8cff', drink: 'dew', trait: 'sleepy',
+    habitat: 'clearing', ripe: [0.45, 1], regrow: 100, count: 7, harvest: 'pop' },     // nods open only late in the night
+  { id: 'bramblenut', name: 'Bramblenut', color: 0xd09a5c, css: '#d09a5c', drink: null, trait: 'crunchy',
+    habitat: 'bramble', ripe: [0, 1], regrow: 140, count: 10, harvest: 'shake', rare: true },   // deep in the thickets, by the shadows
 ];
 export const INGREDIENT_IDS = INGREDIENTS.map(g => g.id);
-export const HABITATS = ['sand', 'creek', 'rock', 'clearing', 'log', 'high', 'bramble', 'gift'];
+export const HABITATS = ['sand', 'creek', 'rock', 'clearing', 'log', 'high', 'bramble', 'fern', 'gift'];

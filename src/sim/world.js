@@ -19,15 +19,24 @@ export function makeWorld(content) {
   const add = (x, z, r, collide = true) => rocks.push({ x, z, r, rot: R(0, 6.28), collide });
   const solid = () => rocks.filter(o => o.collide);
   for (const [x, z, r] of route.rocks.fixed) add(x, z, r);
-  const cz = route.creek.z;
-  for (let i = 0; i < 140 && solid().length < route.rocks.random; i++) {
-    const x = R(-27, 27), z = R(30, 392), r = R(2.2, 4.2);
-    if (T.pathDist(x, z) < r + 5.5 || Math.abs(z - cz) < 12 || solid().some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + r + 3)
-      || perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 3)) continue;
-    add(x, z, r);
+  const cz = route.creek.z, F = T.FLOOR, ZT = route.town.z, ZE = route.length;   // valley floor half-width, the town, the end
+  const RK = route.rocks, SP = RK.spread || { x: F + 3, z: [30, ZT - 10] };
+  // big rocks until there are `total`, clear of the path, the creek, each other, perches (and fern beds, with ferns)
+  const scatter = (total, tries, at, ferns = false) => {
+    for (let i = 0; i < tries && solid().length < total; i++) {
+      const [x, z] = at(), r = R(2.2, 4.2);
+      if (T.pathDist(x, z) < r + 5.5 || Math.abs(z - cz) < 12 || solid().some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + r + 3)
+        || perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 3) || (ferns && T.fernAt(x, z) > 0)) continue;
+      add(x, z, r);
+    }
+  };
+  scatter(RK.random, 140, () => [R(-SP.x, SP.x), R(SP.z[0], SP.z[1])]);   // (the first valley: the same draws as before it grew)
+  for (let z = 0; z < ZE + 5; z += R(7, 11)) for (const s of [-1, 1]) add(s * R(F + 7, F + 13), z, R(4, 7));
+  if (RK.more) {   // the widened sides and the Fernwood: anywhere on the floor the first valley's scatter didn't reach
+    for (const [x, z, r] of RK.more.fixed || []) add(x, z, r);
+    scatter(solid().length + (RK.more.random || 0), 160, () => { for (;;) { const x = R(-(F + 3), F + 3), z = R(30, ZT - 10); if (Math.abs(x) > SP.x || z > SP.z[1]) return [x, z]; } }, true);
   }
-  for (let z = 0; z < 450; z += R(7, 11)) for (const s of [-1, 1]) add(s * R(31, 37), z, R(4, 7));
-  for (let i = 0; i < 90; i++) { const x = R(-28, 28), z = R(5, 440); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9 && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)) add(x, z, R(0.3, 0.8), false); }
+  for (let i = 0; i < 110; i++) { const x = R(-(F + 4), F + 4), z = R(5, ZE - 5); if (T.pathDist(x, z) > 2.5 && Math.abs(z - cz) > 9 && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)) add(x, z, R(0.3, 0.8), false); }
   // the bramble mazes (sim/brambles.js) clear the rocks where they grow (after the draws, so the generator's order holds)
   const brambles = makeBrambles(route, T, route.worldSeed);
   for (let i = rocks.length - 1; i >= 0; i--) { const o = rocks[i]; if (brambles.some(b => inPatch(b, o.x, o.z, o.r * 0.92 + 1))) rocks.splice(i, 1); }

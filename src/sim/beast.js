@@ -20,6 +20,7 @@ import { clamp, angDiff } from './math.js';
 import { stepAvatar } from './avatar.js';
 import { levelCfg } from './levels.js';
 import { stepRide } from './orb.js';
+import { pouncePressed, startPounce, stepPounce } from './pounce.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (v, to, step) => v < to ? Math.min(to, v + step) : Math.max(to, v - step);
@@ -35,10 +36,13 @@ export const camouflaged = av => !!av && av.camo > 0;
 // is the tail rooting the Beast right now (no running or jumping)?
 export const rooted = av => !!av?.tail?.on;
 
-// one Beast step: curled up in its rolling orb (sim/orb.js), the tail swing when its flag is held, otherwise the
-// ordinary run (sim/avatar.js)
+// one Beast step: curled up in its rolling orb (sim/orb.js), crouched or leaping in its pounce (sim/pounce.js), the tail
+// swing when its flag is held, otherwise the ordinary run (sim/avatar.js)
 export function stepBeast(av, cfg, input = {}, dt, groundAt = null, targets = null) {
   if (av.ride) return stepRide(av, cfg, input, dt, groundAt);
+  // the stealth pounce (sim/pounce.js): a press while camouflaged drops it into a crouch, then it leaps
+  const pv = pouncePressed(av, input) ? startPounce(av, cfg, input) : null;
+  if (av.pounce) { const e = stepPounce(av, cfg, input, dt, groundAt, targets); return pv ? pv.concat(e) : e; }
   const T = cfg.tail, ev = [];
   const want = !!(T && input.tail && (av.ground || av.tail?.on));
   if (want && !av.tail) av.tail = { on: false, g: 0, a: wrap(av.heading + Math.PI), w: 0, cd: {} };

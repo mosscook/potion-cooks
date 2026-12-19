@@ -46,7 +46,7 @@ whole-tone, hirajoshi and diminished scales, slow wobble, detune, grit and longe
   unloading, caches, townsfolk talk, shopping, boarding, picking an evolution); `SOFT` plays some event types quieter.
 - Left silent on purpose (too frequent, or the bots' own business): `gait`, `grew`, `crew`, `crewMovingOn`,
   `navStop`/`navMoveOn`, `forageOut`/`foraged`/`foragePantryFull`, `towerHit`, `guestLeft`, `restEnd`, `lift`, `dev`.
-- The speaker button in the top bar, next to the route (or **M**), mutes; it is remembered in `localStorage`.
+- The speaker button in the top bar's menu (or **M**), mutes; it is remembered in `localStorage`.
 - `createSfx` unlocks on the first touch (iPad Safari needs one), caps live voices at 12, gives each sound a
   short cooldown, and runs everything through a compressor. On iPad, Web Audio follows the silent mode.
 - Nothing piles up: `render()` returns `free()` and, on a live context, unhooks every node it made once the

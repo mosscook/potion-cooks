@@ -21,8 +21,8 @@
 export const TRAPS = {
   spot: 6, spotAir: 10, bounty: 5, rearm: 14,
   kinds: {
-    tangleroot: { count: 6, catches: 'beast', clearedBy: 'waiter', glow: 5, hold: 6, r: 0.75 },
-    tripsilk: { count: 6, catches: 'waiter', clearedBy: 'overseer', glow: 4, hold: 5, len: 2.6, h: 0.32, r: 0.32, spill: 0.3, wind: 1.6, reach: 2 },
-    burrshot: { count: 5, catches: 'overseer', clearedBy: 'beast', glow: 6, hold: 6, r: 2.4, aim: 0.9, sink: 2.4 },
+    tangleroot: { count: 7, catches: 'beast', clearedBy: 'waiter', glow: 5, hold: 6, r: 0.75 },
+    tripsilk: { count: 7, catches: 'waiter', clearedBy: 'overseer', glow: 4, hold: 5, len: 2.6, h: 0.32, r: 0.32, spill: 0.3, wind: 1.6, reach: 2 },
+    burrshot: { count: 6, catches: 'overseer', clearedBy: 'beast', glow: 6, hold: 6, r: 2.4, aim: 0.9, sink: 2.4 },
   },
 };

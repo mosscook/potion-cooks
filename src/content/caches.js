@@ -5,7 +5,7 @@
 // cracked plugs of rubble in big stones and the border walls; only a bomb breaks one, once per run.
 // The sim reads them as balance.caches (merged into BALANCE through content/features.js).
 export const CACHES = {
-  shrub: { count: 18, r: 0.42, h: 0.32, chance: 0.4, glow: 3, brew: 0.15, regrow: 25 },
-  hive: { count: 9, r: 0.32, hang: 2.1, glow: 8, brew: 0.35, regrow: 90 },
-  crack: { count: 8, r: 0.7, h: 0.45, glow: 18, brew: 0.5 },
+  shrub: { count: 22, r: 0.42, h: 0.32, chance: 0.4, glow: 3, brew: 0.15, regrow: 25 },
+  hive: { count: 11, r: 0.32, hang: 2.1, glow: 8, brew: 0.35, regrow: 90 },
+  crack: { count: 10, r: 0.7, h: 0.45, glow: 18, brew: 0.5 },
 };

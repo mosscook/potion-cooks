@@ -13,6 +13,11 @@ const ingOf = (ui, k) => (typeof k === 'number' ? ui.ING[k] : ui.ING.find(g => g
 
 export const client = {
   id: 'bosses',
+  // the dev panel (game/dev.js): call a boss now (sim/bosses.js bossCall)
+  dev: [
+    { id: 'thornback', group: 'Run', label: 'Call Thornback', icon: 'feral', color: '#ffd36b', kind: 'action', run: c => c.send({ type: 'bossCall', kind: 'thornback' }) },
+    { id: 'matriarch', group: 'Run', label: 'Call the Matriarch', icon: 'feral', color: '#c49bff', kind: 'action', run: c => c.send({ type: 'bossCall', kind: 'matriarch' }) },
+  ],
   toasts: {
     bossRumour: (e, me, ui) => ui.toast(`Rumour: ${name(ui, e.kind)} ahead · ${drinkName(ui, e.want)}${e.top ? ' + ' + (ingOf(ui, e.top)?.name || e.top) : ''}`, GOLD),
     bossCoil: (e, me, ui) => ui.toast('Thornback coiled round the cafe!', THORN),

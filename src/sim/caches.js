@@ -19,7 +19,7 @@ import { yardOff } from './yard.js';
 export function placeCaches(content, T, rocks, perches = [], plants = [], brambles = []) {
   const C = content.balance.caches; if (!C) return [];
   const route = content.route, rnd = makeRandom((route.worldSeed | 0) * 7919 + 211), R = (a, b) => a + (b - a) * rnd();
-  const inner = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) < 30), border = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) >= 30);
+  const inner = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) < T.FLOOR + 6), border = rocks.map((o, i) => ({ ...o, i })).filter(o => o.collide && Math.abs(o.x) >= T.FLOOR + 6);
   const z0 = 26, z1 = route.town.z - 16, out = [];
   const clear = (x, z, pad) => !brambles.some(b => x > b.x0 - pad - 1 && x < b.x1 + pad + 1 && z > b.z0 - pad - 1 && z < b.z1 + pad + 1) && !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 1.6) && !out.some(c => Math.hypot(c.x - x, c.z - z) < 3);
@@ -53,7 +53,7 @@ export function placeCaches(content, T, rocks, perches = [], plants = [], brambl
     for (let t = 0; t < 30 && list.length; t++) {
       const o = list[Math.floor(R(0, list.length))], a = Math.atan2(-Math.sign(o.x) || 1, 0) + R(-0.7, 0.7);
       const nx = Math.sin(a), nz = Math.cos(a), x = o.x + nx * o.r * 0.98, z = o.z + nz * o.r * 0.98;
-      if (!dry(x, z) || Math.abs(x) > 29 || brambles.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1) || inner.some(q => q.i !== o.i && Math.hypot(q.x - x, q.z - z) < q.r + 0.8) || out.some(c => Math.hypot(c.x - x, c.z - z) < 3)) continue;
+      if (!dry(x, z) || Math.abs(x) > T.FLOOR + 5 || brambles.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1) || inner.some(q => q.i !== o.i && Math.hypot(q.x - x, q.z - z) < q.r + 0.8) || out.some(c => Math.hypot(c.x - x, c.z - z) < 3)) continue;
       used.add(o.i);
       out.push({ kind: 'crack', x: fix(x), z: fix(z), y: T.hgt(fix(x), fix(z)), rock: o.i, nx: fix(nx), nz: fix(nz), rot: Math.atan2(nx, nz) }); break;
     }
@@ -85,7 +85,7 @@ export function cacheTargets(S, world, x, z, reach, out = []) {
   return out;
 }
 export const cacheIndex = id => typeof id === 'string' && id[0] === 'c' ? +id.slice(1) : -1;
-// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'squirt' | 'tail', the Beast's tail ball) does; roll() gives 0..1 (the sim's own generator).
+// what hitting cache k with `by` ('mace' | 'arrow' | 'bomb' | 'squirt' | 'tail', the Beast's tail ball | 'pounce', its pounce's burst) does; roll() gives 0..1 (the sim's own generator).
 // Changes S.caches and returns { act: 'energy', glow, brew } | { act: 'rustle' } (a shrub with nothing for you this
 // time) | { act: 'clank' } (a crack wants a bomb) | null (nothing there)
 export function cacheHit(S, world, k, by, roll) {
@@ -97,7 +97,7 @@ export function cacheHit(S, world, k, by, roll) {
     return pay(C.regrow);
   }
   if (c.kind === 'hive') return T[k] > 0 ? null : pay(C.regrow);
-  if (c.kind === 'crack') return by === 'bomb' ? pay(-1) : { act: 'clank' };
+  if (c.kind === 'crack') return by === 'bomb' || by === 'pounce' ? pay(-1) : { act: 'clank' };   // (the Beast's pounce bursts a bottle too, sim/pounce.js)
   return null;
 }
 

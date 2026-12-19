@@ -24,6 +24,8 @@ const SHOW = 120;
 
 export const client = {
   id: 'waves',
+  // the dev panel (game/dev.js): the next wave's warning now (sim/waves.js devWave)
+  dev: [{ id: 'wave', group: 'Run', label: 'Wave now', icon: 'wave', color: '#ffd36b', kind: 'action', run: c => c.send({ type: 'devWave' }) }],
   toasts: {
     nestRipe: (e, me, ui) => ui.toast(`Wave ${e.n} waits in its nest`, VIOLET_CSS),
     nestPoked: (e, me, ui) => ui.toast(`Wave ${e.n} woken`, GOLD),

@@ -21,7 +21,7 @@ import * as CLIENT_FEATURES from './features/index.js';
 
 const TAU = Math.PI * 2;
 const CONTOUR = 0x1d3a37, CONTOUR_HI = 0x2d5a55, ROCK = 0x6f8090, ROCK_EDGE = 0x3a4652, CREEK = 0x5cc8ff, WOOD = 0x8a7a60,
-  SAND = 0xe8d8b0, STUMP = 0xbfa07a, CRAG = 0x8b9cab, BEAST_ONLY = 0xfff1cc, TOWN = 0xffcf6b, BEETLE = 0x7fe0d0, PIN = 0xffd27a;
+  SAND = 0xe8d8b0, FERN = 0x4fb88a, STUMP = 0xbfa07a, CRAG = 0x8b9cab, BEAST_ONLY = 0xfff1cc, TOWN = 0xffcf6b, BEETLE = 0x7fe0d0, PIN = 0xffd27a;
 export const MAP_COLORS = { PIN, BEETLE };
 
 export function makeMapView(world, { looks }) {
@@ -70,6 +70,8 @@ export function makeMapView(world, { looks }) {
   }
   // the sand patch: a dotted rim
   { const Sd = R.sand; for (let k = 0; k < 40; k += 2) { const a = k / 40 * TAU, b = (k + 1) / 40 * TAU; B.line([[Sd.x + Math.sin(a) * Sd.rx, y0, Sd.z + Math.cos(a) * Sd.rz], [Sd.x + Math.sin(b) * Sd.rx, y0, Sd.z + Math.cos(b) * Sd.rz]], SAND); } }
+  // fern beds (route.ferns): a few short fronds fanning out from each bed's middle
+  for (const f of R.ferns || []) for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.3, r0 = f.r * 0.25, r1 = f.r * 0.85; B.line([[f.x + Math.sin(a) * r0, y0, f.z + Math.cos(a) * r0], [f.x + Math.sin(a + 0.25) * r1, y0, f.z + Math.cos(a + 0.25) * r1]], FERN); }
   // high places: rings (a second, pale ring round the tops only the Beast can reach)
   for (const o of world.perches || []) {
     const ring = (r, c, n = 9) => B.line(Array.from({ length: n }, (_, k) => { const a = k / n * TAU; return [o.x + Math.sin(a) * r, y0, o.z + Math.cos(a) * r]; }), c, { loop: true });

@@ -13,15 +13,15 @@ export const client = {
     unloaded: (e, me, ui) => ui.toast(`Pantry +${e.n}`, '#e9f3f1'),
     pantryFull: (e, me, ui) => ui.toast('Pantry full', ui.GREY),
   },
-  view({ scene, world, near: NEAR, pop }) {
-    // stems and blades never change: one batch for the whole route. The fruit ripens, is picked and grows back: one
-    // small object per plant, drawn only near the beetle.
+  view({ scene, world, near: NEAR, pop, farCull }) {
+    // stems and blades never change: one batch for each 80 of the route (so the ones out of view are skipped). The
+    // fruit ripens, is picked and grows back: one small object per plant, drawn only near the beetle.
     const ING = world.content.ingredients || [], fruits = []; let yard = null;
     {
       // the practice yard's plants (sim/yard.js) in a batch of their own, drawn only in the lobby
-      const PB = makeBatch(), YB = makeBatch();
-      world.plants.forEach(p => addPlantBody(p.yard ? YB : PB, ING[p.g].id, { p: [p.x, p.y, p.z], r: [0, p.rot, 0] }));
-      const bodies = PB.build(); bodies.name = 'plantBodies'; scene.add(bodies);
+      const PBs = new Map(), YB = makeBatch(), at = z => { const k = Math.floor(z / 80); if (!PBs.has(k)) PBs.set(k, makeBatch()); return PBs.get(k); };
+      world.plants.forEach(p => addPlantBody(p.yard ? YB : at(p.z), ING[p.g].id, { p: [p.x, p.y, p.z], r: [0, p.rot, 0] }));
+      for (const [k, PB] of PBs) { const bodies = PB.build(); bodies.name = 'plantBodies'; scene.add(bodies); farCull?.(bodies, k * 80 - 2, (k + 1) * 80 + 2); }
       if (world.plants.some(p => p.yard)) { yard = YB.build(); yard.name = 'yardPlants'; yard.visible = false; scene.add(yard); }
       for (const p of world.plants) { const f = makeFruit(ING[p.g].id, ING[p.g].color); f.root.position.set(p.x, p.y, p.z); f.root.rotation.y = p.rot; f.root.visible = false; scene.add(f.root); fruits.push(f); }
     }

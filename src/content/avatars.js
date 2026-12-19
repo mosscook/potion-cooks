@@ -7,7 +7,11 @@ export const AVATARS = {
     desc: 'A compact fox-wolf with a cargo pack on its back. The spirit rides as its head.',
     // stick -> target speed, piecewise linear [stick, speed]. Small steps between bands make each gait distinct;
     // inside a band the stick still sets the speed. Below the first point the beast stands.
-    speedCurve: [[0.12, 0.45], [0.3, 1.1], [0.31, 1.45], [0.52, 2.3], [0.53, 3.1], [0.74, 4.5], [0.75, 5.5], [0.9, 7], [0.91, 8.6], [1, 10]],
+    // Moss 2026-12-19: "too hard to go slow". The slow gaits now get most of the stick's travel: stalk and walk fill the
+    // inner 60% (about 34 of the 56 px a thumb can slide on the iPad, was 29), trot and lope the next 30%, and the gallop
+    // only the rim (a thumb pushed past the edge drags the stick along, so full speed is still a shove away).
+    // It was [[0.12, 0.45], [0.3, 1.1], [0.31, 1.45], [0.52, 2.3], [0.53, 3.1], [0.74, 4.5], [0.75, 5.5], [0.9, 7], [0.91, 8.6], [1, 10]].
+    speedCurve: [[0.1, 0.4], [0.38, 1.1], [0.39, 1.45], [0.62, 2.3], [0.63, 3.1], [0.8, 4.5], [0.81, 5.5], [0.93, 7], [0.94, 8.6], [1, 10]],
     // gait names by actual speed: a gait starts at `from` (with a little hysteresis so the label does not flicker)
     gaits: [
       { id: 'stand', name: 'Stand', from: 0 },
@@ -74,9 +78,10 @@ export const AVATARS = {
     //   before the same spirit can be hit again; whoosh: ball speed that makes the swing sound
     tail: { grow: 0.3, shrink: 0.2, ready: 0.7, root: 14, reach: 0.78, ball: 0.1, height: 0.2, dead: 0.25, pull: 110, drag: 7.5,
       spin: 13, swivel: 12, swivelMax: 14, hitSpeed: 2.2, hardSpeed: 6.5, again: 0.45, whoosh: 4.2 },
-    // camouflage (Moss, 2026-12-16; sim/beast.js): a short burst in which no spirit can see, hear or catch the Beast
-    // (the bramble shadows included); time = seconds it lasts, recharge = seconds after it ends before it can be used again
-    camo: { time: 3, recharge: 6 },
+    // camouflage (Moss, 2026-12-16; sim/beast.js): a burst in which no spirit can see, hear or catch the Beast (the
+    // bramble shadows included); time = seconds it lasts (3 until Moss asked for longer, 2026-12-19: time to creep up
+    // for a pounce), recharge = seconds after it ends before it can be used again
+    camo: { time: 7, recharge: 6 },
     // rolling orb (Moss, 2026-12-17, then 2026-12-18: "have it curl up and hurl with/inside the potion, zooming along
     // with it", "limit its distance a bit more"; sim/orb.js): the Beast curls up inside a big white brew orb and rolls
     // in a straight line where the player looks. It rolls `dist` units at `speed` (easing off over the last `ease`
@@ -84,6 +89,16 @@ export const AVATARS = {
     // through `hits` white-brew hits (each spirit once). Then it bursts and the Beast uncurls with a `hop` (units high;
     // a jump press pops out early, higher), keeping `keep` of its speed. r = the orb's radius; reload = seconds before the next.
     orb: { reload: 10, speed: 8, dist: 8, ease: 0.3, r: 0.42, hits: 2, hop: 0.3, keep: 0.5 },
+    // stealth potion pounce (Moss, 2026-12-19: "activated when camouflaged, like the waiter potion bombs but instead the
+    // beast pounces with a potion in their mouth which bursts upon impact"; sim/pounce.js). Only while camouflaged: hold
+    // Pounce to crouch with a white brew bottle in its mouth (rooted; root = how fast it skids to a stop, turn = how fast
+    // it turns to its aim, rad/s), longer to aim farther (minDist to maxDist units over `charge` s; a thumb slid on the
+    // button aims it instead, like the Waiter's bomb), and let go to leap (no sooner than `crouch` s, so a tap still
+    // pounces). The leap is an arc of flightPerUnit s per unit, kept within `flight` [min, max] s, under `gravity`. Where
+    // it lands the bottle bursts `height` above the ground: every spirit within `splash` takes `hits` white-brew hits and
+    // cracked stones break, as for a bomb. It keeps `keep` of its speed, and the burst ends its camouflage.
+    pounce: { crouch: 0.22, charge: 0.8, minDist: 2, maxDist: 6.5, root: 14, turn: 14, flightPerUnit: 0.1, flight: [0.38, 0.7], gravity: 26,
+      splash: 1.7, hits: 2, height: 0.25, keep: 0.25 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.

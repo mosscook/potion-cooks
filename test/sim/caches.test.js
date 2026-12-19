@@ -15,7 +15,7 @@ test('shrubs, hives and cracks are placed along the route, the same on every mac
   const route = a.caches.filter(c => !c.yard);   // (the practice yard's round the glade: test/sim/lobby.test.js)
   for (const kind of ['shrub', 'hive', 'crack']) assert.equal(route.filter(c => c.kind === kind).length, CB[kind].count, kind);
   for (const c of route) {
-    assert.ok(c.z > a.route.start.z && c.z < a.route.town.z && Math.abs(c.x) < 30, 'inside the corridor');
+    assert.ok(c.z > a.route.start.z && c.z < a.route.town.z && Math.abs(c.x) < a.FLOOR + 6, 'inside the corridor');
     assert.ok(Math.abs(c.y - a.hgt(c.x, c.z)) < 1e-9, 'on the ground');
     if (c.kind === 'crack') { const o = a.rocks[c.rock]; assert.ok(o.collide && Math.abs(Math.hypot(c.x - o.x, c.z - o.z) - o.r * 0.98) < 0.02, 'in the face of a big stone or wall'); }
     else assert.ok(!a.rockColliders.some(o => Math.hypot(o.x - c.x, o.z - c.z) < o.r), `${c.kind} on open ground`);

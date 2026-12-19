@@ -25,6 +25,7 @@ const ROUTE = {};
 for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
 ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
 ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/overseer.js), the same till it has its own
+ROUTE.pounce ??= 'lob';   // the Beast leaps in its pounce (sim/pounce.js; the burst is a 'boom')
 ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
 ROUTE.askBrew ??= 'bell';   // the Counter or Launcher asks the brewer for a drink (sim/asks.js), till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears

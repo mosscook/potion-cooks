@@ -77,20 +77,32 @@ h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 #bLeave .ic{width:46%;height:46%}
 /* outside, back by the hatch (its halo on the ground): Leave lights up as the way in */
 #bLeave.home{color:#7fe0d0;border-color:#7fe0d0;background:rgba(127,224,208,.18);transform:scale(1.15);transform-origin:0 0;animation:p 1.1s infinite}
-#bSound,#bTownSound{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
+/* the top bar's round system buttons (Pause, Menu; Sound and the rest inside the menu) all look alike: 56 px, dim */
+.sys,#bTownSound{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
+.sys .ic{width:46%;height:46%}
 #bSound span,#bTownSound span{display:block;width:46%;height:46%}#bSound .ic,#bTownSound .ic{width:100%;height:100%}#bSound .off,#bTownSound .off,#bSound.muted .on,#bTownSound.muted .on{display:none}#bSound.muted .off,#bTownSound.muted .off{display:block}#bSound.muted,#bTownSound.muted{color:#e07a7a}
 /* the shared pause (game/pause.js): up in the top bar, away from both thumbs; while paused a veil dims the game and
    only the pause button (now Play) and the HUD stay above it */
-#bPause{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none;margin-left:22px}
 #bPause span{display:block;width:42%;height:42%}#bPause .ic{width:100%;height:100%}#bPause .off,#bPause.paused .on{display:none}#bPause.paused .off{display:block}
 #bPause.paused{color:#ffd36b;border-color:#ffd36b;box-shadow:0 0 18px rgba(255,211,107,.55);animation:p 2.4s infinite}
+/* the menu (game/menu.js): everything that needn't sit on screen all the time, under one button in the top bar */
+#bMenu.open{color:var(--ink);border-color:var(--ink)}
+#bMenu .dot{position:absolute;right:-2px;top:-2px;width:14px;height:14px;border-radius:50%;background:var(--c,#7fe0d0);border:2px solid #000;font-size:0}
+#bMenu .dot:empty{display:none}
+#menuCard{position:fixed;top:calc(var(--T) + 64px);z-index:6;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:18px;background:rgba(5,8,10,.92);border:2px solid var(--line);pointer-events:auto}
+#menuCard .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#menuCard .row:not(:has(>:not([hidden]))){display:none}
+#menuCard .pill{height:52px;cursor:pointer;font:inherit;color:inherit}
+#menuCard .btn{width:56px;height:56px;flex:none}
+#menuCard .btn>.ic,#menuCard .btn>span{width:46%;height:46%}#menuCard .btn>span .ic{width:100%;height:100%}
+#menuCard .btn.dev{border-style:dashed;color:#ffd36b;border-color:#ffd36b}
 #pauseVeil{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:rgba(255,211,107,.35);touch-action:none}
 #pauseVeil[hidden]{display:none}
 #pauseVeil span{width:min(18vw,18vh);height:min(18vw,18vh)}
 body.paused #hud,body.paused #toasts{z-index:6}
 body.watching #bPause{display:none!important}   /* watchers see the pause but can't press it (their sends are kite moves only) */
 #hud{position:fixed;top:var(--T);left:calc(var(--L) + 70px);display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:flex-start}
-#hudRow{display:flex;gap:10px;align-items:stretch}
+#hudRow{display:flex;gap:10px;align-items:center}
 .pill{display:flex;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 12px;height:56px}
 .pill>span{width:24px;height:24px;flex:none;display:block}
 #glowBox{color:var(--glow)}
@@ -107,8 +119,10 @@ body.watching #bPause{display:none!important}   /* watchers see the pause but ca
 #route .track b{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:var(--ink);transform:rotate(90deg)}
 #route>.ic:last-child{color:#c49bff}
 /* foraging: the Beast's pack and the cabin pantry, a second HUD row */
-#hudRow2{display:flex;gap:10px;align-items:stretch}
+#hudRow2{display:flex;gap:10px;align-items:center}
 #hudRow2 .pill{height:44px;padding:4px 10px;gap:6px}
+#hudRow2 .btn{width:44px;height:44px}#hudRow2 .btn .ic{width:54%;height:54%}
+#hudRow2:empty,#hudRow2:not(:has(>:not([hidden]))){display:none}
 #packBox{color:var(--avatar)}
 #pack{display:flex;gap:4px}
 #pack span{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
@@ -156,13 +170,16 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bHarvest.full{animation:none;opacity:.5}
 /* Exit as the Beast: Tail (hold) on the left over the move stick roots it and turns the look stick into the tail swing;
    Camo beside Jump, its ring filling back up while it recharges */
-#bTail,#bCamo,#bOrb{position:fixed;color:var(--avatar);border-color:var(--avatar);touch-action:none}
+#bTail,#bCamo,#bOrb,#bPounce{position:fixed;color:var(--avatar);border-color:var(--avatar);touch-action:none}
 #bTail{left:var(--L);top:42%;width:96px;height:96px;margin-top:-48px}
-#bTail .ic,#bCamo .ic,#bOrb .ic{width:54%;height:54%}
+#bTail .ic,#bCamo .ic,#bOrb .ic,#bPounce .ic{width:54%;height:54%}
 #bTail.down{background:color-mix(in srgb,var(--avatar) 24%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo{right:calc(var(--R) + 124px);bottom:var(--B);width:80px;height:80px;--k:1}
 #bOrb{right:calc(var(--R) + 128px);bottom:calc(var(--B) + 100px);width:74px;height:74px;--k:1}   /* above Camo, round the Jump corner */
-#bCamo::before,#bOrb::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
+/* Pounce: only while camouflaged, to the left of Camo; its ring is the camouflage time left */
+#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;animation:p .9s infinite;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+#bPounce.down,#bPounce.on{animation:none;background:color-mix(in srgb,var(--avatar) 30%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
+#bCamo::before,#bOrb::before,#bPounce::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
 #bCamo.wait,#bOrb.wait{opacity:.45}
 #bCamo.on{animation:p .5s infinite;background:color-mix(in srgb,var(--avatar) 20%,rgba(6,10,12,.6))}
 /* the Waiter's buttons fill the right corner: Harvest sits on top of its arc, above the right Bow */
@@ -260,11 +277,11 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 #navPin i::before{content:"";position:absolute;left:50%;top:-6px;margin-left:-9px;border:9px solid transparent;border-bottom:12px solid currentColor;border-top:0}
 #navPin::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.6);z-index:-1}
 /* the cafe grows: the Growth bar (tap it to pick the next evolution), and the evolution card */
-#growBox{color:#b6f08c;font:inherit;cursor:pointer;pointer-events:auto}
-#growBox .bar{width:74px}
-#growBox #evoN{font:600 16px "Pixelify Sans",system-ui;color:var(--ink);min-width:10px}
-#growBox.ready{border-color:currentColor;animation:p 1.1s infinite}
-#growBox.molting .bar i{background:#fff1cc;box-shadow:0 0 12px #fff1cc}
+#growBox,#mGrow{color:#b6f08c;font:inherit;cursor:pointer;pointer-events:auto}
+#growBox .bar,#mGrow .bar{width:74px}
+#growBox #evoN,#mGrow #mEvoN{font:600 16px "Pixelify Sans",system-ui;color:var(--ink);min-width:10px}
+#growBox.ready,#mGrow.ready{border-color:currentColor;animation:p 1.1s infinite}
+#growBox.molting .bar i,#mGrow.molting .bar i{background:#fff1cc;box-shadow:0 0 12px #fff1cc}
 /* the evolution card: the whole tree, open any time (planning ahead); a node shows what it does and what it needs below */
 #evoCard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 18px 16px;border-radius:18px;
   background:rgba(5,8,10,.94);border:2px solid #b6f08c;width:max-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box}
@@ -327,9 +344,9 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 @media (hover:none){#bKeys,#keysCard{display:none!important}}
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
-body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
+body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bPounce,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
 body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
-body.watching #growBox{pointer-events:none}
+body.watching #growBox{pointer-events:none}body.watching #mGrow{display:none!important}
 body.watching #hud{left:var(--L)}
 #watchBar{position:fixed;left:50%;bottom:var(--B);transform:translateX(-50%);display:flex;gap:12px;align-items:center;z-index:4}
 #watchBar .btn{width:64px;height:64px;color:var(--ink)}
@@ -390,8 +407,8 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
   <div id="hudRow">
     <div class="pill" id="glowBox" aria-label="Glow"><span data-icon="glow"></span><div class="col"><div class="bar"><i id="glowBar"></i></div><div id="rack"></div></div><b id="glowNum">100</b></div>
     <div class="pill" id="route"><div class="track"><i id="routeBar"></i><b id="routeMark" data-icon="beetle"></b></div><span data-icon="mushroom"></span></div>
-    <button class="btn" id="bSound" aria-label="Sound" aria-pressed="true"><span class="on" data-icon="sound"></span><span class="off" data-icon="mute"></span></button>
-    <button class="btn" id="bPause" aria-label="Pause" aria-pressed="false" hidden><span class="on" data-icon="pause"></span><span class="off" data-icon="play"></span></button>
+    <button class="btn sys" id="bPause" aria-label="Pause" aria-pressed="false" hidden><span class="on" data-icon="pause"></span><span class="off" data-icon="play"></span></button>
+    <button class="btn sys" id="bMenu" aria-label="Menu" aria-expanded="false" data-icon="menu"><span class="dot"></span></button>
   </div>
   <div id="hudRow2">
     <div class="pill" id="packBox" hidden aria-label="Pack"><span data-icon="pack"></span><div id="pack"></div></div>
@@ -400,6 +417,14 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
     <button class="pill" id="growBox" hidden aria-label="Growth"><span data-icon="grow"></span><div class="bar"><i id="growBar"></i></div><span id="evoN"></span></button>
   </div>
   <div id="alerts"></div>
+</div>
+<div id="menuCard" hidden role="dialog" aria-label="Menu">
+  <div class="row" id="menuProgress">
+    <button class="pill" id="mGrow" hidden aria-label="Evolutions"><span data-icon="grow"></span><div class="bar"><i id="mGrowBar"></i></div><span id="mEvoN"></span></button>
+  </div>
+  <div class="row" id="menuBtns">
+    <button class="btn sys" id="bSound" aria-label="Sound" aria-pressed="true"><span class="on" data-icon="sound"></span><span class="off" data-icon="mute"></span></button>
+  </div>
 </div>
 <div id="toasts"></div>
 <div id="pauseVeil" hidden aria-label="Paused"><span data-icon="pause"></span></div>
@@ -441,6 +466,7 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <button class="btn" id="bTail" aria-label="Tail swing" hidden data-icon="tail"></button>
 <button class="btn" id="bCamo" aria-label="Camouflage" hidden data-icon="camo"></button>
 <button class="btn" id="bOrb" aria-label="Rolling orb" hidden data-icon="orb"></button>
+<button class="btn" id="bPounce" aria-label="Pounce" hidden data-icon="pounce"></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
 <button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>
