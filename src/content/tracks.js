@@ -22,7 +22,7 @@
 //              half-dug earth falls back in (share per second) when nobody digs
 // The sim reads them as balance.tracks (merged into BALANCE through content/features.js).
 export const TRACKS = {
-  count: 14,
+  count: 17,
   kinds: {
     short: { len: [14, 20], weight: 5, glow: 10, items: 1, rare: 0 },
     winding: { len: [26, 36], weight: 4, glow: 18, items: 2, rare: 0.25 },

@@ -14,7 +14,7 @@
 //   the ground); it steers again after that
 // The sim reads them as balance.mines (merged into BALANCE through content/features.js). First guesses.
 export const MINES = {
-  count: 12, guard: 5, height: [6.9, 8.6], r: 0.55, hit: 1.5, hitH: 1.7,
+  count: 14, guard: 5, height: [6.9, 8.6], r: 0.55, hit: 1.5, hitH: 1.7,
   sense: 8, creep: 1.1, roam: 5, spot: 12, spotAir: 16,
   glow: 8, bounty: 3,
   daze: 2.2, knock: 7, sink: 3.2,

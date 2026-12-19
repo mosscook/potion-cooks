@@ -25,7 +25,7 @@ const grid = cards => `<div class="cards">${cards.join('')}</div>`;
 const hex = v => '#' + v.toString(16).padStart(6, '0');
 
 const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet hollows', rock: 'Against boulders', clearing: 'Open clearings',
-  log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Bramble patches', gift: 'Gifts from served spirits' };
+  log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Deep inside the bramble mazes', fern: 'Fern beds (most in the Fernwood)', gift: 'Gifts from served spirits' };
 const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
 // what a town upgrade level does, in words (content/town.js fx)
@@ -332,6 +332,8 @@ export const BLOCKS = {
       stops.push([g[0].z, 'legs', g.length > 1 ? `A climb of ${g.length} steps` : `A tall ${kind}`, beast ? 'A Beast-only top with Thornrose growing on it.' : 'Low steps anyone can hop onto.']);
     }
     stops.push([R.sand.z, 'emberberry', 'The sand flats', 'Sand slows the beetle. Emberberries grow on the edges.']);
+    const fw = (R.ferns || []).filter(f => f.z > R.town.z - 110).sort((a, b) => a.z - b.z);   // the Fernwood: the fern beds before the town
+    if (fw.length) stops.push([fw[0].z - fw[0].r, 'fiddlehead', 'The Fernwood', `${fw.length} beds of tall ferns where Fiddleheads grow, a thicket and a mossy climb, before the town.`]);
     stops.push([R.town.z, 'mushroom', R.town.name, 'The town at the end of the route. Reach it to win the run.']);
     stops.sort((a, b) => a[0] - b[0]);
     return `<ol class="route">${stops.map(([z, i, name, txt]) => `<li><span class="z">${Math.round(z)}</span>${ic(i)}<span><b>${esc(name)}</b><small>${esc(txt)}</small></span></li>`).join('')}</ol>

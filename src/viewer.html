@@ -215,6 +215,7 @@ import { makeMine, makeSleepyBottle, makeSplashRing } from './art/mines.js';
 import { makePrintField, makeStash } from './art/tracks.js';
 import { makeTrinket, makeCamp, makeWish } from './art/quests.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
+import { addFern } from './art/ferns.js';
 import { addPerchBody } from './art/perches.js';
 import { addHollow } from './art/hollow.js';
 import { addBrambleBody, makeBrambleHeart, makeShadowSpirit } from './art/brambles.js';
@@ -626,13 +627,20 @@ function questModel(id) {
 
 // ---- ingredient plants (art/plants.js)
 V.plant = PLANT_IDS[0]; V.pripe = true; let plantPick = null;
-const HABITAT = { sand: 'on sun-warmed sand', creek: 'on the creek banks', rock: 'against rocks', clearing: 'in moonlit clearings', high: 'on high perches', shade: 'in deep shade', bramble: 'in the brambles' };
+const HABITAT = { sand: 'on sun-warmed sand', creek: 'on the creek banks', rock: 'against rocks', clearing: 'in moonlit clearings', high: 'on high perches', shade: 'in deep shade', bramble: 'deep in the bramble mazes', fern: 'in the fern beds', log: 'by the log bridge and big roots' };
 const PLANT_VARIANTS = PLANT_IDS.map(id => { const g = ING[id] || { name: id };
   return { id, name: g.name, desc: `${g.name}: grows ${HABITAT[g.habitat] || 'by the path'}${g.drink ? `, goes into ${DRINK_NAMES[g.drink] || g.drink}` : ''}${g.trait ? `, adds ${g.trait}` : ''}. Picked by a ${g.harvest || 'tug'}; grows back in ${g.regrow || 60} s.${g.moonlit ? ' Lit by a moonbeam while ripe.' : ''}` }; });
 function plantModel(id) {
   const ing = ING[id] || {}, p = makePlant(id, ing.color ?? 0xffffff), g = wrap(p.root); let grow = 1;
   g.userData.tick = (t, dt) => { if (grow < 1) grow = Math.min(1, grow + dt / 4); p.fruit.set({ grown: grow >= 1, ripe: V.pripe && grow >= 1, growth: grow, beam: !!ing.moonlit && V.pripe && grow >= 1 }, t); };
   g.userData.pick = () => { grow = 0; }; return g;
+}
+
+// ---- a fern bed (art/ferns.js): tall ferns round a fiddlehead, as in the Fernwood (route.ferns)
+function fernModel() {
+  const B = makeBatch(), g = new THREE.Group();
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.2, d = k % 2 ? 2.4 : 1.6; addFern(B, { p: [Math.sin(a) * d, 0, Math.cos(a) * d], r: [0, a * 2.3, 0], s: 2 + (k % 3) * 0.5 }, k / 6); }
+  g.add(B.build()); const f = plantModel('fiddlehead'); g.add(f); g.userData.tick = f.userData.tick; return g;
 }
 
 // ---- high places (art/perches.js)
@@ -868,6 +876,9 @@ const ASSETS = [
     desc: 'The plants foraged along the route, at game size.', variants: PLANT_VARIANTS, vkey: 'plant',
     build() { if (V.lineup) return row(PLANT_IDS.map(plantModel), 1.4); V.plantG = plantModel(V.plant); return V.plantG; },
     ctl: () => [toggle('Ripe', 'pripe'), button('Pick', () => V.plantG?.userData.pick())] },
+  { id: 'fern', group: 'Forest', name: 'Fern bed', fn: 'addFern(batch, t, phase)', zoom: 0.6,
+    desc: 'Tall arching ferns, two to three times the Beast\'s height, where Fiddleheads grow. Most fern beds are in the Fernwood, the stretch before Mushroom Hollow; a few grow by the creek and in the shade further back.',
+    build() { return fernModel(); } },
   { id: 'perch', group: 'Forest', name: 'High places', fn: 'addPerchBody(batch, perch)',
     desc: 'Stumps and crags with flat tops you can stand on.', variants: PERCH_VARIANTS, vkey: 'perch',
     build() { return V.lineup ? row(PERCH_VARIANTS.map(v => perchModel(v.id)), 8) : perchModel(V.perch); } },

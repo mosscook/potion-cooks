@@ -26,6 +26,12 @@ const P = {
   pause: '<polygon points="6,4 10,4 10,20 6,20" class="f"/><polygon points="14,4 18,4 18,20 14,20" class="f"/>',
   replay: '<path d="M19.5 9.5A8 8 0 1 0 20 14"/><polygon points="16.5,4 21.5,4.2 20.6,9.6" class="f"/>',
   keys: '<rect x="2" y="6" width="20" height="12"/><path d="M5.5 9.5h1M9.5 9.5h1M13.5 9.5h1M17.5 9.5h1M5.5 12.5h1M17.5 12.5h1M8 15h8"/>',
+  // the top bar's menu (game/menu.js): three bars, the middle one shorter
+  menu: '<path d="M4 6.5h16M4 12h11M4 17.5h16"/><polygon points="18.5,10 20.5,12 18.5,14 16.5,12" class="f"/>',
+  // the tester's panel (?dev, game/dev.js): a wrench
+  dev: '<path d="M14.5 3.5a5 5 0 0 0-4.6 6.8L3.5 16.7l3.8 3.8 6.4-6.4a5 5 0 0 0 6.8-4.6l-3 3-3.3-1-1-3.3z"/>',
+  // skip ahead (dev): two chevrons
+  skip: '<path d="M4 5l7 7-7 7M12 5l7 7-7 7"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
   // ---- the practice lobby (game/lobby.js): the Learn guide, the practice switches, the tutorial
   learn: '<path d="M12 6.5C9.5 4.5 6 4 2.5 4.5v14c3.5-.5 7 0 9.5 2 2.5-2 6-2.5 9.5-2v-14C18 4 14.5 4.5 12 6.5z"/><path d="M12 6.5v14"/><path d="M5 8.5c1.6-.2 3.2 0 4.6.6M5 12c1.6-.2 3.2 0 4.6.6M14.4 9.1c1.4-.6 3-.8 4.6-.6" stroke-opacity=".55"/>',
@@ -125,6 +131,12 @@ const P = {
   puffcap: '<path d="M2.5 12.5C3.5 6.5 7.5 4 12 4s8.5 2.5 9.5 8.5z" class="t"/><path d="M10 12.5l-.5 9h5l-.5-9"/><path d="M7.5 9h1M12.5 7h1M16 9.5h1"/>',
   ambersap: '<path d="M2 6h11.5l5.5-3.5"/><path d="M13.5 6l3.5 4"/><path d="M9 6v3.5"/><path d="M9 11l3 4.4a3.4 3.4 0 1 1-6 0z" class="t"/>',
   thornrose: '<path d="M12 22v-9M12 17l-3-1.5M12 15l3-1.5"/><polygon points="12,3 16,6 15,11 12,13 9,11 8,6" class="t"/><path d="M10 6.5l2 2.5 2-2.5"/>',
+  // Moss 2026-12-19: firecress (a cress sprig with round leaves), fiddlehead (a curled fern tip), dozypoppy (a nodding
+  // poppy with a z), bramblenut (a nut in its husk with a thorn)
+  firecress: '<path d="M12 22v-8M12 14l-5-4M12 14l5-4.5M12 17l-3.5-1.5"/><polygon points="7,4.5 9.6,6.4 9,9.6 5.8,10.4 4,8 5,5.4" class="t"/><polygon points="17,4 19.6,5.8 19.3,9 16.4,10 14.4,7.8 15.2,5" class="t"/><polygon points="12,2 14,3.6 13.6,6.4 11.6,7.4 10,5.4 10.6,3" class="t"/>',
+  fiddlehead: '<path d="M8 22c1-5 3-8 5.5-10"/><path d="M13.5 12c3.5-1 5.5-3.5 5.5-6.5a4.3 4.3 0 0 0-8.6 0c0 2 1.4 3.4 3.2 3.4a2 2 0 0 0 0-4" class="t"/><path d="M9.5 17l-3-1M11 14.5l-3.5-.5"/>',
+  dozypoppy: '<path d="M8 22c0-6 1-10 4.5-12.5"/><polygon points="12.5,9.5 9.5,7 9.5,3.5 12.5,2 15.5,3.5 15.5,7" class="t"/><path d="M15 15h5l-5 5h5"/>',
+  bramblenut: '<polygon points="12,8 17,10.5 18.5,15.5 15.5,20.5 8.5,20.5 5.5,15.5 7,10.5" class="t"/><path d="M7 10.5c1.5-2 3-2.5 5-2.5s3.5.5 5 2.5"/><path d="M12 8V4.5l3-2.5M12 4.5L9 3"/>',
   starmoth: '<polygon points="12,3 13.6,9 19.5,9.5 14.8,13 16.5,19.5 12,15.8 7.5,19.5 9.2,13 4.5,9.5 10.4,9" class="t"/><path d="M4 4l1 1M20 4l-1 1M19 20l-1-1"/>',
   // ---- bottles (fills marked "f" take a faint fill of the stroke colour)
   ember: '<g transform="translate(0 -1)"><polygon points="8.5,11 15.5,11 20,14.5 20,18.5 15.5,22 8.5,22 4,18.5 4,14.5" class="t"/><path d="M10 11V8.5h4V11"/><path d="M12 8.5C10 7.3 11 6 12 4.3c1 1.7 2 3 0 4.2z"/></g>',

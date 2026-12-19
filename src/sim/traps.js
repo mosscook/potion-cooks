@@ -46,7 +46,7 @@ export function placeTraps(content, T, rocks, perches = [], plants = [], bramble
   const solid = rocks.filter(o => o.collide), G = route.glade, out = [];
   const z0 = Math.max(30, G ? G.z + G.r + 8 : 0), z1 = route.town.z - 18;
   const fix = v => +v.toFixed(2);
-  const clear = (x, z, pad) => Math.abs(x) < 28 && T.creekBand(z) < 0.1 && !T.onLog(x, z) && T.pathDist(x, z) > 2.4
+  const clear = (x, z, pad) => Math.abs(x) < T.FLOOR && T.creekBand(z) < 0.1 && !T.onLog(x, z) && T.pathDist(x, z) > 2.4
     && !brambles.some(b => x > b.x0 - pad - 1 && x < b.x1 + pad + 1 && z > b.z0 - pad - 1 && z < b.z1 + pad + 1)
     && !solid.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 1 + pad * 0.5) && !caches.some(c => Math.hypot(c.x - x, c.z - z) < 1.2 + pad * 0.5)

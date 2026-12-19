@@ -10,13 +10,14 @@ const TP = CONTENT.balance.traps;
 const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 } }, route: { patrons: { count: 0 } } };
 const first = (g, kind) => trapsOf(g.world).findIndex(c => c.kind === kind);
 
-// put player pid out as `kind` at (x, z), the cafe parked nearby (well inside the leash)
-function outAt(g, pid, kind, x, z, heading = 0) {
+// put player pid out as `kind` at (x, z), the cafe parked nearby (well inside the leash): 10 towards the middle, or
+// to the side `side` (-1 / 1) says. It is parked before the avatar climbs out, so the hatch is never by a trap.
+function outAt(g, pid, kind, x, z, heading = 0, side = x > 0 ? -1 : 1) {
+  g.S.beetle.x = x + side * 10; g.S.beetle.z = z;
   g.cmd('avatarKind', { kind }, pid); g.cmd('enter', { station: 'exit' }, pid);
   const p = g.S.players[pid];
   Object.assign(p.av, { x, z, vx: 0, vz: 0, speed: 0, heading });
   if (kind !== 'overseer') p.av.y = g.world.hgt(x, z);
-  g.S.beetle.x = x + (x > 0 ? -10 : 10); g.S.beetle.z = z;
   return p;
 }
 const types = (ev, t) => ev.filter(e => e.type === t);
@@ -48,7 +49,7 @@ test('the Beast never spots a tangleroot; the Waiter does, from a few steps away
   outAt(g, 'p1', 'beast', c.x + TP.kinds.tangleroot.r + 0.6, c.z);
   g.run(g.secs(0.5));
   assert.equal(g.S.traps[k].s, 0, 'right beside it, the Beast has no idea');
-  outAt(g, 'p2', 'waiter', c.x + TP.spot - 0.5, c.z + 0.3);
+  outAt(g, 'p2', 'waiter', c.x + TP.spot - 0.5, c.z + 0.3, 0, 1);   // (the cafe parked on the far side: its hatch away from the trap)
   const ev = types(g.run(2), 'trapSpot');
   assert.equal(ev.length, 1); assert.deepEqual([ev[0].k, ev[0].kind, ev[0].by], [k, 'tangleroot', 'p2']);
   assert.equal(ev[0].pid, undefined, 'no pid: a spotted trap is news for the whole family');

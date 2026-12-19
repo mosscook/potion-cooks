@@ -94,7 +94,8 @@ Three.js 0.183.2 loads from jsdelivr through an importmap. To try locally: `npm 
 
 ## Controls and UI (Moss, 2026-12-16)
 No instructions on screen, and icon buttons everywhere (`game/icons.js`, line icons in the world's style); words only where an icon can't say it (aria-labels carry the names). Layout on iPad landscape:
-- **Top left:** Leave (in every station and outside), kept far from the action buttons; dimmed outside until your avatar is back by the hatch. Then the HUD: Glow bar + rack dots, the route track (beetle marker to Mushroom Hollow) and alert chips (icon + count: cafe open, rush, at the window, sipping Glow, craving, feral, nobody steering). Mini view top right, no label.
+- **Top left:** Leave (in every station and outside), kept far from the action buttons; dimmed outside until your avatar is back by the hatch. Then the top bar: Glow bar + rack dots, the route track (beetle marker to Mushroom Hollow), Pause and the menu button. Below it one row of status pills (the Beast's pack, the pantry, waves, trinkets; the lobby's Learn / practice / tutorial), all 44 px tall, and the alert chips (icon + count: rush, at the window, sipping Glow, craving, feral, nobody steering). Mini view top right, no label.
+- **The menu** (`game/menu.js`, Moss 2026-12-19: "clutter and inconsistent"): what isn't needed every moment sits under the top bar's menu button: the Growth bar and the Level pill (each opens its card), Sound, Invite and the watch link (online), and the dev panel's wrench (?dev). Growth comes out into the HUD row by itself while an evolution can be picked or the molt runs, Level while you have points to spend. A dot on the menu button shows when someone is watching. A pick inside, a tap elsewhere or Esc puts it away.
 - **Left thumb:** the move stick (floats under the thumb), or the drinks with their counts (Counter serves, Brew brews a batch, the badge is the Glow cost), or at Launch the Fire button with the four loads on an arc around it.
 - **Right thumb:** the look stick, which floats too: a touch anywhere on the right half of an outside view starts it there, and a quick tap there still taps the view (lock a spirit, lob a drink). Its ring also rests at a home spot that can be dragged. The right corner holds the main action: Enter on the deck (the icon of the station you stand at; hidden off the pads), Jump for the Beast, the brewing game's button (stir, hold to pour) with its three tries above it. The Waiter's buttons arc round the corner: Mace in it, Jump, Roll, Bow around it, Lock above, Bomb out past Roll; the second Bow sits on the left for a left-handed archer.
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
@@ -133,6 +134,13 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
 - The Waiter forages too (Moss, 2026-12-16; `balance.forage.avatars`): same Harvest button (on top of its button arc,
   above the right Bow), same E key, same pack, slowdown and unloading. What it carries hangs in a sling under its
   tank, one little bundle per item (art/waiter.js `setPack`). Swapping avatars outside keeps the pack.
+- More forage and a bigger map (Moss 2026-12-19): Firecress (creek, brews Ember), Fiddlehead (habitat `fern`: the
+  fern beds in `route.ferns`, brews Moss), Dozy poppy (clearings, late night, brews Dew), Bramblenut (habitat
+  `bramble`: deep maze cells, never a door, the heart or a lair). New ingredients go at the end of the list (packs and
+  the pantry hold indices). The valley floor is wider (`route.floor` 28, was 24; `halfWidth` 35) and the Fernwood
+  (z ~390 to 490: fern beds, a fifth maze, a hollow, a Beast-only climb and bluff) runs before the town (z 492, route
+  535). The first valley's rocks keep their exact draws (`route.rocks.spread`); `rocks.more` adds the new ground's.
+  The client hides terrain, grass, fern and plant strips past the fog (`farCull` in world-view.js).
 - Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).
 
 ## The Waiter's energy: shrubs, hives, cracked stones and bombs (Moss, 2026-12-16)
