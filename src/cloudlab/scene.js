@@ -2,7 +2,9 @@
 // wisps and a looping puff of potion smoke, with a few plastic toy props (potion, nightcap, face) to show how cloud
 // meets solid. buildScene(method, sets) makes it with any technique from methods.js.
 import * as THREE from 'three';
-import { SKY, puffBall, cloudBank, cloudSea, wisp, rng } from '../art/cloud-kit.js';
+import { SKY, puffBall, cloudBank, cloudSea, wisp, rng, blobMesh } from '../art/cloud-kit.js';
+import { CloudFloor, STIRS, cloudRing, facetMaterial } from '../art/cloud-floor.js';
+import { dreamSky } from '../art/dream-sky.js';
 
 const PASTEL = [0xffd3e6, 0xd6f5e6, 0xfff0c2, 0xd9dcff, 0xffe0cc, 0xcdefff];
 const toy = (color, extra = {}) => new THREE.MeshPhongMaterial({ color, shininess: 70, specular: 0x555577, flatShading: true, ...extra });
@@ -62,8 +64,15 @@ export const SET_BLOBS = 22 + 14 + 15 + 13 + 8;
 // where set k stands: the first in the middle, the rest in a widening spiral around it
 export function setPlace(k) { const a = k * 2.399963, r = k ? 6.4 * Math.sqrt(k) : 0; return [Math.cos(a) * r, (k % 3 - 1) * (k ? 0.7 : 0), Math.sin(a) * r * 0.8]; }
 
+// the moon and the air of each scene (shared uniforms, so every scene sets its own each frame). lit: how bright the
+// moonlit tops are (the floor's world is dim from above: its light comes from below)
+const LIT = SKY.uLit.value.clone(), HAZE = SKY.uFog.value.clone();
+const MOODS = { lab: { moon: new THREE.Vector3(-0.5, 0.62, 0.6).normalize(), fog: [1e5, 1e6], under: 0, lit: 1 }, floor: { moon: new THREE.Vector3(-0.6, 0.25, -0.76).normalize(), fog: [45, 270], under: 1, y: [-3.2, 0.9], haze: 0x4b4193, lit: 0.7 } };
+function mood(name, k = 1) { const m = MOODS[name]; SKY.uMoonDir.value.copy(m.moon); if (m.haze) SKY.uFog.value.set(m.haze); else SKY.uFog.value.copy(HAZE); SKY.uLit.value.copy(LIT).multiplyScalar(m.lit); SKY.uFogNear.value = m.fog[0] * k; SKY.uFogFar.value = m.fog[1] * k; SKY.uUnder.value.x = m.under * FLOOR.under.value; if (m.y) { SKY.uUnder.value.y = m.y[0]; SKY.uUnder.value.z = m.y[1]; } }
+
 export function buildScene(method, sets = 1, kind = 'set') {
   if (kind === 'sea') return buildSea(method, sets);
+  if (kind === 'floor') return buildFloor(method, sets);
   const scene = new THREE.Scene(), solids = new THREE.Group(), clouds = [], anim = [];
   scene.add(new THREE.HemisphereLight(0x8f9cff, 0x4a2f6a, 1.5));
   const moonLight = new THREE.DirectionalLight(0xfff4e0, 2.2); moonLight.position.copy(SKY.uMoonDir.value).multiplyScalar(30); scene.add(moonLight);
@@ -99,7 +108,7 @@ export function buildScene(method, sets = 1, kind = 'set') {
     }
   }
   for (let i = 0; i < 6; i++) SKY.uPushK.value[i] = 0;
-  return { scene, clouds, sky: sk, update(t, camera) { for (const f of anim) f(t); scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera); },
+  return { scene, clouds, sky: sk, update(t, camera) { mood('lab'); for (const f of anim) f(t); scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera); },
     dispose() { for (const c of clouds) c.group.traverse(n => { if (n.isMesh) n.geometry.dispose(); }); } };
 }
 
@@ -134,7 +143,7 @@ function buildSea(method, sets) {
   const ahead = new THREE.Vector3();
   return { scene, clouds, sky: sk, ship, sea,
     update(t, camera) {
-      at(t, pos); at(t + 0.05, ahead); ship.position.copy(pos); ship.rotation.y = Math.atan2(-(ahead.z - pos.z), ahead.x - pos.x); ship.rotation.z = Math.sin(t * 0.9) * 0.04;
+      mood('lab'); at(t, pos); at(t + 0.05, ahead); ship.position.copy(pos); ship.rotation.y = Math.atan2(-(ahead.z - pos.z), ahead.x - pos.x); ship.rotation.z = Math.sin(t * 0.9) * 0.04;
       if (t - last > SEA_PUSH.every || t < last) { last = t; trail.unshift(pos.clone()); trail.length = Math.min(trail.length, 6); }
       const P = SKY.uPush.value, K = SKY.uPushK.value, f = Math.min(1, (t - last) / SEA_PUSH.every);
       P[0].set(pos.x, pos.y, pos.z, SEA_PUSH.r); K[0] = 1;
@@ -143,4 +152,75 @@ function buildSea(method, sets) {
       scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera);
     },
     dispose() { for (const c of clouds) c.group.traverse(n => { if (n.isMesh) n.geometry.dispose(); }); } };
+}
+
+// ---- the cloud floor: one faceted sheet to the horizon (art/cloud-floor.js) that opens into gaps, with puffs of the
+// chosen technique only in the open parts and in the comet-shaped hole the airship drags behind it. Round it, rings
+// of far formations; over it, the deep sky (art/dream-sky.js). FLOOR holds the settings every built floor shares.
+const V = (v) => ({ value: v });
+export const FLOOR = { u: { uGap: V(0.45), uGapSize: V(0.02), uAmp: V(2.2), uSwell: V(0.45), uCrumble: V(0), uSink: V(1.7), uDim: V(0.5), uIrid: V(0.45), uMoonK: V(0.85), uShadow: V(0.9), uLeak: V(0.55) },
+  under: V(1.2), puffs: true, far: true };
+export const FLOOR_STIR = { r: 4.4, every: 0.55 };
+function buildFloor(method, sets) {
+  const scene = new THREE.Scene(), clouds = [], k = 1 + 0.42 * Math.sqrt(sets - 1);   // the camera pulls back by k: so does everything here
+  scene.add(new THREE.HemisphereLight(0x6f78d8, 0xff9a8a, 1.25));
+  const moonLight = new THREE.DirectionalLight(0xdfe6ff, 2.0); moonLight.position.copy(MOODS.floor.moon).multiplyScalar(30); scene.add(moonLight);
+  const sk = dreamSky(); scene.add(sk); if (method.cl) scene.add(method.cl.quad);
+  const solid = (o) => o.traverse(n => { n.layers.set(0); n.layers.enable(3); });     // layer 3: counted in the overdraw view
+  const floor = new CloudFloor({ radius: 170 * k, even: 46 * k, uniforms: FLOOR.u });
+  const ground = new THREE.Group(); ground.add(floor.mesh, floor.under); solid(ground); scene.add(ground);
+  clouds.push({ group: ground, mats: floor.mats, setBlobs() {}, tris: () => floor.tris + 24 });
+  // far formations: three rings of faceted towers, each ring one draw, fading into the haze
+  let farBalls = 0;
+  if (FLOOR.far) {
+    const mat = facetMaterial({ uDim: floor.u.uDim, uIrid: floor.u.uIrid, uMoonK: floor.u.uMoonK });
+    const rings = [[cloudRing(11, { count: 5, near: 64 * k, far: 84 * k, size: [3.2 * k, 5 * k], storeys: [2, 3] }), 1, 0xe6e8ff],
+      [cloudRing(12, { count: 7, near: 120 * k, far: 150 * k, size: [7 * k, 11 * k], storeys: [2, 4] }), 1, 0xdcdcff],
+      [cloudRing(13, { count: 10, near: 190 * k, far: 240 * k, size: [10 * k, 17 * k], storeys: [2, 4], wide: 1.5 }), 1, 0xd4d2ff]];
+    for (const [ring, , tint] of rings) for (const [balls, detail] of [[ring.big, 1], [ring.small, 0]]) {   // big balls 80 triangles, bumps 20
+      const m = blobMesh(balls, mat, { detail, flat: true, tint, seed: 40 + detail }); m.frustumCulled = false; solid(m); scene.add(m); farBalls += balls.length;
+      clouds.push({ group: m, mats: [mat], setBlobs() {}, tris: () => m.userData.tris });
+    }
+  }
+  const add = (blobs, o, parent) => { const h = method.make(method, blobs, o); (parent || scene).add(h.group); clouds.push(h); h.group.traverse(n => { n.layers.set(method.layer ? 2 : 1); n.frustumCulled = false; }); return h; };
+  // puffs: sites close together near the middle, bigger and further apart (and with fewer skins) beyond it. Further
+  // out still there are none: a far gap is just the glow showing through.
+  const near = !FLOOR.puffs ? [] : floor.sites(46 * k, 46 * k), mid = !FLOOR.puffs ? [] : floor.sites(110 * k, 110 * k, { spacing: 3.5, r: 2.8, seed: 4 }).filter(s => Math.max(Math.abs(s.x), Math.abs(s.z)) > 23 * k);
+  const still = method.id === 'volume';     // a volume is baked: its puffs stay as they first came up
+  // the puffs' tint: for the ramp-shaded techniques it lifts their shaded blue to a pale periwinkle (as dim as the floor, not
+  // darker); faceted puffs are lit like the floor already, so they are only dimmed to match it
+  const TINT = method.id === 'facet' ? new THREE.Color().setRGB(0.62, 0.62, 0.68) : new THREE.Color().setRGB(1.3, 1.18, 1.0);
+  const fields = [[near, {}], [mid, method.id === 'lean' ? { skins: 2 } : {}]].filter(([sites]) => sites.length).map(([sites, o]) => {
+    const list = [], h = add(still ? floor.puffs(sites, list).map(b => b.slice()) : sites.map(() => [0, -50, 0, 0]), { tint: TINT, seed: 5, flat: true, dynamic: !still, ...o });
+    return { sites, list, h };
+  });
+  const heaps = [];
+  for (let i = 0; i < 3; i++) {   // a few heaps standing up out of the floor, for scale
+    const heap = new THREE.Group(), s = [1.9, 1.5, 2.3][i]; heap.position.set([-9, 10, 2][i], 0.7, [-6, -4, -9][i]); heap.scale.setScalar(s); scene.add(heap);
+    add(puffBall(21 + i, { r: 1.3, buds: 7 }), { tint: new THREE.Color().setRGB(...[[1.5, 1.25, 1.1], [1.25, 1.35, 1.15], [1.55, 1.2, 1.05]][i]).multiplyScalar(method.id === 'facet' ? 0.5 : 1), seed: 30 + i }, heap); heaps.push([heap.position, s * 1.75]);
+  }
+  const ship = airship(); scene.add(ship);
+  const trail = [], pos = new THREE.Vector3(), ahead = new THREE.Vector3();
+  const at = (t, v) => { const a = t * 0.34; return v.set(Math.sin(a) * 9, -0.2 + Math.sin(t * 0.9) * 0.12, Math.sin(a * 2) * 4.8); };
+  return { scene, clouds, sky: sk, ship, floor, fields, sites: near.length + mid.length, puffs: () => fields.reduce((n, f) => n + f.list.length, 0), count: () => fields.reduce((n, f) => n + f.list.length, 0) + farBalls + 27,
+    update(t, camera) {
+      mood('floor', k);
+      at(t, pos); at(t + 0.05, ahead); ship.position.copy(pos); ship.rotation.y = Math.atan2(-(ahead.z - pos.z), ahead.x - pos.x); ship.rotation.z = Math.sin(t * 0.9) * 0.04;
+      // where the hull was at each of the last few beats (worked out from the path, so a frozen time shows its trail too)
+      const last = Math.floor(t / FLOOR_STIR.every) * FLOOR_STIR.every; for (let i = 0; i < STIRS - 1; i++) at(last - i * FLOOR_STIR.every, trail[i] || (trail[i] = new THREE.Vector3()));
+      const f = Math.min(1, (t - last) / FLOOR_STIR.every), P = SKY.uPush.value, K = SKY.uPushK.value;
+      // the hull opens the floor, and the hole trails off behind it like a comet: older points are wider and weaker
+      floor.stir(0, pos.x, pos.z, FLOOR_STIR.r, 1);
+      for (let i = 1; i < STIRS; i++) { const p = trail[i - 1]; if (!p) { floor.stir(i, 0, 0, 1, 0); continue; } const age = (i - 1 + f) / (STIRS - 1); floor.stir(i, p.x, p.z, FLOOR_STIR.r * (1 + 0.3 * age), Math.pow(1 - age, 0.6)); }
+      // and the puffs that come up in it part round the hull, as in the cloud sea
+      P[0].set(pos.x, pos.y, pos.z, SEA_PUSH.r); K[0] = 1;
+      for (let i = 1; i < 6; i++) { const p = trail[i - 1]; if (!p) { K[i] = 0; continue; } P[i].set(p.x, p.y, p.z, SEA_PUSH.r * (1 - i * 0.09)); K[i] = SEA_PUSH.fade[i - 1] + (SEA_PUSH.fade[i] - SEA_PUSH.fade[i - 1]) * f; }
+      // two slow swirls wind the gaps into spirals
+      floor.swirl(0, -17, 9, 15, 3.6 + Math.sin(t * 0.06) * 1.6); floor.swirl(1, 21, -15, 12, -3.2 + Math.sin(t * 0.05 + 2) * 1.4);
+      floor.cast(0, pos.x, pos.y + 0.2, pos.z, 2.0); floor.cast(1, pos.x, pos.y + 3.0, pos.z, 2.5);
+      heaps.forEach(([p, r], i) => floor.cast(2 + i, p.x, p.y + r * 0.3, p.z, r));
+      if (!still) for (const f of fields) f.h.setBlobs(floor.puffs(f.sites, f.list));
+      scene.updateMatrixWorld(); for (const c of clouds) c.update?.(camera);
+    },
+    dispose() { for (const c of clouds) c.group.traverse(n => { if (n.isMesh) n.geometry.dispose(); }); floor.mat.dispose(); floor.underMat.dispose(); } };
 }

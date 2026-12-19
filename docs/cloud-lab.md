@@ -1,8 +1,8 @@
 # Cloud lab and the cloud layer
 
-The dreamworld idea rests on a very good cloud material, so `src/clouds.html` tests nine ways
+The dreamworld idea rests on a very good cloud material, so `src/clouds.html` tests ten ways
 to draw fluffy, wispy clouds for characters, landscape and effects, and `src/art/clouds.js` holds the two it
-recommends, ready to use: lean shells (the plush, furry look) and the soft cloud layer (the cheaper one). Nothing in the game uses it yet; the dream diorama (`src/dream.html`) has it on its Clouds switch.
+recommends, ready to use: lean shells (the plush, furry look) and the soft cloud layer (the cheaper one). Nothing in the game uses it yet; the dream diorama (`src/dream.html`) has it on its Clouds switch. The lab's third scene, Cloud floor, tries the ground layer as one low-poly sheet (`src/art/cloud-floor.js`) under a deep sky (`src/art/dream-sky.js`).
 
 ## Files
 
@@ -10,8 +10,10 @@ recommends, ready to use: lean shells (the plush, furry look) and the soft cloud
 | --- | --- |
 | `src/art/cloud-kit.js` | shared by every technique: the tiling 3D noise texture, the `SKY` uniforms (moon, colours, look sliders, pushers, fog), the moonlit shading, the instanced ball vertex stage, ball shapes (`puffBall`, `cloudBank`, `cloudSea`, `wisp`) |
 | `src/art/clouds.js` | **the recommended techniques**: `ShellClouds` (lean shell fluff: a solid ball first, five cut-out skins, skins dropped far away) and `CloudLayer` (frayed balls drawn into a small picture, blurred over the scene by depth), puff cards, pushers |
-| `src/cloudlab/methods.js` | the other techniques, for comparison only: plain balls, frayed, soft rim, shell fluff, puff cards, ray-marched volume |
-| `src/cloudlab/scene.js` | the test scenes: a cloud-folk patron on a bank with wisps and potion smoke; a cloud sea with a stand-in airship |
+| `src/art/cloud-floor.js` | `CloudFloor`: the ground as one faceted sheet shaped in the vertex shader (mounds, rolling swells, gaps, swirls, stirs), the puff list for its open parts, the faceted look (`GLSL_FACET`, `facetMaterial`) and far cloud towers (`cloudTower`, `cloudRing`) |
+| `src/art/dream-sky.js` | `dreamSky()`: a full-screen sky drawn behind everything (gradient, nebulae, star river, moon, ringed giant) and one draw of stars |
+| `src/cloudlab/methods.js` | the other techniques, for comparison only: plain balls, faceted, frayed, soft rim, shell fluff, puff cards, ray-marched volume |
+| `src/cloudlab/scene.js` | the test scenes: a cloud-folk patron on a bank with wisps and potion smoke; a cloud sea with a stand-in airship; the cloud floor (`FLOOR` holds its settings) |
 | `src/cloudlab/notes.js` | the write-up shown by the page's Notes button (recommendation, numbers, limits, sources) |
 | `src/clouds.html` | the page: tabs, side by side, settings, overdraw view, benchmark, `window.__clouds` for tests |
 
@@ -51,10 +53,50 @@ No layer and no quad: the clouds are ordinary solid objects in the scene. The so
 skins (the skins have `renderOrder 1`), because that is what hides buried skins for free. In the diorama this is the
 Clouds switch's **Fuzzy** (`?clouds=fuzzy`).
 
+## The cloud floor
+
+```js
+import { CloudFloor } from './art/cloud-floor.js';
+import { dreamSky } from './art/dream-sky.js';
+const floor = new CloudFloor();               // options: radius 170, cell 1.4, even 46, y, amp, bump, swell, gap, gapSize, sink, crumble, dim, irid, moon, shadow, leak, underY
+scene.add(floor.mesh, floor.under, dreamSky());
+const places = floor.sites(46, 46), list = [];             // where puffs may come up
+const puffs = fuzz.cloud(places.map(() => [0, -50, 0, 0]), { flat: true });   // any technique: it is just a ball list
+scene.add(puffs);
+// each frame, after SKY.uTime is set:
+floor.stir(0, x, z, 4.4, 1);                  // stir 0..9: the floor opens within the radius, by the strength
+floor.swirl(0, x, z, 15, 3.6);                // swirl 0..2: twists the gaps into spiral arms
+floor.cast(0, x, y, z, 2);                    // shadow caster 0..5: a ball overhead
+puffs.setBlobs(floor.puffs(places, list));    // the puffs that are up now
+```
+
+The sheet is a jittered grid of loose triangles (about 21k: even 1.4 cells out to 46, then each ring 9% deeper,
+out to 170). Its vertex shader works out everything from the noise texture: mound height (`heightAt`), where it is
+open (`gapAt`, `stirAt`), and a per-facet shadow by looking twice along the moon's bearing. Each corner carries its
+triangle's middle (`aCentre`), so a whole facet agrees on being open and is thrown out before any pixel work, and the
+edge stays angular. The flat colour of a facet comes from screen-space derivatives of the world position.
+
+`floor.gapAt(x, z)`, `stirAt` and `open` are the same field on the CPU (`noiseSample` reads the noise texture's own
+data, filtered and tiled like the shader does), which is how `puffs()` knows where to raise puffs with no read-back.
+The slow gap pattern is asked afresh for a sixth of the places each call; stirs for all of them.
+
+Light: `SKY.uUnder` (strength, the height where it is full, the height where it is gone, how fast its colour
+wanders) and `uUnderA/B/C` are the light from below. `cloudFog()` adds it to every technique by height, so puffs of
+any kind are warmed from underneath; it is off (0) by default, so nothing else changes. The faceted look
+(`facetShade`) is dim from above (`uDim`), puts pearly moonlight (`uIrid`, `uMoonK`) only on facets that face the
+moon, and lights bellies from below. Scenes that share `SKY` must each set the moon, haze and under-light they
+want every frame (`mood()` in `cloudlab/scene.js`).
+
+Colours written as hex at module load are converted from sRGB if `THREE.ColorManagement` is still on at that
+moment (the pages switch it off later), so the colours added here use `setRGB`, which is taken as written.
+
+A travelling game map would lay the sheet as tiles fixed in the world (this one is fixed round the origin, so it
+cannot follow a camera without its facets swimming). Not done here.
+
 ## The page
 
-`?m=spheres|fray|rim|shell|lean|puff|layer|fluff|volume`, `?scene=set|sea`, `?load=1..16`, `?lines=480|720|full`,
-`?compare`, `?notes`, `?bare`, `?still`, `?t=3` (freeze time), `?p=uWisp:1,scale:0.5` (a technique's settings).
+`?m=spheres|facet|fray|rim|shell|lean|puff|layer|fluff|volume`, `?scene=set|sea|floor`, `?load=1..16`, `?lines=480|720|full`,
+`?compare`, `?notes`, `?bare`, `?still`, `?t=3` (freeze time), `?p=uWisp:1,scale:0.5` (a technique's settings; in the floor scene also `uGap`, `uAmp`, `uSwell`, `uDim`, `uIrid`, `under`, `puffs:0`, `far:0`).
 Benchmark times every technique at loads x1, x4 and x16 on the device and offers the numbers to copy.
 
 Numbers in the notes come from headless Chromium (no graphics chip, so no frame rates): draw calls and triangles

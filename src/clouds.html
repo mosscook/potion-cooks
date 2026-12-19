@@ -39,7 +39,7 @@
 })();
 </script>
 <title>Potion Cooks cloud lab</title>
-<meta name="claude:search" content="Potion Cooks cloud lab: seven ways to draw fluffy, wispy clouds in three.js, side by side on the same moonlit toy scene (a cloud-folk patron, a cloud bank, wisps, potion smoke) and on a cloud sea that a little airship pushes aside. Shows frame rate, draw calls, triangles and overdraw for each, runs a benchmark on the device, and gives a recommendation.">
+<meta name="claude:search" content="Potion Cooks cloud lab: ten ways to draw fluffy, wispy or faceted clouds in three.js, side by side on the same moonlit toy scene (a cloud-folk patron, a cloud bank, wisps, potion smoke), on a cloud sea that a little airship pushes aside, and on a cloud floor: one low-poly sheet to the horizon that breaks into puffs, under a deep starry sky. Shows frame rate, draw calls, triangles and overdraw for each, runs a benchmark on the device, and gives a recommendation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -118,15 +118,15 @@ body.bench #busy{display:block}body.bench #top,body.bench #side,body.bench #dock
 <button id="closeNotes">Close</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module">
-// The cloud lab: the same moonlit toy scene drawn with seven cloud techniques, to find a fluffy cloud that is cheap on
+// The cloud lab: the same moonlit toy scene drawn with ten cloud techniques, to find a fluffy cloud that is cheap on
 // an iPad. Techniques: cloudlab/methods.js (the recommended one lives in art/clouds.js). Scene: cloudlab/scene.js.
-//   ?m=spheres|fray|rim|shell|puff|layer|fluff|volume   ?scene=set|sea   ?load=1..16   ?lines=480|720|full
+//   ?m=spheres|facet|fray|rim|shell|lean|puff|layer|fluff|volume   ?scene=set|sea|floor   ?load=1..16   ?lines=480|720|full
 //   ?compare   ?notes   ?bare (no panels)   ?still (no spin)   ?t=12.5 (freeze time, for screenshots)
 //   ?p=uFluff:0.4,shells:12,blend:0 (this technique's settings, by their names in methods.js)   ?yaw= ?pitch= ?zoom=
 import * as THREE from 'three';
 import { initSky, SKY } from './art/cloud-kit.js';
 import { METHODS } from './cloudlab/methods.js';
-import { buildScene, SET_BLOBS } from './cloudlab/scene.js';
+import { buildScene, SET_BLOBS, FLOOR } from './cloudlab/scene.js';
 import { NOTES } from './cloudlab/notes.js';
 
 THREE.ColorManagement.enabled = false;   // colours are used as written, like the rest of the project
@@ -135,20 +135,20 @@ const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.cr
 const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
 initSky();
-const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1800);
 const byId = Object.fromEntries(METHODS.map(m => [m.id, m]));
 
-const S = { m: byId[q.get('m')] ? q.get('m') : 'lean', kind: q.get('scene') === 'sea' ? 'sea' : 'set', load: Math.max(1, Math.min(32, +q.get('load') || 1)),
+const S = { m: byId[q.get('m')] ? q.get('m') : 'lean', kind: ['sea', 'floor'].includes(q.get('scene')) ? q.get('scene') : 'set', load: Math.max(1, Math.min(32, +q.get('load') || 1)),
   lines: q.get('lines') || '720', compare: q.has('compare'), spin: !q.has('still'), bands: false, debug: false, shimmer: false, freeze: q.has('t') ? +q.get('t') : null };
 const cam = { yaw: +(q.get('yaw') ?? 0.55), pitch: 0.2, dist: 13, zoom: +(q.get('zoom') || 1), target: new THREE.Vector3(0, 1.25, 0) };
-for (const kv of (q.get('p') || '').split(',')) { const [k, v] = kv.split(':'), m = byId[S.m]; if (!k) continue; if (m.u[k]) m.u[k].value = +v; else if (k in m.n) m.n[k] = +v; else if (k in m.on) { m.on[k] = v !== '0'; m.apply?.(m); } else if (SKY[k]) SKY[k].value = +v; }
-const CAMS = { set: { pitch: 0.2, dist: 13, y: 1.25 }, sea: { pitch: 0.62, dist: 44, y: 0 } };
+for (const kv of (q.get('p') || '').split(',')) { const [k, v] = kv.split(':'), m = byId[S.m]; if (!k) continue; if (m.u[k]) m.u[k].value = +v; else if (k in m.n) m.n[k] = +v; else if (k in m.on) { m.on[k] = v !== '0'; m.apply?.(m); } else if (FLOOR.u[k]) FLOOR.u[k].value = +v; else if (k === 'under') FLOOR.under.value = +v; else if (k === 'puffs' || k === 'far') FLOOR[k] = v !== '0'; else if (SKY[k]) SKY[k].value = +v; }
+const CAMS = { set: { pitch: 0.2, dist: 13, y: 1.25 }, sea: { pitch: 0.62, dist: 44, y: 0 }, floor: { pitch: 0.1, dist: 40, y: 3.4, fov: 46 } };
 cam.pitch = +(q.get('pitch') ?? CAMS[S.kind].pitch);
 
 // ---- views: one built scene per technique (rebuilt when its shape settings, the scene or the load change)
 const views = {};
 function view(id) {
-  const m = byId[id], load = S.compare ? 1 : S.load, key = `${S.kind}|${load}|${JSON.stringify(m.n)}|${JSON.stringify(m.on)}`;
+  const m = byId[id], load = S.compare ? 1 : S.load, key = `${S.kind}|${load}|${JSON.stringify(m.n)}|${JSON.stringify(m.on)}|${S.kind === 'floor' ? [FLOOR.puffs, FLOOR.far] : ''}`;
   let v = views[id];
   if (!v || v.key !== key) { v?.dispose(); const t0 = performance.now(); v = views[id] = buildScene(m, load, S.kind); v.key = key; v.m = m; v.buildMs = performance.now() - t0; setDebug(v, S.debug); }
   return v;
@@ -165,11 +165,11 @@ function setDebug(v, on) {
 const size = new THREE.Vector2();
 function draw(v, x, y, w, h) {
   const pr = renderer.getPixelRatio(), m = v.m;
-  camera.aspect = w / h; camera.fov = 2 * Math.atan(Math.tan(Math.PI / 12) * Math.max(1, 1.3 / camera.aspect)) * 180 / Math.PI; camera.updateProjectionMatrix();   // a narrow cell sees as wide as a wide one
+  camera.aspect = w / h; camera.fov = 2 * Math.atan(Math.tan((CAMS[S.kind].fov || 30) * Math.PI / 360) * Math.max(1, 1.3 / camera.aspect)) * 180 / Math.PI; camera.updateProjectionMatrix();   // a narrow cell sees as wide as a wide one
   renderer.setRenderTarget(null); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
   v.sky.visible = !S.debug; SKY.uViewH.value = h * pr;
   if (m.cl) m.cl.quad.visible = !S.debug;
-  if (S.debug) { camera.layers.set(m.layer ? 2 : 1); renderer.render(v.scene, camera); return; }
+  if (S.debug) { camera.layers.set(m.layer ? 2 : 1); camera.layers.enable(3); renderer.render(v.scene, camera); return; }
   // a layered technique draws its clouds small into the cloud layer first (art/clouds.js); its quad lays them over the scene
   if (m.cl) { m.cl.scale = m.n.scale; m.cl.render(renderer, v.scene, camera, Math.round(w * pr), Math.round(h * pr)); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true); }
   camera.layers.set(0); camera.layers.enable(1); renderer.render(v.scene, camera);
@@ -204,7 +204,7 @@ function placeCamera(t) {
 
 // ---- panels
 const tags = [];
-function grid() { const n = METHODS.length, cols = W > H * 1.15 ? (n === 9 ? 3 : 4) : W > H * 0.7 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: W / cols, ch: H / rows }; }
+function grid() { const n = METHODS.length, cols = W > H * 1.15 ? 4 : W > H * 0.7 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: W / cols, ch: H / rows }; }
 function placeTags() {
   const g = grid(), card = $('top').getBoundingClientRect();
   METHODS.forEach((m, i) => {   // a name over each cell, below the top card where that covers the cell
@@ -229,6 +229,16 @@ function ui() {
   }
   for (const [k, label, opts] of m.counts || []) seg(label, opts.map(v => [v, k === 'scale' ? Math.round(v * 100) + '%' : k === 'density' ? ({ 0.3: 'Few', 0.45: 'Some', 0.62: 'Many', 0.9: 'Lots' })[v] : String(v)]), m.n[k], v => { m.n[k] = v; });
   for (const [k, label] of m.toggles || []) tog(label, m.on[k], v => { m.on[k] = v; m.apply?.(m); });
+  if (S.kind === 'floor') {     // the cloud floor's own settings (cloudlab/scene.js FLOOR)
+    ctl.append(el('h3', { textContent: 'Cloud floor' }));
+    for (const [u, label, min, max] of [[FLOOR.u.uGap, 'Gaps', 0, 1], [FLOOR.u.uGapSize, 'Patch fineness', 0.008, 0.05], [FLOOR.u.uAmp, 'Mound height', 0, 3], [FLOOR.u.uSwell, 'Rolling swells', 0, 1.5], [FLOOR.u.uCrumble, 'Crumbling edge', 0, 1],
+      [FLOOR.u.uDim, 'Light from above', 0, 1.5], [FLOOR.u.uIrid, 'Pearl in the moonlight', 0, 1], [FLOOR.u.uMoonK, 'Moonlight', 0, 1.5], [FLOOR.u.uShadow, 'Shadows', 0, 1], [FLOOR.under, 'Light from below', 0, 2.5]]) {
+      const val = el('b', { textContent: u.value.toFixed(2) }), r = el('input', { type: 'range', min, max, step: (max - min) / 100, value: u.value, oninput: () => { u.value = +r.value; val.textContent = (+r.value).toFixed(2); } });
+      ctl.append(el('div', {}, [el('div', { className: 'lab' }, [label, val]), r]));
+    }
+    tog('Puffs in the gaps', FLOOR.puffs, v => { FLOOR.puffs = v; });
+    tog('Far cloud formations', FLOOR.far, v => { FLOOR.far = v; });
+  }
   ctl.append(el('h3', { textContent: 'Every cloud' }));
   for (const [k, label, min, max] of [['uRound', 'Shade as one shape', 0, 1], ['uLump', 'Lumpiness', 0, 0.7], ['uBillow', 'Cotton billows', 0, 1.2], ['uBillowSize', 'Billow fineness', 0.1, 0.8]]) {
     const val = el('b', { textContent: SKY[k].value.toFixed(2) }), r = el('input', { type: 'range', min, max, step: (max - min) / 100, value: SKY[k].value, oninput: () => { SKY[k].value = +r.value; val.textContent = (+r.value).toFixed(2); } });
@@ -242,7 +252,8 @@ function ui() {
   tog('Turn slowly', S.spin, v => { S.spin = v; });
   // dock: scene, load, benchmark, notes
   const dock = $('dockRow'); dock.replaceChildren();
-  dock.append(el('button', { textContent: 'Patron', className: S.kind === 'set' ? 'on' : '', onclick: () => { S.kind = 'set'; cam.pitch = CAMS.set.pitch; ui(); } }), el('button', { textContent: 'Cloud sea', className: S.kind === 'sea' ? 'on' : '', onclick: () => { S.kind = 'sea'; cam.pitch = CAMS.sea.pitch; ui(); } }));
+  dock.append(el('button', { textContent: 'Patron', className: S.kind === 'set' ? 'on' : '', onclick: () => { S.kind = 'set'; cam.pitch = CAMS.set.pitch; ui(); } }), el('button', { textContent: 'Cloud sea', className: S.kind === 'sea' ? 'on' : '', onclick: () => { S.kind = 'sea'; cam.pitch = CAMS.sea.pitch; ui(); } }),
+    el('button', { textContent: 'Cloud floor', className: S.kind === 'floor' ? 'on' : '', onclick: () => { S.kind = 'floor'; cam.pitch = CAMS.floor.pitch; ui(); } }));
   dock.append(el('span', { textContent: 'Load' }));
   for (const n of [1, 2, 4, 8, 16]) dock.append(el('button', { textContent: 'x' + n, className: S.load === n ? 'on' : '', disabled: S.compare, onclick: () => { S.load = n; ui(); } }));
   dock.append(el('span', { textContent: '' }), el('button', { textContent: 'Benchmark', onclick: () => bench() }), el('button', { textContent: 'Notes', onclick: () => showNotes(true) }));
@@ -270,7 +281,7 @@ function frame(now) {
     METHODS.forEach((m, i) => { const v = view(m.id); v.update(t, camera); draw(v, (i % g.cols) * g.cw, H - (Math.floor(i / g.cols) + 1) * g.ch, g.cw, g.ch); });
   } else {
     const v = view(S.m); v.update(t, camera); draw(v, 0, 0, W, H);
-    cloudTris = v.clouds.reduce((s, c) => s + c.tris(), 0); blobs = S.kind === 'sea' ? v.sea.length + 27 : SET_BLOBS * S.load;
+    cloudTris = v.clouds.reduce((s, c) => s + c.tris(), 0); blobs = S.kind === 'floor' ? v.count() : S.kind === 'sea' ? v.sea.length + 27 : SET_BLOBS * S.load;
   }
   bench.tick?.(dt);
   if (frames >= 20) {
@@ -292,7 +303,7 @@ lab.measureFill = (shaded = false) => {
   const mats = new Set(v.clouds.flatMap(c => c.mats));   // clouds share materials: touch each one once
   if (shaded) { setDebug(v, false); for (const mat of mats) { mat.userData.blend = mat.blending; mat.userData.dw = mat.depthWrite; mat.blending = THREE.AdditiveBlending; if (shaded === 'tested' && mat.defines?.SHELLS) mat.depthWrite = false; mat.needsUpdate = true; } }
   else setDebug(v, true);
-  SKY.uDebug.value = shaded === 'tested' ? 2 : shaded ? 3 : 2; SKY.uViewH.value = h; if (v.m.cl) v.m.cl.quad.visible = false; camera.aspect = W / H; camera.updateProjectionMatrix(); camera.layers.set(v.m.layer ? 2 : 1); v.sky.visible = false;
+  SKY.uDebug.value = shaded === 'tested' ? 2 : shaded ? 3 : 2; SKY.uViewH.value = h; if (v.m.cl) v.m.cl.quad.visible = false; camera.aspect = W / H; camera.updateProjectionMatrix(); camera.layers.set(v.m.layer ? 2 : 1); camera.layers.enable(3); v.sky.visible = false;
   renderer.setRenderTarget(rt); renderer.setScissorTest(false); renderer.setClearColor(0x000000, 1);
   renderer.state.buffers.depth.setMask(true); renderer.state.buffers.color.setMask(true); renderer.clear();   // a clear obeys the masks the last material left behind
   renderer.render(v.scene, camera);
@@ -332,7 +343,7 @@ function benchHtml() {
   const cell = (r, i) => r.fps[i] === undefined ? '<td class="n">-</td>' : `<td class="n">${r.fps[i].toFixed(0)}</td>`;
   const text = [`Cloud lab benchmark, ${b.scene} scene, ${b.px}, ${b.when}`, ...b.rows.map(r => `${r.name}: ${LOADS.map((l, i) => r.fps[i] === undefined ? '' : `x${l} ${r.fps[i].toFixed(0)} fps (${r.calls[i]} calls, ${(r.tris[i] / 1000).toFixed(0)}k tris)`).filter(Boolean).join(', ')}`)].join('\n');
   setTimeout(() => { const c = $('copyBench'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(text); c.textContent = 'Copied'; } catch { c.textContent = 'Select the text below instead'; $('benchText').style.display = 'block'; } }; });
-  return `<h3 id="benchResults">Benchmark on this device</h3><p>${b.scene === 'sea' ? 'Cloud sea' : 'Patron'} scene, picture ${b.px}. Frames a second at each load (a browser never shows more than the screen's rate, usually 60, so look for where a row starts to fall).</p>
+  return `<h3 id="benchResults">Benchmark on this device</h3><p>${b.scene === 'sea' ? 'Cloud sea' : b.scene === 'floor' ? 'Cloud floor' : 'Patron'} scene, picture ${b.px}. Frames a second at each load (a browser never shows more than the screen's rate, usually 60, so look for where a row starts to fall).</p>
   <table><tr><th>Technique</th>${LOADS.map(l => `<th class="n">x${l}</th>`).join('')}<th class="n">Draw calls x1</th><th class="n">Triangles x1</th></tr>
   ${b.rows.map(r => `<tr><td>${r.name}</td>${LOADS.map((l, i) => cell(r, i)).join('')}<td class="n">${r.calls[0]}</td><td class="n">${(r.tris[0] / 1000).toFixed(1)}k</td></tr>`).join('')}</table>
   <p><button id="copyBench">Copy these numbers</button></p><pre id="benchText" style="display:none">${text}</pre>`;

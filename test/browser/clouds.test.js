@@ -16,7 +16,7 @@ test('cloud lab: every technique draws the patron scene in a couple of dozen dra
   try {
     await page.waitForFunction(() => window.__clouds?.ready, null, { timeout: 60000 });
     const ids = await page.evaluate(() => Object.keys(window.__clouds.methods));
-    assert.deepEqual(ids, ['spheres', 'fray', 'rim', 'shell', 'lean', 'puff', 'layer', 'fluff', 'volume']);
+    assert.deepEqual(ids, ['spheres', 'facet', 'fray', 'rim', 'shell', 'lean', 'puff', 'layer', 'fluff', 'volume']);
     const tris = {};
     for (const id of ids) {
       await page.evaluate((id) => window.__clouds.set({ m: id }), id);
@@ -25,6 +25,7 @@ test('cloud lab: every technique draws the patron scene in a couple of dozen dra
       assert.equal(s.blobs, 72, `${id}: the same 72 balls`);
       tris[id] = s.tris;
     }
+    assert.ok(tris.facet < tris.spheres * 0.6, `faceted balls are coarser: ${tris.facet} of ${tris.spheres}`);
     assert.ok(tris.shell > tris.spheres * 5, 'shells multiply the triangles');
     assert.ok(tris.lean < tris.shell / 2, `lean shells halve them again: ${tris.lean} of ${tris.shell}`);
     assert.ok(tris.layer <= tris.spheres + 2, 'the soft layer adds no triangles but its one quad');
@@ -72,13 +73,43 @@ test('cloud lab: the airship pushes the cloud sea aside and leaves a fading wake
   } finally { await close(); }
 });
 
-test('cloud lab: all nine side by side', async () => {
+test('cloud lab: the cloud floor is one sheet with puffs only where it is open, and the airship drags a comet-shaped hole', async () => {
+  const { page, errors, close } = await openPage(browser, 'src', 'clouds.html?scene=floor&still&t=14&lines=480&m=spheres');
+  try {
+    await page.waitForFunction(() => window.__clouds?.ready, null, { timeout: 120000 });
+    const s = await stats(page);
+    const f = await page.evaluate(() => {
+      const L = window.__clouds, v = L.views.spheres, fl = v.floor, stir = fl.u.uStir.value.map(p => p.toArray()), ship = v.ship.position;
+      const puffs = v.fields.flatMap(q => q.list), inOpen = puffs.filter(b => fl.open(b[0], b[2]) > 0.15).length;
+      let open = 0, all = 0; for (let x = -60; x <= 60; x += 3) for (let z = -60; z <= 60; z += 3) { all++; if (fl.gapAt(x, z) > 0.5) open++; }
+      return { tris: fl.tris, sites: v.sites, puffs: puffs.length, inOpen, open: open / all, stir, ship: ship.toArray(), atShip: fl.open(ship.x, ship.z), under: L.SKY.uUnder.value.x, fogFar: L.SKY.uFogFar.value };
+    });
+    assert.ok(s.calls <= 32, `${s.calls} draw calls`);
+    assert.ok(f.tris > 12000 && f.tris < 32000, `the whole floor is ${f.tris} triangles`);
+    assert.ok(f.open > 0.01 && f.open < 0.4, `${f.open} of the floor is open`);
+    assert.ok(f.puffs > 20 && f.puffs < f.sites * 0.4, `${f.puffs} puffs up of ${f.sites} places`);
+    assert.ok(f.inOpen >= f.puffs * 0.9, `puffs stand where the floor is open: ${f.inOpen} of ${f.puffs}`);
+    // the hull is stir 0 at full strength, under the ship; the trail behind it weakens point by point
+    assert.ok(Math.hypot(f.stir[0][0] - f.ship[0], f.stir[0][1] - f.ship[2]) < 0.01 && f.stir[0][3] === 1 && f.atShip === 1, JSON.stringify(f.stir[0]));
+    for (let i = 2; i < f.stir.length; i++) assert.ok(f.stir[i][3] < f.stir[i - 1][3] && f.stir[i][2] > f.stir[i - 1][2], `trail point ${i} is weaker and wider: ${f.stir[i]}`);
+    assert.ok(f.under > 0 && f.fogFar < 1000, 'lit from below, hazed with distance');
+    // less cloud drawn per pixel than the sea of balls, though it reaches the horizon
+    const floorFill = await page.evaluate(() => window.__clouds.measureFill('tested'));
+    await page.evaluate(() => window.__clouds.set({ kind: 'sea' })); await stats(page);
+    const sea = await page.evaluate(() => ({ fill: window.__clouds.measureFill('tested'), under: window.__clouds.SKY.uUnder.value.x, fogFar: window.__clouds.SKY.uFogFar.value }));
+    assert.ok(floorFill.perPixel < sea.fill.perPixel * 0.8, JSON.stringify([floorFill.perPixel, sea.fill.perPixel]));
+    assert.ok(sea.under === 0 && sea.fogFar > 1e5, 'the other scenes keep their own light and air');
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('cloud lab: all ten side by side', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'clouds.html?compare&still&t=3&lines=480');
   try {
-    await page.waitForFunction(() => window.__clouds?.ready && Object.keys(window.__clouds.views).length === 9, null, { timeout: 120000 });
+    await page.waitForFunction(() => window.__clouds?.ready && Object.keys(window.__clouds.views).length === 10, null, { timeout: 120000 });
     const s = await stats(page);
-    assert.ok(s.calls > 140 && s.calls < 270, `nine views: ${s.calls} draw calls`);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.tag').length), 9);
+    assert.ok(s.calls > 160 && s.calls < 290, `ten views: ${s.calls} draw calls`);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.tag').length), 10);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

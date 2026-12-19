@@ -10,7 +10,7 @@ import { openBrowser, openPage } from './harness.mjs';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 // art modules that are helpers, not models
 const NOT_MODELS = ['batch.js', 'ink-lod.js', 'ink-edge.js', 'paper.js', 'clay.js', 'claymesh.js', 'clay-spirit.js', 'halos.js', 'strips.js',
-  'cloud-kit.js', 'clouds.js'];   // helpers, not models (the cloud material has its own page, src/clouds.html)
+  'cloud-kit.js', 'clouds.js', 'cloud-floor.js', 'dream-sky.js'];   // helpers, not models (the cloud material has its own page, src/clouds.html)
 
 let browser;
 before(async () => { browser = await openBrowser(); });

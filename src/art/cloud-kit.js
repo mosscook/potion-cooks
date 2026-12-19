@@ -10,7 +10,17 @@ export function rng(seed) {
 }
 
 // ---- noise: 32x32x32, tiles in every direction. R soft fbm, G fine fbm, B billow (inverted Worley), A fine billow
-let noiseTex = null;
+let noiseTex = null, noiseData = null;
+// the same noise read on the CPU (channel 0..3), filtered and tiled exactly as the shaders see it: for the few
+// things that must agree with a shader without reading pixels back (where the cloud floor is open, say)
+export function noiseSample(u, v, w, ch = 0) {
+  if (!noiseData) noiseTexture();
+  const N = noiseTex.image.width, x = u * N - 0.5, y = v * N - 0.5, z = w * N - 0.5, xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+  const m = (i) => ((i % N) + N) % N, x0 = m(xi), x1 = m(xi + 1), y0 = m(yi) * N, y1 = m(yi + 1) * N, z0 = m(zi) * N * N, z1 = m(zi + 1) * N * N, d = noiseData;
+  const a = d[(z0 + y0 + x0) * 4 + ch] * (1 - fx) + d[(z0 + y0 + x1) * 4 + ch] * fx, b = d[(z0 + y1 + x0) * 4 + ch] * (1 - fx) + d[(z0 + y1 + x1) * 4 + ch] * fx;
+  const c = d[(z1 + y0 + x0) * 4 + ch] * (1 - fx) + d[(z1 + y0 + x1) * 4 + ch] * fx, e = d[(z1 + y1 + x0) * 4 + ch] * (1 - fx) + d[(z1 + y1 + x1) * 4 + ch] * fx;
+  return ((a * (1 - fy) + b * fy) * (1 - fz) + (c * (1 - fy) + e * fy) * fz) / 255;
+}
 export function noiseTexture(size = 32) {
   if (noiseTex) return noiseTex;
   const R = rng(1234), N = size, data = new Uint8Array(N * N * N * 4);
@@ -49,6 +59,7 @@ export function noiseTexture(size = 32) {
     let lo = 9, hi = -9; for (const v of ch[c]) { if (v < lo) lo = v; if (v > hi) hi = v; }
     for (let i = 0; i < ch[c].length; i++) data[i * 4 + c] = Math.round((ch[c][i] - lo) / (hi - lo) * 255);
   }
+  noiseData = data;
   noiseTex = new THREE.Data3DTexture(data, N, N, N);
   noiseTex.format = THREE.RGBAFormat; noiseTex.type = THREE.UnsignedByteType;
   noiseTex.minFilter = noiseTex.magFilter = THREE.LinearFilter;
@@ -74,6 +85,10 @@ export const SKY = {
   uDebug: { value: 0 },                           // 1: every cloud fragment adds a little light (overdraw view)
   uWind: { value: new THREE.Vector3(0.012, 0.003, 0.008) },
   uFog: { value: new THREE.Color(0x3e3378) }, uFogNear: { value: 1e5 }, uFogFar: { value: 1e6 },   // far clouds fade to this (off until the distances are set)
+  // light from underneath (the glowing lands below the clouds): strength (0 = off), the height where it is full, the
+  // height where it has faded out, and how fast its colour wanders between the three colours
+  uUnder: { value: new THREE.Vector4(0, -4, 0.6, 1) },
+  uUnderA: { value: new THREE.Color().setRGB(1.0, 0.78, 0.48) }, uUnderB: { value: new THREE.Color().setRGB(1.0, 0.55, 0.68) }, uUnderC: { value: new THREE.Color().setRGB(0.5, 0.9, 0.86) },   // gold, rose, aqua (setRGB: taken as written)
   // things that push clouds aside (an airship's hull, and the fading wake behind it): world xyz + radius, and strength 0..1
   uViewH: { value: 720 },   // height in pixels of the picture being drawn (shell skins thin out by their size on screen)
   uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uPushK: { value: [0, 0, 0, 0, 0, 0] },
@@ -83,7 +98,20 @@ export function initSky() { SKY.uNoise.value = noiseTexture(); return SKY; }
 export const GLSL_SKY = /* glsl */`
 uniform sampler3D uNoise; uniform float uTime, uFrame, uBands, uDebug, uBillow, uBillowSize;
 uniform vec3 uMoonDir, uLit, uShade, uDeep, uRim, uGlow, uWind, uFog; uniform float uFogNear, uFogFar;
-vec3 cloudFog(vec3 col, vec3 W) { return mix(col, uFog, smoothstep(uFogNear, uFogFar, distance(cameraPosition, W)) * 0.75); }
+uniform vec4 uUnder; uniform vec3 uUnderA, uUnderB, uUnderC;
+// the colour of the light from below at a place: it wanders slowly between three colours, across the map and in time
+vec3 underHue(vec3 W) {
+  float s = texture(uNoise, vec3(W.xz * 0.011 + uTime * 0.004 * uUnder.w, uTime * 0.013 * uUnder.w)).r;
+  return mix(mix(uUnderA, uUnderB, smoothstep(0.3, 0.52, s)), uUnderC, smoothstep(0.52, 0.74, s));
+}
+// light from underneath: full at the low height, gone by the high one. extra: more of it here (near a hole, say)
+vec3 underLight(vec3 W, float extra) {
+  if (uUnder.x <= 0.0) return vec3(0.0);
+  float g = clamp((uUnder.z - W.y) / max(uUnder.z - uUnder.y, 0.001), 0.0, 1.0);
+  return underHue(W) * (g * sqrt(g) + extra) * uUnder.x;
+}
+// what the air does to a cloud's colour: the light from below, then the far haze
+vec3 cloudFog(vec3 col, vec3 W) { return mix(col + underLight(W, 0.0), uFog, smoothstep(uFogNear, uFogFar, distance(cameraPosition, W)) * 0.75); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // soft cloud noise 0..1 at an object-space point (drifts with the wind)
 float fluffNoise(vec3 p) { vec3 q = p + uWind * uTime; return texture(uNoise, q).r * 0.62 + texture(uNoise, q * 2.9 + 0.31).g * 0.38; }

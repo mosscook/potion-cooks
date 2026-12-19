@@ -2,10 +2,12 @@
 // measured with window.__clouds.stats and __clouds.measureFill() (see docs/cloud-lab.md).
 export const NOTES = `
 <h2>Cloud lab: which fluffy cloud?</h2>
-<p>Nine ways to draw the same clouds, on the same moonlit toy scene. Every cloud here is just a handful of balls
+<p>Ten ways to draw the same clouds, on the same moonlit toy scene. Every cloud here is just a handful of balls
 (a centre and a size each), so the placeholder ball clouds in the dream diorama can switch to any of these without
 being remodelled. Tap a name at the top left to see one alone, <b>All</b> to see them side by side, <b>Cloud sea</b>
-for the ground layer the airship ploughs through, and <b>Benchmark</b> to time them on this device.</p>
+for a ground layer made of balls that the airship ploughs through, <b>Cloud floor</b> for the ground as one low-poly
+sheet that breaks into puffs (its notes are <a href="#floorNotes">further down</a>), and <b>Benchmark</b> to time
+them on this device.</p>
 
 <h3>Recommendation</h3>
 <p><b>Two looks are worth keeping. Seen on the device, the shell look was the favourite, and Lean shells proved
@@ -43,6 +45,7 @@ rates; those are in the second table, and Benchmark times this device.</p>
 <table>
 <tr><th>Technique</th><th class="n">Draw calls</th><th class="n">Triangles</th><th class="n">Overdraw</th><th class="n">Sea triangles</th><th class="n">Sea overdraw</th><th>Sorting</th></tr>
 <tr><td>Plain balls</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.5</td><td class="n">84k</td><td class="n">4.6</td><td>none</td></tr>
+<tr><td>Faceted</td><td class="n">18</td><td class="n">6.5k</td><td class="n">0.5</td><td class="n">38k</td><td class="n">3.9</td><td>none</td></tr>
 <tr><td>Frayed</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.7</td><td class="n">84k</td><td class="n">5.7</td><td>none</td></tr>
 <tr><td>Soft rim</td><td class="n">23</td><td class="n">26.7k</td><td class="n">1.1</td><td class="n">169k</td><td class="n">9.3</td><td>needed, not done</td></tr>
 <tr><td>Shell fluff (8 skins)</td><td class="n">18</td><td class="n">104k</td><td class="n">5.6</td><td class="n">673k</td><td class="n">43</td><td>none</td></tr>
@@ -97,6 +100,53 @@ A sparser second layer of darker balls sits below so the trough shows cloud, not
 its ground puffs itself with springs; that works with the soft layer too, since the balls are simply re-read each
 frame (about 500 balls is no trouble).</p>
 
+<h3 id="floorNotes">The cloud floor: one sheet, not a sea of balls</h3>
+<p>The <b>Cloud floor</b> scene tries the ground layer a different way. The floor is a single low-poly sheet that
+reaches the horizon, with cloud-like mounds on it, each triangle one flat colour. Small puffs exist only where the
+sheet is open. Any of the ten techniques can draw those puffs: pick one at the top left (Faceted makes the whole
+world angular; Lean shells puts fuzzy puffs in a faceted floor).</p>
+<ul>
+<li><b>Merged, with windlife.</b> The sheet's shape is worked out on the graphics chip from the same small noise
+texture as everything else, so nothing is rebuilt or uploaded each frame. The mounds drift and slowly morph, and
+long swells roll across the map, stronger where a slow gust pattern says the wind is up.</li>
+<li><b>Patches, gaps and swirls.</b> A second, larger noise decides where the sheet is open. Along an opening the
+edge sinks away, whole facets vanish (so the edge stays angular), and puffs rise in the hole and churn. Two slow
+swirls wind the pattern into spiral arms. The Gaps slider sets how much of the floor is broken up; at its
+default between a tenth and a fifth is open at any moment.</li>
+<li><b>The cafe's comet.</b> The airship's hull forces the sheet open under it, and nine fading points behind it
+keep it open for a while, each wider and weaker than the last, so the hole is a comet: round at the hull, a tail
+of churning puffs behind, healing back into smooth floor. The puffs in it part round the hull as in the cloud
+sea. Anything else can stir the floor the same way (ten stirs at once).</li>
+<li><b>The light.</b> From above there is only a dim sky. Moonlight lands only on facets that face the moon,
+with a pearly shift of colour, and mounds, the airship and standing heaps throw hard shadows. From underneath
+comes a bright light that wanders between gold, rose and aqua: it fills the valleys, leaks up round every hole,
+warms the puffs from below, and through the holes you see the glowing lands themselves.</li>
+<li><b>Sky and distance.</b> The sky is one full-screen pass drawn behind everything (nebulae, a river of stars,
+the moon where the light comes from, a pale ringed giant on the horizon) and 1,500 stars in one draw. Three rings
+of faceted cloud towers stand at different distances and fade into the horizon haze, so they slide past each
+other as the view turns.</li>
+</ul>
+<p><b>Does it lower the load? Yes, mostly in pixel work.</b> Measured like the first table (1036 x 720, no graphics
+chip, so no frame rates), at a moment with 234 puffs up; it runs between about 220 and 460 as the gaps drift.</p>
+<table>
+<tr><th>Puffs drawn as</th><th class="n">Floor to the horizon: triangles</th><th class="n">Overdraw *</th><th class="n">Cloud sea patch: triangles</th><th class="n">Overdraw *</th></tr>
+<tr><td>Faceted</td><td class="n">63k</td><td class="n">1.2</td><td class="n">38k</td><td class="n">1.9</td></tr>
+<tr><td>Plain balls</td><td class="n">89k</td><td class="n">1.2</td><td class="n">84k</td><td class="n">2.0</td></tr>
+<tr><td>Lean shells</td><td class="n">152k</td><td class="n">1.8</td><td class="n">218k</td><td class="n">7.2</td></tr>
+</table>
+<p>* Counted with the solid things drawn first hiding what is behind them, for both scenes. The floor scene's
+triangles are the sheet (21k), the far towers (21k), three standing heaps and the puffs; it draws 24 to 29 times
+a frame. The sea patch is 30 by 22; the floor reaches about 170 in every direction, well over a hundred times the
+area, and puffs come up within about 55 of the middle. Over the sea's own patch the floor shows 60 to 110 puffs
+where the sea has 440 balls, so with lean shells that patch is roughly a fifth of the triangles and a quarter of
+the pixel work. The sheet itself covers each pixel once.</p>
+<p>What it costs instead: each of the sheet's 62,000 corners reads the noise about 18 times in the vertex shader,
+and JavaScript asks which of about 1,800 puff places are open each frame (well under a millisecond here). Neither
+has been timed on an iPad yet: run Benchmark with Cloud floor chosen.</p>
+<p>Limits: this sheet is fixed round the middle of the scene, fine underfoot and coarse at the rim; a game map
+that travels would lay it as tiles fixed in the world. Far gaps (beyond the puffs) show only the glow. The puffs
+of the ray-marched volume do not move in this scene. The floor does not yet take light from lanterns.</p>
+
 <h3>Limits to know about</h3>
 <ul>
 <li>The softness is a blur of a few pixels, so very close up the outline shows fine dots. "Shimmer the dots" hides
@@ -126,6 +176,17 @@ clouds.update(seconds); clouds.render(renderer, scene, camera);</pre>
 const fuzz = new ShellClouds();               // { skins: 5, fluff: 0.3, tuft: 0.38, skinPx: 2 }
 scene.add(fuzz.cloud(puffBall(1), { tint: 0xffd3e6 }));
 // each frame: fuzz.update(seconds, pictureHeightInPixels);</pre>
+<p>The cloud floor, its puffs (here with lean shells) and the sky:</p>
+<pre>import { CloudFloor } from '../art/cloud-floor.js';
+import { dreamSky } from '../art/dream-sky.js';
+const floor = new CloudFloor();               // { radius: 170, cell: 1.4, gap: 0.45, amp: 2.2, swell: 0.45 ... }
+scene.add(floor.mesh, floor.under, dreamSky());
+const places = floor.sites(46, 46), list = [];
+const puffs = fuzz.cloud(places.map(() => [0, -50, 0, 0]), { flat: true });
+scene.add(puffs);
+// each frame (SKY.uTime is the clock; SKY.uUnder.value.x is the light from below):
+floor.stir(0, cafe.x, cafe.z, 4.4, 1);        // the floor opens here; older points behind it make the tail
+puffs.setBlobs(floor.puffs(places, list));</pre>
 <p>A cloud is a list of balls, as <code>[x, y, z, r]</code> or <code>{ x, y, z, r, tint, squash }</code>;
 <code>c.setBlobs(list)</code> reshapes it. In the dream diorama they are already on the Clouds switch as
 <b>Soft</b>, <b>Fluffy</b> (soft layer, with puff cards on the heaps) and <b>Fuzzy</b> (lean shells).</p>

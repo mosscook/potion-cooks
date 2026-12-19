@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SKY, GLSL_SKY, GLSL_DEBUG, GLSL_DEBUG_LATE, GLSL_BLOB_VARY, blobMesh, cloudMaterial } from '../art/cloud-kit.js';
 import { CloudLayer, ShellClouds, FRAG_FRAY, VERT_PUFF, FRAG_PUFF, puffMesh } from '../art/clouds.js';
+import { FRAG_FACET } from '../art/cloud-floor.js';
 
 const U = (v) => ({ value: v });
 const head = `${GLSL_SKY}\n${GLSL_BLOB_VARY}\n`;
@@ -103,6 +104,14 @@ export const METHODS = [
     params: [],
     init(m) { m.mat = solidMat(m.u); },
     make(m, blobs, o) { return handle([blobMesh(blobs, m.mat, o)]); },
+  },
+  {
+    id: 'facet', name: 'Faceted', short: 'Faceted',
+    blurb: 'Low-poly and angular: the same balls with every triangle one flat colour, dim from above, pearly where the moon catches a facet and warm underneath. No fluff at all, and the cheapest look here.',
+    params: [['uDim', 'Light from above', 0, 1.5, 0.95], ['uIrid', 'Pearl in the moonlight', 0, 1, 0.45], ['uMoonK', 'Moonlight', 0, 1.5, 0.8]],
+    toggles: [['chunky', 'Chunkier (80 triangles a ball)', true, true]],
+    init(m) { m.mat = cloudMaterial({ fragmentShader: FRAG_FACET, uniforms: m.u }); },
+    make(m, blobs, o) { return handle([blobMesh(blobs, m.mat, { ...o, detail: m.on.chunky ? 1 : 2 })]); },
   },
   {
     id: 'fray', faceOut: 0.1, name: 'Frayed edge', short: 'Frayed',
