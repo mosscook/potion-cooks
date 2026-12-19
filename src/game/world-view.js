@@ -17,7 +17,8 @@ import { addPerchBody } from '../art/perches.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeOverseer, OVERSEER_DEFAULTS } from '../art/overseer.js';
 import { makeBatch } from '../art/batch.js';
-import { lerp, clamp, ease, fwd, right, topSpeed, inPatch } from '../sim/index.js';
+import { addFern } from '../art/ferns.js';
+import { lerp, clamp, ease, fwd, right, topSpeed, inPatch, makeRandom } from '../sim/index.js';
 import * as CLIENT_FEATURES from './features/index.js';
 import { decodeStyle, styleInk, STYLE_DEFAULT } from '../content/spirit-style.js';
 
@@ -55,12 +56,22 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
 
   // ---------------------------------------------------------------- terrain
   let terrainFill;
-  {
-    const gx = 56, gz = 240;
-    const geo = new THREE.PlaneGeometry(112, 480, gx, gz); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 205);
+  // the ground: 2-unit cells from z -35 to the end of the route, in strips CHUNK long so the ones out of view are
+  // skipped (the route grew to 535 with the Fernwood, Moss 2026-12-19). Strips share their edge rows, so no seams.
+  const Z0 = -35, CHUNK = 80, gx = 56, chunks = [];
+  // strips of scenery past the fog (from the camera and from the cafe) are hidden each frame: the view reaches 400
+  // but nothing shows past the fog's far end, and the longer route would draw everything along it
+  const farParts = [], farCull = (o, z0, z1) => { farParts.push({ o, z0, z1 }); return o; };
+  for (let za = Z0; za < route.length; za += CHUNK) {
+    const zb = Math.min(route.length, za + CHUNK), gz = Math.round((zb - za) / 2);
+    const geo = new THREE.PlaneGeometry(112, zb - za, gx, gz); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, (za + zb) / 2);
     const p = geo.attributes.position, n = p.count, sand = new Float32Array(n), wet = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, hgt(x, z)); sand[i] = sandW(x, z); wet[i] = creekBand(z); }
     geo.setAttribute('sand', new THREE.BufferAttribute(sand, 1)); geo.setAttribute('wet', new THREE.BufferAttribute(wet, 1));
+    geo.computeBoundingSphere(); geo.boundingSphere.radius += 6;   // (a little slack: the rolling world bends the far ground down)
+    chunks.push({ geo, gz });
+  }
+  {
     const V = `uniform float uBend; attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
     const fillF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
@@ -83,13 +94,19 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         c = mix(c, vec3(0.20,0.40,0.56), step(0.5, vWet) * 0.8);
         c *= 0.86 + 0.24 * m;
         gl_FragColor = vec4(paperHaze(c * mix(uShade, vec3(1.0), 0.8), vD), 1.0); }`;
-    const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: paperUniforms() }) : null;
-    terrainFill = new THREE.Mesh(geo, fillMat || new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-    scene.add(terrainFill);
-    const idx = [];
-    for (let iz = 0; iz <= gz; iz++) for (let ix = 0; ix <= gx; ix++) { const a = iz * (gx + 1) + ix; if (ix < gx) idx.push(a, a + 1); if (iz < gz) idx.push(a, a + gx + 1); }
-    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', p); lg.setAttribute('sand', geo.attributes.sand); lg.setAttribute('wet', geo.attributes.wet); lg.setIndex(idx);
-    if (!PAPER.on) scene.add(new THREE.LineSegments(lg, new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } })));
+    const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: paperUniforms() })
+      : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const lineMat = PAPER.on ? null : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } });
+    terrainFill = new THREE.Group(); terrainFill.name = 'terrain'; scene.add(terrainFill);
+    for (const { geo, gz } of chunks) {
+      geo.computeBoundingBox(); const zr = [geo.boundingBox.min.z, geo.boundingBox.max.z];
+      farCull(terrainFill.add(new THREE.Mesh(geo, fillMat)).children.at(-1), zr[0], zr[1]);
+      if (!lineMat) continue;
+      const idx = [];
+      for (let iz = 0; iz <= gz; iz++) for (let ix = 0; ix <= gx; ix++) { const a = iz * (gx + 1) + ix; if (ix < gx) idx.push(a, a + 1); if (iz < gz) idx.push(a, a + gx + 1); }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', geo.attributes.position); lg.setAttribute('sand', geo.attributes.sand); lg.setAttribute('wet', geo.attributes.wet); lg.setIndex(idx);
+      lg.boundingSphere = geo.boundingSphere; const ls = new THREE.LineSegments(lg, lineMat); scene.add(ls); farCull(ls, zr[0], zr[1]);
+    }
   }
   // creek water + log bridge
   {
@@ -110,26 +127,42 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // rocks (placed by the sim's world generator, so collisions match what you see)
   for (const o of world.rocks) { const m = makeRock(o.r, o.x * 0.37 + o.z); m.position.set(o.x, hgt(o.x, o.z) + o.r * 0.2, o.z); m.rotation.y = o.rot; scene.add(m); }
   // grass
+  // (clumps by the same density as before the valley grew: 110 over the first 460 x 66; one mesh per CHUNK of route,
+  // so the strips out of view are skipped)
+  const F = world.FLOOR ?? 24;
   {
-    const A = { pos: [], aT: [], aP: [], aH: [] }, solid = world.colliders;
-    const junk = { pos: [], aT: [], aP: [], aH: [] }, thicket = (x, z) => (world.brambles || []).some(b => inPatch(b, x, z, 1));
-    const blade = (x, z, height, w) => pushBlade(thicket(x, z) ? junk : A, x, hgt(x, z), z, height, w, rnd);   // none in the thickets (same draws either way)
-    for (let c = 0; c < 110; c++) {
+    const parts = new Map(), part = z => { const k = Math.floor((z - Z0) / CHUNK); if (!parts.has(k)) parts.set(k, { pos: [], aT: [], aP: [], aH: [] }); return parts.get(k); };
+    const solid = world.colliders, junk = { pos: [], aT: [], aP: [], aH: [] }, thicket = (x, z) => (world.brambles || []).some(b => inPatch(b, x, z, 1));
+    const blade = (A, x, z, height, w) => pushBlade(thicket(x, z) ? junk : A, x, hgt(x, z), z, height, w, rnd);   // none in the thickets (same draws either way)
+    const clumps = Math.round(110 * (route.length + 20) / 460 * (F + 9) / 33);
+    for (let c = 0; c < clumps; c++) {
       let cx, cz, tries = 0;
-      do { cx = rnd() < 0.62 ? (rnd() < 0.5 ? -1 : 1) * R(15, 33) : R(-26, 26); cz = R(-20, 440); tries++; }
+      do { cx = rnd() < 0.62 ? (rnd() < 0.5 ? -1 : 1) * R(F - 9, F + 9) : R(-(F + 2), F + 2); cz = R(-20, route.length - 5); tries++; }
       while (tries < 20 && (world.pathDist(cx, cz) < 6 || Math.abs(cz - CZ) < 8 || solid.some(o => Math.hypot(o.x - cx, o.z - cz) < o.r + 1)));
-      const n = 4 + Math.floor(R(0, 9));
-      for (let i = 0; i < n; i++) blade(cx + R(-2.6, 2.6), cz + R(-2.6, 2.6), R(4, 13), R(0.35, 0.7));
+      const n = 4 + Math.floor(R(0, 9)), A = part(cz);
+      for (let i = 0; i < n; i++) blade(A, cx + R(-2.6, 2.6), cz + R(-2.6, 2.6), R(4, 13), R(0.35, 0.7));
     }
-    scene.add(makeGrass(A));
+    for (const [k, A] of parts) if (A.pos.length) { const m = makeGrass(A); m.name = 'grass'; scene.add(m); farCull(m, Z0 + k * CHUNK - 4, Z0 + (k + 1) * CHUNK + 4); }
+  }
+  // fern beds (route.ferns, habitat 'fern'): a ring of tall arching ferns round each bed's middle, one batch a bed
+  for (const [i, f] of (route.ferns || []).entries()) {
+    const fr = makeRandom((route.worldSeed | 0) * 613 + i * 37 + 3), FR = (a, b) => a + (b - a) * fr(), FB = makeBatch();
+    const n = Math.round(3 + f.r * 0.8);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2 + FR(-0.3, 0.3), d = f.r * FR(0.35, 0.95), x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d;
+      if (world.colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 0.3)) continue;
+      addFern(FB, { p: [x, hgt(x, z), z], r: [0, FR(0, 6.28), 0], s: FR(2, 3.2) }, FR(0, 1));   // (2 to 4 tall: ferns loom over a ladybug-sized cafe)
+    }
+    const g = FB.build(); g.name = 'ferns'; scene.add(g); farCull(g, f.z - f.r - 2, f.z + f.r + 2);
   }
   // mushrooms, town
   {
     for (let i = 0; i < 16; i++) {
-      const side = i % 2 ? 1 : -1, x = side * R(18, 28), z = R(20, 390);
+      const side = i % 2 ? 1 : -1, x = side * R(F - 6, F + 4), z = R(20, TOWN_Z - 12);
       if (Math.abs(z - CZ) < 10) continue;
       const m = makeMushroom(R(0.8, 1.6), [0x6fa8ff, 0x9ff5e6, 0xc49bff][i % 3]); m.position.set(x, hgt(x, z), z);
-      if ((world.brambles || []).some(b => inPatch(b, x, z, 1))) { R(0, 6); continue; }   // not in a thicket (the same draws either way) m.rotation.y = R(0, 6); scene.add(m);
+      if ((world.brambles || []).some(b => inPatch(b, x, z, 1))) { R(0, 6); continue; }   // not in a thicket (the same draws either way)
+      m.rotation.y = R(0, 6); scene.add(m); farCull(m, z - 4, z + 4);
     }
     for (const [x, z] of route.town.houses) { const m = makeMushroom(R(2.4, 3.2), [0xff9f6b, 0xc49bff, 0x6fa8ff][Math.floor(R(0, 3))], true); m.position.set(x, hgt(x, z), z); m.lookAt(0, m.position.y, TOWN_Z + 18); scene.add(m); }
     for (let x = -24; x <= 24; x += 4) { const lan = makeLantern(); lan.position.set(x, hgt(x, TOWN_Z), TOWN_Z); scene.add(lan); }
@@ -396,13 +429,15 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
 
   // where a patron spirit is drawn (a tower mists at it)
   const spiritPoint = (sid, out) => { const v = views.get(sid); if (!v) return null; const g = v.h || v.g; return out.set(g.position.x, g.position.y + 0.4, g.position.z); };
-  const ctx = { scene, world, hgt, looks, near: 48, inkStep, pop, avatarView, avatarArt, spiritPoint };
+  const ctx = { scene, world, hgt, looks, near: 48, inkStep, pop, avatarView, avatarArt, spiritPoint, farCull };
   for (const f of Object.values(CLIENT_FEATURES)) if (f.view) layers.push(f.view(ctx));
 
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
   function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
     const B = I.beetle, time = S.time, live = S.phase === 'play';
+    { const far = Math.max(scene.fog.far, 125) + 20, cz = cam ? cam.position.z : B.z;   // (125: the map inset's fog)
+      for (const P of farParts) P.o.visible = Math.min(Math.abs(cz - clamp(cz, P.z0, P.z1)), Math.abs(B.z - clamp(B.z, P.z0, P.z1))) < far; }
     useBody(world.content.stages?.[S.prog?.stage]?.body || 'beetle');
     cafeVisuals(S.cafe.open, B, dt, time);
     beetle.g.position.set(B.x, B.y - 0.12 * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;

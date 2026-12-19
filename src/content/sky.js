@@ -8,6 +8,6 @@
 //   seed    a tower seed in a bubble: a free level 1 tower of its kind in the kit, to drop anywhere
 // The sim reads them as balance.sky (merged into BALANCE through content/features.js).
 export const SKY = {
-  count: 16, height: [6.4, 8.4], drift: 0.9, pick: 2.1,
+  count: 19, height: [6.4, 8.4], drift: 0.9, pick: 2.1,
   kinds: { puff: { weight: 7, glow: 10 }, pebble: { weight: 3, pebbles: 2 }, seed: { weight: 4 } },
 };

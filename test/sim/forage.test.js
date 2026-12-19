@@ -6,6 +6,7 @@ import { makeWorld, ripe, nightAt, beamOn, topSpeed, packCfg, beetleToWorld } fr
 import { CONTENT } from '../../src/content/index.js';
 
 const ING = CONTENT.ingredients, idx = id => ING.findIndex(g => g.id === id);
+const noTraps = { balance: { traps: { kinds: { tangleroot: { count: 0 }, tripsilk: { count: 0 } } } } };   // (a running avatar could step into one: test/sim/traps.test.js)
 // step outside as the Beast (or kind) and stand it next to plant k
 function outAt(g, k, pid = 'p1', kind = 'beast') {
   g.cmd('enter', { station: 'exit', kind }, pid);
@@ -27,7 +28,7 @@ test('every growing ingredient has plants on open ground along the route, the sa
   const route = a.plants.filter(p => !p.yard);   // (the practice yard's round the glade: test/sim/lobby.test.js)
   for (const [gi, g] of ING.entries()) assert.equal(route.filter(p => p.g === gi).length, g.count, g.id);
   for (const p of route) {
-    assert.ok(Math.abs(p.x) < 27 && p.z > a.route.start.z && p.z < a.route.town.z, 'inside the corridor');
+    assert.ok(Math.abs(p.x) < a.FLOOR + 3 && p.z > a.route.start.z && p.z < a.route.town.z, 'inside the corridor');
     if (ING[p.g].habitat === 'high') { assert.ok(a.perches.some(o => Math.abs(o.top - p.y) < 1e-9 && Math.hypot(o.x - p.x, o.z - p.z) < o.r), 'up on a perch'); continue; }
     for (const o of a.colliders) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r, 'not inside a rock or a perch');
   }
@@ -60,7 +61,7 @@ test('the Beast harvests a ripe plant into its pack; the plant regrows after a w
 
 test('the Beast and the Waiter both forage, only within reach, into the same pack', () => {
   const g = setup(), k = ripePlant(g, 'mossbulb'), p = outAt(g, k);
-  p.av.x += 5; assert.deepEqual(types(g.cmd('harvest')), []);
+  p.av.x += 5; assert.ok(!types(g.cmd('harvest')).some(t => t === 'harvested' || t === 'notRipe'), 'nothing in reach');
   Object.assign(p.av, { x: g.world.plants[k].x + 0.4, z: g.world.plants[k].z, y: g.world.plants[k].y });   // back by the plant (the rocks may have nudged it) assert.ok(types(g.cmd('harvest')).includes('harvested'), 'the Beast picks');
   // the Waiter picks too (Moss, 2026-12-16), into the pack it carries in a sling under its tank
   const h = setup(), k2 = ripePlant(h, 'mossbulb'), q = outAt(h, k2, 'p1', 'waiter');
@@ -72,7 +73,7 @@ test('the Beast and the Waiter both forage, only within reach, into the same pac
 });
 
 test('a loaded pack slows the Waiter too', () => {
-  const run = n => { const h = setup(), q = outAt(h, 0, 'p1', 'waiter'); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(2)); return q.av.speed; };
+  const run = n => { const h = setup({ over: noTraps }), q = outAt(h, 0, 'p1', 'waiter'); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(2)); return q.av.speed; };
   assert.ok(run(4) < run(0) * 0.85);
 });
 
@@ -84,7 +85,7 @@ test('the pack holds 4, and every full slot slows the Beast', () => {
   assert.equal(p.pack.length, F.pack);
   assert.ok(Math.abs(topSpeed(packCfg(g.world, cfg, 4)) - topSpeed(cfg) * (1 - 4 * F.slowPerItem)) < 1e-9);
   // and it really runs slower in the sim
-  const run = n => { const h = setup(), q = outAt(h, 0); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(3)); return q.av.speed; };
+  const run = n => { const h = setup({ over: noTraps }), q = outAt(h, 0); q.pack = Array(n).fill(0); h.cmd('avatar', { x: 0, z: 1 }); h.run(h.secs(3)); return q.av.speed; };
   assert.ok(run(4) < run(0) * 0.85);
 });
 

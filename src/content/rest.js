@@ -10,5 +10,5 @@
 export const REST = {
   regen: 0.8, cap: 0.6, hollowRegen: 2.5, hollowCap: 1,
   settle: 2, notice: 0.4, wake: 0.5,
-  hollows: [{ z: 60 }, { z: 178 }, { z: 284 }, { z: 358 }], r: 5,
+  hollows: [{ z: 60 }, { z: 178 }, { z: 284 }, { z: 358 }, { z: 440 }], r: 5,
 };

@@ -139,7 +139,7 @@ test('reaching the town wins; running out of Glow loses; then commands stop', ()
 test('Navigator alone walks the whole route without getting stuck', () => {
   const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, waves: { on: false }, frenzy: { on: false }, bosses: { list: [] } } } });   // the path alone (waves hold it open: test/sim/waves.test.js; Thornback coils round it: test/sim/bosses.test.js)
   withBots(g); g.cmd('enter', { station: 'automate' }); g.cmd('drink', { i: 0 }); g.cmd('leave');
-  g.run(g.secs(600));
+  g.run(g.secs(900));   // (about 800 s since the Fernwood made the route longer)
   assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)}`);
 });
 

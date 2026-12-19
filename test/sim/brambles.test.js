@@ -46,7 +46,7 @@ test('the mazes are static world data: the same on every machine, all reachable,
     assert.equal(m.lairs.length, CONTENT.route.brambles[m.i].shadows);
     assert.ok(a.pathDist(m.x, m.z) > 12, 'well off the cafe path');
     assert.ok(!a.rocks.some(o => inPatch(m, o.x, o.z, 0.5)), 'no rocks inside');
-    assert.ok(!a.plants.some(p => inPatch(m, p.x, p.z, 0.5)), 'no plants inside');
+    assert.ok(!a.plants.some(p => inPatch(m, p.x, p.z, 0.5) && CONTENT.ingredients[p.g].habitat !== 'bramble'), 'no plants inside but bramblenuts');
     assert.ok(!a.perches.some(o => inPatch(m, o.x, o.z, o.r)), 'no perches inside');
   }
   // the client's decor generator keeps its sequence

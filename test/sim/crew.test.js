@@ -42,7 +42,9 @@ test('a marker it cannot reach is put aside, then taken off the map, and it goes
 
 // a plain ground plant beside the path a little ahead, ripe and scouted
 const W = makeWorld(CONTENT);
-const K = W.plants.findIndex(p => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - W.hgt(p.x, p.z) < 0.5 && p.z > 70 && p.z < 300 && Math.abs(p.x - pathX(W, p.z)) < 10; });
+// (one with no other plant near it or ahead of it, or the cafe would rightly stop again for that one)
+const K = W.plants.findIndex((p, k) => { const g = CONTENT.ingredients[p.g]; return !g.moonlit && p.y - W.hgt(p.x, p.z) < 0.5 && p.z > 70 && p.z < 300 && Math.abs(p.x - pathX(W, p.z)) < 10
+  && !W.plants.some((q, j) => j !== k && q.z > p.z - 5 && Math.hypot(q.x - p.x, q.z - p.z) < 15); });
 test('with the Foragor, it stops beside scouted ripe plants until they are picked, then walks on', () => {
   const g = crew({}, ['nav', 'forage']), { S } = g, p = g.world.plants[K], G = CONTENT.ingredients[p.g];
   S.time = (G.ripe[0] + G.ripe[1]) / 2 * CONTENT.balance.forage.night;
@@ -53,7 +55,8 @@ test('with the Foragor, it stops beside scouted ripe plants until they are picke
   assert.ok(stopped, 'it stopped for the Foragor');
   assert.ok(g.events.some(e => e.type === 'forageIn'), 'the Foragor brought it in');
   g.run(g.secs(N.forageMax + 10));
-  assert.notEqual(S.crew.plan, 'forage'); assert.ok(S.beetle.z > p.z + 5, 'walked on');
+  assert.ok(S.beetle.z > p.z + 5, 'walked on');   // (it may well have stopped again for the next ripe plant up the route)
+  assert.ok(!(S.crew.plan === 'forage' && S.foragor.k === K), 'done with that plant');
 });
 
 test('low on Glow, it walks to a hollow ahead, beds down there and gets up when rested', () => {
