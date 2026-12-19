@@ -25,6 +25,7 @@ import { makeKiteOut } from './kite-out.js';
 import { kiteView } from './features/kite.js';
 import { makeLightPools } from './light-pools.js';
 import { makeCounterUI } from './counter-ui.js';
+import { makeAskAlerts } from './ask-alerts.js';
 import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
@@ -134,6 +135,7 @@ const bout = makeBeastOut({ send });   // the Beast outside: Tail (hold: rooted,
 const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
 const sleepyBtn = makeSleepyButton({ send, world });   // the Overseer's sleepy brew drops (sleepy-drop.js, sim/sleepy.js)
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
+const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks, nook, send });   // empty drinks asked for, where the brewer looks (ask-alerts.js)
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const SOUND_BTNS = ['bSound', 'bTownSound'];   // the run's top bar and the town's (game/town-ui.js)
@@ -406,7 +408,7 @@ function onEvents(evs) {
   let setOff = false;
   for (const e of evs) {
     changed = true;
-    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me);
+    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
     if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = true;   // everyone boarded in town, or stood on the lobby's start pad: the run (online the room starts it)
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
@@ -771,6 +773,7 @@ function frame(now) {
   if (lobbyHud.frame(S, me, dt, { maker: !!maker })) hazeTo(renderer, [outside.scene, deck.scene, nook.scene, mapView.scene]);   // daylight in the lobby (art/paper.js)
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); lobbyHud.drawLogo(renderer, H, dt); }   // the spirit maker draws over everything
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
+  askAlerts.frame(S, me, maker ? 'maker' : m, W, H);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
@@ -848,7 +851,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
-  sound, send, stepTicks, gamepad, pause, levels, counterUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
+  sound, send, stepTicks, gamepad, pause, levels, counterUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
