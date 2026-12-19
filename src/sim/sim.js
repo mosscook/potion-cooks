@@ -56,7 +56,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space); Waiter also bow, bomb, squeeze (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space), pounce (held), pounceN (count of Pounce presses), pounceYaw, pounceDist (0..1, while aimed by a thumb slide; sim/pounce.js); Waiter also bow, bomb, squeeze (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -696,6 +696,7 @@ export function applyMove(p, c) {
     p.avIn = { x, z, y: clamp(finite(c.y), -1, 1), jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, squeeze: !!c.squeeze, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
     // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
     if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
+    if (c.pounceN != null) { p.avIn.pounce = !!c.pounce; p.avIn.pounceN = Math.trunc(finite(c.pounceN)); p.avIn.pounceYaw = c.pounceYaw == null ? null : finite(c.pounceYaw); if (c.pounceDist != null && Number.isFinite(+c.pounceDist)) p.avIn.pounceDist = clamp(+c.pounceDist, 0, 1); }   // the Beast's pounce (sim/pounce.js)
     if (c.tail) { let tx = finite(c.tx), tz = finite(c.tz); const tl = Math.hypot(tx, tz); if (tl > 1) { tx /= tl; tz /= tl; } Object.assign(p.avIn, { tail: true, tx, tz }); }   // the Beast's tail swing (sim/beast.js)
   }
 }
@@ -713,7 +714,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
   const groundAt = world.surfaceAt ? (x, z) => world.surfaceAt(x, z, av.y) : (x, z) => world.hgt(x, z);
   const cfg = packCfg(world, avatarUpgrades(S, world, av.kind, levelCfg(S, world, p, world.content.avatars[av.kind])), p.pack?.length || 0);   // the player's level stats (sim/levels.js), the family's town upgrades (the Beast's Spring paws, sim/town.js); a loaded pack slows the avatar
-  const targets = waiter || av.tail || p.avIn?.tail ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
+  const targets = waiter || av.tail || p.avIn?.tail || av.pounce ? avatarTargets(S, world, av) : null, SC = !waiter && cfg.scramble;
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
     if (av.climb) {   // the Beast scrambling up a perch wall: scripted until it stands on the top
       const e = stepScramble(av, SC || { exitSpeed: 1 }, dt / n); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
@@ -729,7 +730,7 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
     for (const f of HOOKS.avatarMoved) f.avatarMoved(S, world, av, API);   // e.g. bramble hedges
     if (perches.length) {
       perchWalls(perches, PC, av);
-      const e = SC && !av.ride && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
+      const e = SC && !av.ride && !av.pounce && tryScramble(perches, PC, SC, av); if (e && !predict) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
     }
     const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz);
     if (d > A.leash) { av.x = B.x + dx / d * A.leash; av.z = B.z + dz / d * A.leash; }
@@ -818,7 +819,7 @@ function avatarHits(S, world, p, evs, ev, predict) {
     if (AV_EVENTS.has(e.type)) ev.push({ ...e, type: 'av', act: e.type, pid: p.id });
   }
 }
-const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail', 'grab', 'mantle', 'letGo', 'splash', 'squirt']);
+const AV_EVENTS = new Set(['swing', 'land', 'hit', 'loose', 'thunk', 'roll', 'jump', 'lock', 'unlock', 'mode', 'empty', 'nock', 'lift', 'lob', 'boom', 'tail', 'grab', 'mantle', 'letGo', 'splash', 'squirt', 'crouch', 'pounce']);
 // the first feature whose hit hook takes this hit: its answer (true or 'silent'), else false
 function featureHit(S, world, e, p, ev) {
   for (const f of HOOKS.hit) { const r = f.hit(S, world, e, p, ev, API); if (r) return r; }

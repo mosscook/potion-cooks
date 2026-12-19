@@ -1,8 +1,8 @@
 ---
-summary: The eight ingredients, where and when they grow, carrying them home, and what they do in a brew.
+summary: The twelve ingredients, where and when they grow, carrying them home, and what they do in a brew.
 status: live
 code: src/sim/forage.js, src/content/ingredients.js, src/content/forage.js, src/art/plants.js
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 ## Why forage
 
@@ -28,14 +28,21 @@ The pantry holds **24** in a grown beetle and 12 in a larva. The **Larder** evol
 
 ## Reading the night
 
-Each ingredient has a **ripe window** on the night clock. Emberberries are ripe early and close after about two thirds of the night; Dewdrops open a third of the way in; Puffcaps only in the middle of the night. **Moonpetals** only open while their own moonbeam rests on them, a beam that comes and goes. **Thornrose** grows only on top of the high places that only the Beast can climb.
+Each ingredient has a **ripe window** on the night clock. Emberberries are ripe early and close after about two thirds of the night; Dewdrops open a third of the way in; Puffcaps only in the middle of the night. **Moonpetals** only open while their own moonbeam rests on them, a beam that comes and goes. **Thornrose** grows only on top of the high places that only the Beast can climb. **Fiddleheads** are best early: their tips unroll after about half the night. **Dozy poppies** do the opposite and only nod open in the second half.
+
+## Where the new ones grow
+
+- **Firecress**, peppery and red, grows on the creek banks. It brews into Ember like an Emberberry.
+- **Fiddleheads** grow in the **fern beds**: patches of tall ferns, most of them in the [Fernwood](the-route#along-the-way) just before Mushroom Hollow, a few by the creek and in the shade. They brew into Moss.
+- **Dozy poppies** grow in open clearings and brew into Dew.
+- **Bramblenuts** grow only deep inside the [bramble mazes](brambles), where the shadow spirits sleep: a rare prize for a brave forager.
 
 > [!tip] Scout first, then pick
 > Plants show on the [Map](map-station) as diamonds in their colour once the fog is cleared. Send the Beast ahead to find a patch, mark it, and pick on the way past.
 
 ## What the others do
 
-Only Emberberry, Dewdrop and Mossbulb brew into drinks today. The others are **add-ins**: each has a trait (bright, fizz, thick, sharp, glimmer) that recipes will use.
+Emberberry and Firecress brew into Ember, Dewdrop and Dozy poppy into Dew, Mossbulb and Fiddlehead into Moss. The others are **add-ins**: each has a trait (bright, fizz, thick, sharp, glimmer, crunchy) that recipes will use.
 
 > [!plan] Coming
 > - **Harvest mini games**: tug, dig, shake and pop, one per ingredient, in place of the single tap.

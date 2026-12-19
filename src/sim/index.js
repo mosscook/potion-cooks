@@ -31,6 +31,7 @@ export * from './overseer.js';
 export * from './patrons.js';
 export * from './pause.js';
 export * from './perches.js';
+export * from './pounce.js';
 export * from './progress.js';
 export * from './quests.js';
 export * from './regulars.js';

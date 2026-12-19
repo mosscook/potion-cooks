@@ -6,7 +6,7 @@ import { sleepyCarry } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const SL = CONTENT.balance.sleepy;
-const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } };
+const quiet = { balance: { glow: { start: 200, max: 500 }, crowds: { group: { first: 9999 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false }, mines: { count: 0 } } };   // (no floating mines to bump: test/sim/mines.test.js)
 
 // p1 out as the Overseer right over spirit s (the cafe parked a little way off)
 function over(g, s, kind = 'overseer') {

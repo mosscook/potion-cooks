@@ -133,6 +133,13 @@ ripe window, regrow, trait, drink) and `balance.forage`; rules in `sim/forage.js
 - The Waiter forages too (Moss, 2026-12-16; `balance.forage.avatars`): same Harvest button (on top of its button arc,
   above the right Bow), same E key, same pack, slowdown and unloading. What it carries hangs in a sling under its
   tank, one little bundle per item (art/waiter.js `setPack`). Swapping avatars outside keeps the pack.
+- More forage and a bigger map (Moss 2026-12-19): Firecress (creek, brews Ember), Fiddlehead (habitat `fern`: the
+  fern beds in `route.ferns`, brews Moss), Dozy poppy (clearings, late night, brews Dew), Bramblenut (habitat
+  `bramble`: deep maze cells, never a door, the heart or a lair). New ingredients go at the end of the list (packs and
+  the pantry hold indices). The valley floor is wider (`route.floor` 28, was 24; `halfWidth` 35) and the Fernwood
+  (z ~390 to 490: fern beds, a fifth maze, a hollow, a Beast-only climb and bluff) runs before the town (z 492, route
+  535). The first valley's rocks keep their exact draws (`route.rocks.spread`); `rocks.more` adds the new ground's.
+  The client hides terrain, grass, fern and plant strips past the fog (`farCull` in world-view.js).
 - Not yet: harvest mini games, thieves, recipes and traits (the next PRs in the build order).
 
 ## The Waiter's energy: shrubs, hives, cracked stones and bombs (Moss, 2026-12-16)

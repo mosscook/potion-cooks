@@ -59,6 +59,7 @@ const P = {
   beast: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12"/><path d="M9 13l1.5 1M15 13l-1.5 1"/><polygon points="12,16 13.4,17.4 12,18.6 10.6,17.4" class="f"/>',
   tail: '<path d="M3 21c4.5 0 8-2.2 10-6.5"/><circle cx="16.5" cy="8.5" r="5" class="t"/><path d="M13.6 5.6l5.8 5.8M19.4 5.6l-5.8 5.8" stroke-opacity=".55"/><path d="M8 4.5C5.5 5 4 6.5 3.5 9" stroke-dasharray="1.6 2"/>',   // the Beast's tail swing
   orb: '<circle cx="14.5" cy="12" r="7" class="t"/><path d="M11 8.8a4.6 4.6 0 0 1 5.6-.9" stroke-opacity=".6"/><path d="M2 21.5h20"/><path d="M1.5 9h3.5M1 12.5h3.5M2 16h3" stroke-dasharray="1.6 1.6"/>',   // the Beast's rolling orb
+  pounce: '<path d="M2 20.5c2.5-1 4-3.5 6-6.5 1.6-2.4 3.8-4.6 7-5.2" /><path d="M13.5 8.2l3-3.2.6 3.4" /><rect x="15.6" y="9.8" width="6.4" height="3.4" rx="1.4" transform="rotate(-20 18.8 11.5)" class="t"/><path d="M5 22h4M11 22h3" stroke-dasharray="1.6 1.6"/>',   // the Beast's stealth pounce: a leap with a bottle in its mouth
   camo: '<polygon points="3,3 8.5,8 15.5,8 21,3 19.5,12 15,20 9,20 4.5,12" stroke-dasharray="2.2 2.6"/><path d="M9.5 13.5h5" stroke-opacity=".45"/>',   // the Beast's camouflage
   waiter: '<path d="M5 21L15.5 9.5"/><polygon points="17.5,2.5 22,5.5 21.5,10.5 17,11.5 13.5,8 14,4"/>',
   overseer: '<polygon points="2.5,12.5 6,10 18,10 21.5,12.5 18,15 6,15" class="t"/><polygon points="8.5,10 10,6.5 14,6.5 15.5,10"/><path d="M2.5 12.5h19" stroke-opacity=".45"/><polygon points="12,7.4 13,8.6 12,9.8 11,8.6" class="f"/><path d="M9 15l-2.2 6.5M15 15l2.2 6.5" stroke-dasharray="1.6 1.8"/>',   // the UFO (id overseer)
@@ -124,6 +125,12 @@ const P = {
   puffcap: '<path d="M2.5 12.5C3.5 6.5 7.5 4 12 4s8.5 2.5 9.5 8.5z" class="t"/><path d="M10 12.5l-.5 9h5l-.5-9"/><path d="M7.5 9h1M12.5 7h1M16 9.5h1"/>',
   ambersap: '<path d="M2 6h11.5l5.5-3.5"/><path d="M13.5 6l3.5 4"/><path d="M9 6v3.5"/><path d="M9 11l3 4.4a3.4 3.4 0 1 1-6 0z" class="t"/>',
   thornrose: '<path d="M12 22v-9M12 17l-3-1.5M12 15l3-1.5"/><polygon points="12,3 16,6 15,11 12,13 9,11 8,6" class="t"/><path d="M10 6.5l2 2.5 2-2.5"/>',
+  // Moss 2026-12-19: firecress (a cress sprig with round leaves), fiddlehead (a curled fern tip), dozypoppy (a nodding
+  // poppy with a z), bramblenut (a nut in its husk with a thorn)
+  firecress: '<path d="M12 22v-8M12 14l-5-4M12 14l5-4.5M12 17l-3.5-1.5"/><polygon points="7,4.5 9.6,6.4 9,9.6 5.8,10.4 4,8 5,5.4" class="t"/><polygon points="17,4 19.6,5.8 19.3,9 16.4,10 14.4,7.8 15.2,5" class="t"/><polygon points="12,2 14,3.6 13.6,6.4 11.6,7.4 10,5.4 10.6,3" class="t"/>',
+  fiddlehead: '<path d="M8 22c1-5 3-8 5.5-10"/><path d="M13.5 12c3.5-1 5.5-3.5 5.5-6.5a4.3 4.3 0 0 0-8.6 0c0 2 1.4 3.4 3.2 3.4a2 2 0 0 0 0-4" class="t"/><path d="M9.5 17l-3-1M11 14.5l-3.5-.5"/>',
+  dozypoppy: '<path d="M8 22c0-6 1-10 4.5-12.5"/><polygon points="12.5,9.5 9.5,7 9.5,3.5 12.5,2 15.5,3.5 15.5,7" class="t"/><path d="M15 15h5l-5 5h5"/>',
+  bramblenut: '<polygon points="12,8 17,10.5 18.5,15.5 15.5,20.5 8.5,20.5 5.5,15.5 7,10.5" class="t"/><path d="M7 10.5c1.5-2 3-2.5 5-2.5s3.5.5 5 2.5"/><path d="M12 8V4.5l3-2.5M12 4.5L9 3"/>',
   starmoth: '<polygon points="12,3 13.6,9 19.5,9.5 14.8,13 16.5,19.5 12,15.8 7.5,19.5 9.2,13 4.5,9.5 10.4,9" class="t"/><path d="M4 4l1 1M20 4l-1 1M19 20l-1-1"/>',
   // ---- bottles (fills marked "f" take a faint fill of the stroke colour)
   ember: '<g transform="translate(0 -1)"><polygon points="8.5,11 15.5,11 20,14.5 20,18.5 15.5,22 8.5,22 4,18.5 4,14.5" class="t"/><path d="M10 11V8.5h4V11"/><path d="M12 8.5C10 7.3 11 6 12 4.3c1 1.7 2 3 0 4.2z"/></g>',

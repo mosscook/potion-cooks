@@ -2,7 +2,7 @@
 // Paper look (Moss 2026-12-17: "sturdier, huskier, more like a fox or wolf with a thicker, fuller tail", then "less
 // creepy/gangly, more compact/chibi and cool/elegant. Still solid, very low poly"): the bones carry one solid clay
 // body, rebuilt each frame: a round trunk hanging below the back line, short sturdy legs in dark socks (opts.legs),
-// a pale collar with two ears (opts.ears) seating a bigger head, and a full brush of a tail tipped with white brew.
+// a pale collar (ears off since 2026-12-19; opts.ears brings them back) seating a bigger head, and a full brush of a tail tipped with white brew.
 // The spine and tail are one angular line of a few bones (neck, back, tail); scapula and pelvis hang the legs off
 // the shoulders and hips; front and hind legs each have their own Z of three bones, ending at the paw (no toe: Moss
 // 2026-12-15). A few rib hoops give the chest some depth. Proportions follow Moss's skeleton sketch of 2026-12-15.
@@ -26,6 +26,7 @@ import { makeInkSpirit, INK_DEFAULTS } from './ink.js';
 import { PAPER } from './paper.js';
 import { ClayBuf, clay } from './claymesh.js';
 import { Halo } from './halos.js';
+import { makeBottle } from './assets.js';
 
 // Moss's Beast defaults of 2026-12-15 (pasted from the viewer's Copy settings)
 export const BEAST_DEFAULTS = {
@@ -36,7 +37,7 @@ export const BEAST_DEFAULTS = {
   head: 1.4,       // spirit size
   legBend: 1,    // leg bone length: longer bones fold into a deeper Z
   legs: 0.56,     // how long the legs are (1 = the long legs of the first line frame; shorter stands lower and reads chibi)
-  ears: 1,        // size of the two ears on the collar behind the head (0 = none)
+  ears: 0,        // size of two ears on the collar behind the head (0 = none: Moss had them taken off, 2026-12-19, "earlike pokes on the top of the neck"; was 1)
   stance: 0.2,     // half the width of shoulders and hips (legs hang from there)
   ribs: 3,          // rib hoops each side
   ribDepth: 0.4,   // chest depth below the back, as a share of height
@@ -47,9 +48,9 @@ export const BEAST_DEFAULTS = {
   bank: 2,          // lean and curve into turns
   sway: 0.4,          // walking: shoulders and hips rock side to side over the planted paw; the head follows a little
   reach: 2,         // how far the legs stretch out in a leap
-  tail: 1.4,        // tail length, as a share of height
+  tail: 1.2,        // tail length, as a share of height (1.4 until its root moved out onto the rump, 2026-12-19)
   tailCurl: -0.15,    // extra curl toward the tip (+ up, - down)
-  tailFlow: 2.5,    // looser = more lag and whip
+  tailFlow: 1.5,    // looser = more lag and whip (2.5 until Moss found it too wobbly, 2026-12-19)
   color: 0xfff1cc,  // frame lines
   spirit: { color: 0xc49bff }, // ink spirit options over Moss's ink defaults (INK_DEFAULTS)
 };
@@ -99,6 +100,13 @@ const HOP = { frontY: 0.42, frontZ: 0.16, hindY: 0.44, hindZ: 0.02, hindBeta: 0.
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const frac = x => x - Math.floor(x);
 const TAU = Math.PI * 2, TAIL_N = 5;
+// where the tail leaves the body: back along the spine from the hip joint, and a little down (shares of height)
+const TAIL_ROOT = { back: 0.24, down: 0.02 };
+// the tail's calm sway when slow (Moss 2026-12-19: stiffer, more graceful, less floppy): amp = how far it swings
+// (rad, at the tip), rate = how fast (rad/s), lag = how far the wave trails down the tail, flick = the stalk's tip
+// twitch; keep = share of its own motion the tail keeps each 1/120 s (less = steadier); tipLoose = how much softer
+// the tip's spring is than the root's
+const TAIL_SWAY = { amp: 0.2, rate: 1.15, lag: 1.4, flick: 0.18, keep: 0.8, tipLoose: 0.35 };
 // the ruff's profile: [how far back along the neck, radius], in body heights
 const RUFF = [[-0.02, 0.1], [0.05, 0.225], [0.13, 0.25], [0.21, 0.16]];
 
@@ -143,6 +151,12 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
     const core = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.45, 0)), new THREE.LineBasicMaterial({ color: 0xbff7ff, transparent: true, opacity: 0.7 }));
     ball.add(fill, edges, core); ball.userData.core = core; }
+  // the pounce's bottle of white brew, held crosswise in the mouth under the head (sim/pounce.js); made the first time it
+  // is needed and on the root only while it is held. It keeps showing through the camouflage (its materials are the
+  // shared bottle ones, which the fade must not touch), so the player can see where their shimmering Beast is.
+  let mouth = null;
+  const mouthBottle = () => { if (!mouth) { mouth = new THREE.Group(); const b = makeBottle('white'); b.rotation.z = Math.PI / 2; b.position.x = (b.userData.height || 1) * 0.5; mouth.add(b);
+    mouth.traverse(x => { x.userData.noCamo = true; }); root.userData.mouth = mouth; } return mouth; };
   // the spirit rides as the head
   const headMount = new THREE.Group(), headOff = new THREE.Group(); root.add(headMount); headMount.add(headOff);
   let ink = null;
@@ -158,12 +172,12 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
   setColors();
 
   // animation state (visual only)
-  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, spin: 0, tailA: null, curl: 0, tumble: 0, flip: 0, lift: 0,
+  const A = { phase: 0, air: 0, rise: 0, power: 0, f: 1, vy0: 5, land: 0, landPw: 0, sq: 0, sqv: 0, pitch: 0, roll: 0, bend: 0, acc: 0, lastT: 0, gaitW: {}, tailInit: false, camo: 0, camoWas: false, root: 0, pc: 0, spin: 0, tailA: null, curl: 0, tumble: 0, flip: 0, lift: 0,
     saddle: { p: new THREE.Vector3(), q: new THREE.Quaternion(), on: false },   // where a pack sits on the back, in root space (art/cargo-pack.js follows it)
     tail: Array.from({ length: TAIL_N + 1 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() })), neckY: null };
   const G = {}; // blended gait params
   const V = () => new THREE.Vector3();
-  const S = V(), H = V(), T = V(), K = V(), N = V(), Nm = V(), J = V(), B = V(), r1 = V(), r2 = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
+  const S = V(), H = V(), TR = V(), T = V(), K = V(), N = V(), Nm = V(), J = V(), B = V(), r1 = V(), r2 = V(), pivot = V(), tmp = V(), tmp2 = V(), fwd = new THREE.Vector3(0, 0, 1), back = new THREE.Vector3(0, 0, -1);
   const knee = V(), ankle = V(), paw = V();
   const bodyM = new THREE.Matrix4(), bodyQ = new THREE.Quaternion(), qS = new THREE.Quaternion(), qH = new THREE.Quaternion(), eul = new THREE.Euler(), inv = new THREE.Matrix4(), rest = V();
   const ctrl = [], tailLocal = Array.from({ length: TAIL_N + 1 }, V);
@@ -226,7 +240,7 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     cb.grad(cy - 0.3 * h, col.belly, cy + 0.2 * h, col.pale); cb.open(6);
     for (const [back, r] of RUFF) cb.ring(cx - _a.x * back * h, cy - _a.y * back * h - back * 0.25 * h, cz - _a.z * back * h, _u.x, _u.y, _u.z, _w.x, _w.y, _w.z, r * h * k, r * h * 1.08, Math.PI / 6);
     if (E > 0.01) {
-      const perk = clamp(1 - 0.7 * sp01 - 0.6 * (A.gaitW.stalk || 0) - 0.7 * A.root, 0, 1), len = 0.34 * h * E, out = 0.3 + 0.1 * perk, bk = 0.95 - 0.75 * perk;   // perked: up and a little out; laid back: along the neck
+      const perk = clamp(1 - 0.7 * sp01 - 0.6 * (A.gaitW.stalk || 0) - 0.7 * A.root - 0.8 * A.pc, 0, 1), len = 0.34 * h * E, out = 0.3 + 0.1 * perk, bk = 0.95 - 0.75 * perk;   // perked: up and a little out; laid back: along the neck
       for (const sd of [1, -1]) {
         const bx = cx + (_u.x * sd * 0.13 + _w.x * 0.13 - _a.x * 0.1) * h, by = cy + (_u.y * sd * 0.13 + _w.y * 0.13 - _a.y * 0.1) * h, bz = cz + (_u.z * sd * 0.13 + _w.z * 0.13 - _a.z * 0.1) * h;
         _e.copy(_w).addScaledVector(_u, sd * out).addScaledVector(_a, -bk).normalize().multiplyScalar(len);
@@ -311,18 +325,21 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const L = o.length * h * (1 - 0.14 * flexWave - 0.25 * curl) * (1 + A.air * key(lf, LEAP_F, LEAP.stretch) * lpw * o.reach * 0.5);
     // rooted for the tail swing: it crouches a little, braced
     const TS = s.tail && move?.tail ? s.tail : null; A.root += ((TS?.on ? 1 : 0) - A.root) * damp(10, dt);
+    // crouched for a pounce (sim/pounce.js): flat to the ground, hips a touch up and wiggling faster as the aim winds up
+    const PC = s.pounce?.ph === 'crouch' ? s.pounce : null; A.pc += ((PC ? 1 : 0) - A.pc) * damp(PC ? 12 : 8, dt);
+    const pc = A.pc, wig = pc * Math.sin(t * (9 + 10 * (PC?.k || 0))) * (0.3 + 0.7 * (PC?.k || 0));
     // braced for the swing: chest down between spread forelegs, hips up to anchor the tail, leaning away from the ball
     // (more the faster it goes round). bSide: which side of the body the ball is on; A.spin: how fast it swings (rad/s)
     let bSide = 0;
     if (TS) { const da = A.tailA === null ? 0 : Math.atan2(Math.sin(TS.a - A.tailA), Math.cos(TS.a - A.tailA)); A.tailA = TS.a; if (dt > 1e-4) A.spin += (clamp(da / dt, -16, 16) - A.spin) * damp(10, dt); bSide = Math.sin(TS.a - s.heading); }
     else { A.tailA = null; A.spin *= Math.exp(-8 * dt); }
     const brace = A.root, lean = brace * bSide * (0.14 + 0.16 * clamp(Math.abs(A.spin) / 10, 0, 1));
-    const lg = o.legs ?? 1, crouch = h * ((G.crouch + A.air * 0.05) * lg * lg + 0.05 * brace + 0.75 * (1 - lg));   // (short legs have less room to crouch)
+    const lg = o.legs ?? 1, crouch = h * ((G.crouch + A.air * 0.05) * lg * lg + 0.05 * brace + 0.75 * (1 - lg) + 0.3 * pc);   // (short legs have less room to crouch)
     // footfall load per girdle: a girdle sinks while its paws carry weight, and rises between
     const legP = i => frac(ph + G.off[i]);
     const load = (i, j) => { let l = 0; for (const k of [i, j]) { const p = legP(k); if (p < duty) l += Math.sin(Math.PI * p / duty); } return l; };
     const meanLoad = 4 * duty / Math.PI, bobA = G.bob * o.bob * h * lg * moving * (1 - A.air);
-    const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq * lg - 0.2 * h * brace, yH = h * 1.02 - crouch * 0.8 - 0.15 * h * (1 - lg) - bobA * (load(2, 3) - meanLoad) + A.sq * lg + 0.03 * h * brace;
+    const yS = h - crouch - bobA * (load(0, 1) - meanLoad) + A.sq * lg - 0.2 * h * brace - 0.06 * h * pc, yH = h * 1.02 - crouch * 0.8 + 0.07 * h * pc - 0.15 * h * (1 - lg) - bobA * (load(2, 3) - meanLoad) + A.sq * lg + 0.03 * h * brace;
     // back: withers S -> mid back T -> loin K -> croup H, a few straight bones
     S.set(0, yS, L / 2); H.set(0, yH, -L / 2);
     const arch = (o.arch + 0.2 * flexWave + A.air * lerp(0.08, key(lf, LEAP_F, LEAP.arch) * o.reach * 0.5, lpw) + 0.06 * landW + 0.32 * curl) * h - (G.crouch > 0.1 ? 0.04 * h : 0);   // (curled up: a round back)
@@ -338,13 +355,13 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     const rockS = rockW * (stanceOf(0) - stanceOf(1)), rockH = rockW * (stanceOf(2) - stanceOf(3)) * 0.6;
     eul.set(-A.pitch, 0, A.roll + lean + 0.28 * rockS, 'YXZ'); qS.setFromEuler(eul);
     eul.set(-A.pitch, 0, A.roll + lean + 0.28 * rockH, 'YXZ'); qH.setFromEuler(eul);
-    const shiftS = 0.09 * h * rockS + 0.02 * h * brace * bSide, shiftH = 0.09 * h * rockH - 0.1 * h * brace * bSide;   // (braced: the hips swing out away from the ball)
+    const shiftS = 0.09 * h * rockS + 0.02 * h * brace * bSide, shiftH = 0.09 * h * rockH - 0.1 * h * brace * bSide + 0.05 * h * wig;   // (braced: the hips swing out away from the ball; crouched: the wiggle)
     S.x += shiftS; H.x += shiftH; T.x += lerp(shiftS, shiftH, 0.36); K.x += lerp(shiftS, shiftH, 0.7);
     // curve into a turn: head and tail swing toward the inside
     const bendAt = v => { v.x += A.bend * (v.z * v.z) / Math.max(0.5, h); return v; };
     bendAt(S); bendAt(H); bendAt(T); bendAt(K);
     // neck: two bones; lower in fast gaits and stalking, level-ish in a leap; the head stays steadier than the body
-    const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3 + 0.2 * brace - 1.7 * curl, nl = o.neck * h;   // (curled up: the head tucked down to the chest)
+    const nAng = o.neckUp + G.neck - A.pitch * 0.5 + A.air * (A.rise - 0.5) * 0.3 + 0.2 * brace - 1.7 * curl - 0.75 * pc, nl = o.neck * h;   // (crouched: head low and forward)   // (curled up: the head tucked down to the chest)
     N.set(0, Math.sin(nAng) * nl, Math.cos(nAng) * nl).applyQuaternion(bodyQ).add(S);
     bendAt(N);
     // the neck soaks up most of the shoulders' sway; the head keeps some of it
@@ -362,22 +379,26 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
     // ---- tail: spring chain in world space so it lags, streams and whips
     root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
     const tailLen = o.tail * h, seg = tailLen / TAIL_N;
-    const baseAng = G.tail + A.air * (0.35 - A.rise * 0.5) + flexWave * -0.25 + Math.max(0, -A.acc) * 0.01;
-    // slow: a strong, lazy sway; fast: stiff, straight and sleek
-    const slow = (1 - sp01) ** 1.5, swayIdle = (Math.sin(t * 1.4) * 0.55 + Math.sin(t * 2.6 + 1) * 0.12) * slow;
+    // the root sits out on the rump, where the brush leaves the body (Moss 2026-12-19: it joined "too far into the
+    // body"; it used to start at the hip joint, deep inside the trunk)
+    TR.subVectors(H, K).normalize().multiplyScalar(TAIL_ROOT.back * h).add(H); TR.y -= TAIL_ROOT.down * h;
+    const baseAng = G.tail + A.air * (0.35 - A.rise * 0.5) + flexWave * -0.25 + Math.max(0, -A.acc) * 0.01 - 0.35 * A.pc;   // (crouched: low)
+    // slow: a calm, graceful sway that travels down the tail (Moss 2026-12-19: "stiffer and more graceful, less floppy
+    // wagging"; it was a big whole-tail wag); fast: stiff, straight and sleek
+    const slow = (1 - sp01) ** 1.5, SW = TAIL_SWAY;
     // slow: a relaxed, happy upward sweep along the whole tail; fast: it straightens out
     const tipCurl = o.tailCurl * (1 - 0.85 * sp01), happy = 0.34 * slow;
-    const flick = (A.gaitW.stalk || 0) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 14) * 0.5;
+    const flick = ((A.gaitW.stalk || 0) + A.pc) * Math.max(0, Math.sin(t * 2.3)) ** 6 * Math.sin(t * 9) * SW.flick;   // (stalking or crouched: a twitch of the tip)
     const T0 = A.tail[0];
-    tmp.copy(H).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
-    if (!A.tailInit) { for (let i = 1; i <= TAIL_N; i++) { tmp2.set(0, 0, -seg * i).add(H).applyMatrix4(root.matrixWorld); A.tail[i].p.copy(tmp2); A.tail[i].q.copy(tmp2); } A.tailInit = true; }
+    tmp.copy(TR).applyMatrix4(root.matrixWorld); T0.p.copy(tmp); T0.q.copy(tmp);
+    if (!A.tailInit) { for (let i = 1; i <= TAIL_N; i++) { tmp2.set(0, 0, -seg * i).add(TR).applyMatrix4(root.matrixWorld); A.tail[i].p.copy(tmp2); A.tail[i].q.copy(tmp2); } A.tailInit = true; }
     // rest pose, segment by segment, in root space
-    rest.copy(H); let ang = baseAng; const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h2 = dt / sub;
+    rest.copy(TR); let ang = baseAng; const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h2 = dt / sub;
     const restPts = tailLocal;
-    restPts[0].copy(H);
+    restPts[0].copy(TR);
     for (let i = 1; i <= TAIL_N; i++) {
       const u = i / TAIL_N; ang += happy * (1.2 - 0.4 * u) + tipCurl * 0.5 * u * u;
-      const side = (swayIdle + flick * u * u) * u;
+      const side = (SW.amp * slow * Math.sin(t * SW.rate - u * SW.lag) + flick * u * u) * u;
       rest.add(tmp.set(Math.sin(side) * seg, Math.sin(ang) * seg, -Math.cos(ang) * Math.cos(side) * seg).applyQuaternion(bodyQ));
       restPts[i].copy(rest);
     }
@@ -387,19 +408,19 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       const TC = move.tail, R = TC.reach * (0.35 + 0.65 * TS.g); ballG = TS.g;
       tmp2.set(s.x + Math.sin(TS.a) * R, s.y + TC.height * (0.5 + 0.5 * TS.g), s.z + Math.cos(TS.a) * R).applyMatrix4(inv);   // the ball, in root space
       // a slight upward bow, and the middle of the tail trails behind the ball as it swings round
-      const len = tmp2.distanceTo(H), lag = clamp(A.spin / 11, -1, 1) * len * 0.2, ca = Math.cos(TS.a - s.heading), sa = Math.sin(TS.a - s.heading);
-      let path = 0; rest.copy(H);
-      for (let i = 1; i <= TAIL_N; i++) { const u = i / TAIL_N, bow = Math.sin(Math.PI * u); tmp.lerpVectors(H, tmp2, u); tmp.y += bow * len * 0.1; tmp.x -= ca * lag * bow; tmp.z += sa * lag * bow;
+      const len = tmp2.distanceTo(TR), lag = clamp(A.spin / 11, -1, 1) * len * 0.2, ca = Math.cos(TS.a - s.heading), sa = Math.sin(TS.a - s.heading);
+      let path = 0; rest.copy(TR);
+      for (let i = 1; i <= TAIL_N; i++) { const u = i / TAIL_N, bow = Math.sin(Math.PI * u); tmp.lerpVectors(TR, tmp2, u); tmp.y += bow * len * 0.1; tmp.x -= ca * lag * bow; tmp.z += sa * lag * bow;
         path += tmp.distanceTo(rest); rest.copy(tmp); restPts[i].lerp(tmp, ballG); }
       segNow = lerp(seg, path / TAIL_N, ballG);
     }
     const stiff = 220 / (o.tailFlow * o.tailFlow) * (1 + 6 * sp01 * sp01) * (1 + 5 * ballG), floorY = root.matrixWorld.elements[13] - alt + 0.02;
     for (let k = 0; k < sub; k++) {
       for (let i = 1; i <= TAIL_N; i++) {
-        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - 0.62 * u * (1 - 0.7 * sp01));   // the tip stays loose enough to whip, not so loose it sags into a kink
+        const P = A.tail[i], u = i / TAIL_N, kk = stiff * (1 - SW.tipLoose * u * (1 - 0.7 * sp01));   // the tip a little looser, so it still follows through
         tmp.copy(restPts[i]).applyMatrix4(root.matrixWorld);
         // damp only the motion relative to the running body, so speed alone never drags the tail around
-        const bx = s.vx * h2, by = s.vy * h2, bz = s.vz * h2, dmp = lerp(0.9, 0.7, sp01);
+        const bx = s.vx * h2, by = s.vy * h2, bz = s.vz * h2, dmp = lerp(SW.keep, 0.7, sp01);
         const vx = (P.p.x - P.q.x) - bx, vy = (P.p.y - P.q.y) - by, vz = (P.p.z - P.q.z) - bz;
         P.q.copy(P.p);
         P.p.x += bx + vx * dmp + (tmp.x - P.p.x) * kk * h2 * h2; P.p.y += by + vy * dmp + (tmp.y - P.p.y) * kk * h2 * h2 - 0.4 * h2 * h2; P.p.z += bz + vz * dmp + (tmp.z - P.p.z) * kk * h2 * h2;
@@ -525,12 +546,16 @@ export function makeBeast(opts = {}, move = null, { groundAt = null } = {}) {
       headMount.updateMatrixWorld(true);
       ink.tick(t, dt, camera);
     }
+    // ---- the pounce: a bottle in its mouth while crouched and in the leap (gone as it bursts)
+    const holds = !!s.pounce;
+    if (holds !== !!mouth?.parent) { if (holds) root.add(mouthBottle()); else root.remove(mouth); }
+    if (holds) { const w = rH * 1.15; mouth.position.copy(headMount.position).addScaledVector(tmp, rH * 0.95); mouth.position.y -= rH * 1.0; mouth.rotation.set(0.25, 0.65, -0.2); mouth.scale.setScalar(w * 2 / (mouth.children[0].userData.height || 1)); }   // (turned a little, so it reads from behind and from the side)
     // ---- camouflage: the whole frame fades to a faint shimmer (its black fills step aside so nothing shows its outline)
     A.camo += ((s.camo > 0 ? 1 : 0) - A.camo) * damp(s.camo > 0 ? 10 : 5, dt);
     if (A.camo > 0.002 || A.camoWas) {
       const op = 1 - A.camo * (0.84 + 0.08 * Math.sin(t * 19) * Math.sin(t * 7.3)), hide = A.camo > 0.35;
       root.traverse(x => {
-        const m = x.material; if (!m) return;
+        const m = x.material; if (!m || x.userData.noCamo) return;
         if (x.isMesh && m.color && m.color.getHex() < 0x101010) { if (x.visible === hide) x.visible = !hide; return; }   // a black fill
         if (m.userData.op0 === undefined) { m.userData.op0 = m.opacity; if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } }
         m.opacity = m.userData.op0 * op;

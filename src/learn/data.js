@@ -25,7 +25,7 @@ const grid = cards => `<div class="cards">${cards.join('')}</div>`;
 const hex = v => '#' + v.toString(16).padStart(6, '0');
 
 const HABITAT = { sand: 'Sand edges and warm rocks', creek: 'Creek banks and wet hollows', rock: 'Against boulders', clearing: 'Open clearings',
-  log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Bramble patches', gift: 'Gifts from served spirits' };
+  log: 'The log bridge and big roots', high: 'On top of Beast-only climbs', bramble: 'Deep inside the bramble mazes', fern: 'Fern beds (most in the Fernwood)', gift: 'Gifts from served spirits' };
 const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 
 // what a town upgrade level does, in words (content/town.js fx)
@@ -279,6 +279,12 @@ export const BLOCKS = {
     return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}, faster than a gallop`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
       ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
+  // the stealth potion pounce (sim/pounce.js)
+  'beast-pounce'() {
+    const P = C.avatars.beast.pounce;
+    return facts([['When', 'only while camouflaged'], ['Distance', `${n(P.minDist)} for a tap, up to ${n(P.maxDist)} when held for ${sec(P.charge)}, or slide your thumb on the button to aim it`],
+      ['Splash', `${P.hits} white brew hits on every spirit within ${n(P.splash)} of where it lands; it breaks cracked stones like a bomb`], ['Afterwards', 'the camouflage ends and starts to recharge']]);
+  },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
   'waiter-climb'() {
@@ -326,6 +332,8 @@ export const BLOCKS = {
       stops.push([g[0].z, 'legs', g.length > 1 ? `A climb of ${g.length} steps` : `A tall ${kind}`, beast ? 'A Beast-only top with Thornrose growing on it.' : 'Low steps anyone can hop onto.']);
     }
     stops.push([R.sand.z, 'emberberry', 'The sand flats', 'Sand slows the beetle. Emberberries grow on the edges.']);
+    const fw = (R.ferns || []).filter(f => f.z > R.town.z - 110).sort((a, b) => a.z - b.z);   // the Fernwood: the fern beds before the town
+    if (fw.length) stops.push([fw[0].z - fw[0].r, 'fiddlehead', 'The Fernwood', `${fw.length} beds of tall ferns where Fiddleheads grow, a thicket and a mossy climb, before the town.`]);
     stops.push([R.town.z, 'mushroom', R.town.name, 'The town at the end of the route. Reach it to win the run.']);
     stops.sort((a, b) => a[0] - b[0]);
     return `<ol class="route">${stops.map(([z, i, name, txt]) => `<li><span class="z">${Math.round(z)}</span>${ic(i)}<span><b>${esc(name)}</b><small>${esc(txt)}</small></span></li>`).join('')}</ol>
@@ -382,7 +390,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[F]] or [[C]] again (hold)', 'Beast, while camouflaged: pounce (let go to leap)'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 

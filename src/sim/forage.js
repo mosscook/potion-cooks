@@ -24,12 +24,12 @@ const frac = v => v - Math.floor(v);
 // client's decor (world.decorRandom) keeps its exact sequence.
 export function placePlants(content, T, rocks, perches = [], brambles = []) {
   const route = content.route, ING = content.ingredients || [], rnd = makeRandom((route.worldSeed | 0) * 7919 + 101), R = (a, b) => a + (b - a) * rnd();
-  const inner = rocks.filter(o => o.collide && Math.abs(o.x) < 30), border = rocks.filter(o => o.collide && Math.abs(o.x) >= 30);
+  const F = T.FLOOR ?? 24, inner = rocks.filter(o => o.collide && Math.abs(o.x) < F + 6), border = rocks.filter(o => o.collide && Math.abs(o.x) >= F + 6);
   const z0 = 22, z1 = route.town.z - 14, cz = route.creek.z, CR = route.creek, LG = route.log, SD = route.sand;
   const plants = [];
   const clearOf = (x, z, pad) => !brambles.some(b => x > b.x0 - pad - 1 && x < b.x1 + pad + 1 && z > b.z0 - pad - 1 && z < b.z1 + pad + 1) && !inner.some(o => Math.hypot(o.x - x, o.z - z) < o.r * 0.92 + pad) && !perches.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad);
   const tops = perches.filter(o => o.beastOnly && o.peak);   // the tops of the climbs only the Beast can make
-  const ok = (x, z, pad = 0.6) => Math.abs(x) < 26.5 && z > z0 && z < z1 && T.creekBand(z) < 0.2 && !T.onLog(x, z) && clearOf(x, z, pad)
+  const ok = (x, z, pad = 0.6) => Math.abs(x) < F + 2.5 && z > z0 && z < z1 && T.creekBand(z) < 0.2 && !T.onLog(x, z) && clearOf(x, z, pad)
     && !plants.some(p => Math.hypot(p.x - x, p.z - z) < 2.4);
   const nextTo = (o, gap) => { const a = R(0, Math.PI * 2), d = o.r * 0.92 + gap; return [o.x + Math.sin(a) * d, o.z + Math.cos(a) * d]; };
   const inBin = (list, lo, hi) => { const c = list.filter(o => o.z > lo && o.z < hi); return c.length ? c[Math.floor(R(0, c.length))] : null; };
@@ -40,23 +40,37 @@ export function placePlants(content, T, rocks, perches = [], brambles = []) {
       const o = inBin(inner, lo, hi); return o ? nextTo(o, 0.7) : null;
     },
     creek: (n, lo, hi) => {           // the creek banks, or low wet hollows
-      if (n % 2 === 0) { const side = n % 4 === 0 ? -1 : 1; return [R(-25, 25), cz + side * (CR.half + CR.fade + R(0.4, 2.4))]; }
-      const x = R(-24, 24), z = R(lo, hi); return T.hgt(x, z) < -0.5 ? [x, z] : null;
+      if (n % 2 === 0) { const side = n % 4 === 0 ? -1 : 1; return [R(-(F + 1), F + 1), cz + side * (CR.half + CR.fade + R(0.4, 2.4))]; }
+      const x = R(-F, F), z = R(lo, hi); return T.hgt(x, z) < -0.5 ? [x, z] : null;
     },
     rock: (n, lo, hi) => { const o = inBin(inner, lo, hi); return o ? nextTo(o, 0.75) : null; },
     clearing: (n, lo, hi) => {        // open ground near the path, well away from rocks
-      const x = R(-22, 22), z = R(lo, hi), d = T.pathDist(x, z);
+      const x = R(-(F - 2), F - 2), z = R(lo, hi), d = T.pathDist(x, z);
       return d > 2.5 && d < 16 && clearOf(x, z, 4) ? [x, z] : null;
     },
     log: (n, lo, hi) => {             // both ends of the log bridge, then big border roots
       if (n < 2) return [LG.x + R(-1, 1), cz + (n ? 1 : -1) * (LG.halfL + R(0.8, 1.6))];
-      const o = inBin(border, lo, hi); return o ? [Math.sign(o.x) * R(24, 26), o.z + R(-1.5, 1.5)] : null;
+      const o = inBin(border, lo, hi); return o ? [Math.sign(o.x) * R(F, F + 2), o.z + R(-1.5, 1.5)] : null;
+    },
+    fern: (n) => {                    // inside a fern bed (route.ferns), the beds taken in turn
+      const B = route.ferns || []; if (!B.length) return null;
+      const f = B[n % B.length], a = R(0, Math.PI * 2), d = f.r * Math.sqrt(R(0, 0.55)); return [f.x + Math.sin(a) * d, f.z + Math.cos(a) * d];
     },
   };
   ING.forEach((g, gi) => {
     if (g.habitat === 'high') {   // on top of the tall perches, one each (the Beast scrambles up for them)
       tops.slice(0, g.count).forEach(o => { const a = R(0, Math.PI * 2), d = o.r * 0.35;
         plants.push({ g: gi, x: +(o.x + Math.sin(a) * d).toFixed(2), z: +(o.z + Math.cos(a) * d).toFixed(2), y: o.top, ph: R(0, 1), rot: R(0, Math.PI * 2) }); });
+      return;
+    }
+    if (g.habitat === 'bramble') {   // deep in the bramble mazes, the mazes taken in turn: never by a door, the heart or a lair
+      const per = brambles.map(b => { const deep = b.centres.map((c, k) => k).filter(k => b.dist[k] >= 2 && k !== b.heart.cell && !b.lairs.includes(k)
+        && !b.lairs.some(q => b.links[q].includes(k))).sort((a, c) => b.dist[c] - b.dist[a] || a - c); return { b, deep, used: [] }; });
+      for (let n = 0; n < g.count && per.length; n++) {
+        const P = per[n % per.length], k = P.deep.find(q => !P.used.includes(q) && !P.used.some(u => P.b.links[u].includes(q))); if (k == null) continue;
+        P.used.push(k); const [cx, cz] = P.b.centres[k], x = +(cx + R(-0.3, 0.3)).toFixed(2), z = +(cz + R(-0.3, 0.3)).toFixed(2);
+        plants.push({ g: gi, x, z, y: T.hgt(x, z), ph: R(0, 1), rot: R(0, Math.PI * 2) });
+      }
       return;
     }
     const spot = SPOT[g.habitat]; if (!spot || !g.count) return;
@@ -152,7 +166,7 @@ export function unload(S, world, p, ev) {
   if (!p.pack?.length) return;
   const max = S.cafe.stats?.pantry ?? world.content.balance.forage.pantry, items = [];   // Larder adds shelves (sim/growth.js)
   S.cafe.pantry ??= newPantry(world);
-  while (p.pack.length && pantryCount(S) < max) { const g = p.pack.shift(); S.cafe.pantry[g]++; items.push(g); }
+  while (p.pack.length && pantryCount(S) < max) { const g = p.pack.shift(); S.cafe.pantry[g] = (S.cafe.pantry[g] || 0) + 1; items.push(g); }   // (|| 0: a pantry from before the newer ingredients)
   if (items.length) ev.push({ type: 'unloaded', pid: p.id, items, n: items.length });
   if (p.pack.length && !p.pantryFullSaid) { ev.push({ type: 'pantryFull', pid: p.id }); p.pantryFullSaid = true; }
   if (!p.pack.length) delete p.pantryFullSaid;
