@@ -60,8 +60,8 @@ Benchmark times every technique at loads x1, x4 and x16 on the device and offers
 Numbers in the notes come from headless Chromium (no graphics chip, so no frame rates): draw calls and triangles
 from `__clouds.stats`, overdraw from `__clouds.measureFill()` (the overdraw view, where every cloud fragment adds
 a little red with nothing hidden). `measureFill('tested')` counts the fragments that get past solid balls drawn
-first, which is what lean shells really pay, and `measureFill(true)` those that reach shading. A first benchmark on
-a 120 Hz device (cloud sea, 1048 x 720) held 120 frames a second for the soft layer at sixteen times the sea, and
-52 and 18 for the full shells at four and sixteen times; lean shells have not been timed on a device yet.
+first, which is what lean shells really pay, and `measureFill(true)` those that reach shading. The page's benchmark on
+a 120 Hz iOS device (cloud sea, 1048 x 720, loads x1 / x4 / x16): soft layer 120 / 120 / 120 frames a second, lean
+shells 120 / 120 / 60, full shells 120 / 52 / 18. A real scene is about x1. An older, 60 Hz iPad has not been tried.
 
 Tests: `test/browser/clouds.test.js`; the page is also in `pages.test.js` and `artifacts.json` (`clouds`).

@@ -8,8 +8,9 @@ being remodelled. Tap a name at the top left to see one alone, <b>All</b> to see
 for the ground layer the airship ploughs through, and <b>Benchmark</b> to time them on this device.</p>
 
 <h3>Recommendation</h3>
-<p><b>Two looks are worth keeping. Seen on the device, the shell look was the favourite, so Lean shells is the
-first pick if the benchmark here says it is fast enough; the soft layer is the cheaper one to fall back on.</b></p>
+<p><b>Two looks are worth keeping. Seen on the device, the shell look was the favourite, and Lean shells proved
+fast enough there for a whole cloud sea, so it is the first pick; the soft layer is the cheaper one to fall back
+on.</b></p>
 <ul>
 <li><b>Lean shells.</b> The plush, furry look of Shell fluff with most of its work taken out. The solid ball is
 drawn first, so it hides every skin buried in a neighbouring ball before that skin costs anything. There are five
@@ -29,7 +30,7 @@ instead of soft, and it is the cheapest fluffy option, about the cost of plain b
 </ul>
 <p>Full Shell fluff multiplies the triangles by the number of skins, so a cloud sea of it is about 670,000
 triangles, and on the 120 Hz device it was benchmarked on it fell to 52 frames a second at four times the sea and
-18 at sixteen times, where every other technique held 77 or more. The ray-marched volume is the most cloud-like and
+18 at sixteen times. The ray-marched volume is the most cloud-like and
 the softest, but it is blurry at the size it has to be drawn, cannot be reshaped cheaply every frame, and hides the
 ball shapes that make a toy cloud read as a toy. Soft rim blends without sorting, so nearer and farther skins show
 through each other.</p>
@@ -37,8 +38,8 @@ through each other.</p>
 <h3>What each one costs</h3>
 <p>Patron scene at load x1 (72 balls) and the cloud sea (467 balls), picture 1036 x 720. Overdraw is how many cloud
 pixels are drawn for each pixel of the screen before anything hides anything, so it is a worst case; it is what an
-iPad's graphics chip mostly pays for. This page was built on a machine with no graphics chip, so there are no frame
-rates here: press Benchmark on the iPad for those.</p>
+iPad's graphics chip mostly pays for. This table was measured on a machine with no graphics chip, so it has no frame
+rates; those are in the second table, and Benchmark times this device.</p>
 <table>
 <tr><th>Technique</th><th class="n">Draw calls</th><th class="n">Triangles</th><th class="n">Overdraw</th><th class="n">Sea triangles</th><th class="n">Sea overdraw</th><th>Sorting</th></tr>
 <tr><td>Plain balls</td><td class="n">18</td><td class="n">13.7k</td><td class="n">0.5</td><td class="n">84k</td><td class="n">4.6</td><td>none</td></tr>
@@ -58,6 +59,21 @@ the full shells have nothing solid in front of them until the very end, so their
 itself is drawn at 75% size, the volume at 33%; each volume pixel is 16 steps of three texture reads. Draw calls
 include the scene's toys and sky; each cloud object is one call (two with a core or puff cards) however many balls
 it has.</p>
+
+<p>Frames a second on a 120 Hz iOS device (this page's Benchmark, cloud sea, 1048 x 720; 120 is the screen's cap).
+A real scene is about load x1.</p>
+<table>
+<tr><th>Technique</th><th class="n">x1 (467 balls)</th><th class="n">x4 (1,705)</th><th class="n">x16 (about 6,700)</th></tr>
+<tr><td>Plain balls, Frayed, Soft layer</td><td class="n">120</td><td class="n">120</td><td class="n">120</td></tr>
+<tr><td>Soft layer + puffs</td><td class="n">120</td><td class="n">120</td><td class="n">119</td></tr>
+<tr><td><b>Lean shells</b></td><td class="n">120</td><td class="n">120</td><td class="n">60</td></tr>
+<tr><td>Soft rim</td><td class="n">120</td><td class="n">120</td><td class="n">83</td></tr>
+<tr><td>Puff cards</td><td class="n">113</td><td class="n">120</td><td class="n">78</td></tr>
+<tr><td>Shell fluff</td><td class="n">120</td><td class="n">52</td><td class="n">18</td></tr>
+<tr><td>Ray-marched volume</td><td class="n">120</td><td class="n">120</td><td class="n">120</td></tr>
+</table>
+<p>At x16 lean shells are 3.9 million triangles and the full shells 9.7 million. An older, 60 Hz iPad has not been
+tried.</p>
 
 <h3>What makes it look like cloud</h3>
 <ul>
