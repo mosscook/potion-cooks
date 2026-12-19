@@ -8,15 +8,17 @@ let browser;
 before(async () => { browser = await openBrowser(); });
 after(() => browser?.close());
 
-// the page publishes its numbers every 15 frames: clear them and wait for a fresh set (slow runners draw few frames a second)
-const stats = async (page) => { await page.evaluate(() => { window.__dream.stats = null; }); return (await page.waitForFunction(() => window.__dream.stats, null, { timeout: 20000 })).jsonValue(); };
+// the page publishes its numbers every 15 frames: clear them and wait for a fresh set. CI has no graphics chip, and
+// its software renderer draws the default fuzzy clouds (cut-out skins on every ball) at under a frame a second, so
+// 15 frames can take most of a minute there.
+const SLOW = 90000;
+const stats = async (page) => { await page.evaluate(() => { window.__dream.stats = null; }); return (await page.waitForFunction(() => window.__dream.stats, null, { timeout: SLOW })).jsonValue(); };
 
 test('dream diorama: every toy is there, in a few dozen draw calls', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'dream.html');
   try {
-    await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: 30000 });
-    const s = await stats(page);
     // the default clouds are fuzzy (lean shells): two draw calls a cloud, and skins on top of every ball
+    const s = await (await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: SLOW })).jsonValue();
     assert.ok(s.calls > 10 && s.calls <= 52, `${s.calls} draw calls`);
     assert.ok(s.tris < 360000, `${s.tris} triangles`);
     await page.evaluate(() => { __dream.setClouds('spheres'); __dream.stats = null; });
@@ -31,7 +33,7 @@ test('dream diorama: every toy is there, in a few dozen draw calls', async () =>
 test('dream diorama: the airship sails off its dock and parts the cloud ground; moored it stays put', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'dream.html?sail=0');
   try {
-    await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: SLOW });
     const dock = await page.evaluate(() => __dream.world.parts.airship.position.toArray());
     // even moored, the saucer sits in the cloud and holds the puffs off
     assert.ok(await page.evaluate(() => __dream.world.parts.skyworld.userData.wake()) > 0.3, 'puffs pushed aside at the dock');
@@ -52,7 +54,7 @@ test('dream diorama: the airship sails off its dock and parts the cloud ground; 
 test('dream diorama: sky moods, cloud methods, facets and focus all switch', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'dream.html');
   try {
-    await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__dream?.ready && window.__dream.stats, null, { timeout: SLOW });
     await page.click('#skies button[data-k=dusk]');
     await page.click('#clouds button[data-k=faceted]');
     assert.equal(await page.evaluate(() => __dream.world.parts.patron.children[0].children[0].userData.obj.geometry.parameters.detail), 0, 'faceted clouds rebuilt');

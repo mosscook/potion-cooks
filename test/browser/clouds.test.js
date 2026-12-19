@@ -93,8 +93,9 @@ test('dream diorama: Soft and Fluffy draw through the cloud layer, Fuzzy straigh
     const soft = await layer();
     assert.ok(soft.quad && soft.clouds > 10 && soft.onLayer === soft.clouds, JSON.stringify(soft));
     // fuzzy: shell skins over a solid ball, two meshes a cloud, in the scene itself (the layer's quad is hidden)
+    // (the software renderer on CI draws these at under a frame a second, and the page reports every 15 frames)
     await page.evaluate(() => { window.__dream.setClouds('fuzzy'); window.__dream.stats = null; });
-    await page.waitForFunction(() => window.__dream.stats, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__dream.stats, null, { timeout: 120000 });
     const fuzzy = await layer();
     assert.ok(!fuzzy.quad && fuzzy.onLayer === 0 && fuzzy.clouds === soft.clouds * 2, JSON.stringify(fuzzy));
     await page.evaluate(() => window.__dream.setClouds('spheres'));
