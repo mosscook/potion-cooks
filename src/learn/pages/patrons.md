@@ -36,7 +36,7 @@ Calm ferals faster from a distance: a launched drink it wants (+5 Glow tip), or 
 | Do | Because |
 | --- | --- |
 | Open the cafe for a crowd | Spirits get hungry half as fast and wait much longer while it's open |
-| Serve quickly | A quick serve tips 16; a late one 12; one on the shell only 5 |
+| Serve quickly | A quick rack drink tips 16; a late one 12; one on the shell only 5. A bottle brewed to order at the [Bar](bar) tips 12 to 33 |
 | Keep the rack stocked with what's coming | A line you can't serve turns impatient |
 | Launch at the ones the window can't reach | Striders and flying Duskwings never queue |
 | Calm ferals early | Each bite is 5 Glow |

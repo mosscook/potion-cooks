@@ -126,16 +126,14 @@ test('the Servor serves the patron closest to giving up first, and leaves the wi
   S.cafe.rack = [0, 0, 0]; S.cafe.open = true; S.cafe.servT = 0;
   const first = g.run(g.secs(1)).find(e => e.type === 'served');
   assert.equal(first.sid, b.id, 'the less patient one first'); assert.equal(first.aimed, false, 'no hand-off bonus for a bot');
-  // a person at the Counter supersedes it: no serves (not even a rescue) and no tickets
+  // a person at the Counter supersedes it: no serves (not even a rescue)
   const h = crew({ players: ['p1'] }, ['serv']), c = plainSpirit(h.S), d = plainSpirit(h.S, o => o !== c);
   h.cmd('enter', { station: 'counter' }); atWindow(h, c, 0, 20); atWindow(h, d, 2, 20); h.S.cafe.rack = [0]; h.S.cafe.open = true;
   h.run(h.secs(4)); c.patience = 1; h.run(h.secs(2));
   assert.ok(!h.events.some(e => e.type === 'served' && e.by === 'serv'), 'left to the person');
-  assert.ok(!h.events.some(e => e.type === 'ordered' && e.pid === 'serv'), 'no tickets of its own');
   // they step away: it takes the window back
   h.cmd('leave'); c.patience = 20; h.run(h.secs(3));
   assert.ok(h.events.some(e => e.type === 'served' && e.by === 'serv' && e.sid === c.id), 'serves again once the Counter is free');
-  assert.ok(h.events.some(e => e.type === 'ordered' && e.pid === 'serv' && e.sid === d.id), 'and writes tickets again');
 });
 
 test('a person and the Brewor share Brew: each brews their own batch at once', () => {
@@ -172,14 +170,16 @@ test('a person at Steer or Launch supersedes the Navigator and the Launchor', ()
   assert.ok(Math.abs(B.z - z) < 0.5, `the Navigator leaves Steer to the person (moved ${(B.z - z).toFixed(1)})`);
 });
 
-test('the Servor writes a ticket for a drink the rack lacks, and the Brewor brews for the rail', () => {
-  const g = crew({}, ['serv']), { S } = g, s = plainSpirit(S);
-  atWindow(g, s, 2, 20); S.cafe.rack = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]; S.cafe.open = true;
-  g.run(g.secs(3));
-  assert.ok(S.orders.rail.some(t => t.sid === s.id), 'ticket on the rail');
-  S.cafe.rack = [];
-  for (const o of S.spirits) if (o !== s) o.want = 0;   // everyone else nearby wants Ember
-  assert.equal(breworPick(S, g.world), 2, 'brews what the ticket owes');
+test('the Servor leaves the patron whose bottle is brewing to order at the Bar alone', () => {
+  const g = crew({}, ['serv', 'brew']), { S } = g, ps = S.spirits.filter(o => !o.decor);
+  const a = plainSpirit(S, o => o === ps[0]), b = plainSpirit(S, o => o === ps[1]);
+  for (const o of S.spirits) if (o !== a && o !== b) o.state = 'decor';
+  atWindow(g, a, 0, 20); atWindow(g, b, 0, 20); S.cafe.rack = [0, 0, 0, 0]; S.cafe.open = true; S.cafe.glow = S.cafe.max;
+  let n = 0; while (!S.bar.order && n++ < 100) g.run(3);
+  const mine = S.bar.order?.sid; assert.ok(mine === a.id || mine === b.id, 'the Brewor took an order at the Bar');
+  g.run(g.secs(2));
+  assert.ok(!g.events.some(e => e.type === 'served' && e.by === 'serv' && e.sid === mine), 'not the Bar\'s patron');
+  assert.ok(g.events.some(e => e.type === 'served' && e.by === 'serv'), 'the rest of the line still gets rack drinks');
 });
 
 test('the Launchor guards an avatar outside first, and leaves near cravers to a staffed window', () => {

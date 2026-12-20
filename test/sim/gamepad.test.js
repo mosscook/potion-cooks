@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { padBindings, pickToward, BUTTONS, PAD_GUIDE } from '../../src/game/gamepad.js';
 
-const src = ['main.js', 'waiter-out.js', 'overseer-out.js', 'counter-ui.js'].map(f => readFileSync(new URL('../../src/game/' + f, import.meta.url), 'utf8')).join('\n');
+const src = ['main.js', 'waiter-out.js', 'overseer-out.js', 'beast-out.js'].map(f => readFileSync(new URL('../../src/game/' + f, import.meta.url), 'utf8')).join('\n');
 const PLACES = [{ phase: 'title' }, { phase: 'end' }, { mode: 'deck' }, { mode: 'deck', atExit: true }, ...['steer', 'counter', 'launch', 'brew', 'map', 'automate'].map(mode => ({ mode })),
   ...['beast', 'waiter', 'overseer'].map(av => ({ mode: 'exit', av })), { mode: 'exit', av: 'overseer', glide: true }, { mode: 'exit', av: 'waiter', action: 'use' }];
 

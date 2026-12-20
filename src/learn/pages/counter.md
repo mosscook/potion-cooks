@@ -4,7 +4,7 @@ status: live
 code: src/sim/sim.js, src/content/balance.js, src/sim/orders.js, src/game/counter-ui.js
 updated: 2026-12-20
 ---
-> **Prototype:** the Counter and Brew pads are hidden in the cabin while the [Bar](bar) is tried out; the Bar brews and serves in one place. The rules below still run for the bots and the plain rack drinks.
+> **Prototype:** the Counter and Brew pads are hidden in the cabin while the [Bar](bar) is tried out; the Bar brews and serves in one place. The rules below still run for the bots and the plain rack drinks. The Counter's ticket rail, bell and taster sip are retired.
 
 ## Cafe mode
 
@@ -33,17 +33,13 @@ Tap a drink and it goes to the first spirit in line who wants it. Each spirit's 
 - A drink the rack has run out of is dim: tap it to ask the brewer for more (see [When the rack runs out](brewing#when-the-rack-runs-out)).
 - Some spirits want more than one drink. Each serving counts.
 
-There is much more to the window: taking orders, special requests with toppings, the streak, the bell, regulars and their rumours. See [Serving](serving).
+Handing over, the kinds that take a drink their own way, regulars and their rumours: see [Serving](serving).
 
 ## Tips
 
-| Who you serve | Tip |
-| --- | --- |
-| A spirit still patient (served quickly) | 16 Glow |
-| A spirit that has waited a while | 12 Glow |
-| A spirit sipping on the shell | 5 Glow |
+A rack drink tips a little; a bottle brewed to order at the [Bar](bar) tips more, and more for each star.
 
-Taking its order first, handing it over, a streak and a special request's topping all add to these. See [Serving](serving#the-bell-and-a-taster-sip).
+{{serving}}
 
 Quick service pays best, and it stops spirits from turning impatient in the first place.
 

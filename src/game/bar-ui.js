@@ -7,13 +7,16 @@
 //   the bar       a long bar top along the cafe's right flank, out in the world, so the line stands along it and the
 //                 family outside sees it too. The pantry lives on it (Moss 2026-12-20: "the pantry should become a
 //                 viewable area that the brewer and others can see"): a jar per ingredient on a shelf behind the bar
-//                 top, filled to how many the pantry holds, the fruit on its lid. At the Bar, tap a jar to garnish
-//   bubbles       over each patron in line: the drink it wants and its patience. Tap one to take its order. Boss
-//                 tickets (Thornback's head, the Lantern Matriarch) wait along the top: tap one to brew its special
+//                 top, filled to how many the pantry holds, the fruit on its lid, the glass a little warm or cool
+//                 with the garnish's nature. At the Bar, tap a jar to garnish
+//   bubbles       over each patron in line: the drink it wants and its patience. The front of the line's order
+//                 starts by itself (sim/bar.js); tap another patron before the first move of the brew game to
+//                 swap the order to it. Boss tickets (Thornback's head, the Lantern Matriarch) wait along the top:
+//                 tap one to brew its special
 //   the cauldron  in the bottom middle, drawn over the view (nook-view.js in its bar mode), with its game
-//   hot / iced    two buttons to pick how the order is served
-//   the bottle    once brewed it stands on the bar at the brewer's end: drag it and let go to flick it down the bar.
-//                 A boss's special goes to the launcher instead (any flick)
+//   the bottle    once brewed it stands on the bar at the brewer's end, steaming with a warm garnish or frosted
+//                 with a cool one: drag it and let go to flick it down the bar. A boss's special goes to the
+//                 launcher instead (any flick)
 //   stars         when it lands: the stars it earned and what the patron wanted, so the tells can be learned
 import * as THREE from 'three';
 import { icon, bottle } from './icons.js';
@@ -44,11 +47,6 @@ const CSS = `
 #barLayer .star .ic{width:26px;height:26px}
 #barLayer .star .row span{display:flex;opacity:.4}#barLayer .star .row span.ok{opacity:1;filter:drop-shadow(0 0 4px currentColor)}
 @keyframes barStar{0%{opacity:0;margin-top:10px}10%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-30px}}
-#barPrep{position:fixed;left:var(--L);bottom:var(--B);display:flex;gap:14px;pointer-events:none}
-#barPrep button{pointer-events:auto;width:84px;height:84px}
-#barPrep button .ic{width:52%;height:52%}
-#barPrep [data-hot="1"]{color:#ffa060;border-color:#ffa060}#barPrep [data-hot="0"]{color:#9fe2ff;border-color:#9fe2ff}
-#barPrep button.on{box-shadow:0 0 0 3px currentColor,0 0 18px currentColor;background:rgba(0,0,0,.75)}
 #barBottle{position:fixed;left:0;top:0;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:50%;color:var(--c);border:3px solid var(--c);background:rgba(0,0,0,.5);
   display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;z-index:3;animation:p 1.2s infinite}
 #barBottle .ic{width:64%;height:64%}
@@ -73,8 +71,6 @@ export function makeBarUI({ world, send, camera, outside }) {
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }));
   const mk = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   const layer = document.body.appendChild(mk('div', { id: 'barLayer' }));
-  const prep = document.body.appendChild(mk('div', { id: 'barPrep', innerHTML: `<button class="btn" data-hot="1" aria-label="Serve it hot">${icon('hot')}</button><button class="btn" data-hot="0" aria-label="Serve it iced">${icon('iced')}</button>` }));
-  prep.hidden = true;
   const tok = document.body.appendChild(mk('div', { id: 'barBottle' })); tok.hidden = true;
   // at the launcher: the bosses' specials waiting there (load one, then fire it like any drink)
   const spBtn = document.body.appendChild(mk('button', { id: 'bSpecial', className: 'btn' })); spBtn.hidden = true;
@@ -88,6 +84,10 @@ export function makeBarUI({ world, send, camera, outside }) {
   }
   let mode = 'title', S0 = null, me0 = null;
   const myOrder = () => S0?.bar?.order && S0.bar.order.by === me0?.id ? S0.bar.order : null;
+  // my order can still be swapped for another patron's: nothing brewed yet, the game untouched (sim/bar.js swappable)
+  const swappable = S => { const o = S?.bar?.order; return !!o && o.by === me0?.id && o.q < 0 && (S.cafe.brew?.presses ?? 0) === 0; };
+  // the garnish's nature (content/ingredients.js): warm, cool, or any
+  const NATURE_GLASS = { warm: 0xffc8a0, cool: 0xb8e4ff };
 
   // ---------------------------------------------------------------- the bar and the pantry jars, out in the world
   const G = new THREE.Group(); G.name = 'bar'; outside.scene.add(G);
@@ -109,7 +109,7 @@ export function makeBarUI({ world, send, camera, outside }) {
   const jarGap = (L - 1.4) / Math.max(1, ING.length - 1);
   const jars = ING.map((g, k) => {
     const j = new THREE.Group(); j.position.set(-A.shelf.out, A.shelf.y + 0.04, (L - 1.4) / 2 - k * jarGap); G.add(j);
-    const glass = wire(new THREE.CylinderGeometry(0.17, 0.15, 0.42, 7, 1, true), 0xd9e6e6, null); j.scale.setScalar(0.85); glass.position.y = 0.21; j.add(glass);
+    const glass = wire(new THREE.CylinderGeometry(0.17, 0.15, 0.42, 7, 1, true), NATURE_GLASS[g.nature] ?? 0xd9e6e6, null); j.scale.setScalar(0.85); glass.position.y = 0.21; j.add(glass);
     const fill = wire(new THREE.CylinderGeometry(0.14, 0.13, 1, 7), g.color, g.color, { add: true, fo: 0.7 }); fill.position.y = 0.02; j.add(fill);
     const fruit = fruitModel(k, 0.8); fruit.position.y = 0.5; j.add(fruit);
     const glow = halo(g.color, 0.9, 0); glow.position.y = 0.3; j.add(glow);
@@ -147,7 +147,8 @@ export function makeBarUI({ world, send, camera, outside }) {
       const b = bottleFor(o.i), at = o.sl ? slideAt(world, o.sl, o.sl.t + (I.alpha || 0) / 30) : o.at;
       b.position.set(-A.out, A.y + 0.06, at); b.rotation.y = o.sl ? o.sl.t * 2 : 0;
       setGarnish(o.g);
-      steam.material.opacity = o.hot === true ? 0.5 + 0.2 * Math.sin(time * 5) : 0; frost.material.opacity = o.hot === false ? 0.55 : 0;
+      const nat = o.g >= 0 ? ING[o.g].nature : null;   // a warm garnish steams, a cool one frosts the glass
+      steam.material.opacity = nat === 'warm' ? 0.5 + 0.2 * Math.sin(time * 5) : 0; frost.material.opacity = nat === 'cool' ? 0.55 : 0;
     }
     for (const s of [...shards]) { s.t += dt; s.v.y -= 12 * dt; s.m.position.addScaledVector(s.v, dt); if (s.t > 1.2) { G.remove(s.m); shards.splice(shards.indexOf(s), 1); } }
   }
@@ -165,11 +166,12 @@ export function makeBarUI({ world, send, camera, outside }) {
   const bubbles = new Map(), tickets = new Map();
   layer.addEventListener('click', e => {
     if (!S0 || mode !== 'bar') return;
-    const b = e.target.closest('.bb'); if (b) { if (!S0.bar?.order && !S0.cafe.brew) send({ type: 'barTake', sid: +b.dataset.sid }); return; }
-    const t = e.target.closest('.tk'); if (t && !S0.bar?.order && !S0.cafe.brew) send({ type: 'barTake', bid: t.dataset.bid });
+    const free = (!S0.bar?.order && !S0.cafe.brew) || swappable(S0);
+    const b = e.target.closest('.bb'); if (b) { if (free) send({ type: 'barTake', sid: +b.dataset.sid }); return; }
+    const t = e.target.closest('.tk'); if (t && free) send({ type: 'barTake', bid: t.dataset.bid });
   });
   function syncBubbles(S, I, W, H) {
-    const seen = new Set(), o = S.bar?.order;
+    const seen = new Set(), o = S.bar?.order, swap = swappable(S);
     if (mode === 'bar') {
       camera.updateMatrixWorld();
       for (const s of queue(S)) {
@@ -180,7 +182,7 @@ export function makeBarUI({ world, send, camera, outside }) {
         let b = bubbles.get(s.id);
         if (!b) { b = { el: layer.appendChild(mk('button', { className: 'bb' })), want: -1, x, y }; b.el.dataset.sid = s.id; bubbles.set(s.id, b); }
         if (b.want !== s.want) { b.want = s.want; b.el.innerHTML = bottle(DRINKS[s.want]); b.el.style.setProperty('--c', DRINKS[s.want].css); b.el.setAttribute('aria-label', `Take the order: ${DRINKS[s.want].name}`); }
-        const cls = 'bb' + (s.state === 'impatient' ? ' sip' : '') + (o?.sid === s.id ? ' mine' : o ? ' busy' : '');
+        const cls = 'bb' + (s.state === 'impatient' ? ' sip' : '') + (o?.sid === s.id ? ' mine' : o && !swap ? ' busy' : '');
         if (b.el.className !== cls) b.el.className = cls;
         const pat = world.patrons[s.kind]?.patience ?? BAL.spirits.patience;
         b.el.style.setProperty('--p', s.state === 'impatient' ? 0 : clamp(s.patience / pat, 0, 1).toFixed(3));
@@ -207,8 +209,7 @@ export function makeBarUI({ world, send, camera, outside }) {
     }).filter(t => t.i >= 0 && t.ing >= 0);
   }
 
-  // ---------------------------------------------------------------- hot / iced, and the bottle to flick
-  prep.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !myOrder()) return; const hot = b.dataset.hot === '1'; send({ type: 'barPrep', hot: myOrder().hot === hot ? null : hot }); });
+  // ---------------------------------------------------------------- the bottle to flick
   let drag = null, tokKey = '';
   tok.addEventListener('pointerdown', e => {
     e.preventDefault(); if (!myOrder() || myOrder().q < 0 || myOrder().sl) return;
@@ -232,8 +233,6 @@ export function makeBarUI({ world, send, camera, outside }) {
   }
   function syncControls(S, I, W, H) {
     const o = myOrder(), at = mode === 'bar';
-    prep.hidden = !at || !o || !!o.sl;
-    if (!prep.hidden) prep.querySelectorAll('button').forEach(b => b.classList.toggle('on', o.hot === (b.dataset.hot === '1')));
     tok.hidden = !at || !o || o.q < 0 || !!o.sl;
     if (tok.hidden) return;
     const key = `${o.i}/${o.g}/${o.boss ? 1 : 0}`;
@@ -254,7 +253,8 @@ export function makeBarUI({ world, send, camera, outside }) {
     const W = innerWidth, H = innerHeight, x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
     const fits = ING.map((g, k) => k).filter(k => garnishFits(world, e.mood, k) && !P.fancy.includes(ING[k].trait)).slice(0, 3);
     const gl = fits.map(k => `<span class="${e.garnish && e.g === k ? 'ok' : ''}" style="color:${ING[k].css}">${icon(ING[k].id)}</span>`).join('');
-    const tp = `<span class="${e.serve ? 'ok' : ''}" style="color:${e.temp === 'hot' ? '#ffa060' : '#9fe2ff'}">${icon(e.temp)}</span>`;
+    // a patron who was chilly wanted a warm garnish, a toasty one a cool one (none: no third mark, the star was free)
+    const tp = e.temp ? `<span class="${e.nature ? 'ok' : ''}" style="color:${e.temp === 'warm' ? '#ffa060' : '#9fe2ff'}">${icon(e.temp === 'warm' ? 'hot' : 'iced')}</span>` : '';
     const el = layer.appendChild(mk('div', { className: 'star', innerHTML: `<b>${'★'.repeat(e.stars)}${'☆'.repeat(3 - e.stars)}</b><div class="row">${gl}${tp}</div>` }));
     el.style.left = x + 'px'; el.style.top = y + 'px';
     setTimeout(() => el.remove(), 3400);

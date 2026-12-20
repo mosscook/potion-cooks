@@ -81,7 +81,7 @@ export class InkBody {
     this.Q = new Float32Array(MAXQ * 6); this.Q2 = new Float32Array(MAXQ * 6); this.QG = new Uint8Array(MAXQ); this.QK = new Float32Array(MAXQ); this.QZ = new Float32Array(MAXQ); this.nq = 0; this.groups = [];
     this.pos = new THREE.Vector3(); this.heading = 0; this.vel = new THREE.Vector2(); this.want = new THREE.Vector2();
     this.y = 0; this.vy = 0; this.ground = true; this.d = [0, 0]; this.dv = [0, 0]; this.s = 1; this.sv = 0;
-    this.flare = 0; this.startle = 0; this.bow = 0; this.walk = 0; this.phase = 0; this.clock = 0; this.lx = 0; this.lz = 0;
+    this.flare = 0; this.startle = 0; this.bow = 0; this.sway = 0; this.sigh = 0; this.walk = 0; this.phase = 0; this.clock = 0; this.lx = 0; this.lz = 0;
     this.blobs = []; this.spawnAcc = 0; this.rnd = seeded(o.seed * 3 + 1);
     this.lodPh = ((o.seed || 1) * 0.6180339887) % 1;   // its own moment to re-trace within a frame-rate tick (ink-lod.js)
     this.lastQ = -1; this.lastBoil = -1; this.loops = []; this.tris = []; this.bounds = [0, 0, 1, 1];
@@ -103,6 +103,8 @@ export class InkBody {
     if (name === 'flare') { this.flare = 1; this.sv += 2; }
     else if (name === 'startle') { this.startle = 1; this.sv -= 3 * this.o.squash; if (this.ground) { this.vy = 1.6; this.ground = false; } }
     else if (name === 'bow') this.bow = 1;
+    else if (name === 'sway') this.sway = 1;   // a happy rock from side to side (a 2-star serve at the Bar)
+    else if (name === 'sigh') { this.sigh = 1; this.sv -= 1.5 * this.o.squash; }   // it sinks and dims a moment (0 stars)
   }
   // physics: steering, jump arc, flame springs, pinch-off blobs (dt in seconds)
   step(dt, t) {
@@ -122,15 +124,16 @@ export class InkBody {
     const K = 70 * o.spring, C = 2 * Math.sqrt(K) * 0.3, CD = 2 * Math.sqrt(K) * 0.5, DMAX = 0.32 * Math.min(1, o.drag);
     const tgt = [-this.lx * 0.3 * o.drag, -this.lz * 0.3 * o.drag], tl = Math.hypot(tgt[0], tgt[1]);
     if (tl > DMAX) { tgt[0] *= DMAX / tl; tgt[1] *= DMAX / tl; }
-    tgt[1] += this.bow * 0.35;
+    tgt[1] += this.bow * 0.35; tgt[0] += Math.sin(t * 6) * 0.3 * this.sway;
     for (let i = 0; i < 2; i++) { this.dv[i] += (K * (tgt[i] - this.d[i]) - CD * this.dv[i]) * dt; this.d[i] += this.dv[i] * dt; }
     if (impact) this.sv -= impact * 2.2 * o.squash;
-    const st = 1 + (this.ground ? 0 : Math.max(-0.25, Math.min(0.6, -this.vy * 0.15)) * o.stretch) + this.flare * 0.35 - this.bow * 0.1;
+    const st = 1 + (this.ground ? 0 : Math.max(-0.25, Math.min(0.6, -this.vy * 0.15)) * o.stretch) + this.flare * 0.35 - this.bow * 0.1 - this.sigh * 0.22;
     this.sv += (K * (st - this.s) - C * this.sv) * dt; this.s += this.sv * dt; this.s = Math.max(0.45, Math.min(1.9, this.s));
     this.flare = Math.max(0, this.flare - dt * 1.2); this.startle = Math.max(0, this.startle - dt * 2); this.bow = Math.max(0, this.bow - dt * 1.4);
-    this.clock += dt * o.speed * (1 + this.flare * 1.5 + this.startle * 2 + this.walk * 0.4);
+    this.sway = Math.max(0, this.sway - dt * 0.6); this.sigh = Math.max(0, this.sigh - dt * 0.7);
+    this.clock += dt * o.speed * (1 + this.flare * 1.5 + this.startle * 2 + this.walk * 0.4) * (1 - this.sigh * 0.5);
     // blobs live in spirit space and are left behind as the spirit moves
-    const rate = o.blobs * (2.5 + 9 * this.flare + 6 * this.startle + 2 * this.walk) + (impact > 1 ? o.blobs * impact * 2 : 0);
+    const rate = o.blobs * (2.5 + 9 * this.flare + 6 * this.startle + 2 * this.walk) * (1 - this.sigh * 0.7) + (impact > 1 ? o.blobs * impact * 2 : 0);
     this.spawnAcc += rate * dt;
     while (this.spawnAcc >= 1) { this.spawnAcc -= 1; this.spawnBlob(); }
     const L = this.F.L;
@@ -433,7 +436,7 @@ const lineMat = (op = 1) => new THREE.LineBasicMaterial({ vertexColors: true, tr
 
 // ---------------------------------------------------------------- one spirit
 // makeInkSpirit(opts): opts override INK_DEFAULTS. Each frame: e.drive(vx, vz) (spirit units per second, in the parent's
-// space; 0,0 to stand), then e.tick(t, dt, camera). e.jump(), e.act('flare' | 'startle' | 'bow'), e.set({...}) live.
+// space; 0,0 to stand), then e.tick(t, dt, camera). e.jump(), e.act('flare' | 'startle' | 'bow' | 'sway' | 'sigh'), e.set({...}) live.
 export function makeInkSpirit(opts = {}) {
   const o = { ...INK_DEFAULTS, ...opts }, B = new InkBody(o);
   if (PAPER.on) return makeClaySpirit(o, B, { INK_LOD, inkLodFor });   // paper: one solid faceted flame (clay-spirit.js)

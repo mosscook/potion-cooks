@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
 import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button is lit while it lays one
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
@@ -68,7 +68,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', taster: 'taster', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
@@ -250,7 +250,10 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
     const brewish = m === 'brew' || m === 'bar';   // the cauldron's games: at Brew, and at the Bar (sim/bar.js)
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (m === 'bar' && !C.brew && !S.bar?.order)   // at the Bar the drinks brew a batch for the rack while no order is on;   // the Brewor's batch in its own pot doesn't stop you;
+    // at the Bar the drinks brew a batch for the rack while no order is on, or while my order hasn't started (it steps
+    // back: sim/bar.js barYield); the Brewor's batch in its own pot doesn't stop you
+    const bo = S.bar?.order, yieldable = !!bo && bo.by === me.id && bo.q < 0 && !!myBrew && myBrew.presses === 0;
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (m === 'bar' && ((!C.brew && !bo) || yieldable));
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
@@ -278,7 +281,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // Brew: the game's button (stir, or hold to pour; the moss bulbs are tapped in the view), its tries, or Brewor at work
     const stir = $('bStir'), showStir = brewish && myBrew && myBrew.type !== 2;
     stir.hidden = !showStir;
-    if (showStir) { const key = myBrew.type === 1 ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
+    if (showStir) { const key = gameOf(myBrew) === 'pour' ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
     const dots = $('dots'); dots.hidden = !(brewish && myBrew);
     if (myBrew) { const col = DRINKS[myBrew.type].css;
       dots.innerHTML = [0, 1, 2].map(j => `<span style="border-color:${col};${j < myBrew.presses ? `background:${j < myBrew.hits ? col : '#3a3f44'}` : ''}"></span>`).join(''); }
