@@ -396,8 +396,16 @@ export const BLOCKS = {
   // the town's shops: each item, its levels' prices and what each level adds (content/town.js)
   shops(args) {
     const T = townOf(args);
-    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
-      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap), s.items.every(it => it.pet)
+      ? `<p>Little pets to take along, just for company (see <a href="pets">Pets</a>).</p>` + table(['Pet', 'Pebbles'], s.items.map(it => [esc(it.name), String(it.levels[0].price)]))
+      : s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+  },
+  // the pets at Tansy's pet burrow (content/pets.js): how each gets about and its price
+  pets() {
+    const P = B.pets, GOES = { drift: 'Drifts on the breeze', hover: 'Hovers at your shoulder', hop: 'Hops', glide: 'Glides on a silver line', scurry: 'Scurries, rolls up to hurry', flutter: 'Flutters in loops', orbit: 'Circles your head' };
+    const shop = Object.values(B.towns || { hollow: B.town }).flatMap(t => t.shops || []).find(s => s.items.some(i => i.pet));
+    return grid(P.list.map(d => card(esc(d.name), 'pet', hex(d.color),
+      `<p>${esc(d.what)}.</p>` + facts([['Gets about', esc(GOES[d.move] || 'Walks')], ['Pebbles', String(d.price)], shop && ['Sold at', esc(shop.name)]]), '', 'pet:' + d.id)));
   },
   // the townsfolk: who they are and where to find them
   townsfolk(args) {

@@ -73,7 +73,7 @@ export function spend(S, p, price) {
 }
 
 export const feature = {
-  id: 'purses', version: 1, order: 96,
+  id: 'purses', version: 1, order: 96.5,
   init: (world, S) => (S.phase === TOWN_PHASE ? { done: false } : null),
   step(S, world, dt, ev) { if (S.phase === TOWN_PHASE && S.purses && !S.purses.done) shareInTown(S, ev); },
 };

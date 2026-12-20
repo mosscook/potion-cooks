@@ -31,6 +31,8 @@ export const MODEL_NAMES = {
   mines: 'A floating thistle mine on its crown of down, and a bottle of the Overseer\'s sleepy white brew',
   tracks: 'A trail of three-toed burrower prints winding to the mound of its buried stash',
   trinkets: 'Every trinket: a moon marble, a copper button, dew spectacles, a cork bobber, a silver bell, a snail horn, an acorn key, a moth-silk scarf and a star seed',
+  pets: `Every pet at Tansy's pet burrow in a line: ${C.balance.pets.list.map(p => 'a ' + p.name.toLowerCase()).join(', ')}`,
+  ...Object.fromEntries(C.balance.pets.list.map(p => ['pet:' + p.id, `A ${p.name.toLowerCase()} pet: ${p.what}`])),
   traveller: 'Tink the inchling traveller at a camp beside the path, a lantern on a crooked stick, a copper button turning over its head',
   shadow: 'A shadow spirit on patrol',
   'bramble-heart': 'A bramble heart in its thorny cradle',

@@ -45,4 +45,4 @@ It is updated after every molt, when a larva becomes a beetle, at the end of eve
 
 ## Spending pebbles
 
-Pebbles are spent in [Mushroom Hollow](town), the town at the end of the route: bigger cargo packs, longer shelves, pantry jars, a longer wick for the Glow sac and slow-burn oil for the walk. Go into town from the end card. Each of you pays from your own purse, but what you buy is for the whole family's cafe.
+Pebbles are spent in [Mushroom Hollow](town), the town at the end of the route: bigger cargo packs, longer shelves, pantry jars, a longer wick for the Glow sac, slow-burn oil for the walk, and little [pets](pets) just for company. Go into town from the end card. Each of you pays from your own purse, but what you buy is for the whole family.

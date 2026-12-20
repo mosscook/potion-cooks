@@ -271,6 +271,24 @@ in"). Between runs the family can go into town from the end card. The town is a 
   cabin while `S.phase === 'town'`.
 - Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
 
+### Pets
+
+Cosmetic pets (Moss 2026-12-20: "little cosmetic pet/familiars for pebbles"). They change no number in the game.
+
+- `src/content/pets.js` (`balance.pets`): the pets (id, name, line, price, how it moves, colour) and how they keep up.
+  `content/town.js` turns the list into the items of Tansy's pet burrow (`pet: true`, one level, empty `fx`), so buying
+  one is the ordinary `buy` and the family's save keeps it in `save.town` like any upgrade. The shop's `pen` is a
+  little paddock beside the stall (a solid circle in `townSpots`) where every pet waits.
+- `src/sim/pets.js` (feature `pets`): each player's `p.pet` (or none) and the `pet` command (`{ type: 'pet', pet }`,
+  null puts it away), which takes any pet the family owns, in every phase, even paused. Buying a pet also takes it
+  along. The room keeps `pet` with look and name across runs and rejoins (`worker/room-core.js`).
+- `src/art/pets.js`: the paper-look models (`makePet(id)` with `set({ speed, hurry, sit })`), `PET_K` their size beside a
+  spirit, `MOVES` each kind's height and pace. `src/game/pets.js`: `makePetPack`, the follow logic every view shares
+  (behind its owner on the go, beside them as the camera sees it when they stop, pops back if left far behind) and the
+  device's remembered pick (`potion-cooks.pet`, sent on joining). Town (`town-view.js`, also the pen), the cabin
+  (`deck-view.js`) and outside after the Waiter or Beast (`game/features/pets.js`) each run a pack.
+  `src/game/pet-portraits.js` renders the shop card's pictures.
+
 ## Roads and towns
 
 Two roads and three towns (Moss 2026-12-20: "Add in a second route map ... Add a new town at the end and the ability
