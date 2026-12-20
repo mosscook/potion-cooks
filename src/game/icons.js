@@ -128,6 +128,8 @@ const P = {
   sleepy: '<g transform="translate(-2 -1)"><path d="M8 9h5v2l2.5 2.5V22h-10v-8.5L8 11z" class="t"/><path d="M8.5 9V7.5h4V9"/></g><path d="M16 3h5l-5 5h5"/>',
   // ---- foraging: the pack, the pantry, and one per ingredient (content/ingredients.js ids)
   // the Waiter's buddy (its floating mind eye) with a basket under it: the buddy ferry (sim/ferry.js)
+  // a pet (content/pets.js): a little moss critter in a toadstool hat, two dark eyes
+  pet: '<path d="M4.5 10.5c.8-4.2 4-7 7.5-7s6.7 2.8 7.5 7z"/><polygon points="6.5,10.5 17.5,10.5 19,14.5 17,19 12,20.5 7,19 5,14.5"/><polygon points="9.5,13.4 10.7,14.6 9.5,15.8 8.3,14.6" class="f"/><polygon points="14.5,13.4 15.7,14.6 14.5,15.8 13.3,14.6" class="f"/>',
   buddy: '<circle cx="12" cy="7.5" r="3.5" class="t"/><path d="M8.5 6.5C6 4 3.5 4.5 2.5 6.5c1.5 1.5 3.5 2 6 1.5M15.5 6.5C18 4 20.5 4.5 21.5 6.5c-1.5 1.5-3.5 2-6 1.5"/><path d="M10 11l-2 4.5M14 11l2 4.5"/><path d="M6.5 15.5h11l-1.5 5.5h-8z" class="t"/>',
   pack: '<path d="M5 9h14l-1.5 12h-11z" class="t"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M5.5 13.5h13"/><path d="M12 13.5v3"/>',
   pantry: '<path d="M2.5 21.5h19M2.5 13h19"/><path d="M5 13V7h4v6M11 13V9h4v4M16.5 13V6h3v7"/><path d="M5.5 21.5v-5.5h5v5.5M13.5 21.5v-4h5v4"/>',

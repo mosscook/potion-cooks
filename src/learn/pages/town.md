@@ -1,7 +1,7 @@
 ---
 summary: Mushroom Hollow, the little town at the end of the route, where each of you walks your own spirit, talks to the townsfolk and spends the family's pebbles.
 status: live
-code: src/sim/town.js, src/content/music.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
+code: src/sim/town.js, src/sim/pets.js, src/content/music.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
 updated: 2026-12-20
 ---
 ## Going into town
@@ -22,7 +22,7 @@ Walk up to one of the townsfolk and the :talk: button appears in the corner. Pre
 
 ## The shops
 
-Three townsfolk keep a shop, behind a counter in front of their house. Talk to a shopkeeper and their shop opens: each thing they sell, how many levels of it the family owns, and the price of the next level in :pebble: pebbles. Tap the price to buy it. The shop closes when you walk away.
+Four townsfolk keep a shop, behind a counter in front of their house. One of them, Tansy, sells [pets](pets). Talk to a shopkeeper and their shop opens: each thing they sell, how many levels of it the family owns, and the price of the next level in :pebble: pebbles. Tap the price to buy it. The shop closes when you walk away.
 
 The pebbles are the **family's**: anyone can spend them, and everyone sees the count go down. Everything you buy is kept in the family's save straight away, and every run from then on has it.
 

@@ -38,6 +38,8 @@ import { makeInvite } from './invite.js';
 import { makeBackCard } from './back-card.js';
 import { makeWatch, makeWatchShare } from './watch.js';
 import { savedStyleCode, savedName } from './spirit-store.js';
+import { savedPet, keepPet, petWanted } from './pets.js';
+import { makePetPortraits } from './pet-portraits.js';
 import { loadSave, storeSave } from './save-store.js';
 import { makePredictor } from './predict.js';
 import { icon } from './icons.js';
@@ -83,8 +85,8 @@ function newRun(phase) {
   me = addPlayer(S, world, PID); sendMe();
 }
 // your spirit's look (the spirit maker's style code) and name, kept on this device; the room hears them on joining and after a change
-let myLook = savedStyleCode(), myName = savedName(), maker = null;
-const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); };
+let myLook = savedStyleCode(), myName = savedName(), maker = null, myPet = savedPet();   // myPet: the pet this device takes along (game/pets.js)
+const sendMe = () => { send({ type: 'look', code: myLook }); send({ type: 'name', name: myName }); if (myPet) send({ type: 'pet', pet: myPet }); };
 
 // ---------------------------------------------------------------- online room (null when playing alone)
 const ROOM = onlinePossible() ? roomFromUrl() : null;
@@ -142,7 +144,7 @@ const outCam = new THREE.PerspectiveCamera(38, 1, 0.3, 400), deckCam = new THREE
 const ui = makeUI(world, { send, onStart: startGame, onSpirit: () => openMaker(false), onTown: goTown });
 // Mushroom Hollow between runs (sim/town.js): its own scene, a camera that follows your spirit, and its own buttons and cards
 const townView = makeTownView(world, opts), townV = new THREE.Vector3();
-const townUI = makeTownUI(world, { send, toast: ui.toast, onEvo: ui.openEvo, project: id => {
+const townUI = makeTownUI(world, { send, toast: ui.toast, onEvo: ui.openEvo, portrait: makePetPortraits(renderer), project: id => {
   const p = townView.npcHead(id, townV); if (!p) return null; p.project(townView.cam);
   return p.z < 1 ? { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H } : null;
 } });
@@ -436,6 +438,7 @@ function onEvents(evs) {
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); barUI.onEvent(e, me); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
     if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = e.type;   // everyone boarded in town (down the road picked at the signpost), or stood on the lobby's start pad: the run (online the room starts it)
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
+    if (e.type === 'pet' && e.pid === PID && PID) { myPet = e.pet || null; keepPet(myPet); }   // bought, picked or put away (sim/pets.js): this device remembers it
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
     sound.onEvent(e, PID, S);
     if (e.type === 'sapped' && e.pid === PID && e.h != null) { if (chase) chase.yaw = e.h; wout.chase.yaw = e.h; }   // thrown out of a bramble maze: the view turns with you, toward the path
@@ -825,6 +828,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
+  if (!WATCH) { const pc = petWanted(S, world, me, myPet, now); if (pc) send(pc); }   // our pet, once the family's save says it is ours (a new run, a late save)
   pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); dev.sync(S); pause.sync(S); menu.sync(!$('hud').hidden); menu.dot(share?.count ? '#7fe0d0' : ''); levels.sync(S, me); backCard?.sync();
   sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
@@ -943,7 +947,7 @@ function roomLine() {
 
 // test and tooling hooks (headless tests drive the game through these)
 window.__game = {
-  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, outside, inkLod: INK_LOD, wout, bout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
+  get S() { return S; }, get me() { return me; }, get mainFog() { return FOG[mainFog] || FOG.inset; }, get miniKind() { return miniKind; }, world, CONTENT, renderer, perf, outside, deck, inkLod: INK_LOD, wout, bout, oout, kout, mapView, nav, get renderHeight() { return rtMain.height; }, outside, outCam,
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },

@@ -44,13 +44,16 @@ body.watching #townUI{display:none}
 #bShopClose,#bRoadsClose{position:absolute;right:10px;top:10px;width:44px;height:44px;color:var(--dim);border-color:var(--line)}
 #bShopClose .ic,#bRoadsClose .ic{width:46%;height:46%}
 @media (max-height:560px){#shopCard .row,#roadsCard .row{padding:5px 0}#shopCard .what small,#roadsCard .what small{display:none}}
+#shopCard .items{max-height:calc(100dvh - var(--T) - var(--B) - 150px);overflow-y:auto;overscroll-behavior:contain}
+#shopCard .row>.pic{width:56px;height:56px;flex:none;margin:-8px -4px;image-rendering:pixelated}
+#shopCard .buy.take.on{color:var(--teal);border-color:var(--teal);background:color-mix(in srgb,var(--teal) 22%,transparent)}
 #roadPill{color:#ffcf6b;border-color:#ffcf6b;pointer-events:auto;cursor:pointer;gap:6px;font:600 17px "Pixelify Sans",system-ui;white-space:nowrap}
 #roadPill .ic{width:22px;height:22px}
 #roadsCard{--c:#ffcf6b}
 #roadsCard .go.on{color:var(--teal);border-color:var(--teal)}
 `;
 
-export function makeTownUI(world, { send, toast, project, onEvo = null }) {
+export function makeTownUI(world, { send, toast, project, onEvo = null, portrait = null }) {
   const TN = world.content.balance.town;
   const style = document.head.appendChild(document.createElement('style')); style.textContent = CSS;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'townUI' }));
@@ -83,7 +86,10 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
     card.querySelector('.items').innerHTML = ROADS.map(r => `<div class="row">${icon(r.back ? 'prev' : 'next')}<div class="what"><b>${townName(world.content, r.to)}</b><small>${r.back ? 'Back along' : 'On along'} ${r.name}</small></div>`
       + `<button class="btn buy go ${r.key === dest ? 'on' : ''}" data-road="${r.key}" aria-pressed="${r.key === dest}" aria-label="${r.key === dest ? 'The road we take' : 'Take this road'}">${icon(r.key === dest ? 'served' : 'map')}</button></div>`).join('');
   }
-  $('shopCard').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b && !b.disabled) send({ type: 'buy', item: b.dataset.item }); });
+  $('shopCard').addEventListener('click', e => {
+    const b = e.target.closest('[data-item]'); if (b && !b.disabled) send({ type: 'buy', item: b.dataset.item });
+    const t = e.target.closest('[data-pet]'); if (t && !t.disabled) send({ type: 'pet', pet: t.dataset.pet || null });   // take a pet the family owns along, or put yours away (sim/pets.js)
+  });
 
   // what the action button would do now: talk to the nearest townsfolk (a keeper opens its shop), or board at the hatch
   function whatNow(S, me) {
@@ -108,7 +114,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
 
   function renderShop(S) {
     const s = shopDef(shop), card = $('shopCard'); if (!s) return;
-    const key = shop + JSON.stringify(S.prog?.town || {}) + (S.prog?.pebbles | 0);
+    const key = shop + JSON.stringify(S.prog?.town || {}) + (S.prog?.pebbles | 0) + '|' + (lastMe?.pet || '');
     if (key === lastShop) return; lastShop = key;
     card.style.setProperty('--c', css(s.cap)); card.hidden = false;
     card.querySelector('h2').innerHTML = `${icon(s.icon)}<span>${s.name}</span>`;
@@ -116,10 +122,14 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
       const n = owned(S.prog, it.id), price = nextPrice(world, S.prog, it.id), can = price != null && (S.prog?.pebbles | 0) >= price;
       const pips = it.levels.map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
       const need = it.needs && !owned(S.prog, it.needs) ? s.items.find(o => o.id === it.needs) : null;   // e.g. the Buddy wings wait for the Buddy basket
+      // a pet the family owns (content/pets.js): take it along, or (yours) put it away
+      const mine = it.pet && n > 0 && lastMe?.pet === it.id;
       const btn = need ? `<button class="btn buy" disabled aria-label="Needs ${need.name} first">${icon('lock')}</button>`
+        : it.pet && n > 0 ? `<button class="btn buy take ${mine ? 'on' : ''}" data-pet="${mine ? '' : it.id}" aria-pressed="${mine}" aria-label="${mine ? `${it.name} is with you: put away` : `Take ${it.name} along`}">${icon(mine ? 'served' : 'follow')}</button>`
         : price == null ? `<button class="btn buy done" disabled aria-label="Sold out">${icon('served')}</button>`
         : `<button class="btn buy" data-item="${it.id}" ${can ? '' : 'disabled'} aria-label="Buy ${it.name} for ${price} pebbles">${icon('pebble')}${price}</button>`;
-      return `<div class="row">${icon(it.icon)}<div class="what"><b>${it.name}</b><small>${it.what}</small><div class="pips" aria-label="${n} of ${it.levels.length}">${pips}</div></div>${btn}</div>`;
+      const pic = it.pet ? portrait?.(it.id) : null, ico = pic ? `<img class="pic" src="${pic}" alt="">` : icon(it.icon);
+      return `<div class="row" data-row="${it.id}">${ico}<div class="what"><b>${it.name}</b><small>${it.what}</small>${it.pet ? '' : `<div class="pips" aria-label="${n} of ${it.levels.length}">${pips}</div>`}</div>${btn}</div>`;
     }).join('');
   }
 
@@ -128,7 +138,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
     const def = e.npc ? npcDef(world, e.npc) : null;
     switch (e.type) {
       case 'talk': bubble = { npc: e.npc, text: def.lines[e.line] || '', name: def.name, t: 0, life: 2.2 + (def.lines[e.line] || '').length * 0.045 }; if (e.shop) openShop(e.shop); break;
-      case 'bought': { const it = shopDef(e.shop)?.items.find(i => i.id === e.item); toast(`${it?.name || e.item} ${e.level}/${it?.levels.length ?? '?'}`, css(shopDef(e.shop)?.cap ?? 0xd9c9a8)); break; }
+      case 'bought': { const it = shopDef(e.shop)?.items.find(i => i.id === e.item); toast(it?.pet ? `${it.name} joins the family` : `${it?.name || e.item} ${e.level}/${it?.levels.length ?? '?'}`, css(shopDef(e.shop)?.cap ?? 0xd9c9a8)); break; }
       case 'cantAfford': toast('Not enough pebbles', '#d9c9a8'); break;
       case 'needsFirst': toast(`${TN.shops.flatMap(o => o.items).find(i => i.id === e.needs)?.name || e.needs} first`, '#d9c9a8'); break;
       case 'boarded': if (e.on) { closeShop(); closeRoads(); } break;
@@ -170,7 +180,9 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
         if (tb.dataset.npc !== bubble.npc + bubble.text) { tb.dataset.npc = bubble.npc + bubble.text; tb.querySelector('b').textContent = bubble.name; tb.querySelector('span').textContent = bubble.text;
           const sh = TN.shops.find(s => s.keeper === bubble.npc); tb.style.setProperty('--c', sh ? css(sh.cap) : '#8ea3a6'); }
         tb.hidden = false;
-        const w = tb.offsetWidth, h = tb.offsetHeight, x = Math.max(8, Math.min(W - w - 8, p.x - w / 2)), y = Math.max(8, p.y - h - 14);
+        const w = tb.offsetWidth, h = tb.offsetHeight, x = Math.max(8, Math.min(W - w - 8, p.x - w / 2));
+        let y = Math.max(8, p.y - h - 14);
+        const sc = $('shopCard'); if (shop && !sc.hidden) y = Math.max(8, Math.min(y, sc.getBoundingClientRect().top - h - 8));   // a long shop card (the pets) reaches up past the keeper's head: keep the words above it
         tb.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
       }
     } else tb.hidden = true;

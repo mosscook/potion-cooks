@@ -30,6 +30,7 @@ import { makeSkyTreasure } from '../art/sky.js';
 import { makeMine, makeSleepyBottle } from '../art/mines.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
 import { makeTrinket, makeCamp, makeWish, TRINKET_IDS } from '../art/quests.js';
+import { makePet, MOVES as PET_MOVES, PET_K } from '../art/pets.js';
 import { makeShadowSpirit, makeBrambleHeart } from '../art/brambles.js';
 import { addGlade } from '../art/glade.js';
 import { nestModel, podModel } from '../art/nest.js';
@@ -189,6 +190,12 @@ function traveller(ctx) {
   return { obj: g, view: { zoom: 0.9, phi: 1.2, theta: 0.5 }, spin: false,
     tick(t, dt) { p.place(0, 0, 0, 0, { face: 0.5 }); p.tick(t, dt, ctx.cam); camp.set({ lit: true }, t, dt); wish.set({ show: true }, t, dt); } };
 }
+// a pet from Tansy's pet burrow (art/pets.js), ambling a while then sitting a while, as it does at your heels
+function pet(id, k = 1.6) {
+  const p = makePet(id), w = group(p.root), pace = PET_MOVES[p.move].pace, off = id.length * 0.7;
+  w.scale.setScalar(LOOKS.patrons.scale * PET_K * k);
+  return { obj: w, view: { zoom: 1 }, tick(t, dt) { const go = (t + off) % 7 < 4; p.set({ speed: go ? pace : 0, sit: !go }, t, dt ?? 0.016); } };
+}
 function shadow(ctx) {
   const s = makeShadowSpirit(5, 1.2); s.set('patrol'); s.rise(1); s.fan.visible = false;
   return { obj: s.g, view: { zoom: 1 }, tick(t, dt) { s.g.rotation.y = Math.sin(t * 0.6) * 0.8; s.e.drive(0, 0); s.e.tick(t, dt, ctx.cam); } };
@@ -231,6 +238,8 @@ export const MODELS = {
   'tower:snare': () => tower('snare'),
   'tower:lure': () => tower('lure'),
   'tower:glowcap': () => tower('glowcap'),
+  pets: () => ({ ...row(B.pets.list.map(d => pet(d.id)), 1.05), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.9 } }),
+  ...Object.fromEntries(B.pets.list.map(d => ['pet:' + d.id, () => pet(d.id)])),
   sky, mines, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,
 };
 
