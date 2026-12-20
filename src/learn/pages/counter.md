@@ -2,8 +2,10 @@
 summary: Serving at the window, what cafe mode changes, and what earns the best tips.
 status: live
 code: src/sim/sim.js, src/content/balance.js, src/sim/orders.js, src/game/counter-ui.js
-updated: 2026-12-18
+updated: 2026-12-20
 ---
+> **Prototype:** the Counter and Brew pads are hidden in the cabin while the [Bar](bar) is tried out; the Bar brews and serves in one place. The rules below still run for the bots and the plain rack drinks.
+
 ## Cafe mode
 
 The cafe **opens** when the beetle stands still for 2.5 seconds, or almost at once (0.3 s) when someone enters the Counter. It closes as soon as it walks again.

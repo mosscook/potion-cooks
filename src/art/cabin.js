@@ -347,6 +347,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
     steer: { spirit: spot([0, 0.18, z0 - 1.0], 0, 'sit'), bot: spot([1.45, 0, z0 - 2.0], [2.6, 0, z0 - 1.8]) },             // cushion; Navigator at the map table
     launch: { spirit: spot([lx, 1.35, lz - 1.12], 0, 'climb'), bot: spot([lx + 1.75, 0, lz + 0.15], [lx + 0.9, 0, lz + 0.1]) },   // up the ladder; Launchor at the hopper
     counter: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: spot([cx + 1.0, 0, cz - 1.05], -Math.PI / 2) },     // behind the counter, facing the window
+    bar: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: null },                                                     // the Bar: where the Counter was (sim/bar.js)
     brew: { spirit: spot([bx - 1.3, 0, bz + 1.0], [bx, 0, bz]), bot: spot([bx - 1.5, 0, bz - 0.75], [bx, 0, bz]) },            // either side of the cauldron
     automate: { spirit: spot([bench[0] + bn[0] * 0.85, 0, bench[1] + bn[1] * 0.85], Math.PI + 0.5), bot: null },   // at the workbench
     exit: { spirit: spot([exx - 0.55, 0, exz + 0.3], Math.PI / 2 - 0.3), bot: null },                                             // on the doormat
@@ -358,6 +359,7 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
 
   // ---------------------------------------------------------------- station pads and labels
   for (const st of stations) {
+    if (st.hidden) continue;   // no pad (the Counter and Brew, since the Bar: content/stations.js)
     const ring = polyline(circlePts(1.25, 32, 0.02), st.color, { loop: true }); ring.position.set(st.x, 0, st.z); root.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
     disc.rotation.x = -Math.PI / 2; disc.position.set(st.x, 0.01, st.z); root.add(disc);

@@ -12,6 +12,11 @@ const P = {
   launch: '<path d="M3 21h8l-1.5-4h-5z"/><path d="M7 17l3-6.5 2.4 1.1L9.6 18"/><path d="M12.5 8.5c2-3 5-4.5 8.5-4" stroke-dasharray="1.6 2.2"/><polygon points="20,2.6 22,4.4 20.2,6.2 18.4,4.4" class="f"/>',
   counter: '<path d="M2 7l2-4h16l2 4z"/><path d="M5 7v3M9.5 7v3M14.5 7v3M19 7v3"/><path d="M7 13h9l-1 7H8z"/><path d="M16 14.5h2.6v3.4H15.6"/><path d="M2 21.5h20"/>',
   brew: '<path d="M3 9h18"/><path d="M4.5 9l1 7.5L9 19.5h6l3.5-3L19.5 9"/><path d="M8 19.5L6.5 22M16 19.5l1.5 2.5"/><path d="M9 6.5l1.2-1.2M13.5 5.5l1-1.5M11.5 3l.8-.8"/>',
+  // the Bar (sim/bar.js): a bottle on the bar top, with the cauldron's steam behind it
+  bar: '<path d="M2 15h20M4 15v6.5M20 15v6.5"/><path d="M13 13.5v-6h3v6z"/><path d="M14 7.5V5.5h1v2"/><path d="M6.5 13.5c-1.5-2-1.5-5 0-7M9.5 11c-1-1.4-1-3.5 0-5"/>',
+  // served hot or iced at the Bar: steam off a cup, and a snowflake
+  hot: '<path d="M5 12h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 5 16.5z"/><path d="M17 13.5h1.5a2 2 0 0 1 0 4H17"/><path d="M8.5 9c-1-1.5 1-2.5 0-4.5M12.5 9c-1-1.5 1-2.5 0-4.5"/>',
+  iced: '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.5 3.8L12 6.2l2.5-2.4M9.5 20.2L12 17.8l2.5 2.4"/>',
   automate: '<polygon points="7,3 17,3 19,8 19,21 5,21 5,8"/><polygon points="12,9 15,12.5 12,16 9,12.5" class="f"/>',
   exit: '<path d="M4 21V9.5L9 4h6l5 5.5V21"/><path d="M2 21h20"/><path d="M9.5 15.5l6-6M11 9.5h4.5V14"/>',
   map: '<polygon points="2.5,5 8.5,3 15.5,5.5 21.5,3.5 21.5,19 15.5,21 8.5,18.5 2.5,20.5"/><path d="M8.5 3v15.5M15.5 5.5V21" stroke-opacity=".45"/><path d="M5 15.5l3-3.5 3.5 2 3-4.5 4 2" stroke-dasharray="1.6 1.6"/><polygon points="18.5,8 20,9.5 18.5,11 17,9.5" class="f"/>',

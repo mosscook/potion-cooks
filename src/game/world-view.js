@@ -487,7 +487,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       beetle.setEnergy(S.cafe.glow, S.cafe.max, world.content.balance.glow.max);
       beetle.setPilot(stepRider('pilot', players.find(p => p.mode === 'steer'), dt, time, cam));
       beetle.setGunner(stepRider('gunner', players.find(p => p.mode === 'launch'), dt, time, cam));
-      const atCounter = players.find(p => p.mode === 'counter');   // the counter worker shows in the window (Moss 2026-12-15)
+      const atCounter = players.find(p => p.mode === 'counter' || p.mode === 'bar');   // the counter worker shows in the window (Moss 2026-12-15)
       beetle.setCounter(Math.max(stepRider('counter', atCounter, dt, time, cam), stepServor(!atCounter && S.cafe.bots.serv, dt, time)));
       beetle.openHatch(players.some(p => p.mode === 'exit'));
       if (ammoColor !== undefined) beetle.setAmmo(ammoColor);

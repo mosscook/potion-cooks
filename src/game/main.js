@@ -25,6 +25,7 @@ import { makeKiteOut } from './kite-out.js';
 import { kiteView } from './features/kite.js';
 import { makeLightPools } from './light-pools.js';
 import { makeCounterUI } from './counter-ui.js';
+import { makeBarUI, BAR_CAM } from './bar-ui.js';
 import { makeAskAlerts } from './ask-alerts.js';
 import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
@@ -138,6 +139,7 @@ const sleepyBtn = makeSleepyButton({ send, world });   // the Overseer's sleepy 
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks });   // empty drinks asked for: bubbles float up at Brew (ask-alerts.js)
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
+const barUI = makeBarUI({ world, send, camera: outCam, outside });   // the Bar: brew to order, the pantry jars, the bottle to flick down the bar (sim/bar.js)
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const SOUND_BTNS = ['bSound', 'bTownSound'];   // the run's top bar and the town's (game/town-ui.js)
 const showSound = () => { for (const id of SOUND_BTNS) { $(id).classList.toggle('muted', sound.muted); $(id).setAttribute('aria-pressed', String(!sound.muted)); } };
@@ -232,7 +234,7 @@ let steerYaw = 0;   // steering view offset from the beetle's heading (client-on
 const LAUNCH_PITCH = 0.345, LAUNCH_PITCH_RANGE = [-0.35, 1.2], COUNTER_PITCH_RANGE = [-0.6, 0.8];
 let launchPitch = LAUNCH_PITCH, counterYaw = 0, counterPitch = 0;
 // up/down tilt from the look stick, or the arrow keys where they are not already moving something
-const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
+const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' || m === 'bar' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
 // Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
 // Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
 const STEER_PITCH = 0.2,   // raised (Moss 2026-12-16; was 0.065)
@@ -294,9 +296,18 @@ function groundAt(e) {
 }
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range, { color: (CONTENT.drinks[me.ammo] || CONTENT.white).color }); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
-const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'kite'];
+const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'bar', 'kite'];
 // a tap on the 3D view: pick jars and bulbs in the brew nook, lock a spirit (Waiter), or lob a drink at the ground (Launch)
 function worldTap(e) {
+  if (me.mode === 'bar') {   // the cauldron drawn over the view (its bulbs, the dew leaf), else a pantry jar on the bar
+    const r = barUI.potRect(W, H), x = e.clientX, y = H - e.clientY;
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+      const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+      const hit = nook.pickAt(ndc.set((x - r.x) / r.w * 2 - 1, (y - r.y) / r.h * 2 - 1), S); if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
+      return;
+    }
+    barUI.tapAt(toNdc(e)); return;
+  }
   if (me.mode === 'brew') {
     const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
@@ -318,8 +329,10 @@ canvas.addEventListener('pointerdown', e => {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
     mapDrag = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, moved: false }; return;
   }
-  // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view)
-  if (e.pointerType !== 'mouse' && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
+  // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view); at the Bar
+  // the cauldron takes its taps first
+  const onPot = me.mode === 'bar' && (r => e.clientX >= r.x && e.clientX <= r.x + r.w && H - e.clientY <= r.y + r.h)(barUI.potRect(W, H));
+  if (e.pointerType !== 'mouse' && !onPot && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
     lookStart(e); swivel.tap = { x: e.clientX, y: e.clientY, t: performance.now() }; return;
   }
@@ -411,7 +424,7 @@ function onEvents(evs) {
   let setOff = false;
   for (const e of evs) {
     changed = true;
-    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
+    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); barUI.onEvent(e, me); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
     if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = true;   // everyone boarded in town, or stood on the lobby's start pad: the run (online the room starts it)
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
@@ -421,7 +434,7 @@ function onEvents(evs) {
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
-    if (e.type === 'entered' && e.pid === PID && e.station === 'counter') { counterYaw = 0; counterPitch = 0; }
+    if (e.type === 'entered' && e.pid === PID && (e.station === 'counter' || e.station === 'bar')) { counterYaw = 0; counterPitch = 0; }
     if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
     // back after a drop: the room moved our spirit (to its old spot, or home to the ship), so prediction starts from there
@@ -437,7 +450,7 @@ function onEvents(evs) {
 }
 
 // ---------------------------------------------------------------- cameras + render
-const OUT_MAIN = ['steer', 'counter', 'launch', 'exit', 'kite', 'title'];
+const OUT_MAIN = ['steer', 'counter', 'bar', 'launch', 'exit', 'kite', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : S.phase === 'town' ? 'town' : 'end';
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
 const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
@@ -466,6 +479,7 @@ function updateCameras(dt, B) {
   let off = [0, 3.6, -7.5], look = [0, 2.6, 8], fov = 62;
   if (m === 'launch') { off = [0, 7.5, -8.5]; look = [0, 0.5, 11]; fov = 58; }
   else if (m === 'counter') { off = null; fov = 58; }
+  else if (m === 'bar') { off = null; fov = BAR_CAM.fov; }
   else if (m === 'title') { const a = S.time * 0.15; off = [Math.sin(a) * 9, 2.2, Math.cos(a) * 9]; look = [0, 3.2, 0]; fov = 60; }
   const k = ease(3.5, dt);
   if (m === 'kite') {   // flying a kite on its string: orbit it with the look stick (kite-out.js)
@@ -521,9 +535,10 @@ function updateCameras(dt, B) {
     const P = [0, 4.46, 0], dy = -Math.sin(launchPitch), dz = Math.cos(launchPitch);
     off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 11.7, P[2] + dz * 11.7];
   }
-  if (m === 'counter') {
+  if (m === 'counter' || m === 'bar') {
     counterYaw -= swivel.x * 1.4 * dt + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 1.1 * dt;
-    counterPitch = clamp(counterPitch + tiltInput(m) * 1.1 * dt, ...COUNTER_PITCH_RANGE);
+    counterPitch = clamp(counterPitch + tiltInput(m) * 1.1 * dt, ...(m === 'bar' ? BAR_CAM.pitch : COUNTER_PITCH_RANGE));
+    if (m === 'bar') counterYaw = clamp(counterYaw, ...BAR_CAM.yaw);
   }
   if (m === 'steer') {
     steerYaw -= swivel.x * 1.4 * dt; steerPitch = clamp(steerPitch + swivel.y * 1.2 * dt, ...STEER_PITCH_RANGE);
@@ -533,6 +548,11 @@ function updateCameras(dt, B) {
   } else if (lockedHere()) document.exitPointerLock();
   const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
+  else if (m === 'bar') { // the Bar: from behind the bar, out over the line and the forest; the look stick turns it a long way round
+    const C = BAR_CAM, [lx, ly, lz] = C.look, cy = Math.cos(counterYaw), sy = Math.sin(counterYaw), dx = lx * cy + lz * sy, dz = -lx * sy + lz * cy;
+    const el = Math.atan2(ly, Math.hypot(dx, dz)) - counterPitch, hl = Math.cos(el) / Math.hypot(dx, dz), kk = ease(6, dt);
+    camPos.lerp(v3(C.at), kk); camLook.lerp(v3([C.at[0] + dx * hl * 10, C.at[1] + Math.sin(el) * 10, C.at[2] + dz * hl * 10]), kk);
+  }
   else { // counter: from just inside the window, looking out at the queue
     const w = outside.beetle.win.getWorldPosition(new THREE.Vector3()), r = right(B), kk = ease(6, dt);
     camPos.lerp(new THREE.Vector3(w.x - r.x * 2.6, w.y + 0.3, w.z - r.z * 2.6), kk);
@@ -547,8 +567,8 @@ function updateCameras(dt, B) {
   outCam.lookAt(camLook);
   outCam.fov = lerp(outCam.fov, fov, k); outCam.aspect = W / H; outCam.updateProjectionMatrix();
   // counter view: hide the beetle and hold the window frame in front of the camera
-  const counter = m === 'counter';
-  winRig.visible = counter; outside.beetle.g.visible = !counter; outside.awning.visible = !counter;
+  const counter = m === 'counter', inside = counter || m === 'bar';   // (the Bar has no window frame: the whole view is out)
+  winRig.visible = counter; outside.beetle.g.visible = !inside; outside.awning.visible = !inside;
   if (counter) { winRig.position.copy(outCam.position); winRig.quaternion.copy(outCam.quaternion);
     const hw = Math.tan(THREE.MathUtils.degToRad(outCam.fov / 2)) * W / H; winRig.getObjectByName('frame').scale.set(hw * 0.84 / 0.46, 1, 1); }
   // the roomier cabin (Moss, 2026-12-15): walking the deck, the camera drifts after your spirit so the room
@@ -640,7 +660,7 @@ function renderTown() {
 function render(B) {
   const m = view(); if (m === 'town') { renderTown(); return; }
   const wv = following() && S.phase === 'play' ? watchView : null;
-  const outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
+  const outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter' || m === 'bar', mini = (m === 'exit' || m === 'kite') && !!me.av;
   const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
@@ -666,7 +686,7 @@ function render(B) {
   postInset.uniforms.tilt.value = mini ? 0 : 0.5;   // a map reads flat: no tilt-shift blur on it
   renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
   if (mini) mapView.endLocal();
-  if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = true; }
+  if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = m === 'counter'; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && (!oout.active || oout.gliding()) ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
@@ -674,6 +694,13 @@ function render(B) {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+  }
+  if (m === 'bar') {   // the cauldron on the bar, drawn over the view (nook-view.js in its bar mode)
+    const r = barUI.potRect(W, H), bg = nook.scene.background, auto = renderer.autoClear;
+    nook.cam.aspect = r.w / r.h; nook.cam.updateProjectionMatrix();
+    renderer.setScissorTest(true); renderer.setScissor(r.x, r.y, r.w, r.h); renderer.setViewport(r.x, r.y, r.w, r.h);
+    nook.scene.background = null; renderer.autoClear = false; renderer.clearDepth(); renderer.render(nook.scene, nook.cam);
+    nook.scene.background = bg; renderer.autoClear = auto; renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   }
   $('inset').style.display = m === 'title' ? 'none' : '';
 }
@@ -777,7 +804,7 @@ function frame(now) {
   if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
   else { outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
   townUI.frame(S, me, dt, W, H);
-  if (m === 'brew') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
+  if (m === 'brew' || m === 'bar') { nook.setBar(m === 'bar'); nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
   if (m === 'exit' && me.av) mapView.sync(S, I, dt, W / H, me);   // the minimap draws the same chart, marks and fog
   if (m === 'map') {
     const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick
@@ -792,6 +819,7 @@ function frame(now) {
   if (lobbyHud.frame(S, me, dt, { maker: !!maker })) hazeTo(renderer, [outside.scene, deck.scene, nook.scene, mapView.scene]);   // daylight in the lobby (art/paper.js)
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); lobbyHud.drawLogo(renderer, H, dt); }   // the spirit maker draws over everything
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
+  barUI.frame(S, me, { ...I, alpha }, maker ? 'maker' : m, W, H, dt);
   askAlerts.frame(S, me, maker ? 'maker' : m, W, H, dt);
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
@@ -870,7 +898,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
-  sound, send, stepTicks, gamepad, pause, levels, counterUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
+  sound, send, stepTicks, gamepad, pause, levels, counterUI, barUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)

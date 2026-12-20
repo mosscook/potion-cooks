@@ -8,7 +8,7 @@ let browser;
 before(async () => { browser = await openBrowser(); });
 after(() => browser?.close());
 
-test('forage: harvest a ripe Mossbulb, carry it in, see it on the pantry shelf and at Brew', async () => {
+test('forage: harvest a ripe Mossbulb, carry it in, see it at the Bar', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
@@ -33,10 +33,11 @@ test('forage: harvest a ripe Mossbulb, carry it in, see it on the pantry shelf a
     await page.evaluate(() => __game.toHatch());
     await page.click('#bLeave');
     await page.waitForFunction(() => __game.me.mode === 'deck' && __game.S.cafe.pantry.reduce((a, b) => a + b, 0) === 1, null, { timeout: 15000 });
-    await page.waitForSelector('#pantryBox:not([hidden])', { timeout: 15000 });
-    // at Brew the Moss button wears the Mossbulb badge
-    await page.evaluate(() => __game.enterStation('brew'));
-    await page.waitForFunction(() => __game.me.mode === 'brew', null, { timeout: 10000 });
+    // the pantry is the jars on the Bar now (game/bar-ui.js), not a pill in the top bar
+    assert.equal(await page.isVisible('#pantryBox'), false, 'no pantry pill inside the cafe');
+    // at the Bar the Moss button wears the Mossbulb badge
+    await page.evaluate(() => __game.enterStation('bar'));
+    await page.waitForFunction(() => __game.me.mode === 'bar', null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelector('.drink[data-i="2"] .ing')?.dataset.k === 'mossbulb', null, { timeout: 15000 });
     assert.equal(await page.evaluate(() => document.querySelector('.drink[data-i="0"] .ing').dataset.k || ''), '', 'no Emberberry, no badge');
     assert.deepEqual(errors, []);

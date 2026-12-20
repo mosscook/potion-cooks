@@ -37,6 +37,7 @@ import { clamp, angDiff } from './math.js';
 import { rand, range, pick } from './rng.js';
 import { addGrowth, addPebbles, stationLocked } from './growth.js';
 import { pantryCount, newPantry, forages, packSize } from './forage.js';
+import { hasBar } from './bar.js';
 
 const K = world => world.content.balance.bosses;
 const TAU = Math.PI * 2;
@@ -63,6 +64,9 @@ function toPantry(S, world, id, n) {
   while (put < n && pantryCount(S) < pantryMax(S, world)) { S.cafe.pantry[k]++; put++; }
   return put;
 }
+// the boss's topping: on a special brewed at the Bar and loaded in the launcher (sim/bar.js, Moss 2026-12-20), or with
+// no Bar, from the pantry as the drink lands
+const topped = (S, world, pr, id) => hasBar(world) ? pr.sp === ingIndex(world, id) : takeFromPantry(S, world, id);
 function takeFromPantry(S, world, id) { const k = ingIndex(world, id), P = S.cafe.pantry; if (k < 0 || !P || !(P[k] > 0)) return false; P[k]--; return true; }
 
 export function newBosses() { return { n: 0, said: {}, list: [], sprigs: [] }; }
@@ -194,7 +198,7 @@ function thornLanded(S, world, b, pr, ev) {
   if (!any) return false;
   if (best === null) { ev.push({ type: 'bossRefused', bid: b.id, by: pr.by }); return true; }
   if (best === 0) {
-    if (!takeFromPantry(S, world, T.head.topping)) { ev.push({ type: 'bossNeeds', bid: b.id, ing: T.head.topping, by: pr.by }); return true; }
+    if (!topped(S, world, pr, T.head.topping)) { ev.push({ type: 'bossNeeds', bid: b.id, ing: T.head.topping, by: pr.by, bar: hasBar(world) }); return true; }
     b.head.ok = true; ev.push({ type: 'bossServed', bid: b.id, kind: b.kind, part: 0, i: pr.i, by: pr.by, left: left(b) });
     return true;
   }
@@ -247,7 +251,7 @@ function mothLanded(S, world, b, pr, ev, api) {
   if (!matriarchLow(world, b) || Math.hypot(b.x - pr.tx, b.z - pr.tz) > M.catchR) return false;
   if (pr.i === world.content.whiteAmmo) { if (b.st === 'settle') shoo(S, world, b, pr.by, ev); else ev.push({ type: 'bossRefused', bid: b.id, by: pr.by }); return true; }
   if (pr.i !== drinkIndex(world, M.want)) { ev.push({ type: 'bossRefused', bid: b.id, by: pr.by }); return true; }
-  if (!takeFromPantry(S, world, M.topping)) { ev.push({ type: 'bossNeeds', bid: b.id, ing: M.topping, by: pr.by }); return true; }
+  if (!topped(S, world, pr, M.topping)) { ev.push({ type: 'bossNeeds', bid: b.id, ing: M.topping, by: pr.by, bar: hasBar(world) }); return true; }
   b.got++; ev.push({ type: 'bossServed', bid: b.id, kind: b.kind, part: 0, i: pr.i, by: pr.by, left: M.servings - b.got });
   if (b.got >= M.servings) { win(S, world, b, 'matriarch', ev, api); b.st = 'leave'; b.t = 0; }
   return true;
