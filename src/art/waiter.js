@@ -154,8 +154,9 @@ export function makeWaiter(opts = {}, move = null) {
   fx.obj.material.blending = THREE.AdditiveBlending; fx.obj.material.depthWrite = false;
   fairy.add(fOrb, fGlow, fx.obj);
 
-  const col = { frame: new THREE.Color(), metal: new THREE.Color(), brew: new THREE.Color(), dim: new THREE.Color(), string: new THREE.Color(), shadow: new THREE.Color(0x3a4a52), tmp: new THREE.Color(), mark: new THREE.Color(), spirit: new THREE.Color() };
-  const setColors = () => { col.frame.set(o.color); col.metal.set(o.metal); col.brew.set(o.brew); col.dim.copy(col.frame).multiplyScalar(0.6); col.string.copy(col.metal).multiplyScalar(0.7); col.spirit.set(o.spirit.color); };
+  const col = { frame: new THREE.Color(), metal: new THREE.Color(), brew: new THREE.Color(), dim: new THREE.Color(), string: new THREE.Color(), shadow: new THREE.Color(0x3a4a52), tmp: new THREE.Color(), mark: new THREE.Color(), spirit: new THREE.Color(), legs: new THREE.Color() };
+  const setColors = () => { col.frame.set(o.color); col.metal.set(o.metal); col.brew.set(o.brew); col.dim.copy(col.frame).multiplyScalar(0.6); col.string.copy(col.metal).multiplyScalar(0.7); col.spirit.set(o.spirit.color);
+    col.legs.set(o.spirit.legColor != null && o.spirit.legColor >= 0 ? o.spirit.legColor : o.color); };   // legs (the frame's two or the spirit's own): its leg colour, else the frame's
   setColors();
 
   const A = { pack: [], packKey: "", ferry: null, ferryKey: '', ferryC: [], phase: 0, spd: 0, run: 0, air: 0, sq: 0, sqv: 0, lean: 0, roll: 0, bank: 0, flip: -1, flipDir: 1, rollAng: 0, bowK: 0, bombK: 0, lob: -1, hitFlash: 0, loose: -1, prevPhase: 'idle',
@@ -338,7 +339,7 @@ export function makeWaiter(opts = {}, move = null) {
       const L = legBody, dPh = frac(A.phase - (A.lastPh ?? A.phase)); A.lastPh = A.phase;
       L.walk = moving; L.phase += dPh * TAU; L.ground = A.air < 0.5; L.vy = s.vy || 0; L.y = 0; L.t = t;
       L.dist += sp / K / legK * dt; L.lx = clamp(lx / K / legK, -1.5, 1.5); L.lz = clamp(lz / K / legK, -1.5, 1.5); L.liftNow = Math.max(0.05, hub.y / legK);
-      L.legs((a, b) => { knee.set(a[0] * legK + hub.x, a[1] * legK, a[2] * legK + hub.z); end.set(b[0] * legK + hub.x, b[1] * legK, b[2] * legK + hub.z); lines.seg(knee, end, c); });
+      L.legs((a, b) => { knee.set(a[0] * legK + hub.x, a[1] * legK, a[2] * legK + hub.z); end.set(b[0] * legK + hub.x, b[1] * legK, b[2] * legK + hub.z); lines.seg(knee, end, col.legs); });
     } else if (!ownLegs) A.lastPh = A.phase;
     if (!ownLegs) for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 1 : -1, hip = i === 0 ? hipL : hipR, p = frac(A.phase + i * 0.5);
@@ -360,9 +361,9 @@ export function makeWaiter(opts = {}, move = null) {
       if (A.swK > 0.001) foot.lerp(swimFoot(i, side, tmp), A.swK);
       if (A.clK > 0.001) foot.lerp(climbFoot(i, side, tmp), A.clK);
       ik(hip, foot, o.leg, o.leg * 1.02, KNEE, knee, end);
-      lines.seg(hip, knee, c); lines.seg(knee, end, c);
+      lines.seg(hip, knee, col.legs); lines.seg(knee, end, col.legs);
     }
-    if (!ownLegs) lines.seg(hipL, hipR, c);
+    if (!ownLegs) lines.seg(hipL, hipR, col.legs);
 
     // ---- gear: mace and bow, in hand or slung on the back. bowK blends the arms between the two
     macePose(s.swing, M, G, D, A.run, t);

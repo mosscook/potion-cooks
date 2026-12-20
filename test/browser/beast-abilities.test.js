@@ -50,15 +50,30 @@ test('beast: hold Tail to root and swing the ball with the keys, let go to run; 
   } finally { await close(); }
 });
 
-test('beast: camouflaged, Pounce shows; hold it to crouch with a bottle and an aim ring, let go to leap and burst', async () => {
+test('beast: Pounce shows any time and lands on its ring, though the view turns as it lets go; camouflaged, it pulses and the burst ends the camouflage', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await outAs(page, 'beast');
-    await page.waitForSelector('#bCamo:not([hidden])', { timeout: 10000 });
-    assert.equal(await page.isVisible('#bPounce'), false, 'no Pounce until camouflaged');
+    await page.waitForSelector('#bPounce:not([hidden])', { timeout: 10000 });
+    assert.equal(await page.evaluate(() => __game.me.av.camo > 0), false, 'not camouflaged');
+    assert.equal(await page.evaluate(() => document.getElementById('bPounce').classList.contains('camo')), false, 'no pulse out of camouflage');
+    // out of camouflage: press and slide the thumb to aim, then turn the view hard just as it lets go
+    {
+      const r = await page.locator('#bPounce').boundingBox(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      await page.mouse.move(cx, cy); await page.mouse.down();
+      await page.mouse.move(cx + 40, cy - 60, { steps: 4 });
+      await page.waitForFunction(() => __game.me.av.pounce?.ph === 'crouch' && __game.me.av.pounce.t > 0.3, null, { timeout: 15000 });
+      const ring = await page.evaluate(() => { const c = __game.me.av.pounce, P = __game.CONTENT.avatars.beast.pounce, d = P.minDist + (P.maxDist - P.minDist) * c.k; return { x: __game.me.av.x + Math.sin(c.yaw) * d, z: __game.me.av.z + Math.cos(c.yaw) * d }; });
+      await page.evaluate(() => { __game.bout.chase.yaw += 1.4; });   // the view swings round as the thumb comes off
+      await page.mouse.up();
+      await page.waitForFunction(() => __game.me.av.pounce?.ph === 'leap', null, { timeout: 15000 });
+      const spot = await page.evaluate(() => ({ x: __game.me.av.pounce.tx, z: __game.me.av.pounce.tz }));
+      assert.ok(Math.hypot(spot.x - ring.x, spot.z - ring.z) < 0.15, `leaps for the ring (${spot.x}, ${spot.z}) vs (${ring.x.toFixed(2)}, ${ring.z.toFixed(2)})`);
+      await page.waitForFunction(() => !__game.me.av.pounce, null, { timeout: 15000 });
+    }
     await page.click('#bCamo');
     await page.waitForFunction(() => __game.me.av.camo > 0, null, { timeout: 15000 });
-    await page.waitForSelector('#bPounce:not([hidden])', { timeout: 10000 });
+    await page.waitForSelector('#bPounce.camo', { timeout: 10000 });   // it pulses while camouflaged
     const r = await page.locator('#bPounce').boundingBox();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down();
     await page.waitForFunction(() => __game.me.av.pounce?.ph === 'crouch', null, { timeout: 15000 });
@@ -68,7 +83,7 @@ test('beast: camouflaged, Pounce shows; hold it to crouch with a bottle and an a
     await page.waitForFunction(() => __game.me.av.pounce?.ph === 'leap', null, { timeout: 15000 });
     await page.waitForFunction(() => !__game.me.av.pounce, null, { timeout: 15000 });
     await page.waitForFunction(() => !(__game.me.av.camo > 0), null, { timeout: 15000 });   // the burst gave it away
-    await page.waitForSelector('#bPounce', { state: 'hidden', timeout: 10000 });
+    await page.waitForSelector('#bPounce:not(.camo):not([hidden])', { timeout: 10000 });   // still there, no longer pulsing
     assert.equal(await page.evaluate(() => { const r = __game.outside.avatarArt(__game.pid ?? __game.me.id).root; return r.children.includes(r.userData.mouth); }), false, 'the bottle is gone');
     assert.deepEqual(errors, []);
   } finally { await close(); }

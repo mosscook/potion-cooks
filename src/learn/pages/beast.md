@@ -1,8 +1,8 @@
 ---
-summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage and the stealth pounce, the rolling orb, scouting the fog, and carrying ingredients home.
+summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, the potion pounce, the rolling orb, scouting the fog, and carrying ingredients home.
 status: live
 code: src/sim/avatar.js, src/sim/beast.js, src/sim/pounce.js, src/sim/orb.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js, src/game/features/orb.js, src/game/features/pounce.js
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 ## A small, sturdy fox
 
@@ -38,15 +38,17 @@ A ball moving fast enough is a **white brew hit** on any spirit it swings throug
 
 {{beast-camo}}
 
-## Stealth pounce
+## Potion pounce
 
-While the Beast is camouflaged, a **Pounce** button shows up to the left of Camo ([[F]] on a keyboard, or press [[C]] or Y again). **Hold** it and the Beast drops flat into a crouch with a **bottle of white brew in its mouth**, wiggling its hips, and a ring on the ground shows where it will land. The longer you hold, the farther the ring goes; or slide your thumb on the button to aim it, like the Waiter's bomb. Otherwise it pounces the way you are looking. **Let go** and it leaps in an arc onto the ring, and the bottle **bursts** where it lands: every spirit in the splash takes white brew hits, and it cracks open the stones only a bomb could break. The burst gives the Beast away, so its camouflage ends there and starts to recharge. Sneak up on a crowd, then pounce into the middle of it.
+**Pounce** (the button to the left of Camo, [[F]] on a keyboard, or RT on a controller) works any time the Beast is on its feet, camouflaged or not. **Hold** it and the Beast drops flat into a crouch with a **bottle of white brew in its mouth**, wiggling its hips, and a ring on the ground shows where it will land. The longer you hold, the farther the ring goes; or slide your thumb on the button to aim it, like the Waiter's bomb. Otherwise it pounces the way you are looking. **Let go** and it leaps in an arc and lands **exactly on the ring** as it was when you let go (turning the view at that moment doesn't move it). The bottle **bursts** where it lands: every spirit in the splash takes white brew hits, and it cracks open the stones only a bomb could break. Only a rock or a wall in the way can knock it aside.
+
+While camouflaged the button pulses, and [[C]] or Y pressed again pounces too. Pouncing from camouflage is the sneaky way in: the burst gives the Beast away, so its camouflage ends there and starts to recharge. Sneak up on a crowd, then pounce into the middle of it.
 
 {{beast-pounce}}
 
 ## Rolling orb
 
-**Orb** (the button above Camo, [[R]], or RB or RT on a controller) curls the Beast up inside a big white brew **orb** and sends it **rolling** the way you are looking, faster than a gallop. The camera keeps its direction and follows along. It rolls in a straight line through the crowd, and every spirit in its path takes two white brew hits, so line up a queue of patrons or a pack of ferals and bowl straight down the middle. The stick does nothing on the way, but **Jump** pops you out early. At the end of its roll, or as soon as it bumps a rock, a high place wall or a hedge, the orb bursts and the Beast uncurls with a little hop. Then it takes **10 seconds to reload**: the ring round the button fills back up.
+**Orb** (the button above Camo, [[R]], or RB on a controller) curls the Beast up inside a big white brew **orb** and sends it **rolling** the way the **Beast is facing** (not the way the camera looks), faster than a gallop. The camera keeps its direction and follows along. It rolls in a straight line through the crowd, and every spirit in its path takes two white brew hits, so line up a queue of patrons or a pack of ferals and bowl straight down the middle. The stick does nothing on the way, but **Jump** pops you out early. At the end of its roll, or as soon as it bumps a rock, a high place wall or a hedge, the orb bursts and the Beast uncurls with a little hop. Then it takes **5 seconds to reload**: the ring round the button fills back up.
 
 {{beast-orb}}
 
@@ -69,8 +71,8 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 > [!kids] Beast tips
 > Run, jump, then jump again at the wall to climb it. Big jumps need a running start.
 > Hold Tail and wiggle the other stick to swing your tail ball at spirits. Press Camo to hide from shadows.
-> Hidden with Camo, hold Pounce, then let go to jump on the spirits with a splash of white brew.
-> Look down a line of spirits and press Orb to bowl them all over with white brew.
+> Hold Pounce, then let go to jump on the spirits with a splash of white brew. Hide with Camo first to sneak up close.
+> Turn the Beast to face a line of spirits and press Orb to bowl them all over with white brew.
 
 ## Traps
 

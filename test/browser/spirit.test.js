@@ -57,6 +57,17 @@ test('spirit maker: tiles change the look, codes copy and paste, the look is sav
     assert.equal(await page.evaluate(() => __maker.style.color), 0x5cc8ff);
     await page.click('#sm [data-a="undo"]');
     assert.equal(await page.evaluate(() => __maker.style.color), STYLE_DEFAULT.color);
+    // two colours (2026-12-20): the fill runs up from the bottom colour to a top colour; Warm puts it back
+    await page.click('#sm [data-sw="color2"] [data-c="' + 0xffe066 + '"]');
+    assert.equal(await page.evaluate(() => __maker.style.color2), 0xffe066);
+    await page.click('#sm [data-sw="color2"] [data-c="-1"]');
+    assert.equal(await page.evaluate(() => __maker.style.color2), -1);
+    // the legs have a colour of their own, picked on the Moves tab; Match goes back to the flame's
+    await page.click('#sm .tabs [data-tab="legs"]');
+    await page.click('#sm [data-sw="legColor"] [data-c="' + 0xff7ad9 + '"]');
+    assert.equal(await page.evaluate(() => [__maker.style.legColor, __maker.spirit.opts.legColor].join()), [0xff7ad9, 0xff7ad9].join());
+    await page.click('#sm [data-sw="legColor"] [data-c="-1"]');
+    assert.equal(await page.evaluate(() => __maker.style.legColor), -1);
     // the Save tab shows this look's code; pasting another code wears it
     await page.click('#sm .tabs [data-tab="save"]');
     const shown = await page.inputValue('#sm [data-code]');
