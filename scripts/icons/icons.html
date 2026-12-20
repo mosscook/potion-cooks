@@ -1,53 +1,77 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body>
 <script type="module">
-// Renders every icon file (see scripts/make-icons.mjs). window.makeIcons(style) -> { 'path under src/': dataURL }
+// Renders every raster icon file (see scripts/make-icons.mjs): the game's White potion bottle alone, rendered in 3D in
+// the paper look (Moss 2026-12-20: "just the potion ... a 3D rendering for the icon instead of pixel art"), on the
+// night background. window.makeIcons() -> { files: { 'path under src/': dataURL }, mask: 0/1 rows for the mask icon }
 import * as THREE from 'three';
-import { makeLogo } from '/src/art/logo.js';
-import { pixelIcon, drawGrid } from './pixel.js';
+import { makeBottle, U } from '/src/art/assets.js';
+import { BEND } from '/src/art/paper.js';
 
-const BG = 0x060708;
-// the 3D emblem from src/art/logo.js, unantialiased like the game. room: how much space around it (1 tight)
-function emblem3d(size, room = 1, px = 1) {
-  const n = Math.round(size / px);
-  const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-  r.setPixelRatio(1); r.setSize(n, n);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG);
-  const logo = makeLogo({ layout: 'emblem', intro: false, sway: 0, bounce: 0 });
-  scene.add(logo.root); logo.tick(1.2);   // t = 1.2: the drink is Ember, the spirit leans toward the spoon
-  // icon look: a solid drink colour and fainter glass and glow, so the drink still reads at 76 pt
-  logo.root.traverse(m => {
-    const mt = m.material; if (!mt) return;
-    if (m.isSprite) mt.opacity *= 0.5;
-    else if (mt.blending === THREE.CustomBlending && mt.opacity < 0.1) mt.opacity = 0.02;
-    else if (mt.blending === THREE.CustomBlending) m.material = new THREE.MeshBasicMaterial({ color: mt.color.clone().multiplyScalar(0.9) });
-  });
-  logo.root.rotation.set(0.2, -0.5, 0);   // three-quarter view: the spoon clear of the flask on the right
-  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100); cam.position.set(0.1, 0.6, 8.4 * room); cam.lookAt(0.1, 0.1, 0);
-  r.render(scene, cam);
-  const out = document.createElement('canvas'); out.width = out.height = size;
-  const c = out.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(r.domElement, 0, 0, size, size);
-  r.dispose(); return out;
+const BG = '#060708', GLOW = 'rgba(242, 239, 230, 0.16)';
+U.fogNear.value = 1e4; U.fogFar.value = 2e4; BEND.value = 0;   // no haze, no rolling-world bend
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene(), bottle = makeBottle('white'); scene.add(bottle);
+// a three-quarter view from a little above, so the cap's top and the shaded side both show
+bottle.rotation.y = -0.62;
+const box = new THREE.Box3().setFromObject(bottle), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+const cam = new THREE.PerspectiveCamera(22, 1, 0.01, 100), tilt = 0.24;
+const fit = Math.max(size.x, size.y) * 1.06 / 2 / Math.tan(THREE.MathUtils.degToRad(11));
+cam.position.set(mid.x, mid.y + Math.sin(tilt) * fit, mid.z + Math.cos(tilt) * fit); cam.lookAt(mid);
+
+// the bottle rendered n x n (supersampled 2x, then smoothed down), filling 1 - 2 * pad of it
+function shot(n) {
+  const m = n * 2; renderer.setSize(m, m, false); renderer.render(scene, cam);
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(renderer.domElement, 0, 0, n, n); return c;
 }
-function pixel(size, kind, opts = {}) {
-  const grid = pixelIcon(opts.grid ?? size, { kind, pad: opts.pad }), k = size / grid.length;
-  const out = document.createElement('canvas'); out.width = out.height = size;
-  drawGrid(out.getContext('2d'), grid, k, opts.corner ?? 0); return out;
+// size x size icon: the night square (rounded tab corners for favicons), a soft milk glow, the bottle
+function icon(size, { pad = 0.1, corner = 0, w = size, mono = false } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = size; const x = c.getContext('2d');
+  const inner = Math.round(size * (1 - 2 * pad)), ox = Math.round((w - inner) / 2), oy = Math.round((size - inner) / 2), b = shot(inner);
+  if (mono) {   // Android's themed icon: a white silhouette on clear, the system tints it
+    x.drawImage(b, ox, oy); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, size); return c;
+  }
+  x.fillStyle = BG;
+  if (corner) { x.beginPath(); x.roundRect(0, 0, w, size, corner); x.fill(); } else x.fillRect(0, 0, w, size);
+  const g = x.createRadialGradient(w / 2, size / 2, 0, w / 2, size / 2, size * 0.48); g.addColorStop(0, GLOW); g.addColorStop(1, 'rgba(242, 239, 230, 0)');
+  x.fillStyle = g; x.fillRect(0, 0, w, size);
+  x.drawImage(b, ox, oy); return c;
 }
-// style B (the site's): pixel emblem everywhere. A: 3D emblem on the home screen, pixel emblem in tabs. C: the spirit alone.
-window.makeIcons = (style = 'B') => {
-  const kind = style === 'C' ? 'eye' : 'emblem';
-  const big = (size, room = 1) => style === 'A' ? emblem3d(size, room) : pixel(size, kind, { grid: size >= 180 ? 60 + (size % 60 ? 4 : 0) : size, pad: (kind === 'eye' ? 0.14 : 0.1) * room });
+// the mask icon's shape: the bottle's silhouette on an n x n grid (1 where the render is mostly opaque)
+function maskGrid(n = 64) {
+  const c = shot(n), d = c.getContext('2d').getImageData(0, 0, n, n).data;
+  return Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => d[(j * n + i) * 4 + 3] > 127 ? 1 : 0));
+}
+window.makeIcons = () => {
   const files = {
-    'icons/favicon-16.png': pixel(16, kind, { corner: 2 }),
-    'icons/favicon-32.png': pixel(32, kind, { corner: 4 }),
-    'icons/favicon-48.png': pixel(48, kind, { corner: 6 }),
-    'apple-touch-icon.png': big(180),
-    'icons/icon-192.png': big(192),
-    'icons/icon-512.png': big(512),
-    'icons/icon-maskable-512.png': big(512, 1.25),
+    // browser tabs, bookmarks, search results (multiples of 48 for Google); favicon.ico is made from 16/32/48
+    'icons/favicon-16.png': icon(16, { pad: 0.02, corner: 3 }),
+    'icons/favicon-32.png': icon(32, { pad: 0.04, corner: 6 }),
+    'icons/favicon-48.png': icon(48, { pad: 0.06, corner: 9 }),
+    'icons/favicon-96.png': icon(96, { pad: 0.08, corner: 18 }),
+    // iOS / iPadOS Home Screen and Safari favourites (opaque: iOS rounds the corners itself). The root files are the
+    // ones iOS asks for when a page names none; the sized ones are iPhone (120), iPad (152), iPad Pro (167)
+    'apple-touch-icon.png': icon(180),
+    'apple-touch-icon-precomposed.png': icon(180),
+    'icons/apple-touch-icon-120.png': icon(120),
+    'icons/apple-touch-icon-152.png': icon(152),
+    'icons/apple-touch-icon-167.png': icon(167),
+    // the web app manifest: Android, Chrome / Edge installs, macOS Add to Dock; maskable keeps the bottle inside the
+    // middle 80 % circle that a launcher's mask never cuts; monochrome is Android's themed icon
+    'icons/icon-192.png': icon(192),
+    'icons/icon-512.png': icon(512),
+    'icons/icon-maskable-192.png': icon(192, { pad: 0.2 }),
+    'icons/icon-maskable-512.png': icon(512, { pad: 0.2 }),
+    'icons/icon-monochrome-512.png': icon(512, { pad: 0.2, mono: true }),
+    // Windows Start tiles (browserconfig.xml): drawn at Windows' 1.8x tile scale
+    'icons/mstile-128.png': icon(128, { pad: 0.16 }),
+    'icons/mstile-270.png': icon(270, { pad: 0.2 }),
+    'icons/mstile-558x270.png': icon(270, { pad: 0.14, w: 558 }),
+    'icons/mstile-558.png': icon(558, { pad: 0.2 }),
   };
-  return Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')]));
+  return { files: Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')])), mask: maskGrid() };
 };
 window.ready = true;
 </script></body></html>
