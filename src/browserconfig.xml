@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows Start tiles (pinned sites in Edge / IE). Made by npm run icons (scripts/make-icons.mjs) -->
+<browserconfig>
+  <msapplication>
+    <tile>
+      <square70x70logo src="/icons/mstile-128.png"/>
+      <square150x150logo src="/icons/mstile-270.png"/>
+      <wide310x150logo src="/icons/mstile-558x270.png"/>
+      <square310x310logo src="/icons/mstile-558.png"/>
+      <TileColor>#060708</TileColor>
+    </tile>
+  </msapplication>
+</browserconfig>

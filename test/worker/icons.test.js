@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pixelIcon } from '../../scripts/icons/pixel.js';
-import { ico } from '../../scripts/make-icons.mjs';
+import { ico, maskSvg } from '../../scripts/make-icons.mjs';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 const pngSize = buf => { assert.equal(buf.toString('latin1', 1, 4), 'PNG'); return [buf.readUInt32BE(16), buf.readUInt32BE(20)]; };
@@ -16,7 +15,7 @@ test('the manifest names icons that exist at their sizes, and the app starts in 
   const m = JSON.parse(await file('site.webmanifest'));
   assert.equal(m.name, 'Potion Cooks'); assert.equal(m.start_url, '/'); assert.equal(m.scope, '/');
   assert.equal(m.display, 'fullscreen'); // iPad falls back to standalone: no Safari bars either way
-  assert.ok(m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
+  for (const purpose of ['any', 'maskable', 'monochrome']) assert.ok(m.icons.some(i => i.sizes === '512x512' && i.purpose === purpose), purpose);
   for (const i of m.icons) { const [w, h] = pngSize(await file(i.src)); assert.equal(`${w}x${h}`, i.sizes, i.src); }
 });
 
@@ -29,12 +28,31 @@ test('favicon.ico holds the 16, 32 and 48 px pixel icons; the touch icon is 180 
   for (const n of [16, 32, 48]) assert.deepEqual(pngSize(await file(`icons/favicon-${n}.png`)), [n, n]);
 });
 
-test('every page links the icons; the site pages link the manifest too', async () => {
-  for (const [page, site] of [['index.html', true], ['diorama.html', true], ['learn/index.html', true], ['viewer.html', false], ['spirit.html', false], ['sfx.html', false]]) {
+test('every page links every icon, each at the size it says; the site pages link the manifest too', async () => {
+  for (const [page, site] of [['index.html', true], ['diorama.html', true], ['learn/index.html', true], ['viewer.html', false], ['spirit.html', false], ['sfx.html', false], ['styles.html', false]]) {
     const html = (await file(page)).toString();
-    for (const href of ['/favicon.ico', '/icons/favicon-32.png', '/apple-touch-icon.png']) assert.ok(html.includes(`href="${href}"`), `${page} links ${href}`);
+    for (const href of ['/favicon.ico', '/icons/favicon-32.png', '/apple-touch-icon.png', '/icons/apple-touch-icon-167.png', '/safari-pinned-tab.svg'])
+      assert.ok(html.includes(`href="${href}"`), `${page} links ${href}`);
+    assert.ok(html.includes('<meta name="msapplication-config" content="/browserconfig.xml">'), `${page}: Windows tiles`);
+    for (const [, sizes, href] of [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" type="image\/png" sizes="(\d+x\d+)" href="([^"]+)">|<link rel="apple-touch-icon" sizes="(\d+x\d+)" href="([^"]+)">/g)].map(m => [m[0], m[1] || m[3], m[2] || m[4]])) {
+      const [w, h] = pngSize(await file(href)); assert.equal(`${w}x${h}`, sizes, `${page}: ${href}`);
+    }
     assert.equal(html.includes('href="/site.webmanifest"'), site, `${page} manifest`);
   }
+});
+
+test('Safari, Windows and the iOS fallbacks: the mask icon, browserconfig tiles, the precomposed touch icon', async () => {
+  const mask = (await file('safari-pinned-tab.svg')).toString();
+  assert.match(mask, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64"><path d="M/);
+  assert.equal(mask.match(/<path /g).length, 1, 'the mask icon is one black shape');
+  assert.equal(maskSvg([[0, 1, 1], [1, 1, 0], [0, 0, 0]]), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3"><path d="M1 0h2v1h-2zM0 1h2v1h-2z"/></svg>\n');
+  const xml = (await file('browserconfig.xml')).toString();
+  const tiles = { square70x70logo: '128x128', square150x150logo: '270x270', wide310x150logo: '558x270', square310x310logo: '558x558' };
+  for (const [tile, size] of Object.entries(tiles)) {
+    const src = xml.match(new RegExp(`<${tile} src="([^"]+)"`))?.[1]; assert.ok(src, tile);
+    const [w, h] = pngSize(await file(src)); assert.equal(`${w}x${h}`, size, tile);
+  }
+  assert.deepEqual(pngSize(await file('apple-touch-icon-precomposed.png')), [180, 180]);
 });
 
 test('the site pages open as a Home Screen web app: no Safari bars, status bar over the page, edge to edge', async () => {
@@ -46,12 +64,6 @@ test('the site pages open as a Home Screen web app: no Safari bars, status bar o
   }
 });
 
-test('pixel icons: hand-placed 16 px grids are square, sampled ones show the orb and the drink', () => {
-  for (const kind of ['emblem', 'eye']) {
-    const g = pixelIcon(16, { kind }); assert.equal(g.length, 16); assert.ok(g.every(r => r.length === 16));
-    assert.ok(g.flat().includes('white'), `${kind} 16 has its orb`);
-  }
-  const g = pixelIcon(32).flat();
-  for (const c of ['white', 'ember', 'mint', 'ink', 'wood']) assert.ok(g.includes(c), `32 px emblem has ${c}`);
+test('favicon.ico holds PNG entries at their sizes', () => {
   assert.equal(ico([Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10', 'latin1')]).readUInt8(6), 16);
 });

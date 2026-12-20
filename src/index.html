@@ -6,7 +6,15 @@
 <!-- site icons: made by npm run icons (scripts/make-icons.mjs) -->
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="120x120" href="/icons/apple-touch-icon-120.png">
+<link rel="apple-touch-icon" sizes="152x152" href="/icons/apple-touch-icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="/icons/apple-touch-icon-167.png">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#9ff5e6">
+<meta name="application-name" content="Potion Cooks">
+<meta name="msapplication-TileColor" content="#060708">
+<meta name="msapplication-config" content="/browserconfig.xml">
 <link rel="manifest" href="/site.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Potion Cooks">
 <!-- Home Screen web app (Moss 2026-12-20): opened from the Home Screen icon the game has no Safari bars; the status bar
@@ -332,11 +340,9 @@ body.kiting #watchBar>:not(#wKite){display:none}body.kiting #watchBar{left:var(-
 body.kiting #wKite{width:56px;height:56px;margin:0}body.watching.kiting #hud{left:calc(var(--L) + 70px)}
 #bWatch{width:56px;height:56px;color:var(--dim);border-color:var(--line);pointer-events:auto;flex:none}
 #bWatch .ic{width:46%;height:46%}#bWatch.watched{color:var(--teal);border-color:var(--teal)}
-/* ---- the practice lobby (game/lobby.js, sim/lobby.js): the logo top left (drawn into this box), the HUD beside it and
-   Leave under it, the Learn / practice / tutorial buttons, the big countdown, the practice card and the tutorial */
-#lobbyLogo{position:fixed;left:var(--L);top:var(--T);width:214px;height:58px;pointer-events:none}
-body.lobby #hud{left:calc(var(--L) + 226px)}
-body.lobby #bLeave{top:calc(var(--T) + 68px)}
+/* ---- the practice lobby (game/lobby.js, sim/lobby.js): the logo at the top in the middle (drawn into this box, which
+   lobby.js places between the HUD's top row and the minimap), the Learn / practice / tutorial buttons, the big countdown, the practice card and the tutorial */
+#lobbyLogo{position:fixed;left:0;top:var(--T);width:262px;height:71px;pointer-events:none}
 body.lobby #route,body.lobby #waveBox{display:none!important}
 .lobbyBtn{width:56px;height:56px;color:var(--teal);border-color:var(--teal);pointer-events:auto;flex:none;text-decoration:none}
 .lobbyBtn .ic{width:50%;height:50%}

@@ -39,4 +39,4 @@ Someone watching (see [Watching the family play](watching)) doesn't need to stan
 
 ## The top of the screen
 
-In the lobby the small Potion Cooks logo sits top left, with a :learn: button that opens this guide, and the practice and tutorial buttons beside it. There is no Play button: the start pad is how a run begins.
+In the lobby the small Potion Cooks logo sits at the top in the middle, between the Glow bar and the minimap (on an iPad held upright, one line lower, beside the buttons). A :learn: button opens this guide, with the practice and tutorial buttons beside it. There is no Play button: the start pad is how a run begins.

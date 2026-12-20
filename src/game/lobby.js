@@ -1,5 +1,5 @@
 // The practice lobby on screen (sim/lobby.js; Moss 2026-12-17, it replaces the potioncooks.com landing page): the small
-// logo top left, buttons for the Learn guide, the practice card (game/practice.js) and the tutorial (game/tutorial.js),
+// logo at the top in the middle, between the HUD's top row and the minimap (Moss 2026-12-20; it was top left), buttons for the Learn guide, the practice card (game/practice.js) and the tutorial (game/tutorial.js),
 // the big countdown while everyone stands on the start pad, the spirit maker opening when your avatar steps onto the
 // mirror's dais, and full daylight. Everything here shows only while the state has S.lobby, so a /play/ page that
 // joins a family in the lobby gets it too.
@@ -12,7 +12,8 @@ import { makeTutorial } from './tutorial.js';
 import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
-const LOGO_BOX = { w: 214, h: 58 };   // CSS px, top left
+const LOGO_BOX = { w: 262, h: 71 };   // CSS px at most (the box keeps this shape), at the top in the middle (placeLogo)
+const LOGO_MIN = 150, LOGO_PAD = 14;   // the narrowest the logo goes before it moves down under the top row; its gap to each side
 
 export function makeLobbyHud({ world, send, toast, row, before, onWardrobe }) {
   const L = world.content.balance.lobby;
@@ -36,8 +37,25 @@ export function makeLobbyHud({ world, send, toast, row, before, onWardrobe }) {
   { const hW = 2 * 30 * Math.tan(THREE.MathUtils.degToRad(10)), wW = hW * LOGO_BOX.w / LOGO_BOX.h;   // the view's height and width at the logo
     logo.mark.root.scale.setScalar(Math.min(wW * 0.94 / logo.mark.width, hW * 0.9 / logo.mark.height)); }
   const logoEl = $('lobbyLogo');
+  // Put the logo box at the top between the HUD's top row (Glow, pause, menu) and the minimap: in the middle of the
+  // screen when it fits there, else in the middle of that gap, up to LOGO_BOX wide. When that gap is too narrow (an iPad
+  // held upright) it goes one line down, between the Learn / practice / tutorial buttons and the minimap, and failing
+  // that, in the middle of the screen under them.
+  let placed = '';
+  function placeLogo() {
+    const W = innerWidth, rows = ['hudRow', 'hudRow2'].map(id => $(id).getBoundingClientRect()).filter(r => r.height), mini = $('inset').getBoundingClientRect();
+    const right = (mini.width ? mini.left : W) - LOGO_PAD, hOf = w => w * LOGO_BOX.h / LOGO_BOX.w;
+    let w = LOGO_BOX.w, x = W / 2 - w / 2, y = Math.max(mini.bottom, ...rows.map(r => r.bottom)) + 8;
+    for (const r of rows) {
+      const left = r.right + LOGO_PAD, gap = right - left; if (gap < LOGO_MIN) continue;
+      w = Math.min(LOGO_BOX.w, gap); x = Math.min(Math.max(W / 2 - w / 2, left), right - w); y = Math.max(r.top + (r.height - hOf(w)) / 2, 4); break;
+    }
+    const key = `${x | 0},${y | 0},${w | 0}`; if (key === placed) return; placed = key;
+    Object.assign(logoEl.style, { left: x.toFixed(0) + 'px', top: y.toFixed(0) + 'px', width: w.toFixed(0) + 'px', height: hOf(w).toFixed(0) + 'px' });
+  }
   function drawLogo(renderer, H, dt) {
     if (!on) return;
+    placeLogo();
     logo.t += dt; logo.mark.tick(logo.t, dt);
     const r = logoEl.getBoundingClientRect(), x = r.left, y = H - r.top - r.height;
     const fog = [U.fogNear.value, U.fogFar.value], bend = BEND.value, auto = renderer.autoClear;
