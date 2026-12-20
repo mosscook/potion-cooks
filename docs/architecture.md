@@ -223,8 +223,15 @@ many runs; the family's save keeps what lasts.
   shelves, no Launch or Automate (`stationLocked`; entering them gives a `locked` event). A game made without a save
   plays the full-grown beetle, so tests and tools see balance.js's numbers. The forest view swaps the body by the
   stage's `body` (`art/larva.js` or the Cozy beetle).
-- `src/sim/progress.js`: the save (`{ v, stage, evo, pebbles, runs, won, lost }`), folded back in after each molt and
+- `src/sim/progress.js`: the save (`{ v, stage, evo, pebbles, purses, runs, won, lost }`), folded back in after each molt and
   at the end of a run. Online it lives in the Room Durable Object's storage, solo in localStorage (`game/save-store.js`).
+- `src/sim/purses.js` (feature `purses`): each player's own pebbles. At the end of a run `saveAfter` shares the run's
+  pebbles (plus the pot, `save.pebbles`) evenly between the players in `S.players` (`runShare`, `shareOut`; watchers'
+  kites get none) into `save.purses` by `whoOf(p)`; what doesn't divide waits in the pot. A town visit's first tick
+  shares out the pot too, if it gives everyone there a pebble (`pebblesShared`, a save moment: an old save's family
+  pebbles). `buy` spends from the buyer's purse. `who` is set by the room from the device TOKEN, hashed
+  (`whoFromToken` in `worker/room-core.js`), so a purse follows the iPad and no TOKEN is in the state; without a TOKEN
+  (solo, tests) a player is known by its id.
 - `src/sim/rest.js` (feature `rest`): the Steer player beds the cafe down (`rest { on }`). It holds still and shut
   (the `hold` hook), spirits notice it less (the `notice` hook), and Glow comes back up to part of the sac; in a hollow
   (`balance.rest.hollows`, on the path) faster, all the way, and unseen. The stick wakes it. The client draws the
@@ -252,7 +259,7 @@ in"). Between runs the family can go into town from the end card. The town is a 
   `tw` (their spirit in town). Walking is the ordinary `stick` command: `stepPlayer` calls `stepWalker` in town, so
   online prediction works there as on the deck. Commands `talk`, `buy`, `board` run only in town (a feature command
   may list other phases it runs in: `phases: ['town']`). Everyone aboard gives `setOff`: the client (solo) or the room
-  (online) starts the next run. A purchase is a save moment (`bought`): `saveAfter` keeps the pebbles left and
+  (online) starts the next run. A purchase is a save moment (`bought`), paid from the buyer's own purse: `saveAfter` keeps the purses and
   `save.town` (levels by item id); `cafeStats` adds every owned level's `fx` (`upgradeFx`), so a run started from
   that save has the bigger pack (`packSize`), shelf, pantry, sac or cheaper walk.
 - `src/art/town.js`: the houses, stalls (goods out on the counter), square, well, lamps, trees, pond, garden, fence

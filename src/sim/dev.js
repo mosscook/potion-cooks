@@ -19,7 +19,7 @@
 //   devPantry                  fill the pantry shelves, each ingredient in turn
 //   devGrowth                  enough Growth for the next evolution (the card can pick one at once)
 //   devStage                   the next life stage now (the larva as the beetle), without the cocoon; the save follows
-//   devPebbles { n }           n pebbles for the family (1..100, default 10)
+//   devPebbles { n }           n pebbles for the run (1..100, default 10); in town, into the tester's own purse
 //   devSkip { d }              the cafe jumps d (default 50, 5..200) along the Navigator's path, never into town;
 //                              avatars outside come along, keeping their place round it
 //   devClear                   every spirit about (not the bosses themselves) goes home content
@@ -30,6 +30,7 @@ import { applyStats, newGrowth, startStage, nextCost, addPebbles } from './growt
 import { newPantry, pantryCount } from './forage.js';
 import { pathXAt } from './tracks.js';
 import { clamp } from './math.js';
+import { addToPurse } from './purses.js';
 
 export const newDev = () => ({ unlock: [], keepGlow: false });
 export const devUnlocked = (S, id) => !!S.dev?.unlock?.includes(id);
@@ -85,7 +86,9 @@ export function devStageCommand(S, world, p, c, ev) {
   ev.push({ type: 'metamorphosed', stage: to });   // the views, the toast and the save take it like the real thing
 }
 export function devPebblesCommand(S, world, p, c, ev) {
-  const n = clamp(Math.round(+c.n || 10), 1, 100); addPebbles(S, n, 'dev', ev); done(ev, p, `+${n} pebbles`);
+  const n = clamp(Math.round(+c.n || 10), 1, 100);
+  if (S.phase === 'town') addToPurse(S, p, n, 'dev', ev); else addPebbles(S, n, 'dev', ev);   // in town: into the tester's own purse (sim/purses.js)
+  done(ev, p, `+${n} pebbles`);
 }
 export function devSkipCommand(S, world, p, c, ev) {
   const R = world.route, B = S.beetle, d = clamp(+c.d || 50, 5, 200);
@@ -117,7 +120,7 @@ export const feature = {
     devPantry: cmd('a tester fills the pantry shelves (sim/dev.js)', devPantryCommand),
     devGrowth: cmd('a tester gives enough Growth for the next evolution (sim/dev.js)', devGrowthCommand),
     devStage: cmd('a tester moves the cafe on to its next life stage now (sim/dev.js)', devStageCommand),
-    devPebbles: cmd('n: a tester gives the family n pebbles (sim/dev.js)', devPebblesCommand),
+    devPebbles: { ...cmd('n: a tester gives the run n pebbles, or in town puts n in their own purse (sim/dev.js)', devPebblesCommand), phases: ['town'] },
     devSkip: cmd('d: a tester jumps the cafe d metres along the path (sim/dev.js)', devSkipCommand),
     devClear: cmd('a tester sends every spirit about home content (sim/dev.js)', devClearCommand),
     dev: { doc: 'unlock, on: a tester forces a station the stage keeps locked (e.g. Automate on the larva) open, or not (sim/dev.js)',

@@ -452,7 +452,7 @@ function onEvents(evs) {
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
     if (e.type === 'entered' && e.pid === PID && (e.station === 'counter' || e.station === 'bar')) { counterYaw = 0; counterPitch = 0; }
-    if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
+    if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won', me); }
     // online room events
     // back after a drop: the room moved our spirit (to its old spot, or home to the ship), so prediction starts from there
     if ((e.type === 'entered' && e.again || e.type === 'sentHome') && PID && e.pid === PID) pred.reset(S.players[PID]);

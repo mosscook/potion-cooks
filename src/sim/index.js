@@ -35,6 +35,7 @@ export * from './perches.js';
 export * from './pounce.js';
 export * from './progress.js';
 export * from './puddles.js';
+export * from './purses.js';
 export * from './quests.js';
 export * from './regulars.js';
 export * from './rest.js';

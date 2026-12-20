@@ -20,7 +20,9 @@ test('into town after a win: talk, shop, buy, board and set off', async () => {
     await page.waitForSelector('#overlay:not(.off) #bTown.go', { timeout: 15000 });
     await page.click('#bTown');
     await page.waitForFunction(() => __game.S.phase === 'town' && document.body.dataset.m === 'town' && __game.me.tw, null, { timeout: 15000 });
-    assert.equal(await page.$eval('#pebbleN', e => e.textContent), String(await page.evaluate(() => __game.S.prog.pebbles)));
+    // the family's 40 (a save from before purses) and the run's were shared out as it ended: all into your purse
+    await page.waitForFunction(() => __game.S.prog.purses?.p1 >= 40 && document.querySelector('#pebbleN').textContent === String(__game.S.prog.purses.p1), null, { timeout: 15000 });
+    const mine = await page.evaluate(() => __game.S.prog.purses.p1);
     assert.ok(await page.$eval('#hud', e => e.hidden), 'the run HUD is put away');
     // the evolution tree is there to look over between runs too
     await page.click('#bTownEvo');
@@ -38,11 +40,10 @@ test('into town after a win: talk, shop, buy, board and set off', async () => {
     await page.click('#bTownAct');
     await page.waitForFunction(() => __game.townUI.bubble?.npc === 'loop' && !document.querySelector('#talkBubble').hidden, null, { timeout: 15000 });
     await page.waitForSelector('#shopCard:not([hidden]) [data-item="pack"]:not([disabled])', { timeout: 15000 });
-    const before = await page.evaluate(() => __game.S.prog.pebbles);
     await page.click('#shopCard [data-item="pack"]');
-    await page.waitForFunction(b => __game.S.prog.pebbles < b && __game.S.prog.town?.pack === 1, before, { timeout: 15000 });
+    await page.waitForFunction(m => __game.S.prog.purses.p1 === m - 12 && __game.S.prog.town?.pack === 1 && document.querySelector('#pebbleN').textContent === String(m - 12), mine, { timeout: 15000 });
     const save = await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')));
-    assert.equal(save.town.pack, 1); assert.equal(save.pebbles, await page.evaluate(() => __game.S.prog.pebbles));
+    assert.equal(save.town.pack, 1); assert.deepEqual(save.purses, { p1: mine - 12 });
     // the close button shuts the card; walking off would too
     await page.click('#bShopClose'); assert.ok(await page.$eval('#shopCard', e => e.hidden));
     // the signpost by the gate: on along the Mistfen, or back to the Lantern Glade (sim/travel.js)
