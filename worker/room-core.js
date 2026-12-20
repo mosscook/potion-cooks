@@ -62,7 +62,7 @@
 import { CONTENT } from '../src/content/index.js';
 import { contentFor } from '../src/content/places.js';
 import { isRoad } from '../src/content/roads.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext, ownsPet } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -138,7 +138,7 @@ export class RoomCore {
     if (token) { this.tokens.set(conn, token); this.heard.set(conn, this.ticks); }
     const p = addPlayer(this.S, this.world, pid);
     if (again) {
-      for (const k of ['look', 'name', 'avKind', 'ammo']) if (rec.p[k] !== undefined) p[k] = rec.p[k];
+      for (const k of ['look', 'name', 'avKind', 'ammo', 'pet']) if (rec.p[k] !== undefined) p[k] = rec.p[k];
       if (rec.p.mode === 'deck') { p.ax = rec.p.ax; p.az = rec.p.az; } else this.offers.set(pid, { p: rec.p });
     }
     this.events.push({ type: 'joined', pid, players: this.conns.size, ...(again ? { again: true } : {}) });
@@ -264,12 +264,12 @@ export class RoomCore {
   // a new run for everyone in the room (phase 'town': a visit to the town between runs; 'lobby': the practice lobby, a
   // run in phase 'play' with S.lobby set, src/sim/lobby.js), in the world of road `key` (none: the road it is on)
   start(phase = 'play', key = null) {
-    const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
+    const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name, pet: p.pet }]));
     const lobby = phase === 'lobby'; if (lobby) phase = 'play';
     this.world = this.worldFor(key);
     this.S = newGame(this.world, { seed: this.seed++, phase, progress: this.save });
     if (lobby) makeLobby(this.S, this.world);
-    for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
+    for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; if (k?.pet && ownsPet(this.S, this.world, k.pet)) p.pet = k.pet; }   // spirits keep their looks, names and pets
     if (phase === 'play') for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     else for (const conn of [...this.kites.keys()]) { this.kites.delete(conn); send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S }); }   // no kites in town: just watch, up again next run
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push(phase === 'town' ? { type: 'roomTown' } : { type: 'roomStart', ...(lobby && { lobby: true }) });

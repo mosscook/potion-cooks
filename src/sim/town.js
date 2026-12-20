@@ -15,7 +15,7 @@
 // (sim.js) calls stepWalker in town, so a client predicts its own spirit there as on the deck.
 // Events: talk { pid, npc, line, shop }, bought { pid, item, level, price, shop }, cantAfford { pid, item },
 //         needsFirst { pid, item, needs } (an item that needs another one first: content/town.js needs),
-//         soldOut { pid, item }, boarded { pid, on, all }, setOff (everyone is aboard: start the next run).
+//         soldOut { pid, item }, pet { pid, pet } (a pet bought tags along after its buyer: sim/pets.js), boarded { pid, on, all }, setOff (everyone is aboard: start the next run).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 
@@ -34,6 +34,7 @@ export function townSpots(world) {
     const h = faceOf(s), ux = Math.sin(h), uz = Math.cos(h);
     shops[s.id] = { keeper: { x: s.x + ux * (s.r + 1.0), z: s.z + uz * (s.r + 1.0), h }, stall: { x: s.x + ux * (s.r + 2.2), z: s.z + uz * (s.r + 2.2), r: 0.9, h } };
     solid.push([s.x, s.z, s.r], [shops[s.id].stall.x, shops[s.id].stall.z, 0.9]);
+    if (s.pen) solid.push(s.pen);   // the pet shop's pen (content/town.js)
   }
   for (const h of TN.houses) solid.push([h.x, h.z, h.r]);
   for (const c of [TN.well, ...(TN.trees || []), TN.pond]) if (c) solid.push(c);
@@ -167,6 +168,7 @@ function buy(S, world, p, item, ev) {
   if ((S.prog.pebbles | 0) < price) { ev.push({ type: 'cantAfford', pid: p.id, item, price }); return; }
   S.prog.pebbles -= price; S.prog.town = { ...S.prog.town, [item]: owned(S.prog, item) + 1 };
   ev.push({ type: 'bought', pid: p.id, item, level: S.prog.town[item], price, shop: shop.id });
+  if (itemDef(world, item).pet) { p.pet = item; ev.push({ type: 'pet', pid: p.id, pet: item }); }   // a new pet tags along at once (sim/pets.js)
 }
 function board(S, world, p, on, ev) {
   if (!inTown(S) || !S.town || S.town.off || !p.tw) return;

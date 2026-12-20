@@ -9,6 +9,7 @@ import { PAPER } from './paper.js';
 import { halo, label, circlePts, makeBottle, HULL } from './assets.js';
 import { makeCargoPack } from './cargo-pack.js';
 import { addSignpost } from './fen.js';
+import { makePet } from './pets.js';
 
 const faceOf = h => h.face ?? Math.PI;   // as sim/town.js: doors look south, toward the camera, unless given
 
@@ -109,14 +110,16 @@ export function makeTown(TOWN, spots) {
     // what the shop sells, out on the counter (bobbing a little, so it catches the eye)
     const sign = new THREE.Group(); sign.position.set(st.x, 1.0, st.z); sign.rotation.y = st.h; root.add(sign);
     const hang = new THREE.Group(); hang.position.x = 0.55; sign.add(hang);
-    const emblem = s.icon === 'pack' ? packSign() : s.icon === 'brew' ? makeBottle('moss', 0x8fe07a) : lantern();
+    const emblem = s.icon === 'pack' ? packSign() : s.icon === 'brew' ? makeBottle('moss', 0x8fe07a) : s.icon === 'pet' ? petSign() : lantern();
     if (s.icon === 'pack') { emblem.position.y = -1.0; emblem.rotation.y = Math.PI / 2; }
+    else if (s.icon === 'pet') { emblem.position.set(-0.45, 0.02, 0); }
     else if (s.icon === 'brew') { emblem.scale.setScalar(1.6); emblem.position.y = 0.02; const b2 = makeBottle('ember'); b2.scale.setScalar(1.3); b2.position.set(-1.05, 0.02, 0.05); hang.add(b2); const b3 = makeBottle('dew'); b3.scale.setScalar(1.3); b3.position.set(-0.62, 0.02, -0.1); hang.add(b3); }
     else emblem.position.y = 0.3;
     hang.add(emblem); swing.push({ g: hang, ph: s.x });
     const hl = halo(s.cap, 2.4, 0.2); hl.position.set(0.3, 0.4, 0.1); sign.add(hl);
     const nm = label(s.name, s.cap); nm.scale.multiplyScalar(0.85); nm.position.set(s.x, s.r * 1.85 + 0.9, s.z); nm.material.depthTest = true; root.add(nm);
     const win = halo(WARM, s.r * 1.4, 0.35); win.position.set(s.x + Math.sin(st.h) * s.r * 0.5, s.r * 0.85, s.z + Math.cos(st.h) * s.r * 0.5); root.add(win); glows.push({ m: win, base: 0.35, ph: s.z });
+    if (s.pen) pen(B, s.pen, s.cap);   // the pet shop's pen beside the stall (its critters: game/town-view.js)
   }
   for (const h of TOWN.houses) {
     const o = new THREE.Object3D(); o.position.set(h.x, 0, h.z); o.rotation.y = faceOf(h); o.updateMatrix();
@@ -220,6 +223,22 @@ export function makeTown(TOWN, spots) {
     },
   };
 }
+// a little round pen of stakes and two rails, a straw floor inside, a tuft of hay by the fence
+function pen(B, [x, z, r], cap) {
+  const n = 14, fr = r + 0.05;
+  if (PAPER.on) B.fill(new THREE.CircleGeometry(r, 14), 0x8a7a4a, { p: [x, 0.0, z], r: [-Math.PI / 2, 0, 0] });
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2, px = x + Math.cos(a) * fr, pz = z + Math.sin(a) * fr;
+    if (i < n) B.wire(new THREE.CylinderGeometry(0.05, 0.06, 0.62, 5), WOOD, HULL, { p: [px, 0.31, pz] });
+    if (prev) { B.line([[prev[0], 0.48, prev[1]], [px, 0.48, pz]], WOOD2); B.line([[prev[0], 0.24, prev[1]], [px, 0.24, pz]], WOOD2); }
+    prev = [px, pz];
+  }
+  for (const a of [0.4, 2.6, 4.4]) B.wire(new THREE.SphereGeometry(0.22, 6, 3), 0xd9b86a, HULL, { p: [x + Math.cos(a) * r * 0.62, 0.08, z + Math.sin(a) * r * 0.62], s: [1, 0.45, 1] });
+  B.wire(new THREE.ConeGeometry(0.12, 0.2, 5), cap, HULL, { p: [x + fr, 0.72, z] });   // the gatepost's little cap
+}
+// the pet shop's sign: a mossling sitting on the counter
+function petSign() { const p = makePet('mossling'); p.root.scale.setScalar(1.3); return p.root; }
 // the pack shop's sign: a cargo pack with all its bundles in
 function packSign() { const p = makeCargoPack(1.4, 4); p.set([0xff9f6b, 0x6fa8ff, 0x8fe07a, 0xc49bff]); return p.root; }
 // a little hanging lantern (the lamp shop's sign): a wire cage round a glowing bulb

@@ -5,12 +5,16 @@ import { makeCabin } from '../art/cabin.js';
 import { setBottle } from '../art/assets.js';
 import { lerp, ease, clamp, nearPad, workerAt } from '../sim/index.js';
 import { playerSpirit } from './world-view.js';
+import { makePetPack, petGoesOut } from './pets.js';
 
 export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const scene = new THREE.Scene(), rackMax = world.content.balance.rack.max;
   const cabin = makeCabin(stations, rackMax), { root, padRings, bots, bottles } = cabin; scene.add(root);
   for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
+  // each player's pet pads about the deck after their spirit (game/pets.js); it waits on deck while they fly the UFO
+  // or a kite, and goes out after a Waiter or a Beast (features/pets.js draws it out there)
+  const pets = makePetPack(root, { scale: looks.player.deckScale, follow: world.content.balance.pets?.follow }), petList = [];
   function avatarFor(p) {
     let a = avatars.get(p.id); if (a && a.ink.look === (p.look ?? null)) return a;
     const holder = a?.holder || new THREE.Group(); if (!a) { holder.position.set(p.ax, 0, p.az); root.add(holder); }
@@ -39,6 +43,9 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
       ink.e.tick(t, dt, cam);
     }
     for (const [id, a] of avatars) if (!S.players[id]) { root.remove(a.holder); avatars.delete(id); }
+    petList.length = 0;
+    for (const p of Object.values(S.players)) { const a = avatars.get(p.id); if (a && p.pet) petList.push({ key: p.id, pet: p.pet, x: a.holder.position.x, z: a.holder.position.z, h: a.ink.e.body.heading, show: a.holder.visible || !petGoesOut(p) }); }
+    pets.sync(petList, dt, t, cam);
     // bots walk to their station's bot spot when switched on, back to their bay when off. A person at the station
     // supersedes its bot (Moss, 2026-12-18): it steps back from its spot and watches them, idle. Brew is shared: the
     // Brewor keeps to its side of the cauldron while a person brews on the other.
@@ -79,5 +86,5 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   function nameSpots(S, out = []) { for (const [pid, a] of avatars) if (a.holder.visible) out.push({ pid, e: a.ink.e }); return out; }
   // where a player's spirit stands in the cabin (deck coordinates), for the watchers' camera (watch.js); null while outside
   const spotOf = pid => { const a = avatars.get(pid); return a?.holder.visible ? a.holder.position : null; };
-  return { scene, sync, cabin, nameSpots, spotOf };
+  return { scene, sync, cabin, nameSpots, spotOf, pets };
 }

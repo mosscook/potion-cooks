@@ -20,6 +20,7 @@ export { LOBBY as lobby } from './lobby.js';
 export { MAP as map } from './map.js';
 export { METAMORPH as metamorph } from './metamorph.js';
 export { MINES as mines } from './mines.js';
+export { PETS as pets } from './pets.js';
 export { PUDDLES as puddles } from './puddles.js';
 export { QUESTS as quests } from './quests.js';
 export { REST as rest } from './rest.js';
