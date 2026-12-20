@@ -12,9 +12,10 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 const pngSize = buf => { assert.equal(buf.toString('latin1', 1, 4), 'PNG'); return [buf.readUInt32BE(16), buf.readUInt32BE(20)]; };
 const file = p => readFile(join(SRC, p.replace(/^\//, '')));
 
-test('the manifest names icons that exist at their sizes, and the app starts in the game', async () => {
+test('the manifest names icons that exist at their sizes, and the app starts in the lobby, fullscreen', async () => {
   const m = JSON.parse(await file('site.webmanifest'));
-  assert.equal(m.name, 'Potion Cooks'); assert.equal(m.start_url, '/play/');
+  assert.equal(m.name, 'Potion Cooks'); assert.equal(m.start_url, '/'); assert.equal(m.scope, '/');
+  assert.equal(m.display, 'fullscreen'); // iPad falls back to standalone: no Safari bars either way
   assert.ok(m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   for (const i of m.icons) { const [w, h] = pngSize(await file(i.src)); assert.equal(`${w}x${h}`, i.sizes, i.src); }
 });
@@ -33,6 +34,15 @@ test('every page links the icons; the site pages link the manifest too', async (
     const html = (await file(page)).toString();
     for (const href of ['/favicon.ico', '/icons/favicon-32.png', '/apple-touch-icon.png']) assert.ok(html.includes(`href="${href}"`), `${page} links ${href}`);
     assert.equal(html.includes('href="/site.webmanifest"'), site, `${page} manifest`);
+  }
+});
+
+test('the site pages open as a Home Screen web app: no Safari bars, status bar over the page, edge to edge', async () => {
+  for (const page of ['index.html', 'diorama.html', 'learn/index.html']) {
+    const html = (await file(page)).toString();
+    for (const meta of ['<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="mobile-web-app-capable" content="yes">',
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">']) assert.ok(html.includes(meta), `${page}: ${meta}`);
+    assert.match(html.match(/<meta name="viewport" content="([^"]+)"/)[1], /viewport-fit=cover/, `${page}: viewport-fit=cover, so safe-area insets work`);
   }
 });
 

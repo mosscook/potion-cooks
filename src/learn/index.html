@@ -13,6 +13,11 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Potion Cooks">
+<!-- Home Screen web app (Moss 2026-12-20): opened from the Home Screen icon the game has no Safari bars; the status bar
+     floats over the black page and the HUD keeps clear of it with env(safe-area-inset-*) (needs viewport-fit=cover) -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#060708">
 <link rel="stylesheet" href="./learn.css">
 </head>

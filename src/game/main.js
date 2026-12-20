@@ -603,6 +603,13 @@ function aimMapCam(B) {
 let W = 1, H = 1, inset = { x: 0, y: 0, w: 1, h: 1 };
 const PLOOK = PAPER.on ? CONTENT.looks.outside?.paper || {} : {};
 const RENDER_H = PLOOK.height || 560;   // the 3D picture is drawn at most this tall, then scaled up
+// the status bar's height over the page (env(safe-area-inset-top), as --st): read through a probe, because the custom
+// property itself computes to the unresolved env() text, not to pixels
+let stProbe = null;
+const safeTop = () => {
+  if (!stProbe) { stProbe = document.createElement('div'); stProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:var(--st,0px);visibility:hidden;pointer-events:none'; document.body.append(stProbe); }
+  return stProbe.offsetHeight || 0;
+};
 function resize() {
   // size the 3D view from the canvas's own box, not the window: on iPad Safari innerWidth/innerHeight can differ from
   // the page the canvas fills (toolbars, a pinch), and a mismatch stretches or crops the picture
@@ -611,7 +618,7 @@ function resize() {
   const pxScale = Math.min(1, RENDER_H / H);
   rtMain.setSize(Math.max(4, Math.round(W * pxScale)), Math.max(4, Math.round(H * pxScale)));
   const iw = Math.round(clamp(W * 0.24, 180, 300)), ih = Math.round(iw * 0.66);
-  const top = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0);
+  const top = 12 + safeTop();   // below the status bar when the game runs from the Home Screen (black-translucent)
   inset = { x: W - iw - 14, y: H - ih - top, w: iw, h: ih, top };
   rtInset.setSize(Math.max(4, Math.round(iw * pxScale)), Math.max(4, Math.round(ih * pxScale)));
   Object.assign($('inset').style, { left: inset.x + 'px', top: top + 'px', width: iw + 'px', height: ih + 'px' });

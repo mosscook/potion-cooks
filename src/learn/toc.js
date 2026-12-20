@@ -16,6 +16,7 @@ export const SECTIONS = [
     ['playing-together', 'Playing together', 'crew'],
     ['watching', 'Watching the family play', 'watch'],
     ['controls', 'Controls', 'keys'],
+    ['home-screen', 'Play fullscreen on iPad', 'share'],
   ] },
   { id: 'cafe', title: 'The cafe', icon: 'beetle', blurb: 'The walking beetle cafe and every station inside it.', pages: [
     ['cafe-beetle', 'The cafe beetle', 'beetle'],
