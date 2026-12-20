@@ -30,9 +30,18 @@ test('every base look builds inside the frame, about the same size, with somewhe
     assert.ok(F.n > 0 && F.n <= 40, `${id}: ${F.n} capsules`); assert.ok(F.form && F.coreTo > 0 && F.coreTo <= F.n && F.emit.length > 0, id);
     for (let i = 0; i < F.n * 8; i++) assert.ok(Number.isFinite(F.P[i]), id);
     const size = formSize({ ...STYLE_DEFAULT, form: id });
-    assert.ok(size.top > 0.6 && size.top < 1.15 && size.half > 0.25 && size.half < 0.65, `${id}: ${JSON.stringify(size)}`);
+    assert.ok(size.top > 0.6 && size.top < 1.15 && size.half > 0.2 && size.half < 0.65, `${id}: ${JSON.stringify(size)}`);   // Wisp and Candle are slim on purpose
     assert.ok(F.rB > 0.2 && F.rB <= 0.31 && F.L > 0.2, id);
   }
+});
+
+test('a pill can run front to back: crossed pills make a cap that is round from every side', () => {
+  const F = genForm({ ...STYLE_DEFAULT, form: 'toadstool', flicker: 0, sway: 0, licks: 0 }, 0, frame());
+  let wideX = 0, wideZ = 0; for (let i = 0; i < F.n; i++) for (const q of [0, 4]) { const o = i * 8 + q, r = F.P[o + 3]; wideX = Math.max(wideX, Math.abs(F.P[o]) + r); wideZ = Math.max(wideZ, Math.abs(F.P[o + 2]) + r); }
+  assert.ok(wideZ > wideX * 0.8 && wideZ <= wideX + 1e-6, `cap ${wideX} wide, ${wideZ} deep`);
+  // looks made only in the plane stay flat
+  const D = genForm({ ...STYLE_DEFAULT, form: 'crown', flicker: 0, sway: 0, licks: 0 }, 0, frame());
+  for (let i = 0; i < D.n; i++) assert.ok(Math.abs(D.P[i * 8 + 2]) < 1e-9);
 });
 
 test('a ball traces as one closed ring and a petal keeps a vertex exactly on its tip', () => {

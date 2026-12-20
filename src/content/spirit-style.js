@@ -16,13 +16,19 @@
 // Hair cuts are gone (Moss 2026-12-19): a spirit wears a single-strand wire accessory instead (acc, accSize, accTilt,
 // wire = its colour, -1 a bright wire from the flame). The hair fields stay in the code order so old codes still
 // read, but every style is cleaned to no hair. Pogo is gone too: a pogo style walks on two legs.
+//
+// Colours (2026-12-20): the flame's fill is a vertical gradient from `color` at the bottom up to `color2` at the
+// top (-1: the tips just burn warmer, as before), and the legs (or tail, wheel, tentacles) have their own `legColor`
+// (-1: a shade of the flame).
 
 // how a spirit gets about (art/ink.js InkBody.legs); legs: false still means it floats
 // ('pogo' stays in the list only so the codes keep their digits: cleanStyle turns it into legs)
 export const MOVES = ['legs', 'quad', 'spider', 'pogo', 'slither', 'wheel', 'tentacles'];
-export const FORM_IDS = ['drop', 'duo', 'tulip', 'crown', 'bun', 'puff', 'ears', 'cloud', 'horns', 'sprout', 'blaze'];   // = art/flame-forms.js FORM_IDS
+export const FORM_IDS = ['drop', 'duo', 'tulip', 'crown', 'bun', 'puff', 'ears', 'cloud', 'horns', 'sprout', 'blaze',
+  'wisp', 'dumpling', 'pigtails', 'ponytail', 'spiky', 'bunny', 'candle', 'stack', 'toadstool'];   // = art/flame-forms.js FORM_IDS
 export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS (old codes only)
-export const ACC_IDS = ['none', 'crown', 'halo', 'tophat', 'witch', 'bow', 'flower', 'antenna', 'horns', 'wings', 'scarf'];   // = art/accessories.js ACC_IDS
+export const ACC_IDS = ['none', 'crown', 'halo', 'tophat', 'witch', 'bow', 'flower', 'antenna', 'horns', 'wings', 'scarf',
+  'bowtie', 'headphones', 'beanie', 'propeller', 'lantern', 'moon', 'star', 'catears', 'seedling', 'butterfly', 'shell', 'ring'];   // = art/accessories.js ACC_IDS
 
 // field -> [min, max] (quantised to 35 levels, so a range's middle is exact), { int: [min, max] }, { enum: [...] }, 'color', 'color?' (-1 = none) or 'bool'.
 // Order is the code order: only ever append new fields (old codes then still load, new fields keep their defaults).
@@ -37,6 +43,7 @@ export const STYLE_FIELDS = {
   move: { enum: MOVES },
   form: { enum: FORM_IDS }, side: [0.5, 1.5], spread: [0.5, 1.5], crackle: [0, 2],
   acc: { enum: ACC_IDS }, accSize: [0.6, 1.6], accTilt: [-1, 1], wire: 'color?',
+  color2: 'color?', legColor: 'color?',
 };
 const KEYS = Object.keys(STYLE_FIELDS);
 const D36 = '0123456789abcdefghijklmnopqrstuvwxyz', Q = 34;
@@ -49,6 +56,7 @@ export const STYLE_DEFAULT = {
   flicker: 1, sway: 1, blobs: 0.6, core: 0.5, heat: 0.7, glow: 0, chunk: 3, passes: 1, jitter: 0, roil: 0, gradient: 1, dark: true, seed: 1, move: 'legs',
   form: 'drop', side: 1, spread: 1, crackle: 1,
   acc: 'none', accSize: 1, accTilt: 0, wire: -1,
+  color2: -1, legColor: -1,
 };
 // the fields that shaped the flame before base looks: a style without a form takes the starter's values for these
 const LEGACY_SHAPE = ['height', 'width', 'taper', 'lean', 'hook', 'licks', 'lickSize', 'around', 'goo', 'flicker', 'sway', 'blobs', 'core', 'chunk', 'passes'];

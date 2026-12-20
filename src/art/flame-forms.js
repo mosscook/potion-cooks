@@ -21,7 +21,8 @@ export const FORM_DEFAULTS = { side: 1, spread: 1 };
 // [min, max, step, label, group]
 export const FORM_RANGES = { side: [0.5, 1.5, 0.05, 'Side size', 'Base look'], spread: [0.5, 1.5, 0.05, 'Spread', 'Base look'] };
 
-// part: { at: [x, y], r, tip: [x, y] (petal) | to: [x, y] (pill), mirror (also at -x), side (a side part: Side size
+// part: { at: [x, y], r, tip: [x, y] (petal) | to: [x, y] (pill; a pill's ends may take a z too, front to back, so
+// three pills crossed like a star make a round cap or base from every side), mirror (also at -x), side (a side part: Side size
 // and Spread move it), bow (how far the spine bulges outward, in spine lengths) }. body: the belly's radius (hair
 // cuts and the mind eye sit on it).
 export const FLAME_FORMS = {
@@ -49,6 +50,28 @@ export const FLAME_FORMS = {
   blaze:  { name: 'Blaze', desc: 'Five flames fanned out like a campfire.', body: 0.9,
     parts: [{ at: [0, 0.9], r: 0.9, tip: [0, 3.0] }, { at: [0.5, 0.95], r: 0.66, tip: [1.05, 2.5], mirror: true, side: true, bow: 0.07 },
       { at: [0.84, 0.72], r: 0.45, tip: [1.5, 1.72], mirror: true, side: true, bow: 0.1 }] },
+  // more looks (2026-12-20): the two loose sketches beside the "spirit shapes" frame (a tall slim flame and a wide
+  // squat one), then shapes that read as hair cuts and forest things, from the same two parts
+  wisp:   { name: 'Wisp', desc: 'A tall slim flame, like a candle\'s, on a small round belly.', body: 0.72,
+    parts: [{ at: [0, 0.72], r: 0.72, tip: [0, 3.55] }] },
+  dumpling: { name: 'Dumpling', desc: 'A wide squat flame pinched up to a short point.', body: 0.95,
+    parts: [{ at: [-0.45, 0.85], to: [0.45, 0.85], r: 0.85 }, { at: [0, 0.95], r: 0.95, tip: [0, 2.8] }] },
+  pigtails: { name: 'Pigtails', desc: 'A round head with two flames hanging down the sides like pigtails.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0.74, 1.6], r: 0.44, tip: [1.5, 0.3], mirror: true, side: true, bow: -0.14 }] },
+  ponytail: { name: 'Ponytail', desc: 'A round head with one flame swinging out to the side like a ponytail.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0.3, 1.82], r: 0.52, tip: [1.8, 0.75], side: true, bow: -0.3 }] },
+  spiky:  { name: 'Spiky', desc: 'A round head with five short spikes on top.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0, 1.7], r: 0.42, tip: [0, 2.75], side: true }, { at: [0.48, 1.58], r: 0.38, tip: [1.02, 2.5], mirror: true, side: true, bow: 0.05 },
+      { at: [0.8, 1.25], r: 0.32, tip: [1.5, 1.92], mirror: true, side: true, bow: 0.08 }] },
+  bunny:  { name: 'Bunny', desc: 'A round head with two long round ears standing up.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0.42, 1.75], to: [0.62, 2.95], r: 0.3, mirror: true, side: true }] },
+  candle: { name: 'Candle', desc: 'A stout round-topped candle with a little flame burning on top.', body: 0.78,
+    parts: [{ at: [0, 0.78], to: [0, 1.5], r: 0.78 }, { at: [0, 2.42], r: 0.42, tip: [0, 3.5], side: true }] },
+  stack:  { name: 'Stack', desc: 'Three round buns piled up, each smaller than the last.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0, 2.3], r: 0.66, side: true }, { at: [0, 3.05], r: 0.42, side: true }] },
+  toadstool: { name: 'Toadstool', desc: 'A wide flat cap on a small round body, like a toadstool.', body: 0.85,
+    parts: [{ at: [0, 0.85], r: 0.85 }, { at: [-0.6, 1.95], to: [0.6, 1.95], r: 0.7, side: true }, { at: [-0.3, 1.95, -0.52], to: [0.3, 1.95, 0.52], r: 0.7, side: true },
+      { at: [0.3, 1.95, -0.52], to: [-0.3, 1.95, 0.52], r: 0.7, side: true }] },
 };
 export const FORM_IDS = Object.keys(FLAME_FORMS);
 
@@ -70,10 +93,11 @@ export function genForm(s, T, F) {
     const ph = rnd() * 6.283, k = p.side ? sideK : 1, out = sx * (p.at[0] < -1e-6 || (p.tip && p.tip[0] < p.at[0] - 1e-6 && !p.mirror) ? -1 : 1);
     const cx = p.at[0] * sx * spread * R, cy = p.side ? rB + (p.at[1] * R - rB) * lift : p.at[1] * R, r = p.r * R * k * (1 + 0.006 * fl * Math.sin(T * 3.1 + ph));
     const c = [cx, cy, 0];
-    if (!p.tip) {   // ball or pill
-      const b = p.to ? [cx + (p.to[0] - p.at[0]) * sx * spread * k * R, cy + (p.to[1] - p.at[1]) * R * k, 0] : c;
+    if (!p.tip) {   // ball or pill (a pill may also run front to back: a third coordinate, z)
+      if (p.at[2]) c[2] = p.at[2] * spread * R;
+      const b = p.to ? [cx + (p.to[0] - p.at[0]) * sx * spread * k * R, cy + (p.to[1] - p.at[1]) * R * k, c[2] + ((p.to[2] || 0) - (p.at[2] || 0)) * spread * k * R] : c;
       put(c, r, b, r, 1); top = Math.max(top, cy + r);
-      hosts.push({ ball: true, c: [(c[0] + b[0]) / 2, cy, 0], r, half: Math.abs(b[0] - c[0]) / 2 });
+      hosts.push({ ball: true, c: [(c[0] + b[0]) / 2, cy, (c[2] + b[2]) / 2], r, half: Math.abs(b[0] - c[0]) / 2 });
       if (p.side || form.parts.length === 1) F.emit.push([(c[0] + b[0]) / 2, cy + r * 0.9, 0]);
       continue;
     }
