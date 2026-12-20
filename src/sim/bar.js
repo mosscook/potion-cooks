@@ -76,13 +76,13 @@ const people = S => Object.values(S.players).filter(p => p.mode === 'bar');
 
 // a number in [0, 1) from a spirit's id and seed and a salt: the same on every machine, and it leaves the game's
 // random sequence alone (picking moods must not shift every seeded test)
-function hash01(a, b, salt) {
+export function barHash(a, b, salt) {
   let h = (a * 374761393 + b * 668265263 + salt * 2246822519) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
 // the Brewor's dice: a fresh number each throw, from its throw count and the tick
-const dice = (S, salt) => hash01((S.bar.k = (S.bar.k | 0) + 1), S.tick | 0, salt);
+const dice = (S, salt) => barHash((S.bar.k = (S.bar.k | 0) + 1), S.tick | 0, salt);
 
 // the mood index for a trait, or -1 (a fancy trait fits every mood but picks none)
 export const moodOfTrait = (world, trait) => BAR(world).moods.findIndex(m => m.traits.includes(trait));
@@ -94,9 +94,9 @@ export function readPatron(S, world, s) {
   if (reg?.topping) { const g = ING.find(x => x.id === reg.topping); if (g) mood = moodOfTrait(world, g.trait); }
   if (mood < 0) {
     const near = (world.plants || []).filter(p => Math.abs(p.x - s.x) < R && Math.abs(p.z - s.z) < R && Math.hypot(p.x - s.x, p.z - s.z) < R && moodOfTrait(world, ING[p.g].trait) >= 0);
-    if (near.length) mood = moodOfTrait(world, ING[near[Math.floor(hash01(s.id, s.seed, 1) * near.length)].g].trait);
+    if (near.length) mood = moodOfTrait(world, ING[near[Math.floor(barHash(s.id, s.seed, 1) * near.length)].g].trait);
   }
-  if (mood < 0) mood = Math.floor(hash01(s.id, s.seed, 2) * P.moods.length);
+  if (mood < 0) mood = Math.floor(barHash(s.id, s.seed, 2) * P.moods.length);
   const creek = world.creekBand ? world.creekBand(s.z) : 0, sand = world.sandW ? world.sandW(s.x, s.z) : 0;
   s.mood = P.moods[mood].id; s.temp = creek > P.temp.creek ? 'warm' : sand > P.temp.sand ? 'cool' : null;
 }
@@ -131,6 +131,8 @@ export function garnishWants(S, world, { missing = false } = {}) {
   return out;
 }
 // how far along the bar a spirit stands (from the window's middle, + toward the bow)
+// standing at the bar (not back in the rows behind it, sim/line.js): only these take a bottle that stops in front of them
+export function atTheBar(S, world, s) { const B = S.beetle; return Math.abs((s.x - B.x) * -Math.cos(B.h) + (s.z - B.z) * Math.sin(B.h)) < (BAR(world).line?.near ?? Infinity); }
 export function alongBar(S, s) { const B = S.beetle; return (s.x - B.x) * Math.sin(B.h) + (s.z - B.z) * Math.cos(B.h); }
 // where a slide that set off at `from` with speed v stops, and how long it takes
 export function slideStop(world, from, v) { const F = BAR(world).slide.friction; return { at: from + v * Math.abs(v) / (2 * F), T: Math.abs(v) / F }; }
@@ -234,7 +236,7 @@ function arrive(S, world, o, at, ev, api) {
     X.order = null; X.next = 0; ev.push({ type: 'barSmash', at, pid: o.by }); if (person) breakStreak(S, ev); return;
   }
   let s = null, best = P.slide.reach;
-  for (const q of api.queue(S)) { const d = Math.abs(alongBar(S, q) - at); if (d <= best) { best = d; s = q; } }
+  for (const q of api.queue(S)) { const d = Math.abs(alongBar(S, q) - at); if (d <= best && atTheBar(S, world, q)) { best = d; s = q; } }
   if (!s) { ev.push({ type: 'barStop', at, pid: o.by }); return; }   // waits on the bar for another flick
   X.order = null; X.next = 0;
   if (s === ordered) {
@@ -289,7 +291,7 @@ function stepBrewor(S, world, dt, ev, api) {
     if ((o.wait -= dt) > 0) return;
     o.wait = W.think;
     // the patron who ordered it, or (gone from the line) anyone else who wants that drink, or nobody: it pours it away
-    const s = S.spirits.find(q => q.id === o.sid && inLine(q)) || api.queue(S).find(q => q.want === o.i);
+    const s = S.spirits.find(q => q.id === o.sid && inLine(q)) || api.queue(S).find(q => q.want === o.i && atTheBar(S, world, q));
     if (!s) { X.order = null; X.next = 0; ev.push({ type: 'barDropped', pid: BOT }); return; }
     let to = alongBar(S, s);
     if (dice(S, 30) < W.slip) to += (dice(S, 31) * 2 - 1) * W.err;
@@ -309,6 +311,7 @@ function stepBrewor(S, world, dt, ev, api) {
 export function stepBar(S, world, dt, ev, api) {
   const X = S.bar; if (!X) return;
   X.streak ??= { n: 0, t: 0 };
+  for (const p of Object.values(S.players)) if (p.barSpot && p.mode !== 'bar') delete p.barSpot;   // off the Bar: back to the window next time
   const P = BAR(world);
   // every patron that wants a drink gets its mood and temperature the first time it does (where it is then)
   for (const s of S.spirits) if (!s.mood && !s.decor && wants(s)) readPatron(S, world, s);
@@ -348,6 +351,7 @@ export const feature = {
   commands: {
     barTake: { doc: 'sid: at the Bar, take that patron\'s order (or swap the order not yet begun for it): its drink goes on to brew, for it; or bid: brew that boss\'s special for the launcher (sim/bar.js)', run: (S, world, p, c, ev, api) => { if (atBar(p) && S.bar) take(S, world, p.id, c, ev, api); } },
     barGarnish: { doc: 'k: at the Bar, garnish the order with pantry ingredient k (-1 or the same again: none); its trait fixes a mood, its nature (warm, cool) suits a temperature', run: (S, world, p, c, ev) => { if (atBar(p)) dress(S, world, p.id, c.k, ev); } },
+    barSpot: { doc: 'spot: at the Bar, step to the cauldron (\'brew\') or back to the window (\'serve\'): only where you stand and what you see; everything works from either', run: (S, world, p, c) => { if (atBar(p)) { if (c.spot === 'brew') p.barSpot = 'brew'; else delete p.barSpot; } } },
     barSlide: { doc: 'v: at the Bar, flick the finished bottle down the bar at v units a second (+ toward the bow)', run: (S, world, p, c, ev) => { if (atBar(p)) slide(S, world, p.id, +c.v, ev); } },
   },
   brewDone,

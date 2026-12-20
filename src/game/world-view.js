@@ -276,7 +276,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const lp = lightLine.geometry.attributes.position;
     for (let k = 0; k <= 10; k++) { const u = k / 10, q = p0.clone().lerp(p1, u); q.y -= Math.sin(u * Math.PI) * 0.6; lp.setXYZ(k, q.x, q.y, q.z); if (k && k < 10) { bulbs[k - 1].position.copy(q); bulbs[k - 1].position.y -= 0.12; } }
     lp.needsUpdate = true;
-    { const [x, y, z] = at(4.6, 4.2); sign.position.set(x, y, z); sign.rotation.y = B.h + 0.5; }
+    { const [x, y, z] = at(5.6, 5.4); sign.position.set(x, y, z); sign.rotation.y = B.h + 0.5; }   // (back from the bar, clear of the line: sim/line.js)
     stools.forEach((st, k) => { const [x, y, z] = at(-4.4 + k * 0.3, 3.8 + k * 1.3); st.position.set(x, y, z); });
     const a0 = at(0, 3.2), a1 = at(0, 12), pa = openLane.geometry.attributes.position;
     pa.setXYZ(0, a0[0], a0[1] + 0.15, a0[2]); pa.setXYZ(1, a1[0], a1[1] + 0.15, a1[2]); pa.needsUpdate = true;

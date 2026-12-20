@@ -25,7 +25,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     const planners = Object.values(S.players).filter(p => p.mode === 'map');   // several can stand round the plan table
     for (const p of Object.values(S.players)) {
       const { holder: ap, ink } = avatarFor(p), k = ease(14, dt);
-      let post = p.mode !== 'deck' ? cabin.posts[p.mode]?.spirit : null;
+      let post = p.mode !== 'deck' ? cabin.posts[p.mode === 'bar' && p.barSpot === 'brew' ? 'brew' : p.mode]?.spirit : null;   // the Bar's two spots: the window, the cauldron
       if (p.mode === 'map' && planners.length > 1) post = roundTable(planners.indexOf(p), planners.length);
       ap.visible = p.mode !== 'exit' && p.mode !== 'kite';   // out in the world as an avatar, or up on a kite
       const [tx, ty, tz] = post ? post.p : [p.ax, 0, p.az], kk = post ? ease(6, dt) : k;

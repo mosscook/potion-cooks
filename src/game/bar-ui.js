@@ -1,28 +1,33 @@
-// The Bar's screen and its bar out in the world (rules in sim/bar.js; Moss 2026-12-20: brew to order, read the
-// patron, slide it down the bar, and "the brewer can see more of the world around them"). Only reads the state and
-// sends commands.
+// The Bar's screens and its bar out in the world (rules in sim/bar.js). Only reads the state and sends commands.
+// Moss 2026-12-20 ("brewing change batch"): the Bar has two spots, the window and the cauldron just right of it, and a
+// button to step between them without leaving; at the window most of the view is an open window onto the patrons and
+// the forest, over a long counter where the bottle slides; the pantry is a shelf across the top; your own spirit works
+// the counter; the patron who's up is plain to see.
 //
-//   the view      from inside the cafe, over the bar, out at the line and the forest: no window frame, and the look
-//                 stick turns it a long way round (main.js barCamera)
-//   the bar       a long bar top along the cafe's right flank, out in the world, so the line stands along it and the
-//                 family outside sees it too. The pantry lives on it (Moss 2026-12-20: "the pantry should become a
-//                 viewable area that the brewer and others can see"): a jar per ingredient on a shelf behind the bar
-//                 top, filled to how many the pantry holds, the fruit on its lid, the glass a little warm or cool
-//                 with the garnish's nature. At the Bar, tap a jar to garnish
-//   bubbles       over each patron in line: the drink it wants and its patience. The front of the line's order
-//                 starts by itself (sim/bar.js); tap another patron before the first move of the brew game to
-//                 swap the order to it. Boss tickets (Thornback's head, the Lantern Matriarch) wait along the top:
-//                 tap one to brew its special
-//   the cauldron  in the bottom middle, drawn over the view (nook-view.js in its bar mode), with its game
-//   the bottle    once brewed it stands on the bar at the brewer's end, steaming with a warm garnish or frosted
-//                 with a cool one: drag it and let go to flick it down the bar. A boss's special goes to the
-//                 launcher instead (any flick)
+//   the window    your spirit behind the counter, the counter running out under a wide window to the bar where the
+//                 patrons stand, a few cozy things on it. The view is fixed: the move stick (or WASD) only leans you
+//                 left, right, in or back to peer round the sides (main.js barCamera, BAR_CAM.peek)
+//   the cauldron  the brew nook, full view (nook-view.js), with the window's view in the corner
+//   the pantry    a shelf across the top of the window view: each ingredient's ripe part (art/plants.js
+//                 makePantryPortion) and how many there are. Drag it sideways to see the rest; tap one to garnish
+//   bubbles       over each patron in line: the drink it wants and its patience. The one who's up stands at the bar
+//                 (sim/line.js), its bubble bigger, a ring of light at its feet and a mark on the bar in front of it.
+//                 The order starts by itself; tap another patron before the first move of the brew game to swap.
+//                 Tap the one whose order is yours to go and brew it. Boss tickets wait along the top
+//   the bottle    once brewed it stands at your end of the bar, steaming with a warm garnish or frosted with a cool
+//                 one: drag it and let go to flick it down the bar. A boss's special goes to the launcher (any flick)
 //   stars         when it lands: the stars it earned and what the patron wanted, so the tells can be learned
+//
+// Rendering the outside from in here (Moss asked how best to): the window view is the outside scene from a camera
+// inside the cafe, with the cafe's own model hidden and this room drawn in its place. Only what shows through the
+// window costs anything: the view's far plane and fog come in close (main.js), no second outside view is drawn for
+// the corner map at the window, and the room itself is a handful of batched pieces.
 import * as THREE from 'three';
 import { icon, bottle } from './icons.js';
-import { clamp, queue, beetleToWorld, slideAt, starsFor, garnishFits, bossWants } from '../sim/index.js';
+import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar } from '../sim/index.js';
 import { wire, polyline, halo, makeBottle } from '../art/assets.js';
-import { makeFruit } from '../art/plants.js';
+import { makePantryPortion } from '../art/plants.js';
+import { playerSpirit, inkStep } from './world-view.js';
 
 const CSS = `
 #barLayer{position:fixed;inset:0;pointer-events:none;z-index:2}
@@ -33,9 +38,13 @@ const CSS = `
 #barLayer .bb::before{content:"";position:absolute;inset:-6px;border-radius:50%;padding:3px;background:conic-gradient(var(--c) calc(var(--p) * 1turn),rgba(233,243,241,.12) 0);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 #barLayer .bb.sip{border-color:#ff7a7a}
-#barLayer .bb.mine{transform-origin:center;box-shadow:0 0 0 3px var(--c),0 0 22px var(--c)}
+#barLayer .bb.up{width:74px;height:74px;border-width:3px;border-color:var(--c);background:rgba(4,6,8,.86);box-shadow:0 0 0 3px rgba(255,211,107,.9),0 0 26px rgba(255,211,107,.7)}
+#barLayer .bb.up .ic{width:44px;height:44px}
+#barLayer .bb.mine{box-shadow:0 0 0 3px var(--c),0 0 22px var(--c)}
 #barLayer .bb.busy{opacity:.45}
-#barLayer .tk{position:fixed;top:calc(var(--T) + 64px);display:flex;align-items:center;gap:2px;height:56px;padding:0 12px;border-radius:28px;background:rgba(4,6,8,.78);
+#barLayer .bb.back{width:44px;height:44px;opacity:.8}
+#barLayer .bb.back .ic{width:26px;height:26px}
+#barLayer .tk{position:fixed;top:calc(var(--T) + 178px);display:flex;align-items:center;gap:2px;height:56px;padding:0 12px;border-radius:28px;background:rgba(4,6,8,.78);
   border:2px dashed #ffd36b;color:#ffd36b;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #barLayer .tk .ic{width:32px;height:32px}
 #barLayer .tk .g{color:var(--g)}
@@ -50,8 +59,8 @@ const CSS = `
 #barBottle{position:fixed;left:0;top:0;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:50%;color:var(--c);border:3px solid var(--c);background:rgba(0,0,0,.5);
   display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;z-index:3;animation:p 1.2s infinite}
 #barBottle .ic{width:64%;height:64%}
-#barBottle .g{position:absolute;right:-6px;top:-6px;width:32px;height:32px;border-radius:50%;background:#000;border:2px solid var(--g);color:var(--g);display:flex;align-items:center;justify-content:center}
-#barBottle .g .ic{width:80%;height:80%}
+#barBottle .g,#barTicket .g{position:absolute;right:-6px;top:-6px;width:32px;height:32px;border-radius:50%;background:#000;border:2px solid var(--g);color:var(--g);display:flex;align-items:center;justify-content:center}
+#barBottle .g .ic,#barTicket .g .ic{width:80%;height:80%}
 #barBottle.boss{border-style:dashed}
 #bSpecial{position:fixed;left:var(--L);bottom:calc(var(--B) + 296px);width:84px;height:84px;color:var(--c);border:3px dashed var(--c)}
 #bSpecial .ic{width:58%;height:58%}
@@ -59,15 +68,41 @@ const CSS = `
 #bSpecial .g{position:absolute;right:-6px;top:-6px;width:30px;height:30px;border-radius:50%;background:#000;border:2px solid var(--g);color:var(--g);display:flex;align-items:center;justify-content:center}
 #bSpecial .g .ic{width:80%;height:80%}
 #bSpecial .n{position:absolute;left:-4px;bottom:-4px;font:600 15px/22px system-ui;min-width:22px;border-radius:11px;background:#000;color:#ffd36b}
+#bBarSpot{position:fixed;right:calc(var(--R) + 136px);bottom:calc(var(--B) + 12px);width:88px;height:88px;color:#ffb36b;border-color:#ffb36b}
+#bBarSpot.brew{color:#c49bff;border-color:#c49bff}
+#bBarSpot.call{animation:p 1.1s infinite;box-shadow:0 0 0 3px currentColor,0 0 22px currentColor}
+#bBarSpot .ic{width:58%;height:58%}
+#barTicket{position:fixed;right:calc(var(--R) + 146px);bottom:calc(var(--B) + 122px);width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--c);background:rgba(4,6,8,.8);border:2px solid var(--c);pointer-events:none;z-index:2}
+#barTicket .ic{width:60%;height:60%}
+#barTicket::before{content:"";position:absolute;inset:-7px;border-radius:50%;padding:3px;background:conic-gradient(var(--c) calc(var(--p) * 1turn),rgba(233,243,241,.12) 0);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+#pantryShelf{position:fixed;left:0;top:0;pointer-events:auto;touch-action:none;z-index:2;-webkit-tap-highlight-color:transparent;cursor:grab}
+#pantryShelf .pc{position:absolute;top:4px;min-width:30px;height:26px;padding:0 6px;border-radius:13px;background:rgba(4,6,8,.85);border:2px solid var(--c);color:#fff;
+  font:700 16px/22px system-ui;text-align:center;transform:translateX(-50%);pointer-events:none;z-index:1}
+#pantryShelf .pc.none{opacity:.35;border-color:#666}
+#pantryShelf .sel{position:absolute;bottom:4px;width:86px;height:86px;margin-left:-43px;border-radius:18px;border:3px solid #ffd36b;box-shadow:0 0 16px #ffb040;pointer-events:none}
+#pantryShelf .edge{position:absolute;top:0;bottom:0;width:34px;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#ffd36b;font:700 22px/1 system-ui}
+#pantryShelf .edge.l{left:0;background:linear-gradient(90deg,rgba(10,6,4,.85),transparent)}
+#pantryShelf .edge.r{right:0;background:linear-gradient(-90deg,rgba(10,6,4,.85),transparent)}
 `;
 const ICON_Y = { strider: 2.6, hollow: 3.4, duskwing: 1.6, drifter: 1.7 };   // as world-view.js
-// where the bar is on the cafe (beetle-local: x out to the right is negative, along = +z toward the bow)
-export const BAR_AT = { out: 2.25, y: 0.8, depth: 0.62, shelf: { out: 1.62, y: 0.62 } };
-// the view from behind the bar (beetle-local), and how far the look stick turns and tilts it
-export const BAR_CAM = { at: [2.7, 4.3, -0.3], look: [-1, -0.4, 0.03], fov: 70, yaw: [-1.7, 1.7], pitch: [-0.45, 0.5] };
+// the bar the bottle slides along (beetle-local: x out to the window side is negative, along = +z toward the bow)
+export const BAR_AT = { out: 2.25, y: 0.8, depth: 0.62 };
+// the room at the window (beetle-local): the counter runs from `inner` out to the bar's far edge; the wall with the window
+// stands at `wall`, its opening from open[0] to open[1] along and up to `top`; your spirit stands on the counter at `me`
+// (spirits are small: it works the bar from on top of it, by your end, where the bottle sets off)
+export const BAR_ROOM = { inner: 0.35, wall: -0.9, open: [-1.8, 2.2], top: 2.75, len: 13, me: [-0.62, -1.0] };
+// the view from the window spot, and how far the move stick leans it: z along the counter, yaw turned that way, lean in
+// toward the window (or back), tilt with the lean
+export const BAR_CAM = { at: [1.45, 2.2, 0.2], look: [-1, -0.14, 0], fov: 68, far: 95, peek: { z: 1.2, yaw: 0.22, lean: 0.6, back: 0.35, tilt: 0.1 } };
+// the pantry shelf's spot on screen (CSS px from the top left): right of the HUD pills, under the top bar
+export function pantryRect(W, H) { const x = Math.round(clamp(W * 0.24, 200, 290)), y = Math.round(clamp(H * 0.09, 64, 76)); return { x, y, w: W - x - 12, h: 104 }; }
+
+const WOOD = 0xb07a48, WOOD_D = 0x6a4a30, WOOD_L = 0xd09a62, WALL = 0x5a4a6a, BRASS = 0xffd36b;
 
 export function makeBarUI({ world, send, camera, outside }) {
-  const { drinks: DRINKS, ingredients: ING = [], balance: BAL } = world.content, P = BAL.bar;
+  const { drinks: DRINKS, ingredients: ING = [], balance: BAL, looks: LOOKS } = world.content, P = BAL.bar;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }));
   const mk = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   const layer = document.body.appendChild(mk('div', { id: 'barLayer' }));
@@ -75,6 +110,11 @@ export function makeBarUI({ world, send, camera, outside }) {
   // at the launcher: the bosses' specials waiting there (load one, then fire it like any drink)
   const spBtn = document.body.appendChild(mk('button', { id: 'bSpecial', className: 'btn' })); spBtn.hidden = true;
   spBtn.addEventListener('click', () => send({ type: 'drink', i: P.specialAmmo }));
+  // the step between the window and the cauldron (shows where it takes you)
+  const spotBtn = document.body.appendChild(mk('button', { id: 'bBarSpot', className: 'btn' })); spotBtn.hidden = true;
+  spotBtn.addEventListener('pointerdown', e => { e.preventDefault(); goSpot(spot() === 'brew' ? 'serve' : 'brew'); });
+  // at the cauldron: the order you're brewing, its patron's patience round it
+  const ticket = document.body.appendChild(mk('div', { id: 'barTicket' })); ticket.hidden = true;
   let spKey = '';
   function syncSpecial(S, me) {
     const sp = S.bar?.specials || [], show = mode === 'launch' && sp.length > 0; spBtn.hidden = !show; if (!show) return;
@@ -86,36 +126,85 @@ export function makeBarUI({ world, send, camera, outside }) {
   const myOrder = () => S0?.bar?.order && S0.bar.order.by === me0?.id ? S0.bar.order : null;
   // my order can still be swapped for another patron's: nothing brewed yet, the game untouched (sim/bar.js swappable)
   const swappable = S => { const o = S?.bar?.order; return !!o && o.by === me0?.id && o.q < 0 && (S.cafe.brew?.presses ?? 0) === 0; };
+  // where I stand at the Bar: 'serve' (the window) or 'brew' (the cauldron), as the sim has it (sim/bar.js barSpot),
+  // or as I just asked for (until the state catches up, so a tap shows at once online too)
+  let want = null, wantT = 0;
+  const spot = () => mode !== 'bar' ? null : want && performance.now() - wantT < 1500 ? want : (me0?.barSpot === 'brew' ? 'brew' : 'serve');
+  function goSpot(s) { if (mode !== 'bar' || s === spot()) return; want = s; wantT = performance.now(); send({ type: 'barSpot', spot: s }); }
   // the garnish's nature (content/ingredients.js): warm, cool, or any
   const NATURE_GLASS = { warm: 0xffc8a0, cool: 0xb8e4ff };
 
-  // ---------------------------------------------------------------- the bar and the pantry jars, out in the world
+  // ---------------------------------------------------------------- the bar, out in the world (anyone can see it)
   const G = new THREE.Group(); G.name = 'bar'; outside.scene.add(G);
-  const L = 2 * P.slide.half + 0.8, A = BAR_AT;
-  const top = wire(new THREE.BoxGeometry(A.depth, 0.12, L), 0xb07a48, 0x2a1a10); top.position.set(-A.out, A.y, 0); G.add(top);
-  const front = wire(new THREE.BoxGeometry(0.1, A.y, L), 0x6a4a30, 0x140c08); front.position.set(-A.out - A.depth / 2 + 0.05, A.y / 2, 0); G.add(front);
-  for (const z of [-L / 2 + 0.2, L / 2 - 0.2]) { const leg = wire(new THREE.BoxGeometry(0.5, A.y, 0.16), 0x6a4a30, 0x140c08); leg.position.set(-A.out, A.y / 2, z); G.add(leg); }
-  // the cafe's floor on this side of the bar (the beetle itself isn't drawn from in here)
-  const floor = wire(new THREE.BoxGeometry(6.2, 0.06, L + 5), 0x4a3424, 0x1a120c); floor.position.set(-A.out + 0.25 + 3.1, 0.32, 0); G.add(floor);
-  // the brewer's end: a lip the bottle sets off from
-  const lip = polyline([[-A.out - 0.28, A.y + 0.07, P.slide.start - 0.25], [-A.out + 0.28, A.y + 0.07, P.slide.start - 0.25]], 0xffd36b, { o: 0.8 }); G.add(lip);
-  // an ingredient's fruit (art/plants.js grows it where its plant's tips are), centred on its own middle and sized to fit
-  function fruitModel(k, size) {
-    const f = makeFruit(ING[k].id, ING[k].color).root, box = new THREE.Box3().setFromObject(f), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-    const w = new THREE.Group(), k2 = size * 0.4 / Math.max(0.05, s.x, s.y, s.z); f.position.sub(c); f.visible = true; w.add(f); w.scale.setScalar(k2); return w;
+  const L = 2 * P.slide.half + 0.8, A = BAR_AT, R = BAR_ROOM, cOut = -A.out - A.depth / 2;
+  const strip = new THREE.Group(); G.add(strip);
+  const top = wire(new THREE.BoxGeometry(A.depth, 0.12, L), WOOD_L, 0x2a1a10); top.position.set(-A.out, A.y - 0.04, 0); strip.add(top);
+  const front = wire(new THREE.BoxGeometry(0.1, A.y, L), WOOD_D, 0x140c08); front.position.set(cOut + 0.05, A.y / 2, 0); strip.add(front);
+  for (const z of [-L / 2 + 0.2, L / 2 - 0.2]) { const leg = wire(new THREE.BoxGeometry(0.5, A.y, 0.16), WOOD_D, 0x140c08); leg.position.set(-A.out, A.y / 2, z); strip.add(leg); }
+  // a brass rail along the bar's outer edge, and the brewer's end: a lip the bottle sets off from
+  strip.add(polyline([[cOut + 0.02, A.y + 0.05, -L / 2], [cOut + 0.02, A.y + 0.05, L / 2]], BRASS, { o: 0.9 }));
+  const lip = polyline([[-A.out - 0.28, A.y + 0.04, P.slide.start - 0.25], [-A.out + 0.28, A.y + 0.04, P.slide.start - 0.25]], BRASS, { o: 0.8 }); strip.add(lip);
+  // the mark in front of the patron who's up: where the bottle has to stop
+  const mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.27, 20), new THREE.MeshBasicMaterial({ color: BRASS, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  mark.rotation.x = -Math.PI / 2; mark.renderOrder = 5; strip.add(mark);
+  // the ring of light at its feet (in the world: it stands on the ground, not the bar)
+  const upRing = new THREE.Group(); outside.scene.add(upRing);
+  const ringM = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 28), new THREE.MeshBasicMaterial({ color: BRASS, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ringM.rotation.x = -Math.PI / 2; upRing.add(ringM); const upGlow = halo(BRASS, 2.4, 0.35); upGlow.position.y = 0.5; upRing.add(upGlow);
+
+  // ---------------------------------------------------------------- the room at the window (only in your own view from it)
+  const room = new THREE.Group(); room.visible = false; G.add(room);
+  { // the counter: one long slab from behind it, out under the window, to the bar
+    const slab = wire(new THREE.BoxGeometry(R.inner - cOut, 0.16, R.len), WOOD, 0x2a1a10); slab.position.set((R.inner + cOut) / 2, A.y - 0.1, 0); room.add(slab);
+    const lipIn = wire(new THREE.BoxGeometry(0.12, 0.12, R.len), WOOD_D, 0x140c08); lipIn.position.set(R.inner, A.y - 0.04, 0); room.add(lipIn);
+    // the wall round the window: a sheet with the opening cut out (its x along -z, as the sheet turns to face in)
+    const [o0, o1] = R.open, sh = new THREE.Shape(); sh.moveTo(-8, A.y - 0.2); sh.lineTo(8, A.y - 0.2); sh.lineTo(8, 6); sh.lineTo(-8, 6); sh.closePath();
+    const hole = new THREE.Path(); const hz = [-o1, -o0], ty = R.top, r = 0.55;
+    hole.moveTo(hz[0], A.y); hole.lineTo(hz[1], A.y); hole.lineTo(hz[1], ty - r); hole.quadraticCurveTo(hz[1], ty, hz[1] - r, ty); hole.lineTo(hz[0] + r, ty); hole.quadraticCurveTo(hz[0], ty, hz[0], ty - r); hole.closePath();
+    sh.holes.push(hole);
+    const wall = wire(new THREE.ShapeGeometry(sh, 6).rotateY(Math.PI / 2), WALL, WALL); wall.position.x = R.wall; room.add(wall);
+    // the frame: posts, a lintel and a little shelf of a sill, warm wood
+    for (const z of [o0 - 0.12, o1 + 0.12]) { const post = wire(new THREE.BoxGeometry(0.22, R.top - A.y + 0.2, 0.24), WOOD, 0x2a1a10); post.position.set(R.wall + 0.08, (R.top + A.y) / 2, z); room.add(post); }
+    const lintel = wire(new THREE.BoxGeometry(0.26, 0.26, o1 - o0 + 0.7), WOOD, 0x2a1a10); lintel.position.set(R.wall + 0.09, R.top + 0.08, (o0 + o1) / 2); room.add(lintel);
+    // the shutters, folded back against the wall either side
+    for (const [z, s] of [[o0 - 0.24, -1], [o1 + 0.24, 1]]) {
+      const sht = wire(new THREE.BoxGeometry(0.06, R.top - A.y - 0.1, 0.9), WOOD_D, 0x140c08); sht.position.set(R.wall + 0.32, (R.top + A.y) / 2, z + s * 0.4); sht.rotation.y = s * 0.55; room.add(sht);
+      for (let k = 0; k < 4; k++) room.add(polyline([[R.wall + 0.36 - s * 0.0, A.y + 0.4 + k * 0.5, z + s * 0.1], [R.wall + 0.5, A.y + 0.4 + k * 0.5, z + s * 0.75]], 0x8a6a48));
+    }
+    // fairy lights strung along the lintel
+    const n = 12; for (let k = 0; k <= n; k++) { const z = o0 + (o1 - o0) * k / n, y = R.top - 0.12 - Math.sin(k / n * Math.PI) * 0.18;
+      const b = halo([0xff9f6b, 0x6fc8ff, 0x8be36b, 0xffd27a][k % 4], 0.13, 0.85); b.position.set(R.wall + 0.25, y, z); room.add(b); }
+    room.add(polyline(Array.from({ length: n + 1 }, (_, k) => [R.wall + 0.25, R.top - 0.12 - Math.sin(k / n * Math.PI) * 0.18, o0 + (o1 - o0) * k / n]), 0x4a4030));
+    // cozy things on the counter, toward its ends so the middle stays clear: a lantern, a potted mushroom, cups, a few
+    // bottles waiting, a tip jar with pebbles, a mortar
+    const at = (o, x, z, y = A.y) => { o.position.set(x, y, z); room.add(o); return o; };
+    // the sill: a strip of darker wood where the counter passes under the window
+    const sill = wire(new THREE.BoxGeometry(0.16, 0.05, o1 - o0 + 0.5), WOOD_D, 0x140c08); sill.position.set(R.wall, A.y + 0.01, (o0 + o1) / 2); room.add(sill);
+    // left (toward the bow): a lantern, a potted mushroom, a stack of cups
+    at(wire(new THREE.CylinderGeometry(0.13, 0.16, 0.06, 6), 0x4a4038, 0x0a0805), -0.35, 1.55, A.y + 0.03);
+    at(wire(new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.5, 1), 0xffd27a, 0x806020), -0.35, 1.55, A.y + 0.25);
+    room.add(polyline([[-0.35, A.y + 0.45, 1.55], [-0.35, A.y + 0.6, 1.55]], 0x4a4030));
+    const lamp = halo(0xffd27a, 0.7, 0.5); lamp.position.set(-0.35, A.y + 0.25, 1.55); room.add(lamp);
+    at(wire(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 6), 0x9a6a4a, 0x0a0605), -0.7, 0.95, A.y + 0.11);
+    at(wire(new THREE.SphereGeometry(0.2, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), 0xff9f6b, 0x200806), -0.68, 0.95, A.y + 0.32);
+    room.add(polyline([[-0.7, A.y + 0.22, 0.95], [-0.69, A.y + 0.34, 0.95]], 0xd9c9a6));
+    for (let k = 0; k < 3; k++) at(wire(new THREE.CylinderGeometry(0.1, 0.075, 0.13, 6), 0xfff1cc, 0x0a0805), -0.1, 1.2, A.y + 0.07 + k * 0.1);
+    // right (your end): a few bottles waiting, a tip jar with pebbles, a mortar
+    ['ember', 'dew', 'moss'].forEach((d, k) => { const b = makeBottle(d); b.scale.setScalar(0.5); b.rotation.y = k * 0.9; at(b, -0.05 - (k % 2) * 0.16, -1.3 - k * 0.2); });
+    at(wire(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 7), 0xbfefff, null), -0.1, -0.45, A.y + 0.1);
+    for (let k = 0; k < 4; k++) at(wire(new THREE.IcosahedronGeometry(0.035, 0), [0xffd36b, 0x9ff5e6, 0xff9f6b, 0xc49bff][k], null), -0.11 + (k % 2) * 0.04, -0.45 + (k - 1.5) * 0.03, A.y + 0.04 + (k >> 1) * 0.045);
+    at(wire(new THREE.SphereGeometry(0.13, 7, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xc4b490, 0x07060a), -0.75, -1.45, A.y + 0.13);
+    room.add(polyline([[-0.75, A.y + 0.1, -1.45], [-0.66, A.y + 0.28, -1.38]], 0xc4b490));
   }
-  // the pantry: a shelf behind the bar top with a jar per ingredient
-  const sh = wire(new THREE.BoxGeometry(0.42, 0.08, L - 0.6), 0x8a6a48, 0x1a120a); sh.position.set(-A.shelf.out, A.shelf.y, 0); G.add(sh);
-  const jarGap = (L - 1.4) / Math.max(1, ING.length - 1);
-  const jars = ING.map((g, k) => {
-    const j = new THREE.Group(); j.position.set(-A.shelf.out, A.shelf.y + 0.04, (L - 1.4) / 2 - k * jarGap); G.add(j);
-    const glass = wire(new THREE.CylinderGeometry(0.17, 0.15, 0.42, 7, 1, true), NATURE_GLASS[g.nature] ?? 0xd9e6e6, null); j.scale.setScalar(0.85); glass.position.y = 0.21; j.add(glass);
-    const fill = wire(new THREE.CylinderGeometry(0.14, 0.13, 1, 7), g.color, g.color, { add: true, fo: 0.7 }); fill.position.y = 0.02; j.add(fill);
-    const fruit = fruitModel(k, 0.8); fruit.position.y = 0.5; j.add(fruit);
-    const glow = halo(g.color, 0.9, 0); glow.position.y = 0.3; j.add(glow);
-    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.7, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.3; hit.userData.k = k; j.add(hit);
-    return { j, fill, glow, hit, fruit, n: -1 };
-  });
+  // your own spirit, behind the counter (its look swapped in when it changes)
+  const ME_SCALE = 0.36; let ink = null, inkLook;
+  function setLook(code) {
+    if (ink && (code ?? null) === inkLook) return; inkLook = code ?? null;
+    if (ink) room.remove(ink.g); ink = playerSpirit(LOOKS, code, ME_SCALE); ink.g.position.set(R.me[0], A.y, R.me[1]); room.add(ink.g);
+  }
+  let lookAt = null;   // where your spirit turns to look (along the bar), for a moment
+  function act(name, k = 1) { if (!ink) return; if (name === 'jump') ink.e.jump(k); else ink.e.act(name); }
+
   // the order's bottle on the bar (resting or sliding), its garnish on top, and a puff of steam or frost
   let bot = null, botKind = -1;
   const garn = new THREE.Group(); garn.position.y = 0.55;
@@ -126,31 +215,45 @@ export function makeBarUI({ world, send, camera, outside }) {
     if (bot) G.remove(bot); botKind = i; bot = new THREE.Group(); const b = makeBottle(DRINKS[i].id); b.scale.setScalar(0.9); bot.add(b, garn, steam, frost);
     steam.position.y = frost.position.y = 0.7; G.add(bot); return bot;
   }
+  // an ingredient's portion (art/plants.js), centred on its own middle and sized to fit `size`
+  function portion(k, size) {
+    const f = makePantryPortion(ING[k].id, ING[k].color), box = new THREE.Box3().setFromObject(f), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    const w = new THREE.Group(), k2 = size / Math.max(0.05, s.x, s.y, s.z); f.position.sub(c); w.add(f); w.scale.setScalar(k2); w.userData.mats = []; f.traverse(o => { if (o.material) w.userData.mats.push(o.material); }); return w;
+  }
   let garnK = -2;
-  function setGarnish(k) { if (k === garnK) return; garnK = k; garn.clear(); if (k >= 0) garn.add(fruitModel(k, 0.9)); }
+  function setGarnish(k) { if (k === garnK) return; garnK = k; garn.clear(); if (k >= 0) garn.add(portion(k, 0.32)); }
   const v3 = new THREE.Vector3();
-  function syncWorld(S, I, dt, time, show) {
+  function syncWorld(S, I, dt, time, show, inRoom) {
     const B = I.beetle; G.visible = !!show && S.phase === 'play';
+    room.visible = G.visible && inRoom; upRing.visible = false; mark.visible = false;
     if (!G.visible) return;
     G.position.set(B.x, B.y, B.z); G.rotation.set(0, B.h, 0);
-    const pan = S.cafe.pantry || [], cap = Math.max(4, ...pan), o = S.bar?.order, mine = o && o.by === me0?.id;
-    jars.forEach((J, k) => {
-      const n = pan[k] || 0, lit = mine && o.g === k;
-      if (n !== J.n) { J.n = n; J.fill.visible = n > 0; J.fill.scale.y = Math.max(0.02, 0.36 * n / cap); J.fill.position.y = 0.02 + J.fill.scale.y / 2; J.fruit.visible = n > 0; }
-      J.j.position.y = A.shelf.y + 0.04 + (lit ? 0.18 + Math.sin(time * 6) * 0.03 : 0);
-      J.glow.material.opacity = lit ? 0.85 : mine && n > 0 && o.q >= 0 ? 0.25 + 0.1 * Math.sin(time * 3 + k) : 0;
-    });
+    const o = S.bar?.order;
+    // who's up: the ring at its feet, the mark on the bar in front of it (only while the cafe stands still)
+    const up = upNext(S, world);
+    if (up && S.cafe.open) {
+      const p = outside.spiritPos(S, I, up.id, v3);
+      if (p) { upRing.visible = true; upRing.position.set(p.x, world.hgt(p.x, p.z) + 0.04, p.z); const k = 1 + 0.08 * Math.sin(time * 4); ringM.scale.setScalar(k); ringM.material.color.setHex(DRINKS[up.want]?.color ?? BRASS); upGlow.material.opacity = 0.25 + 0.1 * Math.sin(time * 4); }
+      mark.visible = true; mark.position.set(-A.out, A.y + 0.025, alongBar(S, up)); mark.material.opacity = 0.55 + 0.25 * Math.sin(time * 5);
+    }
     // the bottle
     const show2 = !!o && o.q >= 0;
     if (bot) bot.visible = show2;
     if (show2) {
       const b = bottleFor(o.i), at = o.sl ? slideAt(world, o.sl, o.sl.t + (I.alpha || 0) / 30) : o.at;
-      b.position.set(-A.out, A.y + 0.06, at); b.rotation.y = o.sl ? o.sl.t * 2 : 0;
+      b.position.set(-A.out, A.y + 0.02, at); b.rotation.y = o.sl ? o.sl.t * 2 : 0;
       setGarnish(o.g);
       const nat = o.g >= 0 ? ING[o.g].nature : null;   // a warm garnish steams, a cool one frosts the glass
       steam.material.opacity = nat === 'warm' ? 0.5 + 0.2 * Math.sin(time * 5) : 0; frost.material.opacity = nat === 'cool' ? 0.55 : 0;
+      if (o.by === me0?.id) lookAt = at;
     }
     for (const s of [...shards]) { s.t += dt; s.v.y -= 12 * dt; s.m.position.addScaledVector(s.v, dt); if (s.t > 1.2) { G.remove(s.m); shards.splice(shards.indexOf(s), 1); } }
+    // your spirit behind the counter: watches the bottle (or the patron who's up), and fidgets
+    if (room.visible) {
+      setLook(me0?.look);
+      const tz = lookAt ?? (up ? alongBar(S, up) : 0), face = Math.atan2(-A.out - R.me[0], tz - R.me[1]);
+      ink.g.position.y = A.y; inkStep(ink, R.me[0], R.me[1], dt, time, face, camera);
+    }
   }
   function smash(at, i) {
     for (let k = 0; k < 8; k++) {
@@ -162,17 +265,85 @@ export function makeBarUI({ world, send, camera, outside }) {
   // where a point along the bar top is, in the world
   const barPoint = (B, along, out = v3) => { const p = beetleToWorld(B, -A.out, A.y + 0.3, along); return out.set(p.x, p.y, p.z); };
 
+  // ---------------------------------------------------------------- the pantry shelf across the top
+  // its own little scene, drawn into its strip of the screen over the window view (main.js), so it scrolls and clips
+  // cleanly whatever the view does: a plank with every ingredient's portion on it, one slot each
+  const pScene = new THREE.Scene(), pCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+  const SLOT = 1, N = ING.length, pan0 = new THREE.Group(); pScene.add(pan0);
+  { const plank = wire(new THREE.BoxGeometry(N * SLOT + 0.6, 0.1, 0.7), WOOD, 0x2a1a10); plank.position.set((N - 1) * SLOT / 2, -0.05, 0); pan0.add(plank);
+    const back = wire(new THREE.BoxGeometry(N * SLOT + 0.6, 1.4, 0.06), 0x3a2a22, 0x140c08); back.position.set((N - 1) * SLOT / 2, 0.55, -0.4); pan0.add(back);
+    for (let k = 0; k <= N; k++) { const b = wire(new THREE.BoxGeometry(0.04, 0.12, 0.6), WOOD_D, 0x140c08); b.position.set((k - 0.5) * SLOT, 0.04, 0); pan0.add(b); } }
+  const items = ING.map((g, k) => { const w = portion(k, 0.62); w.position.set(k * SLOT, 0.38, 0); pan0.add(w); return { w, n: -1, lit: false }; });
+  const shelf = document.body.appendChild(mk('div', { id: 'pantryShelf' })); shelf.hidden = true; shelf.setAttribute('aria-label', 'Pantry');
+  const badges = ING.map(g => { const b = shelf.appendChild(mk('span', { className: 'pc' })); b.style.setProperty('--c', g.css); return b; });
+  const selEl = shelf.appendChild(mk('i', { className: 'sel' })); selEl.hidden = true;
+  const edgeL = shelf.appendChild(mk('i', { className: 'edge l', textContent: '‹' })), edgeR = shelf.appendChild(mk('i', { className: 'edge r', textContent: '›' }));
+  let scroll = 0, fling = 0, pdrag = null, slotPx = 96, pr = { x: 0, y: 0, w: 0, h: 0 };
+  const maxScroll = () => Math.max(0, N - pr.w / slotPx);
+  shelf.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { shelf.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests */ }
+    pdrag = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: performance.now(), moved: false, v: 0 }; fling = 0;
+  });
+  shelf.addEventListener('pointermove', e => {
+    const d = pdrag; if (!d || e.pointerId !== d.id) return;
+    if (!d.moved && Math.abs(e.clientX - d.x0) > 8) d.moved = true;
+    if (d.moved) { const now = performance.now(), dx = e.clientX - d.x; scroll = clamp(scroll - dx / slotPx, -0.3, maxScroll() + 0.3); d.v = -dx / slotPx / Math.max(0.008, (now - d.t) / 1000); d.t = now; }
+    d.x = e.clientX;
+  });
+  const pEnd = e => {
+    const d = pdrag; if (!d || e.pointerId !== d.id) return; pdrag = null;
+    if (d.moved) { fling = clamp(d.v, -14, 14); return; }
+    const k = Math.floor((e.clientX - pr.x) / slotPx + scroll); if (k >= 0 && k < N) tapPantry(k);
+  };
+  shelf.addEventListener('pointerup', pEnd); shelf.addEventListener('pointercancel', e => { if (pdrag?.id === e.pointerId) pdrag = null; });
+  function tapPantry(k) {
+    const o = myOrder(); if (!o || o.sl) return;
+    if (!(S0.cafe.pantry?.[k] > 0) && o.g !== k) return;
+    send({ type: 'barGarnish', k }); act('jump', 0.4); act('flare');
+  }
+  // bring slot k fully into view
+  function showSlot(k) { const vis = pr.w / slotPx; if (k < scroll) scroll = k; else if (k + 1 > scroll + vis) scroll = k + 1 - vis; scroll = clamp(scroll, 0, maxScroll()); }
+  function syncPantry(S, W, H, dt, time, on) {
+    shelf.hidden = !on; if (!on) return;
+    pr = pantryRect(W, H); slotPx = clamp(pr.h * 0.95, 80, 104);
+    Object.assign(shelf.style, { left: pr.x + 'px', top: pr.y + 'px', width: pr.w + 'px', height: pr.h + 'px' });
+    if (!pdrag) {   // coast after a fling, then settle inside the ends
+      scroll += fling * dt; fling *= Math.exp(-dt * 4); if (Math.abs(fling) < 0.05) fling = 0;
+      const lo = 0, hi = maxScroll(); if (scroll < lo) { scroll += (lo - scroll) * Math.min(1, dt * 10); fling = 0; } else if (scroll > hi) { scroll += (hi - scroll) * Math.min(1, dt * 10); fling = 0; }
+    }
+    const pan = S.cafe.pantry || [], o = myOrder(), sel = o ? o.g : -1;
+    // the camera: one slot is slotPx wide on screen
+    const hw = pr.w / slotPx / 2, hh = pr.h / slotPx / 2;
+    pCam.left = -hw; pCam.right = hw; pCam.top = hh; pCam.bottom = -hh; pCam.updateProjectionMatrix();
+    pCam.position.set(scroll + hw - 0.5, 1.45, 4); pCam.lookAt(scroll + hw - 0.5, 0.45, 0); pCam.updateMatrixWorld();
+    items.forEach((it, k) => {
+      const n = pan[k] || 0;
+      if (n !== it.n) { it.n = n; badges[k].textContent = n; badges[k].classList.toggle('none', !n); for (const m of it.w.userData.mats) { if (m.flash) { m.flash.setRGB(0.32, 0.3, 0.36); m.flashK = n ? 0 : 0.75; } } }
+      const lift = k === sel ? 0.12 + 0.03 * Math.sin(time * 6) : 0;
+      it.w.position.y = 0.38 + lift; it.w.rotation.y = Math.sin(time * 0.6 + k) * 0.25 + (k === sel ? time * 1.5 : 0);
+      badges[k].style.left = ((k - scroll + 0.5) * slotPx + 24) + 'px';
+    });
+    selEl.hidden = sel < 0; if (sel >= 0) selEl.style.left = ((sel - scroll + 0.5) * slotPx) + 'px';
+    edgeL.style.opacity = scroll > 0.05 ? 1 : 0; edgeR.style.opacity = scroll < maxScroll() - 0.05 ? 1 : 0;
+  }
+
   // ---------------------------------------------------------------- patron bubbles + boss tickets
   const bubbles = new Map(), tickets = new Map();
   layer.addEventListener('click', e => {
     if (!S0 || mode !== 'bar') return;
-    const free = (!S0.bar?.order && !S0.cafe.brew) || swappable(S0);
-    const b = e.target.closest('.bb'); if (b) { if (free) send({ type: 'barTake', sid: +b.dataset.sid }); return; }
+    const free = (!S0.bar?.order && !S0.cafe.brew) || swappable(S0), o = myOrder();
+    const b = e.target.closest('.bb');
+    if (b) {
+      const sid = +b.dataset.sid;
+      if (o && o.sid === sid && o.q < 0) { goSpot('brew'); return; }   // tap the one you're making it for: off to brew it
+      if (free) send({ type: 'barTake', sid });
+      return;
+    }
     const t = e.target.closest('.tk'); if (t && free) send({ type: 'barTake', bid: t.dataset.bid });
   });
-  function syncBubbles(S, I, W, H) {
-    const seen = new Set(), o = S.bar?.order, swap = swappable(S);
-    if (mode === 'bar') {
+  function syncBubbles(S, I, W, H, at) {
+    const seen = new Set(), o = S.bar?.order, swap = swappable(S), up = upNext(S, world);
+    if (at) {
       camera.updateMatrixWorld();
       for (const s of queue(S)) {
         const p = outside.spiritPos(S, I, s.id, v3); if (!p) continue;
@@ -182,18 +353,19 @@ export function makeBarUI({ world, send, camera, outside }) {
         let b = bubbles.get(s.id);
         if (!b) { b = { el: layer.appendChild(mk('button', { className: 'bb' })), want: -1, x, y }; b.el.dataset.sid = s.id; bubbles.set(s.id, b); }
         if (b.want !== s.want) { b.want = s.want; b.el.innerHTML = bottle(DRINKS[s.want]); b.el.style.setProperty('--c', DRINKS[s.want].css); b.el.setAttribute('aria-label', `Take the order: ${DRINKS[s.want].name}`); }
-        const cls = 'bb' + (s.state === 'impatient' ? ' sip' : '') + (o?.sid === s.id ? ' mine' : o && !swap ? ' busy' : '');
+        const isUp = up?.id === s.id;
+        const cls = 'bb' + (s.state === 'impatient' ? ' sip' : '') + (isUp ? ' up' : '') + (o?.sid === s.id && o.by === me0?.id ? ' mine' : o && !swap ? ' busy' : '') + (!isUp && s.state === 'wait' && S.cafe.open ? ' back' : '');
         if (b.el.className !== cls) b.el.className = cls;
         const pat = world.patrons[s.kind]?.patience ?? BAL.spirits.patience;
         b.el.style.setProperty('--p', s.state === 'impatient' ? 0 : clamp(s.patience / pat, 0, 1).toFixed(3));
         const k = Math.hypot(x - b.x, y - b.y) > 120 ? 1 : 0.35; b.x += (x - b.x) * k; b.y += (y - b.y) * k;
-        b.el.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) translate(-50%,-100%)`; b.el.hidden = false; seen.add(s.id);
+        b.el.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) translate(-50%,-100%)`; b.el.hidden = false; b.el.style.zIndex = isUp ? 2 : 1; seen.add(s.id);
       }
     }
     for (const [id, b] of bubbles) if (!seen.has(id)) { b.el.remove(); bubbles.delete(id); }
     // boss tickets: what each boss here wants, brewed at the Bar and sent to the launcher
     const bseen = new Set();
-    if (mode === 'bar') bossTickets(S).forEach((t, n) => {
+    if (at) bossTickets(S).forEach((t, n) => {
       let el = tickets.get(t.bid);
       if (!el) { el = layer.appendChild(mk('button', { className: 'tk' })); el.dataset.bid = t.bid; tickets.set(t.bid, el);
         el.innerHTML = `${icon('star')}${bottle(DRINKS[t.i])}<span class="g" style="--g:${ING[t.ing].css}">${icon(ING[t.ing].id)}</span>`;
@@ -229,10 +401,10 @@ export function makeBarUI({ world, send, camera, outside }) {
     const o = myOrder(); if (!o) return;
     const u = pxPerUnit, l2 = u.x * u.x + u.y * u.y || 1, v = (vx * u.x + vy * u.y) / l2;
     if (o.boss) { send({ type: 'barSlide', v: 1 }); return; }   // a special goes to the launcher
-    if (Math.abs(v) > 0.3) send({ type: 'barSlide', v: +v.toFixed(3) });
+    if (Math.abs(v) > 0.3) { send({ type: 'barSlide', v: +v.toFixed(3) }); act('bow'); }
   }
-  function syncControls(S, I, W, H) {
-    const o = myOrder(), at = mode === 'bar';
+  function syncControls(S, I, W, H, at) {
+    const o = myOrder();
     tok.hidden = !at || !o || o.q < 0 || !!o.sl;
     if (tok.hidden) return;
     const key = `${o.i}/${o.g}/${o.boss ? 1 : 0}`;
@@ -241,16 +413,33 @@ export function makeBarUI({ world, send, camera, outside }) {
     const B = I.beetle, p = barPoint(B, o.at).clone().project(camera), q = barPoint(B, o.at + 1).clone().project(camera);
     pxPerUnit = { x: (q.x - p.x) / 2 * W, y: -(q.y - p.y) / 2 * H };
     let x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H - 50;
-    if (p.z > 1 || x < 50 || x > W - 50) { x = W * 0.66; y = H * 0.55; }   // turned away: keep it in reach
+    if (p.z > 1 || x < 50 || x > W - 50) { x = W * 0.66; y = H * 0.55; }   // leaned away: keep it in reach
     if (drag) { x += clamp(drag.dx || 0, -140, 140); y += clamp(drag.dy || 0, -60, 60); }
     tok.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
+  // the spot button, and at the cauldron the ticket for the order you're brewing
+  let spotKey = '', tkKey = '';
+  function syncSpot(S) {
+    const sp = spot(), on = mode === 'bar' && S.phase === 'play'; spotBtn.hidden = !on;
+    const o = myOrder();
+    if (on) {
+      const key = sp; if (key !== spotKey) { spotKey = key; spotBtn.innerHTML = icon(sp === 'brew' ? 'counter' : 'brew'); spotBtn.className = 'btn' + (sp === 'serve' ? ' brew' : ''); spotBtn.setAttribute('aria-label', sp === 'brew' ? 'To the window' : 'To the cauldron'); }
+      // it calls you over: to the cauldron when your order waits to be brewed, back to the window when the bottle's ready
+      spotBtn.classList.toggle('call', !!o && !o.boss && (sp === 'serve' ? o.q < 0 && !!S.cafe.brew : o.q >= 0) || (!!o?.boss && sp === 'serve' && o.q < 0));
+    }
+    const showT = on && sp === 'brew' && !!o && o.q < 0; ticket.hidden = !showT; if (!showT) return;
+    const s = o.sid != null ? S.spirits.find(q => q.id === o.sid) : null, k = `${o.i}/${o.boss ?? ''}`;
+    if (k !== tkKey) { tkKey = k; ticket.innerHTML = bottle(DRINKS[o.i]); ticket.style.setProperty('--c', DRINKS[o.i].css); }
+    const pat = s ? world.patrons[s.kind]?.patience ?? BAL.spirits.patience : 1;
+    ticket.style.setProperty('--p', s ? clamp(s.patience / pat, 0, 1).toFixed(3) : 1);
   }
 
   // ---------------------------------------------------------------- stars, and what it wanted
   function starCard(S, I, e) {
     const s = S.spirits.find(o => o.id === e.sid), p = s && outside.spiritPos(S, I, s.id, new THREE.Vector3()); if (!p) return;
     p.y += 1.6; p.project(camera); if (p.z > 1) return;
-    const W = innerWidth, H = innerHeight, x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
+    // kept on screen, under the pantry shelf (it floats up a little as it fades)
+    const W = innerWidth, H = innerHeight, sh = pantryRect(W, H), x = clamp((p.x + 1) / 2 * W, 110, W - 110), y = clamp((1 - p.y) / 2 * H, sh.y + sh.h + 150, H - 160);
     const fits = ING.map((g, k) => k).filter(k => garnishFits(world, e.mood, k) && !P.fancy.includes(ING[k].trait)).slice(0, 3);
     const gl = fits.map(k => `<span class="${e.garnish && e.g === k ? 'ok' : ''}" style="color:${ING[k].css}">${icon(ING[k].id)}</span>`).join('');
     // a patron who was chilly wanted a warm garnish, a toasty one a cool one (none: no third mark, the star was free)
@@ -262,29 +451,38 @@ export function makeBarUI({ world, send, camera, outside }) {
 
   let lastI = null;
   return {
-    BAR_CAM, layer,
-    // the cauldron's spot on screen at the Bar (CSS px, from the bottom left as WebGL counts)
-    potRect(W, H) { const w = Math.round(clamp(W * 0.28, 210, 360)), h = Math.round(w * 0.8); return { x: Math.round(W - w - 150), y: 0, w, h }; },
-    // a tap on the view at the Bar: a pantry jar garnishes the order; returns true if it took the tap
-    tapAt(ndc) {
-      const o = myOrder(); if (!o || o.sl) return false;
-      const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
-      const h = ray.intersectObjects(jars.map(J => J.hit))[0]; if (!h) return false;
-      send({ type: 'barGarnish', k: h.object.userData.k }); return true;
-    },
-    // every frame. show: the bar out in the world (someone is at the Bar or the cafe is open)
+    BAR_CAM, BAR_ROOM, layer, pantry: { scene: pScene, cam: pCam, rect: pantryRect },
+    // where I stand at the Bar: 'serve', 'brew', or null when not at the Bar
+    get spot() { return spot(); }, goSpot,
+    // a tap on the window view: nothing in the room takes taps (the bubbles, the bottle and the shelf are their own)
+    tapAt() { return false; },
+    // every frame
     frame(S, me, I, m, W, H, dt) {
+      if (m !== 'bar' && mode === 'bar') { want = null; lookAt = null; }
       S0 = S; me0 = me; mode = m; lastI = I;
-      document.body.classList.toggle('atBar', m === 'bar');
-      syncWorld(S, I, dt, S.time, S.bar && (m === 'bar' || S.cafe.open || Object.values(S.players).some(p => p.mode === 'bar')));
-      syncBubbles(S, I, W, H); syncControls(S, I, W, H); syncSpecial(S, me);
+      const sp = spot(), at = m === 'bar' && sp === 'serve' && S.phase === 'play';
+      document.body.classList.toggle('atBar', m === 'bar'); document.body.classList.toggle('barBrew', m === 'bar' && sp === 'brew');
+      if (!myOrder()?.sl && !(myOrder()?.q >= 0)) lookAt = null;
+      syncWorld(S, I, dt, S.time, S.bar && (m === 'bar' || S.cafe.open || Object.values(S.players).some(p => p.mode === 'bar')), at);
+      syncBubbles(S, I, W, H, at); syncControls(S, I, W, H, at); syncSpecial(S, me); syncSpot(S); syncPantry(S, W, H, dt, S.time, at && !!S.bar);
     },
+    // the pantry strip is drawn this frame (main.js): only at the window
+    get pantryOn() { return !shelf.hidden; },
     onEvent(e, me) {
-      if (e.type === 'served' && e.how === 'bar' && !e.plain && e.by === me?.id && S0 && lastI) starCard(S0, lastI, e);
-      if (e.type === 'barSmash') smash(e.at, S0?.bar?.order?.i ?? botKind);
+      const mine = e.pid != null && e.pid === me?.id;
+      if (e.type === 'served' && e.how === 'bar' && !e.plain && e.by === me?.id && S0 && lastI) {
+        starCard(S0, lastI, e);
+        if (e.stars === 3) { act('jump', 1); act('flare'); } else if (e.stars === 2) act('sway'); else if (e.stars === 1) act('bow'); else act('sigh');
+      }
+      if (e.type === 'barSmash') { smash(e.at, S0?.bar?.order?.i ?? botKind); if (mine) act('startle'); }
+      if (e.type === 'barStop' && mine) act('sigh');
+      if (e.type === 'barOrder' && mine) act('flare');
+      if (e.type === 'barBrewed' && mine && spot() === 'brew') goSpot('serve');   // brewed: back to the window to dress and slide it
     },
     // tests
-    get pxPerUnit() { return pxPerUnit; }, flick, jars: () => jars.map(J => J.hit),
-    jarOnScreen(k) { const p = jars[k].hit.getWorldPosition(new THREE.Vector3()).project(camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, z: p.z }; },
+    get pxPerUnit() { return pxPerUnit; }, flick, get scroll() { return scroll; },
+    // where pantry slot k is on screen (CSS px), scrolled into view first
+    pantryOnScreen(k) { showSlot(k); return { x: pr.x + (k - scroll + 0.5) * slotPx, y: pr.y + pr.h * 0.6, w: slotPx }; },
+    get spirit() { return ink; },
   };
 }

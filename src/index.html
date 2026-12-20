@@ -124,6 +124,7 @@ body.watching #bPause{display:none!important}   /* watchers see the pause but ca
 #cafePin i::before{content:"";position:absolute;left:50%;top:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:8px solid currentColor;border-top:0}
 #cafePin::after{content:"";position:absolute;inset:2px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.85);z-index:-1}
 #toasts{position:fixed;top:calc(var(--T) + 112px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+body.atBar:not(.barBrew) #toasts{top:calc(var(--T) + 176px)}   /* below the Bar's pantry shelf (game/bar-ui.js) */
 #toasts div{font:600 18px "Pixelify Sans",system-ui;padding:3px 14px;border-radius:10px;background:rgba(0,0,0,.72);border:1px solid currentColor;animation:t 2.2s forwards;white-space:nowrap}
 @keyframes t{0%{opacity:0;transform:translateY(6px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
 /* ---- sticks: the move stick floats under the left thumb, the look stick under the right (touch anywhere on that half) */

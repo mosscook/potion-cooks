@@ -231,8 +231,9 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     const homeIn = m === 'exit' && nearHatch(S, world, me);   // outside, you climb back in only at the hatch (its halo: features/hatch.js)
     $('bLeave').disabled = m === 'exit' && !homeIn;
     $('bLeave').classList.toggle('home', homeIn);   // ...and there Leave lights up, big and glowing, as the way in
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town'));
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'bar' || m === 'kite'));
+    const barWin = m === 'bar' && me.barSpot !== 'brew', barPot = m === 'bar' && !barWin;   // the Bar's two spots: its window, its cauldron (game/bar-ui.js)
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town' || barWin));   // at the Bar's window it leans you to peek
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
@@ -249,11 +250,11 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const brewish = m === 'brew' || m === 'bar';   // the cauldron's games: at Brew, and at the Bar (sim/bar.js)
-    // at the Bar the drinks brew a batch for the rack while no order is on, or while my order hasn't started (it steps
-    // back: sim/bar.js barYield); the Brewor's batch in its own pot doesn't stop you
+    const brewish = m === 'brew' || barPot;   // the cauldron's games: at Brew, and at the Bar's cauldron (sim/bar.js)
+    // at the Bar's cauldron the drinks brew a batch for the rack while no order is on, or while my order hasn't started (it
+    // steps back: sim/bar.js barYield); the Brewor's batch in its own pot doesn't stop you
     const bo = S.bar?.order, yieldable = !!bo && bo.by === me.id && bo.q < 0 && !!myBrew && myBrew.presses === 0;
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (m === 'bar' && ((!C.brew && !bo) || yieldable));
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (barPot && ((!C.brew && !bo) || yieldable));
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;

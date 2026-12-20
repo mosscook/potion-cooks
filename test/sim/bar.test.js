@@ -46,7 +46,8 @@ test('the Bar is the only pad at the window: the Counter and Brew are hidden but
   const g = setup({ over: quiet }), bar = g.world.content.stations.find(s => s.id === 'bar');
   const p = g.S.players.p1; p.ax = bar.x; p.az = bar.z;
   assert.equal(nearPad(g.world, p).id, 'bar');
-  p.ax = 4.0; p.az = -1.4; assert.equal(nearPad(g.world, p), null, 'no Brew pad');
+  const brew = g.world.content.stations.find(s => s.id === 'brew'); p.ax = brew.x; p.az = brew.z; assert.equal(nearPad(g.world, p), null, 'no Brew pad');
+  assert.ok(brew.z < bar.z && Math.abs(brew.x - bar.x) < 2, 'the cauldron stands just right of the counter, facing the window (toward the stern)');
 });
 
 test('every patron that wants a drink gets a mood and a serve; the locals crave what grows near them', () => {

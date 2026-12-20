@@ -249,8 +249,9 @@ let steerYaw = 0;   // steering view offset from the beetle's heading (client-on
 // view tilt at Launch and the look offsets at the Counter window (client-only; reset when you enter the station)
 const LAUNCH_PITCH = 0.345, LAUNCH_PITCH_RANGE = [-0.35, 1.2], COUNTER_PITCH_RANGE = [-0.6, 0.8];
 let launchPitch = LAUNCH_PITCH, counterYaw = 0, counterPitch = 0;
+const peek = { x: 0, y: 0 };   // how far you lean at the Bar's window (-1..1 each way, eased)
 // up/down tilt from the look stick, or the arrow keys where they are not already moving something
-const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' || m === 'bar' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
+const tiltInput = m => swivel.y + (m === 'launch' || m === 'counter' ? (keys.has('ArrowDown') ? 0.8 : 0) - (keys.has('ArrowUp') ? 0.8 : 0) : 0);
 // Steer on desktop (Moss 2026-12-15): the keyboard drives the beetle, the mouse looks around freely (yaw and pitch).
 // Moving the cursor over the view turns it; a click locks the pointer for unlimited turning, Esc frees it.
 const STEER_PITCH = 0.2,   // raised (Moss 2026-12-16; was 0.065)
@@ -277,6 +278,7 @@ addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
   if (e.code === 'KeyM') { sound.setMuted(!sound.muted); showSound(); return; }
+  if (e.code === 'KeyB' && me?.mode === 'bar' && S.phase === 'play') { barUI.goSpot(barUI.spot === 'brew' ? 'serve' : 'brew'); return; }   // the Bar: between its window and its cauldron
   if (WATCH) { if (watch?.key(e.code, !!PID)) e.preventDefault(); return; }   // a watcher's keys fly its kite or move its view (watch.js)
   if (e.code === 'KeyP' && S.phase === 'play') { pause.toggle(); return; }
   if (S.phase === 'town') {   // in town: E / Enter / Space talks, opens a shop or boards; Q / Esc shuts the shop card
@@ -313,19 +315,11 @@ function groundAt(e) {
 }
 function aimAt(p) { aim = outside.aimAt(p, S.beetle, CONTENT.balance.launch.range, { color: (CONTENT.drinks[me.ammo] || CONTENT.white).color }); }
 let lastTap = null;   // the last tap on the 3D view, for test diagnostics
-const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'bar', 'kite'];
+const LOOK_MODES = ['launch', 'steer', 'exit', 'counter', 'kite'];   // (not the Bar: its view stays put, the move stick leans you to peek)
 // a tap on the 3D view: pick jars and bulbs in the brew nook, lock a spirit (Waiter), or lob a drink at the ground (Launch)
 function worldTap(e) {
-  if (me.mode === 'bar') {   // the cauldron drawn over the view (its bulbs, the dew leaf), else a pantry jar on the bar
-    const r = barUI.potRect(W, H), x = e.clientX, y = H - e.clientY;
-    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-      const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
-      const hit = nook.pickAt(ndc.set((x - r.x) / r.w * 2 - 1, (y - r.y) / r.h * 2 - 1), S); if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
-      return;
-    }
-    barUI.tapAt(toNdc(e)); return;
-  }
-  if (me.mode === 'brew') {
+  if (me.mode === 'bar' && barUI.spot !== 'brew') { barUI.tapAt(toNdc(e)); return; }   // at the Bar's window (game/bar-ui.js)
+  if (me.mode === 'brew' || me.mode === 'bar') {   // at the cauldron: the Bar's brew spot is the brew nook
     const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
@@ -346,10 +340,8 @@ canvas.addEventListener('pointerdown', e => {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
     mapDrag = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, moved: false }; return;
   }
-  // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view); at the Bar
-  // the cauldron takes its taps first
-  const onPot = me.mode === 'bar' && (r => e.clientX >= r.x && e.clientX <= r.x + r.w && H - e.clientY <= r.y + r.h)(barUI.potRect(W, H));
-  if (e.pointerType !== 'mouse' && !onPot && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
+  // a thumb on the right half of an outside view: the floating look stick (a quick tap still taps the view)
+  if (e.pointerType !== 'mouse' && LOOK_MODES.includes(me.mode) && e.clientX > innerWidth * 0.5 && swivel.id === null) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events in tests have no live pointer */ }
     lookStart(e); swivel.tap = { x: e.clientX, y: e.clientY, t: performance.now() }; return;
   }
@@ -451,7 +443,7 @@ function onEvents(evs) {
     if (e.type === 'launched' && e.by === PID) launchedN++;
     if (e.type === 'entered' && e.pid === PID && e.station === 'steer') { steerYaw = 0; steerPitch = STEER_PITCH; }
     if (e.type === 'entered' && e.pid === PID && e.station === 'launch') launchPitch = LAUNCH_PITCH;
-    if (e.type === 'entered' && e.pid === PID && (e.station === 'counter' || e.station === 'bar')) { counterYaw = 0; counterPitch = 0; }
+    if (e.type === 'entered' && e.pid === PID && (e.station === 'counter' || e.station === 'bar')) { counterYaw = 0; counterPitch = 0; peek.x = peek.y = 0; }
     if ((e.type === 'won' || e.type === 'lost') && !WATCH) { lastOut = OUT_MAIN.includes(me.mode); ui.showEnd(S, e.type === 'won'); }
     // online room events
     // back after a drop: the room moved our spirit (to its old spot, or home to the ship), so prediction starts from there
@@ -558,11 +550,11 @@ function updateCameras(dt, B) {
     const P = [0, 4.46, 0], dy = -Math.sin(launchPitch), dz = Math.cos(launchPitch);
     off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 11.7, P[2] + dz * 11.7];
   }
-  if (m === 'counter' || m === 'bar') {
+  if (m === 'counter') {
     counterYaw -= swivel.x * 1.4 * dt + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 1.1 * dt;
-    counterPitch = clamp(counterPitch + tiltInput(m) * 1.1 * dt, ...(m === 'bar' ? BAR_CAM.pitch : COUNTER_PITCH_RANGE));
-    if (m === 'bar') counterYaw = clamp(counterYaw, ...BAR_CAM.yaw);
+    counterPitch = clamp(counterPitch + tiltInput(m) * 1.1 * dt, ...COUNTER_PITCH_RANGE);
   }
+  if (m === 'bar') { const v = inputVec(), kp = ease(5, dt); peek.x = lerp(peek.x, v.x, kp); peek.y = lerp(peek.y, v.y, kp); }   // leaning to peek springs back when let go
   if (m === 'steer') {
     steerYaw -= swivel.x * 1.4 * dt; steerPitch = clamp(steerPitch + swivel.y * 1.2 * dt, ...STEER_PITCH_RANGE);
     // orbit a point over the head: pitch tips the camera up and over, looking down at the path ahead
@@ -571,10 +563,13 @@ function updateCameras(dt, B) {
   } else if (lockedHere()) document.exitPointerLock();
   const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
-  else if (m === 'bar') { // the Bar: from behind the bar, out over the line and the forest; the look stick turns it a long way round
-    const C = BAR_CAM, [lx, ly, lz] = C.look, cy = Math.cos(counterYaw), sy = Math.sin(counterYaw), dx = lx * cy + lz * sy, dz = -lx * sy + lz * cy;
-    const el = Math.atan2(ly, Math.hypot(dx, dz)) - counterPitch, hl = Math.cos(el) / Math.hypot(dx, dz), kk = ease(6, dt);
-    camPos.lerp(v3(C.at), kk); camLook.lerp(v3([C.at[0] + dx * hl * 10, C.at[1] + Math.sin(el) * 10, C.at[2] + dz * hl * 10]), kk);
+  else if (m === 'bar') { // the Bar: from behind the counter, out of the window at the line (game/bar-ui.js). The view stays put; the
+    // move stick only leans you (Moss 2026-12-20: "peer around the sides of the counter but not full 360"): left and right
+    // along the counter, turned a little that way; up leans in toward the window, down leans back
+    const C = BAR_CAM, K = C.peek, lean = peek.y < 0 ? -peek.y * K.lean : -peek.y * K.back, a = -peek.x * K.yaw, [lx, ly, lz] = C.look;
+    const at = [C.at[0] - lean, C.at[1] - Math.max(0, lean) * 0.25, C.at[2] - peek.x * K.z], dx = lx * Math.cos(a) + lz * Math.sin(a), dz = -lx * Math.sin(a) + lz * Math.cos(a);
+    const el = Math.atan2(ly, Math.hypot(dx, dz)) - peek.y * K.tilt, hl = Math.cos(el) / Math.hypot(dx, dz), kk = ease(8, dt);
+    camPos.lerp(v3(at), kk); camLook.lerp(v3([at[0] + dx * hl * 10, at[1] + Math.sin(el) * 10, at[2] + dz * hl * 10]), kk);
   }
   else { // counter: from just inside the window, looking out at the queue
     const w = outside.beetle.win.getWorldPosition(new THREE.Vector3()), r = right(B), kk = ease(6, dt);
@@ -588,7 +583,7 @@ function updateCameras(dt, B) {
   outCam.position.copy(camPos);
   if (shake > 0) outCam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
   outCam.lookAt(camLook);
-  outCam.fov = lerp(outCam.fov, fov, k); outCam.aspect = W / H; outCam.updateProjectionMatrix();
+  outCam.fov = lerp(outCam.fov, fov, k); outCam.aspect = W / H; outCam.far = m === 'bar' ? BAR_CAM.far : 400; outCam.updateProjectionMatrix();   // the Bar sees only through its window: nothing far off is drawn
   // counter view: hide the beetle and hold the window frame in front of the camera
   const counter = m === 'counter', inside = counter || m === 'bar';   // (the Bar has no window frame: the whole view is out)
   winRig.visible = counter; outside.beetle.g.visible = !inside; outside.awning.visible = !inside;
@@ -601,8 +596,8 @@ function updateCameras(dt, B) {
 function updateDeckCam(m, k) {
   let dp = [0, 26.5, -13.5], dl = [0, 0, -2.4];
   if (m === 'deck') { const fx = me.ax * 0.55, fz = clamp(me.az * 0.75 - 0.8, -7.5, 5.5); dl = [fx, 0, fz]; dp = [fx * 0.8, 18.5, fz - 10.5]; }
-  if (m === 'brew') { dp = [4.2, 11.5, -12.5]; dl = [4.4, 0, -1.8]; }
-  else if (m === 'automate') { dp = [-3.2, 11.5, -15.5]; dl = [-3.2, 0, -4.6]; }
+  if (m === 'brew') { dp = [-4.0, 11.5, -15.5]; dl = [-4.2, 0, -4.2]; }
+  else if (m === 'automate') { dp = [3.8, 11.5, -13.5]; dl = [4.0, 0, -2.2]; }
   dCamPos.lerp(new THREE.Vector3(...dp), k); dCamLook.lerp(new THREE.Vector3(...dl), k);
   deckCam.position.copy(dCamPos); deckCam.lookAt(dCamLook);
 }
@@ -690,8 +685,11 @@ function renderTown() {
 function render(B) {
   const m = view(); if (m === 'town') { renderTown(); return; }
   const wv = following() && S.phase === 'play' ? watchView : null;
-  const outMain = wv ? wv.side === 'out' : OUT_MAIN.includes(m) || (m === 'end' && lastOut), atCounter = m === 'counter' || m === 'bar', mini = (m === 'exit' || m === 'kite') && !!me.av;
-  const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
+  // the Bar: at its window the view is out (and needs no corner view: the window is it); at its cauldron, the brew nook with
+  // the window's view in the corner (game/bar-ui.js)
+  const barBrew = m === 'bar' && barUI.spot === 'brew', barWin = m === 'bar' && !barBrew;
+  const outMain = wv ? wv.side === 'out' : (OUT_MAIN.includes(m) && !barBrew) || (m === 'end' && lastOut), atCounter = m === 'counter', mini = (m === 'exit' || m === 'kite') && !!me.av;
+  const [mS, mC, iS, iC] = wv ? (outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam]) : m === 'brew' || barBrew ? [nook.scene, nook.cam, outside.scene, outCam] : m === 'map' ? [mapView.scene, mapView.cam, outside.scene, outCam]
     : atCounter ? [outside.scene, outCam, outside.scene, mapCam]
     : mini ? [outside.scene, outCam, mapView.scene, mapView.localCam]
     : outMain ? [outside.scene, outCam, deck.scene, deckCam] : [deck.scene, deckCam, outside.scene, outCam];
@@ -714,25 +712,24 @@ function render(B) {
   fog('inset');
   if (mini) aimMinimap(B);
   postInset.uniforms.tilt.value = mini ? 0 : 0.5;   // a map reads flat: no tilt-shift blur on it
-  renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC);
+  if (!barWin) { renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC); }
   if (mini) mapView.endLocal();
   if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = m === 'counter'; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && (!oout.active || oout.gliding()) ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
-  if (m !== 'title') {
+  if (m !== 'title' && !barWin) {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   }
-  if (m === 'bar') {   // the cauldron on the bar, drawn over the view (nook-view.js in its bar mode)
-    const r = barUI.potRect(W, H), bg = nook.scene.background, auto = renderer.autoClear;
-    nook.cam.aspect = r.w / r.h; nook.cam.updateProjectionMatrix();
-    renderer.setScissorTest(true); renderer.setScissor(r.x, r.y, r.w, r.h); renderer.setViewport(r.x, r.y, r.w, r.h);
-    nook.scene.background = null; renderer.autoClear = false; renderer.clearDepth(); renderer.render(nook.scene, nook.cam);
-    nook.scene.background = bg; renderer.autoClear = auto; renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+  if (barWin && barUI.pantryOn) {   // the pantry shelf across the top of the Bar's window view, sharp, over the frame (game/bar-ui.js)
+    const r = barUI.pantry.rect(W, H), y = H - r.y - r.h, auto = renderer.autoClear;
+    renderer.setScissorTest(true); renderer.setScissor(r.x, y, r.w, r.h); renderer.setViewport(r.x, y, r.w, r.h);
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(barUI.pantry.scene, barUI.pantry.cam);
+    renderer.autoClear = auto; renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   }
-  $('inset').style.display = m === 'title' ? 'none' : '';
+  $('inset').style.display = m === 'title' || barWin ? 'none' : '';
 }
 
 // ---------------------------------------------------------------- where you hear from (game/sound.js)
@@ -853,7 +850,7 @@ function frame(now) {
   if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
   else { sightFrom(I, m); outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
   townUI.frame(S, me, dt, W, H);
-  if (m === 'brew' || m === 'bar') { nook.setBar(m === 'bar'); nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
+  if (m === 'brew' || m === 'bar') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
   if ((m === 'exit' || m === 'kite') && me.av) mapView.sync(S, I, dt, W / H, me, MINI_VIEW);   // the minimap draws the same chart, marks and fog, quietly
   if (m === 'map') {
     const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick
