@@ -32,17 +32,19 @@ A tall standing stone with a compass disc and a floating lantern stone. It walks
 - **Rest.** Under **30%** Glow it walks to a hollow up to 45 ahead (or 12 behind) and beds down until the sac is **90%** full. With no hollow in reach and under 15%, it rests where it is.
 - **Hide.** A swarm is coming (or on) and the sac is under half: it hides in a hollow if one is within **18**, and gets up when the swarm has passed. With none that close, it stays and opens up for the swarm.
 - **Wait for you.** An avatar is out more than **9** from the hatch, or the UFO is out at all: it waits, for up to a minute, then moves on.
-- **Forage stop.** With the [Foragor](#foragor), when the pantry holds fewer than **6** (or a ticket wants a topping the shelf lacks): it stops on the path beside scouted ripe plants until the Foragor has picked them.
+- **Forage stop.** With the [Foragor](#foragor), when the pantry holds fewer than **6** (or a patron in line needs a garnish the shelf lacks): it stops on the path beside scouted ripe plants until the Foragor has picked them.
 - **Markers.** It walks to the next marker set at the [Map station](map-station), round the rocks, then on to the next. A marker it can't reach twice comes off the map. With no markers, it follows the [UFO's](overseer#waymarks) oldest trail, arrow by arrow.
 - **The safe path**, otherwise. It stops to open the cafe when a line of three builds up or four spirits crave nearby, for most groups, for every swarm, and now and then on its own, holding it open for 8 to 24 seconds (longer for a swarm, until it thins out).
 
 A toast says what it's doing when its plan changes. It leaves all of this to a person at Steer.
 
 ### Servor
-Squat, with a tabletop slab and a tray of cups. It serves the window from the rack, one drink every 1.6 seconds, while the cafe is open, always to the patron **closest to giving up** first (the ones sipping on the shell before anyone). With a person at the Counter it steps back and leaves the whole window to them: no serving, not even a patron about to give up, and no tickets. With nobody at the Counter, it also writes a **ticket** for a patron whose drink isn't on the rack, so the Brewor and Brew can see what's coming.
+Squat, with a tabletop slab and a tray of cups. It serves the window from the rack, one drink every 1.6 seconds, while the cafe is open, always to the patron **closest to giving up** first (the ones sipping on the shell before anyone). With a person at the Counter it steps back and leaves the whole window to them: no serving, not even a patron about to give up. It leaves alone the patron whose bottle is being brewed to order at the [Bar](bar).
 
 ### Brewor
-A boulder with a glowing belly and a ladle arm. When the rack drops below 8 it brews 2 of what's wanted most: drinks owed on the **ticket rail** first, then the line, then spirits craving nearby. It keeps a reserve of Glow back, and under 25% Glow it only brews a drink someone in line is waiting for. It leaves an ingredient on the shelf when a ticket wants it as a topping.
+A boulder with a glowing belly and a ladle arm. When the rack drops below 8 it brews 2 of what's wanted most: drinks the line wants first, then spirits craving nearby. It keeps a reserve of Glow back, and under 25% Glow it only brews a drink someone in line is waiting for. It leaves an ingredient on the shelf when a patron in line needs it as a garnish.
+
+**At the Bar.** With nobody at the [Bar](bar) and the cafe open, the Brewor also brews to order: it takes the patron at the front, brews its drink, picks the jar that fits best and slides the bottle down the bar. It isn't perfect on purpose: it misses some of its brewing moves, now and then picks the wrong jar, and sometimes slides a bottle a little off. A person stepping up to the Bar takes over at once. Its bottles tip like anyone's but never start a streak or a delight's growth and pebbles.
 
 It shares the Brew station with you. It brews in its own little kettle beside the cauldron, so a person at Brew and the Brewor can each have a batch on at the same time, and it counts your batch as on its way and brews something else. Its progress shows as a ring above the drink buttons.
 
@@ -53,7 +55,7 @@ Low and braced, with one long throwing arm and a sling cup. It lobs drinks at cr
 While the cafe is bedded down, by a person or the Navigator, the bots **doze**: they cost no Glow, and the Servor, Brewor and Launchor start nothing new (a brew already on finishes).
 
 ### Foragor
-A little round golem with a woven basket on its back and a sprout on its head. Switched on, it waits until the cafe has stood still a moment, climbs out of the hatch, walks to the nearest ripe plant the family has **scouted** (the Map's fog is lifted there) within **20**, picks it and carries it back to the pantry. It never climbs to high places or goes into bramble mazes, and it hurries home when the cafe walks on. Each trip costs **1 Glow**. It goes first for a topping a ticket is waiting for, won't go for a plant with a feral within 7, and turns back if one comes near. With the Navigator on, the cafe stops for it when the pantry runs low.
+A little round golem with a woven basket on its back and a sprout on its head. Switched on, it waits until the cafe has stood still a moment, climbs out of the hatch, walks to the nearest ripe plant the family has **scouted** (the Map's fog is lifted there) within **20**, picks it and carries it back to the pantry. It never climbs to high places or goes into bramble mazes, and it hurries home when the cafe walks on. Each trip costs **1 Glow**. It goes first for a garnish a patron in line needs and the pantry lacks, won't go for a plant with a feral within 7, and turns back if one comes near. With the Navigator on, the cafe stops for it when the pantry runs low.
 
 ## A family of bots
 

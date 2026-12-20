@@ -36,20 +36,20 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
   if (mode === 'exit' && av === 'waiter') return Object.assign(b, WAITER_PAD, DPAD_DRINKS, action === 'use' ? { B: 'KeyE' } : {});   // the D-pad picks the brew it carries (game/waiter-kit.js)
   // the UFO: clicking the left stick (L3) morphs; as the UFO the face buttons drop towers and LT a sleepy brew (sleepy-drop.js), as the glider A / RT climb and X / RB dive (overseer-out.js); the D-pad lays waymarks (sim/waymarks.js)
   if (mode === 'exit' && av === 'overseer') return Object.assign(b, { L3: 'KeyU' }, glide ? { A: 'Space', RT: 'Space', X: 'ShiftLeft', RB: 'ShiftLeft' } : { X: 'KeyZ', Y: 'KeyX', A: 'KeyR', RT: 'KeyG', RB: 'KeyC', LB: 'KeyV', LT: 'KeyF' }, DPAD_WAYMARKS);
-  if (mode === 'exit') return Object.assign(b, { A: 'Space', X: 'KeyE', Y: 'KeyC', LB: 'KeyT', LT: 'KeyT', RB: 'KeyR', RT: 'KeyR' });   // the Beast: Y camouflage (camouflaged, Y held pounces), LB / LT (hold) tail swing, RB / RT rolling orb (beast-out.js)
+  if (mode === 'exit') return Object.assign(b, { A: 'Space', X: 'KeyE', Y: 'KeyC', LB: 'KeyT', LT: 'KeyT', RB: 'KeyR', RT: 'KeyF' });   // the Beast: Y camouflage (camouflaged, Y held pounces too), LB / LT (hold) tail swing, RB rolling orb, RT (hold) pounce (beast-out.js)
   Object.assign(b, DPAD_DRINKS, { A: 'Space' });
   if (mode === 'launch') b.RT = 'Space';
-  if (mode === 'counter') Object.assign(b, { X: 'KeyT', Y: 'KeyB' });
+  if (mode === 'map') b.Y = 'KeyB';   // the Map's bag of lenses (game/map-bag.js)
   return b;
 }
 
 // the guide's table: button -> what it does, per place
 export const PAD_GUIDE = [
   ['Left stick', 'Walk, drive, run; pan the map'], ['Right stick', 'Look, aim the launcher'],
-  ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter: harvest or roll)'], ['X', 'Enter, harvest; Counter: take an order'],
-  ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell'], ['LB / RB', 'On the Exit pad: pick the avatar'],
+  ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter: harvest or roll)'], ['X', 'Enter, harvest'],
+  ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Map: the bag of lenses'], ['LB / RB', 'On the Exit pad: pick the avatar'],
   ['Start', 'The evolution card'], ['Back', 'Leave'],
-  ['Beast', 'A jump, X harvest, Y camouflage (then Y again, held, to pounce: let go to leap), RB / RT rolling orb, LB / LT (hold) tail swing: the right stick swings it'],
+  ['Beast', 'A jump, X harvest, Y camouflage, RT (hold) pounce: let go to leap (camouflaged, Y again does it too), RB rolling orb, LB / LT (hold) tail swing: the right stick swings it'],
   ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump, the D-pad picks the brew (left Ember, up Dew, right Moss, down White)'],
   ['UFO', 'L3 (click the left stick) morphs into the glider and back. As the UFO: X sprinkler, Y snare, A lure, RT glowcap, RB pour, LB salvage, LT sleepy brew drop. As the glider: A / RT climb, X / RB dive, the right stick looks all round (tip it up and fly on to climb). The D-pad lays waymarks (up a pin for the steerer, left a star, right a warning, down a trail on and off)'],
   ['Cards', 'D-pad or left stick moves, A presses, B closes, Start plays'],

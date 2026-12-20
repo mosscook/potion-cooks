@@ -1,6 +1,6 @@
-// Serving at the Counter (sim/orders.js, sim/regulars.js, sim/linger.js), in the client: its toasts, and in the forest
-// the streak's lanterns: one more warm lantern lights under the cafe's string of bulbs for each drink in a row.
-// The Counter's own screen (order bubbles, bottle dragging, the ticket strip, the bell) is game/counter-ui.js.
+// Serving (sim/orders.js, sim/regulars.js, sim/linger.js, and the Bar's streak in sim/bar.js), in the client: its
+// toasts, and in the forest the streak's lanterns: one more warm lantern lights under the cafe's string of bulbs for
+// each Bar serve in a row. The old Counter's screen (rack bubbles, bottle dragging) is game/counter-ui.js.
 import { halo } from '../../art/assets.js';
 
 const GOLD = '#ffd36b';
@@ -11,12 +11,6 @@ const who = (e, ui) => ui.BAL.regulars?.cast[e.reg]?.name || 'A regular';
 export const client = {
   id: 'serve',
   toasts: {
-    ordered(e, me, ui) {
-      if (e.reg >= 0 && e.usual) ui.toast(`${who(e, ui)}: the usual`, ui.DRINKS[e.list[0]].css);
-      else if (e.top >= 0) ui.toast(`${ui.ING[e.top].name} on top`, ui.ING[e.top].css);
-    },
-    railFull: (e, me, ui) => ui.toast('Rail full', ui.GREY),
-    topped: (e, me, ui) => ui.toast(`Topped with ${ui.ING[e.ing].name}`, ui.ING[e.ing].css),
     caught: (e, me, ui) => ui.toast('Nice catch!', GOLD),
     streak: (e, me, ui) => ui.toast(`${e.n} in a row!`, GOLD),
     streakLost: (e, me, ui) => ui.toast('Streak over', ui.GREY),
@@ -30,7 +24,7 @@ export const client = {
     let lit = 0;
     return {
       sync(S, I, dt, time) {
-        const st = S.orders?.streak, want = S.cafe.open && st ? Math.min(N, st.n) : 0;
+        const st = S.bar?.streak, want = S.cafe.open && st ? Math.min(N, st.n) : 0;
         lit += (want - lit) * (1 - Math.exp(-dt * 6));
         if (lit < 0.02 && !want) { for (const h of lamps) h.visible = false; return; }
         const B = I.beetle, c = Math.cos(B.h), s = Math.sin(B.h), at = (along, out) => [B.x - c * out + s * along, B.z + s * out + c * along];

@@ -24,7 +24,7 @@ export const SECTIONS = [
     ['steer', 'Steer and rest', 'steer'],
     ['bar', 'The Bar (prototype)', 'bar'],
     ['counter', 'The Counter and cafe mode', 'counter'],
-    ['serving', 'Serving: orders, regulars, the streak', 'ticket'],
+    ['serving', 'Serving: the rack, regulars, guests', 'served'],
     ['brewing', 'Brewing', 'brew'],
     ['launch', 'Launch', 'launch'],
     ['map-station', 'The Map', 'map'],

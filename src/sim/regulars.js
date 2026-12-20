@@ -1,7 +1,7 @@
 // Regulars (Moss, 2026-12-16; numbers and the cast in content/serve.js REGULARS): patrons with names who come back
 // run after run for "the usual" (a drink and a topping). The family's save remembers how many times each has been
 // served full (S.prog.regs, sim/progress.js). A regular served full tells a rumour about something ahead: a hollow
-// to rest in, a plant (the topping an open ticket needs, if one grows ahead), a Waiter's energy cache, or a bramble
+// to rest in, a plant (a garnish someone in line needs and the pantry lacks, if one grows ahead), a Waiter's energy cache, or a bramble
 // maze. The Map uncovers the spot and shows a pin there. Every few visits it leaves a gift.
 //
 //   S.regulars   { t (seconds to the next one), seen: [cast indices this run], pins: [{ x, z, what, ing, reg }] }
@@ -15,6 +15,7 @@ import { rand, pick, range } from './rng.js';
 import { reveal } from './map.js';
 import { hollows } from './rest.js';
 import { addPebbles } from './growth.js';
+import { garnishWants } from './bar.js';
 
 const R = world => world.content.balance.regulars;
 const visitsOf = (S, name) => S.prog?.regs?.[name] | 0;
@@ -52,8 +53,9 @@ function rumours(S, world) {
 }
 function tellRumour(S, world, reg, ev) {
   const P = R(world), X = S.regulars, all = rumours(S, world); if (!all.length) return;
-  // the most useful first: where the topping an open ticket needs grows, then the regular's own topping, then anything
-  const wanted = new Set((S.orders?.rail || []).filter(t => t.top >= 0 && !t.topped).map(t => t.top)), own = ingIndex(world, P.cast[reg].topping);
+  // the most useful first: where a garnish the line needs and the pantry lacks grows (sim/bar.js), then the regular's
+  // own topping, then anything
+  const wanted = garnishWants(S, world, { missing: true }), own = ingIndex(world, P.cast[reg].topping);
   const near = list => list.sort((a, b) => a[2] - b[2])[0];
   let r = near(all.filter(a => a[0] === 'plant' && wanted.has(a[3]))) || near(all.filter(a => a[0] === 'plant' && a[3] === own));
   if (!r) { const kinds = [...new Set(all.map(a => a[0]))], kind = kinds[pick(S, kinds.length)]; r = near(all.filter(a => a[0] === kind)); }
@@ -90,7 +92,7 @@ export function stepRegulars(S, world, dt, ev, api) {
 }
 
 export const feature = {
-  id: 'regulars', version: 1, order: 76, live: true,   // after orders (75): a rumour can point at what a ticket needs
+  id: 'regulars', version: 1, order: 76, live: true,   // after orders (75): a rumour can point at a garnish the line needs
   init: world => newRegulars(world),
   step: stepRegulars,
 };

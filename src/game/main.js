@@ -9,7 +9,7 @@ import { PAPER, HAZE, BEND, setPalette } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
 import { contentFor } from '../content/places.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName, gameOf } from '../sim/index.js';
 import { bootTrip, roadParam, lastRoad, keepRoad, travel } from './travel.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
@@ -47,6 +47,8 @@ import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDev, CORE as DEV_CORE } from './dev.js';
 import { makeMenu } from './menu.js';
+import { makeMapBag } from './map-bag.js';
+import { setSight, getSight, lenses, chartShown } from './symbols.js';
 import { makeZoomLog } from './zoom-log.js';
 import { makePause } from './pause.js';
 import { makeLobbyHud, hazeTo } from './lobby.js';
@@ -162,6 +164,8 @@ for (const id of SOUND_BTNS) $(id).addEventListener('click', () => { sound.setMu
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
 // the top bar's menu: Sound, Invite, the watch link, Growth, Level, (?dev) the dev panel and the Zoom log, out of the way (menu.js)
 const menu = makeMenu({ button: $('bMenu'), card: $('menuCard') });
+const mapBag = makeMapBag({ button: $('bBag'), card: $('bagCard'), icon });   // the Map station's lenses (game/symbols.js)
+const MINI_VIEW = { local: true }, MAP_VIEW = { local: false, lens: id => lenses.has(id) };
 const share = ROOM && !WATCH ? makeWatchShare({ row: menu.buttons, before: null, toast: ui.toast, linkOf: watchLink }) : null;
 // players: the invite that brings another iPad into this very cafe, in the menu and by the room's flames (invite.js)
 const invite = ROOM && !WATCH ? makeInvite({ row: menu.buttons, before: share.el, card: $('roomRow'), toast: ui.toast, linkOf: inviteLink }) : null;
@@ -270,7 +274,7 @@ function inputVec() {
 let sentStick = { x: 0, y: 0 };
 function sendStick() { const v = inputVec(); if (me.mode === 'launch') v.x = clamp(v.x + swivel.x, -1, 1); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
 const holdOff = () => send({ type: 'brewHold', on: false });
-const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
+const brewPress = () => { const b = S.cafe.brew; if (b && gameOf(b) === 'pour') send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
@@ -283,6 +287,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (S.phase !== 'play') { if (e.code === 'Enter' || e.code === 'Space') { const go = document.querySelector('#overlay:not(.off) .go'); if (go && S.phase !== 'title') go.click(); else startGame(); } return; }
+  if (e.code === 'KeyB' && me.mode === 'map') { mapBag.toggle(); return; }   // the Map's bag of lenses (game/map-bag.js)
   // E outside (Beast or Waiter) next to a ripe plant harvests it; anywhere else it enters or leaves as before
   const pickable = me.mode === 'exit' && me.av && forages(world, me.av.kind) && plantAhead(S, world, me.av) >= 0;
   if ((e.code === 'KeyE' || e.code === 'Enter') && pickable) send({ type: 'harvest' });
@@ -316,14 +321,14 @@ function worldTap(e) {
   if (me.mode === 'bar') {   // the cauldron drawn over the view (its bulbs, the dew leaf), else a pantry jar on the bar
     const r = barUI.potRect(W, H), x = e.clientX, y = H - e.clientY;
     if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-      const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+      const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
       const hit = nook.pickAt(ndc.set((x - r.x) / r.w * 2 - 1, (y - r.y) / r.h * 2 - 1), S); if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
       return;
     }
     barUI.tapAt(toNdc(e)); return;
   }
   if (me.mode === 'brew') {
-    const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+    const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
   }
@@ -405,7 +410,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, glide: me.av?.form === 'glide', atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || zoomLog.el || dev.menu() || menu.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || zoomLog.el || dev.menu() || menu.el || mapBag.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -467,6 +472,12 @@ function onEvents(evs) {
 // ---------------------------------------------------------------- cameras + render
 const OUT_MAIN = ['steer', 'counter', 'bar', 'launch', 'exit', 'kite', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : S.phase === 'town' ? 'town' : 'end';
+// who is looking at the forest, for the badges that show only up close (game/symbols.js): my avatar out there, else the
+// cafe; the UFO and the Kite are the scouts, who see them from far off
+function sightFrom(I, m) {
+  const a = (m === 'exit' || m === 'kite') && me.av ? outside.avatarView(PID) || kiteView(PID) || me.av : null;
+  setSight(a ? a.x : I.beetle.x, a ? a.z : I.beetle.z, m === 'kite' || (m === 'exit' && me.av?.kind === 'overseer'));
+}
 const camPos = new THREE.Vector3(0, 14, -10), camLook = new THREE.Vector3(0, 0, 14);
 const dCamPos = new THREE.Vector3(0, 26.5, -13.5), dCamLook = new THREE.Vector3(0, 0, -2.4);
 const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winRig);
@@ -844,20 +855,20 @@ function frame(now) {
   const turretPitch = aim ? lerp(0.25, 1.0, clamp(aimD / CONTENT.balance.launch.range, 0, 1)) : m === 'launch' ? 0.6 : null;
   const ammoColor = m === 'launch' ? (CONTENT.drinks[me.ammo] || CONTENT.white).color : undefined;
   if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
-  else { outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
+  else { sightFrom(I, m); outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
   townUI.frame(S, me, dt, W, H);
   if (m === 'brew' || m === 'bar') { nook.setBar(m === 'bar'); nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
-  if (m === 'exit' && me.av) mapView.sync(S, I, dt, W / H, me);   // the minimap draws the same chart, marks and fog
+  if ((m === 'exit' || m === 'kite') && me.av) mapView.sync(S, I, dt, W / H, me, MINI_VIEW);   // the minimap draws the same chart, marks and fog, quietly
   if (m === 'map') {
     const pan = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + joy.x;   // joy: a controller's left stick
     if (pan) mapView.panBy(-pan * 700 * dt, W);
-    mapView.sync(S, I, dt, W / H, me);
+    mapView.sync(S, I, dt, W / H, me, MAP_VIEW);
   }
   $('bRecenter').hidden = !(m === 'map' && mapView.panned);
   updateCameras(dt, I.beetle);
   sound.frame(S, listenerNow(I, m), world);   // positional sound, the cabin's muffle, the forest ambience, footfalls
   nav.sync(S, dt, outCam, m === 'steer' || m === 'map', W, H, m === 'steer');   // the steerer follows the next marker; the planner sees it in the mini view
-  uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.1; ui.sync(S, me); mapBag.sync(m === 'map' && !WATCH && S.phase === 'play', mapBag.open ? mapView.counts(S) : undefined); }
   if (lobbyHud.frame(S, me, dt, { maker: !!maker })) hazeTo(renderer, [outside.scene, deck.scene, nook.scene, mapView.scene]);   // daylight in the lobby (art/paper.js)
   renderer.info.reset(); if (!maker) { render(I.beetle); nameTags(dt); lobbyHud.drawLogo(renderer, H, dt); }   // the spirit maker draws over everything
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
@@ -945,6 +956,8 @@ window.__game = {
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
   sound, send, stepTicks, goto: gotoPlace, get worldKey() { return WORLD_KEY; }, gamepad, pause, levels, counterUI, barUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
+  // the declutter rules (game/symbols.js): the Map's bag, its lenses, what a chart shows per lens, who is looking
+  symbols: { bag: mapBag, lenses, shown: chartShown, get sight() { return getSight(); } },
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)
   toHatch() { const a = me.av; if (!a) return; const p = beetleToWorld(S.beetle, ...CONTENT.balance.avatar.out); Object.assign(a, { x: p.x, z: p.z, vx: 0, vz: 0, speed: 0 }); a.y = world.hgt(p.x, p.z); },

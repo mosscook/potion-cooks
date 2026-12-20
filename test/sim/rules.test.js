@@ -34,8 +34,9 @@ test('serving the right drink at the counter tips Glow', () => {
   const s = plainSpirit(g.S); atWindow(g, s, 1);
   const glow = g.S.cafe.glow, rack = g.S.cafe.rack.length;
   const ev = g.cmd('drink', { i: 1 }).find(e => e.type === 'served');
-  assert.ok(ev, 'served'); assert.equal(ev.how, 'quick'); assert.equal(ev.tip, 16);
-  assert.ok(g.S.cafe.glow > glow + 15);
+  const T = g.world.content.balance.tips;
+  assert.ok(ev, 'served'); assert.equal(ev.how, 'quick'); assert.equal(ev.tip, T.quick);
+  assert.ok(g.S.cafe.glow > glow + T.quick - 1);
   assert.equal(g.S.cafe.rack.length, rack - 1);
   assert.equal(s.state, 'content');
 });

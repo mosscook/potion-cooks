@@ -17,24 +17,19 @@ export const CREW = {
     hollowAhead: 45, hollowBehind: 12,      // how far ahead (and back) along the route it goes for a hollow
     // waiting for the family: an avatar out farther than this from the hatch, or the Overseer out at all, holds it
     waitFar: 9, waitMax: 60,               // ...for at most waitMax seconds, then it moves on (and says so)
-    // forage stops: with the Foragor, when the pantry holds fewer than forageBelow (or a ticket wants a topping the
-    // shelf lacks), scouted ripe ground plants in reach make it stop until they are picked
+    // forage stops: with the Foragor, when the pantry holds fewer than forageBelow (or a patron in line needs a garnish
+    // the shelf lacks: sim/bar.js garnishWants), scouted ripe ground plants in reach make it stop until they are picked
     forageBelow: 6,
     forageAhead: 24,                        // looks this far ahead of the cafe for a stop spot
     forageMax: 30, forageCooldown: 15,      // longest forage stop, and the gap before the next
   },
-  // Servor
-  serv: {
-    orders: true,          // writes a ticket for a patron whose drink isn't on the rack, so the Brewor (and Brew) see what's coming
-  },
   // Brewor
   brew: {
-    ticket: 4,             // weight of each drink still owed on the rail that the rack doesn't hold
     lowGlow: 0.25,         // x the sac: below this it only brews a drink somebody in line is waiting for
   },
   // Foragor (sim/foragor.js)
   forage: {
-    wanted: 8,             // a topping a ticket is waiting for counts as this much nearer
+    wanted: 8,             // a garnish a patron in line needs and the pantry lacks counts as this much nearer
     danger: 7,             // it won't go for a plant with a feral this close, and turns back if one comes this close
   },
   // Launchor

@@ -2,7 +2,7 @@
 summary: Stepping outside the cafe as an avatar, choosing which one, and getting back in.
 status: live
 code: src/sim/avatar.js, src/sim/waiter.js, src/sim/overseer.js, src/content/avatars.js, src/game/features/hatch.js
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 ## Suits for spirits
 
@@ -38,7 +38,7 @@ The UFO floats high above, so its dark starts further out: the ground under it s
 
 ## The minimap
 
-Out as an avatar, the small view in the top right corner is a **minimap** of the forest round you, not the cabin. It is the [Map station](map-station)'s chart, centred on you and turned the way you are looking, so up on the minimap is straight ahead. The ground near you is always clear on it; farther off it shows only what someone has already scouted.
+Out as an avatar, the small view in the top right corner is a **minimap** of the forest round you, not the cabin. It is the [Map station](map-station)'s chart, centred on you and turned the way you are looking, so up on the minimap is straight ahead. The ground near you is always clear on it; farther off it shows only what someone has already scouted. It keeps things simple: spotted traps, mines and travellers are plain dots in their colour, never icons.
 
 When the cafe is off the minimap, a small teal **beetle pin** sits on its edge, pointing the way home. It tells you which way, not how far, so you can still get a little lost.
 

@@ -59,7 +59,8 @@ its rules, its slice of the state and its glue in its own file and **registers**
   sorted line in `src/game/features/index.js`. `toasts` maps sim event types to toasts (`ui.js` calls them);
   `positions` adds things `main.js` interpolates between ticks; `view(ctx)` makes the feature's part of the forest
   view once and returns `{ sync, onEvent, spiritAt }` (`world-view.js` calls them); `chart({ scene, world, over })`
-  adds marks to the Map chart and the minimap and returns `{ sync(S, time) }` (`map-view.js`). The fields and the ctx are
+  adds marks to the Map chart and the minimap and returns `{ lens, sync(S, time, view), count(S) }` (`map-view.js`;
+  how marks may show is in "Symbols" below). The fields and the ctx are
   documented at the top of `src/game/features/index.js`. Brambles, caches, forage, the map, towers and waves are
   set up this way.
 - `test/sim/features.test.js` checks the registries. Give a feature its own test files
@@ -155,6 +156,23 @@ every tick, and the navigation markers (`S.map.marks`, in order) that players at
 away with `unmark`. The beetle reaching the first marker removes it (`markReached`). `src/game/map-view.js` draws the
 chart in its own scene with a top-down orthographic camera (fog as a small texture the grid fills); the Steer player
 sees only the first marker, as a beacon in the forest (`src/game/nav-marker.js`).
+
+## Symbols
+
+Asked 2026-12-20: "too many icons on the map in general... show them only when you get closer or in special view
+modes". `src/game/symbols.js` holds one rule for every feature's marks, so the clutter doesn't creep back:
+
+- **Map chart**: the route, the cafe, avatars, the family's pins and waymarks, and anything urgent. Everything else
+  belongs to a **lens** (`LENSES`: forage, traps, mines, nests, folk) in the Map's bag (`src/game/map-bag.js`, button
+  `#bBag`, card `#bagCard`, lit lenses kept in `localStorage potionCooks.lenses`). A feature's `chart()` names its
+  `lens` and a `count(S)` for the bag, and in `sync(S, time, view)` asks `chartStyle(view, lens, { alert })` per mark:
+  `'badge'` (its icon: lens on), `'dot'` (plain colour: the minimap, or urgent with the lens off) or `null` (hidden).
+  `chartMark()` makes a mark that can be either.
+- **Minimap** (`view.local`): always dots, never icons.
+- **Forest**: an icon badge over a thing shows only up close: `badgeFade(x, z)` from where I am looking (`setSight`,
+  set by `main.js` each frame: my avatar, else the cafe), between `looks.symbols.near`; the UFO and the Kite are scouts
+  and use `looks.symbols.scout`. Far off, the thing shows by its colour (its model, ring, glow).
+- **Colours, not icons**, say what a mark is for. Boss focus points glow in their seat's colour with no seat icon.
 
 ## Patrons
 

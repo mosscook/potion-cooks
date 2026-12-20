@@ -32,4 +32,8 @@ export const LOOKS = {
     // to its top edge, see = how far round you the map's fog of visitation opens; beyond it, a pin on the map's
     // edge points the way back to the cafe
     minimap: { halfH: 18, see: 15 } },
+  // symbols (game/symbols.js; asked 2026-12-20: "too many icons ... show them only when you get closer or in special
+  // view modes"): a badge floating over something in the forest shows fully within near[0] of you and is gone by
+  // near[1]; the scouts (the UFO, the Kite) see them within scout[0]..scout[1]. dot = a plain mark's radius on the maps.
+  symbols: { near: [8, 14], scout: [40, 55], dot: 0.9 },
 };
