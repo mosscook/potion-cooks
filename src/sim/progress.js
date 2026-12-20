@@ -2,7 +2,9 @@
 // one per room (worker/room.js); solo play keeps it in the browser (src/game/save-store.js). Plain JSON:
 //
 //   { v, stage, evo: [evolution ids], pebbles, runs, won, lost, regs: { regular's name: times served full },
-//     town: { shop item id: levels bought } (sim/town.js) }
+//     town: { shop item id: levels bought } (sim/town.js), at: the town the cafe is parked in (content/towns.js; none =
+//     the first town, the Lantern Glade): where the family's game opens, and where the next road sets off from
+//     (sim/travel.js); a won run moves it to the town at the road's end }
 //
 // A run starts from it (newGame(world, { progress: save }) -> S.prog), and saveAfter() folds a run back in: after
 // each molt (the new evolution) and metamorphosis (the new stage), and when the run is won or lost (the pebbles: all of them on a win, a share on a loss).
@@ -31,6 +33,7 @@ export function cleanSave(raw, world) {
   if (raw.regs && typeof raw.regs === 'object') for (const [k, v] of Object.entries(raw.regs)) { const n = Math.floor(+v); if (names.has(k) && Number.isFinite(n) && n > 0) (s.regs ??= {})[k] = Math.min(n, 1e6); }
   // town upgrades (content/town.js shop items), by id, up to the levels each item has
   if (raw.town && typeof raw.town === 'object') for (const [k, v] of Object.entries(raw.town)) { const it = itemDef(world, k), n = Math.floor(+v); if (it && Number.isFinite(n) && n > 0) (s.town ??= {})[k] = Math.min(n, it.levels.length); }
+  if (typeof raw.at === 'string' && Object.hasOwn(world.content.balance.towns || {}, raw.at)) s.at = raw.at;   // (an unknown town: back to the first)
   return s;
 }
 
@@ -44,6 +47,7 @@ export function saveAfter(save, S, why, world) {
     out.pebbles = (save.pebbles | 0) + runPebbles(S, world, why === 'won');
     out.runs = (save.runs | 0) + 1; out[why] = (save[why] | 0) + 1;
   }
+  if (why === 'won' && Object.hasOwn(world.content.balance.towns || {}, world.route.to)) out.at = world.route.to;   // arrived: the cafe is parked there now
   return out;
 }
 // the pebbles a run banks: on a win all it earned plus one per balance.pebbles.glowPer Glow left on arrival (saving

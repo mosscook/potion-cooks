@@ -19,13 +19,13 @@
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { pantryCount, newPantry, packSize } from './forage.js';
-import { upgradeFx } from './town.js';
+import { upgradeFx, allShops } from './town.js';
 import { topSpeed } from './avatar.js';
 import { levelCfg } from './levels.js';
 
 const F = world => world.content.balance.ferry;
 // every town item whose levels carry a ferry fx (the basket, the wings, the bigger basket)
-const ferryItems = world => (world.content.balance.town?.shops || []).flatMap(s => s.items).filter(it => it.levels.some(l => 'ferry' in l.fx || 'ferrySpeed' in l.fx || 'ferryLoad' in l.fx));
+const ferryItems = world => allShops(world).flatMap(s => s.items).filter(it => it.levels.some(l => 'ferry' in l.fx || 'ferrySpeed' in l.fx || 'ferryLoad' in l.fx));
 
 // what the family's buddy can do: { on, speed, load }. From the town upgrades the family bought (S.prog.town), or a
 // tester's override (S.ferry.dev: 1 = just the basket, 2 = every level)

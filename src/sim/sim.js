@@ -77,7 +77,7 @@ const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle', 'bomb', 'shot'];
 export function newGame(world, { seed = 1, phase = 'play', progress = null } = {}) {
   const { balance: BAL, route: RT, bots } = world.content, nav = world.bot.nav;
   const S = {
-    v: STATE_VERSION, tick: 0, time: 0, rng: seed | 0, phase, nextId: 1,
+    v: STATE_VERSION, tick: 0, time: 0, rng: seed | 0, phase, nextId: 1, route: RT.key ?? RT.id,   // route: the road this world is (content/roads.js)
     beetle: { x: RT.start.x, z: RT.start.z, h: RT.start.h, y: 0, pitch: 0, speed: 0, phase: 0 },
     cafe: {
       glow: BAL.glow.start, max: BAL.glow.max, rack: [...BAL.rack.start], served: 0, ferals: 0,

@@ -2,7 +2,7 @@
 // family's pebbles, the evolution tree button, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
 // the cafe at its hatch), talk bubbles over the townsfolk, and the shop card. Icon buttons, words only where they
 // can't be helped: what the townsfolk say, and what a shop item is.
-import { talkable, shopNear, nearBoard, nextPrice, owned, npcDef, everyoneAboard } from '../sim/index.js';
+import { talkable, shopNear, nearBoard, nearSign, nextPrice, owned, npcDef, everyoneAboard, roadsFrom, townName } from '../sim/index.js';
 import { icon } from './icons.js';
 
 const CSS = `
@@ -26,24 +26,28 @@ body.watching #townUI{display:none}
   font:500 17px/1.35 system-ui,-apple-system,sans-serif;color:var(--ink);pointer-events:none;z-index:3;transform-origin:50% 100%}
 #talkBubble b{display:block;font:600 14px "Pixelify Sans",system-ui;color:var(--c,var(--dim));margin-bottom:2px}
 #talkBubble::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-9px;border:9px solid transparent;border-top:10px solid var(--c,var(--line));border-bottom:0}
-#shopCard{position:fixed;left:50%;bottom:calc(var(--B) + 8px);transform:translateX(-50%);width:min(560px,calc(100vw - 280px));min-width:300px;padding:14px 16px 16px;border-radius:18px;
+#shopCard,#roadsCard{position:fixed;left:50%;bottom:calc(var(--B) + 8px);transform:translateX(-50%);width:min(560px,calc(100vw - 280px));min-width:300px;padding:14px 16px 16px;border-radius:18px;
   background:rgba(6,10,12,.92);border:2px solid var(--c,var(--line));z-index:5;box-shadow:0 0 0 4px rgba(0,0,0,.6)}
-#shopCard h2{display:flex;align-items:center;gap:10px;margin:0 52px 10px 0;font:600 20px "Pixelify Sans",system-ui;color:var(--c,var(--ink))}
-#shopCard h2 .ic{width:30px;height:30px;flex:none}
-#shopCard .row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-#shopCard .row>.ic{width:40px;height:40px;flex:none;color:var(--c,var(--ink))}
-#shopCard .what{flex:1;min-width:0}
-#shopCard .what b{display:block;font:600 17px "Pixelify Sans",system-ui}
-#shopCard .what small{display:block;color:var(--dim);font-size:14px}
-#shopCard .pips{display:flex;gap:4px;margin-top:4px}
-#shopCard .pips i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}
-#shopCard .pips i.on{background:var(--c);border-color:var(--c)}
-#shopCard .buy{width:auto;min-width:92px;height:52px;border-radius:26px;padding:0 14px;gap:6px;color:#d9c9a8;border-color:#d9c9a8;font:600 18px "Pixelify Sans",system-ui}
-#shopCard .buy .ic{width:24px;height:24px;flex:none}
-#shopCard .buy.done{color:var(--teal);border-color:var(--teal)}
-#bShopClose{position:absolute;right:10px;top:10px;width:44px;height:44px;color:var(--dim);border-color:var(--line)}
-#bShopClose .ic{width:46%;height:46%}
-@media (max-height:560px){#shopCard .row{padding:5px 0}#shopCard .what small{display:none}}
+#shopCard h2,#roadsCard h2{display:flex;align-items:center;gap:10px;margin:0 52px 10px 0;font:600 20px "Pixelify Sans",system-ui;color:var(--c,var(--ink))}
+#shopCard h2 .ic,#roadsCard h2 .ic{width:30px;height:30px;flex:none}
+#shopCard .row,#roadsCard .row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+#shopCard .row>.ic,#roadsCard .row>.ic{width:40px;height:40px;flex:none;color:var(--c,var(--ink))}
+#shopCard .what,#roadsCard .what{flex:1;min-width:0}
+#shopCard .what b,#roadsCard .what b{display:block;font:600 17px "Pixelify Sans",system-ui}
+#shopCard .what small,#roadsCard .what small{display:block;color:var(--dim);font-size:14px}
+#shopCard .pips,#roadsCard .pips{display:flex;gap:4px;margin-top:4px}
+#shopCard .pips i,#roadsCard .pips i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}
+#shopCard .pips i.on,#roadsCard .pips i.on{background:var(--c);border-color:var(--c)}
+#shopCard .buy,#roadsCard .buy{width:auto;min-width:92px;height:52px;border-radius:26px;padding:0 14px;gap:6px;color:#d9c9a8;border-color:#d9c9a8;font:600 18px "Pixelify Sans",system-ui}
+#shopCard .buy .ic,#roadsCard .buy .ic{width:24px;height:24px;flex:none}
+#shopCard .buy.done,#roadsCard .buy.done{color:var(--teal);border-color:var(--teal)}
+#bShopClose,#bRoadsClose{position:absolute;right:10px;top:10px;width:44px;height:44px;color:var(--dim);border-color:var(--line)}
+#bShopClose .ic,#bRoadsClose .ic{width:46%;height:46%}
+@media (max-height:560px){#shopCard .row,#roadsCard .row{padding:5px 0}#shopCard .what small,#roadsCard .what small{display:none}}
+#roadPill{color:#ffcf6b;border-color:#ffcf6b;pointer-events:auto;cursor:pointer;gap:6px;font:600 17px "Pixelify Sans",system-ui;white-space:nowrap}
+#roadPill .ic{width:22px;height:22px}
+#roadsCard{--c:#ffcf6b}
+#roadsCard .go.on{color:var(--teal);border-color:var(--teal)}
 `;
 
 export function makeTownUI(world, { send, toast, project, onEvo = null }) {
@@ -51,10 +55,11 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
   const style = document.head.appendChild(document.createElement('style')); style.textContent = CSS;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'townUI' }));
   root.innerHTML = `<button class="btn" id="bBoard" aria-label="Board the cafe" aria-pressed="false">${icon('beetle')}</button>
-    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="btn" id="bTownEvo" aria-label="Evolutions">${icon('grow')}</button><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
+    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="pill" id="roadPill" aria-label="Road"></button><button class="btn" id="bTownEvo" aria-label="Evolutions">${icon('grow')}</button><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
     <button class="btn" id="bTownAct" hidden aria-label="Talk"></button>
     <div id="talkBubble" hidden><b></b><span></span></div>
-    <div id="shopCard" hidden role="dialog" aria-label="Shop"><h2></h2><div class="items"></div><button class="btn" id="bShopClose" data-close aria-label="Close">${icon('close')}</button></div>`;
+    <div id="shopCard" hidden role="dialog" aria-label="Shop"><h2></h2><div class="items"></div><button class="btn" id="bShopClose" data-close aria-label="Close">${icon('close')}</button></div>
+    <div id="roadsCard" class="shopLike" hidden role="dialog" aria-label="Roads"><h2>${icon('map')}<span></span></h2><div class="items"></div><button class="btn" id="bRoadsClose" data-close aria-label="Close">${icon('close')}</button></div>`;
   const $ = id => document.getElementById(id);
   let shop = null, bubble = null, lastS = null, lastMe = null, act = null, lastAct = '', lastShop = '', lastAboard = '';
 
@@ -62,6 +67,22 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
   $('bTownEvo').addEventListener('click', () => onEvo?.());   // the evolution tree, to look over between runs (game/ui.js)
   $('bTownAct').addEventListener('click', () => action());
   $('bShopClose').addEventListener('click', () => closeShop());
+  // the roads out of town (sim/travel.js): the signpost by the gate, or the pill up top, opens the card; anyone may pick
+  // (the whole family goes down the one picked once everyone is aboard)
+  const HERE = world.route.to, ROADS = roadsFrom(world.content, HERE);
+  let roadsOpen = false, lastRoads = '';
+  const openRoads = () => { closeShop(); roadsOpen = true; lastRoads = ''; };
+  const closeRoads = () => { roadsOpen = false; $('roadsCard').hidden = true; };
+  $('roadPill').addEventListener('click', () => (roadsOpen ? closeRoads() : openRoads()));
+  $('bRoadsClose').addEventListener('click', () => closeRoads());
+  $('roadsCard').addEventListener('click', e => { const b = e.target.closest('[data-road]'); if (b && !b.disabled) send({ type: 'road', to: b.dataset.road }); });
+  function renderRoads(S) {
+    const dest = S.travel?.dest, key = dest + '|' + roadsOpen; if (key === lastRoads) return; lastRoads = key;
+    const card = $('roadsCard'); card.hidden = !roadsOpen;
+    card.querySelector('h2 span').textContent = world.content.balance.town?.name || '';
+    card.querySelector('.items').innerHTML = ROADS.map(r => `<div class="row">${icon(r.back ? 'prev' : 'next')}<div class="what"><b>${townName(world.content, r.to)}</b><small>${r.back ? 'Back along' : 'On along'} ${r.name}</small></div>`
+      + `<button class="btn buy go ${r.key === dest ? 'on' : ''}" data-road="${r.key}" aria-pressed="${r.key === dest}" aria-label="${r.key === dest ? 'The road we take' : 'Take this road'}">${icon(r.key === dest ? 'served' : 'map')}</button></div>`).join('');
+  }
   $('shopCard').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b && !b.disabled) send({ type: 'buy', item: b.dataset.item }); });
 
   // what the action button would do now: talk to the nearest townsfolk (a keeper opens its shop), or board at the hatch
@@ -70,15 +91,17 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
     const near = talkable(S, world, me)[0];
     if (near) { const shopId = TN.shops.find(s => s.keeper === near.id)?.id; return { kind: 'talk', npc: near.id, shop: shopId || null }; }
     if (nearBoard(world, me)) return { kind: 'board' };
+    if (nearSign(world, me) && ROADS.length) return { kind: 'roads' };
     return null;
   }
   function action() {
     const a = act; if (!a) return false;
     if (a.kind === 'board') send({ type: 'board', on: true });
+    else if (a.kind === 'roads') { if (roadsOpen) closeRoads(); else openRoads(); }
     else send({ type: 'talk', npc: a.npc });
     return true;
   }
-  function openShop(id) { shop = id; lastShop = ''; }
+  function openShop(id) { closeRoads(); shop = id; lastShop = ''; }
   function closeShop() { shop = null; $('shopCard').hidden = true; }
   const shopDef = id => TN.shops.find(s => s.id === id);
   const css = c => '#' + c.toString(16).padStart(6, '0');
@@ -108,15 +131,15 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
       case 'bought': { const it = shopDef(e.shop)?.items.find(i => i.id === e.item); toast(`${it?.name || e.item} ${e.level}/${it?.levels.length ?? '?'}`, css(shopDef(e.shop)?.cap ?? 0xd9c9a8)); break; }
       case 'cantAfford': toast('Not enough pebbles', '#d9c9a8'); break;
       case 'needsFirst': toast(`${TN.shops.flatMap(o => o.items).find(i => i.id === e.needs)?.name || e.needs} first`, '#d9c9a8'); break;
-      case 'boarded': if (e.on) closeShop(); break;
-      case 'setOff': toast('Off we go!', '#7fe0d0'); closeShop(); break;
+      case 'boarded': if (e.on) { closeShop(); closeRoads(); } break;
+      case 'setOff': toast('Off we go!', '#7fe0d0'); closeShop(); closeRoads(); break;
     }
   }
 
   // every frame in town: buttons, the bubble over whoever is talking, the shop card while you stand at its stall
   function frame(S, me, dt, W, H) {
     lastS = S; lastMe = me;
-    if (!S?.town || S.phase !== 'town') { if (shop) closeShop(); $('talkBubble').hidden = true; bubble = null; return; }
+    if (!S?.town || S.phase !== 'town') { if (shop) closeShop(); if (roadsOpen) closeRoads(); $('talkBubble').hidden = true; bubble = null; return; }
     $('pebbleN').textContent = S.prog?.pebbles | 0;
     const on = !!me?.tw?.board; $('bBoard').classList.toggle('on', on); $('bBoard').setAttribute('aria-pressed', String(on));
     const ps = Object.values(S.players), aKey = ps.map(p => p.tw?.board ? 1 : 0).join('');
@@ -126,8 +149,14 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
     if (k !== lastAct) {
       lastAct = k; b.hidden = !act;
       if (act?.kind === 'board') { b.innerHTML = icon('beetle'); b.style.setProperty('--c', '#7fe0d0'); b.setAttribute('aria-label', 'Board the cafe'); }
+      else if (act?.kind === 'roads') { b.innerHTML = icon('map'); b.style.setProperty('--c', '#ffcf6b'); b.setAttribute('aria-label', 'Roads'); }
       else if (act) { const s = act.shop && shopDef(act.shop); b.innerHTML = icon(s ? s.icon : 'talk'); b.style.setProperty('--c', s ? css(s.cap) : '#e9f3f1'); b.setAttribute('aria-label', s ? s.name : `Talk to ${npcDef(world, act.npc).name}`); }
     }
+    // the road the cafe will take (the pill up top), and the roads card while it is open
+    const dest = ROADS.find(r => r.key === S.travel?.dest), pk = dest ? dest.key : '';
+    if ($('roadPill').dataset.k !== pk) { $('roadPill').dataset.k = pk; $('roadPill').hidden = !dest; if (dest) $('roadPill').innerHTML = `${icon(dest.back ? 'prev' : 'next')}<span>${townName(world.content, dest.to)}</span>`; }
+    if (roadsOpen && (me?.tw?.board || !ROADS.length)) closeRoads();
+    renderRoads(S);
     // the shop stays open while you stand at its stall
     if (shop && shopNear(S, world, me) !== shop) closeShop();
     if (shop) renderShop(S);
@@ -148,10 +177,10 @@ export function makeTownUI(world, { send, toast, project, onEvo = null }) {
   }
   return {
     onEvent, frame, action, closeShop,
-    get shop() { return shop; }, get act() { return act; }, get bubble() { return bubble && { npc: bubble.npc, text: bubble.text }; },
+    get shop() { return shop; }, get act() { return act; }, get roadsOpen() { return roadsOpen; }, openRoads, closeRoads, get bubble() { return bubble && { npc: bubble.npc, text: bubble.text }; },
     // Escape / Q / a controller's B: shut the shop card first, else nothing (the board button sits top left)
-    back() { if (shop) { closeShop(); return true; } return false; },
-    menu() { return shop && !$('shopCard').hidden ? $('shopCard') : null; },
+    back() { if (shop) { closeShop(); return true; } if (roadsOpen) { closeRoads(); return true; } return false; },
+    menu() { return shop && !$('shopCard').hidden ? $('shopCard') : roadsOpen && !$('roadsCard').hidden ? $('roadsCard') : null; },
     everyoneAboard: S => everyoneAboard(S),
   };
 }

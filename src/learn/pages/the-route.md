@@ -2,11 +2,11 @@
 summary: The first route, from the Lantern Glade to Mushroom Hollow, and everything along it.
 status: live
 code: src/content/route.js, src/sim/world.js, src/sim/terrain.js, src/sim/glade.js
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 ## One long corridor
 
-Today the game has one route, the **Hollow run**: a long, winding corridor of forest from the **Lantern Glade** to **Mushroom Hollow**, a little town of mushroom houses at the far end. The cafe walks it from dusk into the small hours.
+The first road is the **Hollow Road**: a long, winding corridor of forest from the **Lantern Glade** to **Mushroom Hollow**, a little town of mushroom houses at the far end. The cafe walks it from dusk into the small hours.
 
 The **Navigator's safe path** winds through it, avoiding the rocks. You don't have to follow it. Steer anywhere inside the corridor's walls.
 
@@ -46,5 +46,7 @@ The **Sure-footed** evolution halves how much sand and water slow the cafe.
 
 Each run is one night, and a **night clock** runs from dusk to the small hours over about seven minutes of play. Plants ripen and close on that clock. See [Foraging](foraging).
 
+Past Mushroom Hollow a second road, the rainy **Mistfen**, runs on to Dewmere, and every road runs both ways. See [Roads and towns](roads).
+
 > [!plan] More maps
-> The plan adds more and larger maps with routes that are less obvious, and towns between them. See the [Roadmap](roadmap).
+> The plan adds more and larger maps with routes that are less obvious. See the [Roadmap](roadmap).

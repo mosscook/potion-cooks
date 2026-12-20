@@ -16,8 +16,13 @@
 //                                                     run or town visit is on; the run starts when everyone stands on its
 //                                                     start pad (the sim's lobbyGo event)
 //                   { t: 'town' }                     go into town (from the end card; src/sim/town.js): everyone walks
-//                                                     round Mushroom Hollow until all have boarded the cafe, which sets
-//                                                     off on the next run (the sim's setOff event)
+//                                                     round the town the cafe is parked in until all have boarded the
+//                                                     cafe, which sets off down the road picked at the signpost (the
+//                                                     sim's setOff event; src/sim/travel.js). The first town is the
+//                                                     practice lobby. Every message that starts something picks the
+//                                                     road's world (src/content/roads.js) by src/sim/travel.js whereNext
+//                   { t: 'goto', place | road }       a tester's jump (?dev): park the cafe in town `place` and go there,
+//                                                     or start a run on road `road` (content/roads.js)
 //                   { t: 'back', spot }               answer to hello's `back`: true = back where you were, false = on the ship
 //                   { t: 'ping', n }                  -> { t: 'pong', n }; a client with a TOKEN pings every PING_MS, and
 //                                                     one silent for SILENT_TICKS is dropped
@@ -55,7 +60,9 @@
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
 import { CONTENT } from '../src/content/index.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby } from '../src/sim/index.js';
+import { contentFor } from '../src/content/places.js';
+import { isRoad } from '../src/content/roads.js';
+import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -70,6 +77,9 @@ export const MAX_WATCHERS = 8;                     // spectators (grandparents f
 export const WATCHER_COMMANDS = ['avatar', 'look', 'name'];   // what a watcher's kite may send
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 let sharedWorld = null;
+// a world per road (content/roads.js), made once and shared by every room (the first road's is the default world)
+const worlds = new Map();
+export function worldFor(key) { let w = worlds.get(key); if (!w) { w = makeWorld(contentFor(key)); worlds.set(key, w); } return w; }
 
 export class RoomCore {
   constructor({ seed = (Math.random() * 2 ** 31) | 0, world = (sharedWorld ??= makeWorld(CONTENT)), save = null, onSave = null } = {}) {
@@ -231,16 +241,32 @@ export class RoomCore {
       for (const c of list) if (c && typeof c === 'object' && Object.hasOwn(COMMANDS, c.type)) { this.cmds.push({ ...c, pid }); moved ||= MOVE_COMMANDS.includes(c.type); }
       if (moved && Number.isSafeInteger(m.n)) this.moveSeq.set(pid, m.n);
     } else if (m.t === 'back') this.comeBack(pid, m.spot === true);
-    else if (m.t === 'start') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.start(); }
-    else if (m.t === 'town') { if (this.S.phase === 'won' || this.S.phase === 'lost') this.start('town'); }
-    else if (m.t === 'lobby') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.start('lobby'); }
+    else if (m.t === 'start') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.go('start'); }
+    else if (m.t === 'town') { if (this.S.phase === 'won' || this.S.phase === 'lost') this.go('town'); }
+    else if (m.t === 'lobby') { if (this.S.phase !== 'play' && this.S.phase !== 'town') this.go('open'); }
+    else if (m.t === 'goto') this.goto(m);
     else if (m.t === 'ping') send(conn, { t: 'pong', n: m.n });
   }
+  // the world of road `key` (content/roads.js): this room's own world when it is that road (tests hand rooms worlds of
+  // their own), else the shared one
+  worldFor(key) { return !key || key === (this.world.route.key ?? this.world.route.id) ? this.world : worldFor(key); }
+  // what comes next, by the family's save (src/sim/travel.js whereNext): 'start' (Play, Again), 'town' (the end card's
+  // town button), 'open' (the lobby page), 'setOff' (everyone boarded in town), 'lobbyGo' (the lobby's start pad)
+  go(how) { const n = whereNext(CONTENT, this.save, how, this.S); this.start(n.phase, n.key); }
+  // a tester's jump (the ?dev panel, src/game/dev.js): { place: town id } parks the family's cafe in that town and goes
+  // there; { road: key } starts a run on that road
+  goto(m) {
+    if (typeof m.road === 'string' && isRoad(m.road)) { this.start('play', m.road); return; }
+    if (typeof m.place !== 'string' || !Object.hasOwn(CONTENT.balance.towns || {}, m.place)) return;
+    this.save = { ...this.save, at: m.place }; try { this.onSave?.(this.save); } catch { /* kept in memory */ }
+    this.go('open');
+  }
   // a new run for everyone in the room (phase 'town': a visit to the town between runs; 'lobby': the practice lobby, a
-  // run in phase 'play' with S.lobby set, src/sim/lobby.js)
-  start(phase = 'play') {
+  // run in phase 'play' with S.lobby set, src/sim/lobby.js), in the world of road `key` (none: the road it is on)
+  start(phase = 'play', key = null) {
     const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
     const lobby = phase === 'lobby'; if (lobby) phase = 'play';
+    this.world = this.worldFor(key);
     this.S = newGame(this.world, { seed: this.seed++, phase, progress: this.save });
     if (lobby) makeLobby(this.S, this.world);
     for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
@@ -263,7 +289,7 @@ export class RoomCore {
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
-    if (ev.some(e => e.type === 'setOff' || e.type === 'lobbyGo')) this.start();   // everyone boarded the cafe in town, or stood on the lobby's start pad: off on the run
+    const off = ev.find(e => e.type === 'setOff' || e.type === 'lobbyGo'); if (off) this.go(off.type);   // everyone boarded the cafe in town (down the road picked at the signpost), or stood on the lobby's start pad: off on the run
   }
   broadcast() {
     const msg = JSON.stringify({ t: 's', S: this.S, ev: this.events.splice(0), ack: this.acks, w: this.watchers.size });

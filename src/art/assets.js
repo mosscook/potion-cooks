@@ -12,7 +12,7 @@ export { DRINKS, FERAL, DECK_STATIONS, BEETLE_STYLES };
 // shared clock for every shader (set U.time.value each frame)
 // shared uniforms: the clock, and where custom line shaders fade to black (match scene.fog; the game tightens
 // them outside, see makeWorldView().setFog)
-import { U, PAPER, HAZE, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
+import { U, PAPER, HAZE, PALETTE, glv, paperMat, paperHex, paperUniforms, GL_PAPER } from './paper.js';
 import { Halo, hookHalos } from './halos.js';
 import { hookStrips } from './strips.js';
 import { clay, M, PAL, mix } from './claymesh.js';
@@ -229,8 +229,8 @@ export function makeGrass(A) {
   if (PAPER.on) {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: paperUniforms(), side: THREE.DoubleSide, vertexShader: GRASS_V,
       fragmentShader: `uniform float time; varying float vD, vT; varying vec3 vW; ${GL_NOISE} ${GL_PAPER}
-        void main(){ float m = step(0.5, moon(vW.xz, time)); vec3 c = mix(vec3(0.11,0.36,0.30), vec3(0.17,0.54,0.38), step(0.45, vT));
-          c = mix(c, vec3(0.62,0.88,0.56), step(0.86, vT) * 0.7) * (0.82 + 0.3 * m);
+        void main(){ float m = step(0.5, moon(vW.xz, time)); vec3 c = mix(${glv(PALETTE.grass[0])}, ${glv(PALETTE.grass[1])}, step(0.45, vT));
+          c = mix(c, ${glv(PALETTE.grass[2])}, step(0.86, vT) * 0.7) * (0.82 + 0.3 * m);
           gl_FragColor = vec4(paperHaze(c, vD), 1.0); }` }));
     m.frustumCulled = false; return m;
   }

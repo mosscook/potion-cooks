@@ -2,11 +2,11 @@
 summary: Mushroom Hollow, the little town at the end of the route, where each of you walks your own spirit, talks to the townsfolk and spends the family's pebbles.
 status: live
 code: src/sim/town.js, src/content/music.js, src/content/town.js, src/art/town.js, src/game/town-view.js, src/game/town-ui.js, worker/room-core.js
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 ## Going into town
 
-When a run ends, the end card has a :mushroom: **town** button. After a win it is the big button; after a loss it sits beside play again. Press it and the cafe parks at the gate of **Mushroom Hollow**.
+When a run ends, the end card has a :mushroom: **town** button. After a win it is the big button; after a loss it sits beside play again. Press it and the cafe parks at the gate of the town at the road's end: **Mushroom Hollow** after the Hollow Road (or [Dewmere](roads#dewmere) after the Mistfen).
 
 In town, everyone gets out. Each player walks their **own spirit** round the town with the move stick, wherever they like. Nobody has to stay at a station, and nobody follows anyone else. The camera looks down on your spirit from above, like a little adventure game.
 
@@ -37,5 +37,7 @@ When you are done, walk back to the cafe at the gate and press the :beetle: butt
 
 When **everyone** is aboard, the cafe sets off on the next run. The little spirit icons at the top show who is in.
 
+The **signpost** by the gate picks the road: on to Dewmere along the Mistfen, or back to the Lantern Glade. See [Roads and towns](roads#the-signpost).
+
 > [!plan] Later
-> More towns between more maps, with their own shops and folk, and upgrade trees. See the [Roadmap](roadmap).
+> More towns between more maps, and upgrade trees. See the [Roadmap](roadmap).

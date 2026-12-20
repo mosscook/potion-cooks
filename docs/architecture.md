@@ -246,6 +246,33 @@ in"). Between runs the family can go into town from the end card. The town is a 
   cabin while `S.phase === 'town'`.
 - Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
 
+## Roads and towns
+
+Two roads and three towns (Moss 2026-12-20: "Add in a second route map ... Add a new town at the end and the ability
+to travel back and forth. Make the lobby into the first town"): the Lantern Glade (the practice lobby) --the Hollow
+Road-- Mushroom Hollow --the Mistfen-- Dewmere. Every road runs both ways.
+
+- `src/content/roads.js`: `ROUTES` (each road's route, from/to towns), `ROADS`, `routeFor(key)`. A road key is the
+  road's id (`'mistfen'`) or id + `':back'`. The way back is `flipRoute(R)`: the valley rotated half round
+  (x -> -x, z -> town.z + start.z - z), towns swapped, a fresh glade at the start, `terrain.flip` so the ground turns
+  with it (`sim/terrain.js`).
+- `src/content/towns.js` (`balance.towns`): every town by id; `src/content/dewmere.js` the new one (same shape as
+  `content/town.js`). `src/content/places.js` `contentFor(key)`: CONTENT with that road's route and its end town as
+  `balance.town`. A page or room holds one world, `makeWorld(contentFor(key))`; a town visit is played in the world of
+  a road that ends there. Shops' `fx` from every town count everywhere (`allShops` in `sim/town.js`), but you can only
+  buy in the town you are in.
+- `src/sim/travel.js` (feature `travel`): `save.at` (the town the cafe is parked in: a win moves it to `route.to`,
+  `sim/progress.js`), `whereNext(content, save, how, S)` -> `{ phase: 'lobby' | 'town' | 'play', key }`, the same for
+  the room and a solo page, and the town's `road` command (the signpost: `S.travel.dest`). `S.route` names a run's
+  road.
+- Online, `worker/room-core.js` keeps a world per road (`worldFor(key)`) and swaps `this.world` in `start(phase, key)`.
+  The client builds its world for one road too: when the room's `S.route` differs, `game/main.js` reloads the page
+  onto that road (`game/travel.js`: a travel card, the road in sessionStorage). `?road=KEY` opens a solo run there.
+- A route may carry `palette` (paper colours: `setPalette` in `art/paper.js`, read when shaders are built),
+  `weather` (`game/features/weather.js`: rain in one LineSegments, mist in one InstancedMesh), `ambience` (sound beds),
+  `home` (the houses of the town a run sets off from, drawn round the start), `reeds`/`lilies` (`game/features/fen.js`),
+  `puddles` (`sim/puddles.js`: slow avatars unless the Wader boots) and `wisps` (`sim/wisps.js`: catch for Glow).
+
 ## The practice lobby
 
 potioncooks.com/ (Moss 2026-12-17: a tutorial and practice lobby replaces the landing page). The lobby is an ordinary

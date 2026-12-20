@@ -9,7 +9,8 @@
 //   walk          the spirits' walking speed and how quickly they turn, the round town's edge (radius), and
 //                 how far you can be from someone to talk (talkReach) or from a shopkeeper to buy (shopReach)
 //   gate          where everyone appears, the parked cafe (x, z, h: heading, r: how much room it takes), the spot by its nose where you board,
-//                 and the gap in the fence (dir: its angle round the town, gap: half its width, posts: the gateposts)
+//                 and the gap in the fence (dir: its angle round the town, gap: half its width, posts: the gateposts);
+//                 sign: the signpost by the gate, pointing down the roads out of town (game/town-ui.js picks one)
 //   well, trees, pond   [x, z, r]: things nobody walks through (sim/town.js townSpots adds the houses and stalls)
 //   garden        the vegetable rows (x, z, w, d): walk-through
 //   shops         one per shopkeeper: the house (x, z, r, cap: its cap colour; face: the way its door looks, south
@@ -25,11 +26,11 @@
 //                 and what they say, one line per talk, round and round (lines). A keeper's first line greets you
 //                 as its shop opens.
 export const TOWN = {
-  name: 'Mushroom Hollow',
+  id: 'hollow', name: 'Mushroom Hollow',
   walk: { speed: 5.2, turn: 10, radius: 25, talkReach: 2.6, shopReach: 3.2, pad: 0.45 },
   // the road comes in from the east (screen right), where the cafe parks facing into town (h: heading, +x = west)
   gate: { spawn: [-10, -5], cafe: { x: -18.6, z: -8, h: Math.PI / 2, r: 3.2 }, board: [-12.6, -8], boardReach: 2.2,
-    dir: Math.PI, gap: 5, posts: [[-24.3, -12.6], [-24.3, -3.4]] },
+    dir: Math.PI, gap: 5, posts: [[-24.3, -12.6], [-24.3, -3.4]], sign: [-15.6, -12.4] },
   well: [0, 0, 1.7],                                              // in the middle of the square
   trees: [[18, -12, 1.4], [-2, -21, 1.3], [12, -20, 1.5], [22, 4, 1.4], [-22, 8, 1.6], [-6, 22, 1.5], [7, 22, 1.4], [-14, -19, 1.2]],
   pond: [-6, -14, 2.7],

@@ -2,7 +2,7 @@
 // cafe-mode dressing, patron spirits, thrown drinks and splashes. It never changes game rules; it only reads
 // state (interpolated between ticks) and reacts to sim events with effects.
 import * as THREE from 'three';
-import { PAPER, HAZE, GL_PAPER, paperUniforms } from '../art/paper.js';
+import { PAPER, HAZE, GL_PAPER, paperUniforms, PALETTE, glv } from '../art/paper.js';
 import { U, GL_NOISE, halo, wire, polyline, circlePts, label, addRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
@@ -89,9 +89,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const paperF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE} ${GL_PAPER}
       void main(){ float m = step(0.5, moon(vW.xz, time));
         float pat = step(0.55, vnoise(vW.xz * 0.11)) * 0.5 + step(0.6, vnoise(vW.xz * 0.37 + 9.0)) * 0.5;
-        vec3 c = mix(vec3(0.13,0.42,0.36), vec3(0.17,0.50,0.38), pat);
-        c = mix(c, vec3(0.62,0.55,0.40), step(0.5, vS));
-        c = mix(c, vec3(0.20,0.40,0.56), step(0.5, vWet) * 0.8);
+        vec3 c = mix(${glv(PALETTE.moss[0])}, ${glv(PALETTE.moss[1])}, pat);
+        c = mix(c, ${glv(PALETTE.sand)}, step(0.5, vS));
+        c = mix(c, ${glv(PALETTE.wet)}, step(0.5, vWet) * 0.8);
         c *= 0.86 + 0.24 * m;
         gl_FragColor = vec4(paperHaze(c * mix(uShade, vec3(1.0), 0.8), vD), 1.0); }`;
     const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: paperUniforms() })
@@ -110,7 +110,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // creek water + log bridge
   {
-    const fill = new THREE.Mesh(new THREE.PlaneGeometry(112, 16), new THREE.MeshBasicMaterial({ color: PAPER.on ? 0x2f6f9e : 0x03101b, transparent: true, opacity: 0.88, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(112, 16), new THREE.MeshBasicMaterial({ color: PAPER.on ? PALETTE.water : 0x03101b, transparent: true, opacity: 0.88, depthWrite: false }));
     fill.rotation.x = -Math.PI / 2; fill.position.set(0, WATER_Y - 0.05, CZ); scene.add(fill);
     const pos = [], ph = [];
     for (let k = 0; k < 11; k++) { const z = CZ - 7.5 + k * 1.5; for (let i = 0; i < 56; i++) { const x0 = -56 + i * 2; pos.push(x0, WATER_Y, z, x0 + 2, WATER_Y, z); ph.push(k, k); } }
@@ -179,6 +179,20 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const string = []; for (let x = -24; x <= 24; x += 1) string.push([x, hgt(x, TOWN_Z) + 2.4 + Math.cos(x / 4 * Math.PI) * 0.25, TOWN_Z]);
     scene.add(polyline(string, 0x6a5a48));
     const sign = label(route.town.name, 0xffcf6b); sign.material.depthTest = true; sign.scale.multiplyScalar(2.6); sign.position.set(0, hgt(0, TOWN_Z) + 6, TOWN_Z + 2); scene.add(sign);
+    // the town the road sets off from (route.home, Moss 2026-12-20: "Make the lobby into the first town"): its mushroom
+    // houses round the start facing the cafe, lanterns by their doors and the town's name over the glade (its own
+    // generator, so the rest of the forest is drawn as before)
+    const HM = route.home, SZ = route.start.z;
+    if (HM) {
+      const hr = makeRandom((route.worldSeed | 0) * 389 + 11), HR = (a, b) => a + (b - a) * hr(), near = [];
+      for (const [x, z] of HM.houses || []) {
+        const m = makeMushroom(HR(2.4, 3.2), [0xff9f6b, 0xc49bff, 0x6fa8ff, 0x7fe0d0][Math.floor(HR(0, 4))], true); m.position.set(x, hgt(x, z), z); m.lookAt(route.start.x, m.position.y, SZ); scene.add(m); near.push(m);
+        const a = Math.atan2(route.start.x - x, SZ - z), lx = x + Math.sin(a) * 3.6 + Math.cos(a) * 1.6, lz = z + Math.cos(a) * 3.6 - Math.sin(a) * 1.6;
+        const lan = makeLantern(); lan.position.set(lx, hgt(lx, lz), lz); scene.add(lan); near.push(lan);
+      }
+      const hs = label(HM.name, 0xffcf6b); hs.material.depthTest = true; hs.scale.multiplyScalar(2.2); hs.position.set(route.start.x, hgt(route.start.x, SZ - 16) + 6.5, SZ - 16); scene.add(hs); near.push(hs);
+      for (const o of near) farCull(o, -40, SZ + 30);
+    }
   }
   // ---------------------------------------------------------------- high places (sim/perches.js): one batch
   if (world.perches?.length) { const PB = makeBatch(); for (const o of world.perches) addPerchBody(PB, o); const g = PB.build(); g.name = 'perches'; scene.add(g); }

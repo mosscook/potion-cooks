@@ -102,6 +102,7 @@ export function connectRoom(code, { onHello, onState, onStatus, onLink = () => {
     start: () => raw({ t: 'start' }),
     town: () => raw({ t: 'town' }),
     lobby: () => raw({ t: 'lobby' }),   // the practice lobby (potioncooks.com/), when no run is on
+    goto: m => raw({ t: 'goto', ...m }),   // a tester's jump (?dev): { place: town id } or { road: road key } (src/sim/travel.js)
     // answer hello's `back`: true = back where you were, false = stay on the ship
     back: spot => raw({ t: 'back', spot: !!spot }),
     // a watcher flies a kite (on) or lands it (worker/room-core.js)
