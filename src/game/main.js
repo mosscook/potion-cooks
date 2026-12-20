@@ -725,10 +725,10 @@ let hudT = 0;
 function viewReadout() {
   const vv = window.visualViewport, de = document.documentElement, c = renderer.domElement, cam = mainCam || outCam;
   return `zoom ${(vv?.scale ?? 1).toFixed(2)} at ${Math.round(vv?.offsetLeft ?? 0)},${Math.round(vv?.offsetTop ?? 0)}  win ${innerWidth}x${innerHeight}  page ${de.clientWidth}x${de.clientHeight}`
-    + `  canvas ${c.clientWidth}x${c.clientHeight} buf ${c.width}x${c.height} 3D ${W}x${H}  fov ${cam.fov.toFixed(0)}  ${view()}`;
+    + `  canvas ${c.clientWidth}x${c.clientHeight} buf ${c.width}x${c.height} 3D ${W}x${H}  fov ${cam.isPerspectiveCamera ? cam.fov.toFixed(0) : 'flat'}  ${view()}`;
 }
 // ?perf: the adaptive ink detail (art/ink-lod.js): outline tracing time, busy level, spirits drawn / re-traced / reduced
-function inkReadout() { if (!INK_LOD.on) return 'ink: full detail (?nolod)'; const s = INK_LOD.stats; return `ink ${s.ms.toFixed(1)} ms  level ${s.level}  ${s.spirits} spirits  ${s.traced} traced  ${s.reduced} reduced`; }
+function inkReadout() { if (!INK_LOD.on) return 'ink: full detail (?nolod)'; const s = INK_LOD.stats; const p = outside.patronStats; return `ink ${s.ms.toFixed(1)} ms  level ${s.level}  ${s.spirits} spirits  ${s.traced} traced  ${s.reduced} reduced  patrons ${p.rebuilt}/${p.drawn} rebuilt`; }
 function perfFrame(dt, n, simMs, drawMs) {
   const r = renderer.info.render;
   perf.frames++; perf.ticks += n; perf.simMs += simMs; perf.drawMs += drawMs;

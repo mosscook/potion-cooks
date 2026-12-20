@@ -123,16 +123,26 @@ export function label(text, color) {
 }
 
 // ---------------------------------------------------------------- forest props
-export function makeRock(r, seed = 0) {
+// a rock's shape: a lumpy squashed icosahedron of radius r (the same for a given r and seed)
+function rockGeo(r, seed) {
   const g = new THREE.IcosahedronGeometry(1, 0); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.78 + 0.44 * Math.abs(Math.sin(x * 12.9 + y * 7.3 + z * 3.1 + r + seed)); p.setXYZ(i, x * k, y * k * 0.72, z * k); }
-  g.scale(r, r, r);
-  if (PAPER.on) {   // a clay stone: dark at the foot, pale on top, with a pad of moss on the bigger ones
-    const m = clay(c => { c.add(g, { color: mix(PAL.rock, 0x3a3a5c, 0.35), top: PAL.rockTop });
-      if (r > 0.6) c.ball({ m: M(r * 0.12, r * 0.5, -r * 0.08, 0, seed, 0, r * 0.52, r * 0.2, r * 0.44), color: PAL.mossDark, top: PAL.moss, dome: 0.2, lod: 0.5 }); });
-    const w = new THREE.Group(); w.add(m); w.userData.fill = m; return w;
-  }
-  return wire(g, 0x8b9cab, 0x05070a);
+  g.scale(r, r, r); return g;
+}
+// paper look: a clay stone, dark at the foot, pale on top, with a pad of moss on the bigger ones (into Clay c)
+function rockClay(c, r, seed) {
+  c.add(rockGeo(r, seed), { color: mix(PAL.rock, 0x3a3a5c, 0.35), top: PAL.rockTop });
+  if (r > 0.6) c.ball({ m: M(r * 0.12, r * 0.5, -r * 0.08, 0, seed, 0, r * 0.52, r * 0.2, r * 0.44), color: PAL.mossDark, top: PAL.moss, dome: 0.2, lod: 0.5 });
+}
+export function makeRock(r, seed = 0) {
+  if (PAPER.on) { const m = clay(c => rockClay(c, r, seed)); const w = new THREE.Group(); w.add(m); w.userData.fill = m; return w; }
+  return wire(rockGeo(r, seed), 0x8b9cab, 0x05070a);
+}
+// a rock added to a static batch (art/batch.js makeBatch) at placement t ({ p, r }): the same rock as makeRock,
+// but a whole stretch of the forest's rocks draws in one call instead of one call per rock
+export function addRock(B, r, seed, t) {
+  if (PAPER.on) B.clay(c => rockClay(c, r, seed), t); else B.wire(rockGeo(r, seed), 0x8b9cab, 0x05070a, t);
+  return B;
 }
 export function makeMushroom(s, capColor, house) {
   const g = new THREE.Group();

@@ -3,7 +3,7 @@
 // state (interpolated between ticks) and reacts to sim events with effects.
 import * as THREE from 'three';
 import { PAPER, HAZE, GL_PAPER, paperUniforms } from '../art/paper.js';
-import { U, GL_NOISE, halo, wire, polyline, circlePts, label, makeRock, makeMushroom, makeLog, makeLantern,
+import { U, GL_NOISE, halo, wire, polyline, circlePts, label, addRock, makeMushroom, makeLog, makeLantern,
   pushBlade, makeGrass, iconEdges, makeProjectile } from '../art/assets.js';
 import { makeCafeBody } from '../art/cafe-beetle.js';
 import { makeLarvaCafe } from '../art/larva.js';
@@ -124,8 +124,18 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
           gl_FragColor = vec4(mix(${PAPER.on ? 'vec3(0.106,0.165,0.333)' : 'vec3(0.0)'}, c, 1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` })));
     const log = makeLog(); log.position.set(route.log.x, -0.6, route.log.z); scene.add(log);
   }
-  // rocks (placed by the sim's world generator, so collisions match what you see)
-  for (const o of world.rocks) { const m = makeRock(o.r, o.x * 0.37 + o.z); m.position.set(o.x, hgt(o.x, o.z) + o.r * 0.2, o.z); m.rotation.y = o.rot; scene.add(m); }
+  // rocks (placed by the sim's world generator, so collisions match what you see), batched by stretches of the route:
+  // one draw call per stretch instead of one per rock (they were ~40% of a frame's draw calls; perf 2026-12-19)
+  {
+    const chunks = new Map(), CHUNK = 40;
+    for (const o of world.rocks) {
+      const key = Math.floor(o.z / CHUNK) * 2 + (o.x < 0 ? 0 : 1);   // a stretch of the route, each side of the path on its own
+      let c = chunks.get(key); if (!c) chunks.set(key, c = { B: makeBatch(), z0: Infinity, z1: -Infinity });
+      addRock(c.B, o.r, o.x * 0.37 + o.z, { p: [o.x, hgt(o.x, o.z) + o.r * 0.2, o.z], r: [0, o.rot, 0] });
+      c.z0 = Math.min(c.z0, o.z - o.r); c.z1 = Math.max(c.z1, o.z + o.r);
+    }
+    for (const c of chunks.values()) { const g = c.B.build(); g.name = 'rocks'; scene.add(g); farCull(g, c.z0, c.z1); }   // hidden past the fog, like the ground strips
+  }
   // grass
   // (clumps by the same density as before the valley grew: 110 over the first 460 x 66; one mesh per CHUNK of route,
   // so the strips out of view are skipped)
@@ -402,15 +412,39 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const muzzleAt = new THREE.Vector3();
 
   // one patron's frame: place the rig where the sim has it, hand it the kind's extras, fade it out when it leaves
+  // Patron detail (perf 2026-12-19): a patron's body is rebuilt on the CPU each time it ticks, which was ~1.3 ms a frame
+  // for a dozen patrons. Near ones rebuild 30 times a second ("on twos", like the spirits' own stop-motion), farther
+  // ones less often and off-screen ones a few times a second. Between rebuilds the built body slides along to where the
+  // sim has it, so it never lags behind. ?nolod rebuilds every patron every frame. Numbers: looks.patrons.lod overrides.
+  const PL = { near: 20, mid: 45, hz: [30, 15, 8], off: 4, ...looks.patrons.lod };
+  const PLOD_ON = typeof location === 'undefined' || !/[?&]nolod\b/.test(location.search);
+  const PSTAT = { drawn: 0, rebuilt: 0, off: 0 }, _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(), _cp = new THREE.Vector3();
+  function patronViewSetup(cam) {
+    PSTAT.drawn = PSTAT.rebuilt = PSTAT.off = 0;
+    if (!cam) return;
+    cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frus.setFromProjectionMatrix(_pm); _cp.setFromMatrixPosition(cam.matrixWorld);
+  }
+  function patronHz(p, cam) {
+    if (!PLOD_ON || !cam) return 0;
+    _sph.center.set(p.x, p.y + 1, p.z); _sph.radius = 4;   // roomy: the rolling world bends far things down into view
+    if (!_frus.intersectsSphere(_sph)) return PL.off;
+    const d = _cp.distanceTo(_sph.center); return d < PL.near ? PL.hz[0] : d < PL.mid ? PL.hz[1] : PL.hz[2];
+  }
   function patronStep(v, s, p, B, dt, time, cam, live) {
-    const K = world.patrons[s.kind].sim, near = Math.abs(p.z - B.z) < 95;
-    v.g.visible = v.h.visible = near; v.g.position.set(0, p.y, 0); v.h.position.set(p.x, p.y, p.z);
+    const K = world.patrons[s.kind].sim, near = Math.abs(p.z - B.z) < 95, fdt = dt;
+    v.g.visible = v.h.visible = near; v.h.position.set(p.x, p.y, p.z);
     setLook(v, s);
     if (near) {
-      const vx = dt > 0 && v.px !== undefined ? (p.x - v.px) / dt : 0, vz = dt > 0 && v.pz !== undefined ? (p.z - v.pz) / dt : 0; v.px = p.x; v.pz = p.z;
+      v.acc = (v.acc || 0) + dt;
+      if (s.kind === 'hopper') { const cyc = K.crouch + K.air; v.hop = (v.hop + dt) % cyc; const d = ((s.hop - v.hop) % cyc + cyc * 1.5) % cyc - cyc / 2; if (Math.abs(d) > 0.12) v.hop = s.hop; }   // our own hop clock, nudged back to the sim's when it drifts
+      const hz = patronHz(p, cam); PSTAT.drawn++; if (hz === PL.off) PSTAT.off++;
+      if (v.bx !== undefined && hz && v.acc < 1 / hz - 1e-4) { v.g.position.set(p.x - v.bx, p.y, p.z - v.bz); return finishPatron(v, s, p, B, fdt, time, live, near, K); }   // not its turn: slide the last body along
+      const at = v.acc; v.acc = 0; PSTAT.rebuilt++;
+      const vx = at > 0 && v.px !== undefined ? (p.x - v.px) / at : 0, vz = at > 0 && v.pz !== undefined ? (p.z - v.pz) / at : 0; v.px = p.x; v.pz = p.z;
+      v.bx = p.x; v.bz = p.z; v.g.position.set(0, p.y, 0);
+      dt = at;
       const o = { face: Math.atan2(B.x - p.x, B.z - p.z) };
-      if (s.kind === 'hopper') {   // keep our own hop clock, nudged back to the sim's when it drifts
-        const cyc = K.crouch + K.air; v.hop = (v.hop + dt) % cyc; const d = ((s.hop - v.hop) % cyc + cyc * 1.5) % cyc - cyc / 2; if (Math.abs(d) > 0.12) v.hop = s.hop;
+      if (s.kind === 'hopper') {
         const moving = Math.hypot(s.wvx, s.wvz) > 0.05 || Math.hypot(vx, vz) > 0.2;
         o.hop = moving ? (v.hop < K.crouch ? -1 : (v.hop - K.crouch) / K.air) : undefined;
       }
@@ -418,7 +452,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       if (s.kind === 'duskwing') { o.alt = s.alt; o.altitude = K.altitude / v.k; }
       v.patron.place(p.x / v.k, p.z / v.k, vx / v.k, vz / v.k, o);
       v.patron.tick(s.t, dt, cam);
-    }
+    } else { v.g.position.set(0, p.y, 0); v.bx = undefined; v.acc = 0; }
+    finishPatron(v, s, p, B, fdt, time, live, near, K);
+  }
+  function finishPatron(v, s, p, B, dt, time, live, near, K) {
     if (s.state === 'content' || s.state === 'leave') for (const mt of v.mats) { mt.transparent = true; mt.opacity = 1 - s.fade; }
     v.icon.rotation.y += dt * 2;
     if (s.kind === 'duskwing') v.icon.position.y = (ICON_Y.duskwing ?? 1.5) + s.alt * K.altitude;
@@ -462,6 +499,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     for (const q of [...pops]) { q.t += dt; q.h.scale.setScalar(0.6 + q.t * 2.5); q.h.position.y += dt * 0.8; q.h.material.opacity = 0.9 * (1 - q.t / 0.5); if (q.t > 0.5) { scene.remove(q.h); q.h.material.dispose(); pops.splice(pops.indexOf(q), 1); } }
     if (!launching) reticle.visible = arc.visible = false;
     // spirits
+    patronViewSetup(cam);
     const seen = new Set();
     for (const s of S.spirits) {
       const v = spiritView(s), p = I.pos('s', s); seen.add(s.id);
@@ -535,5 +573,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // how far you see before everything fades into black: the scene fog plus the custom line shaders (U.fogNear/Far)
   const setFog = (near, far) => { scene.fog.near = near; scene.fog.far = far; U.fogNear.value = near; U.fogFar.value = far; };
-  return { scene, get beetle() { return beetle; }, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; } };
+  return { scene, get beetle() { return beetle; }, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
 }
