@@ -5,8 +5,8 @@
 // picks it, and carries it back to the pantry. It only picks what it can reach from the ground (never a perch top,
 // never inside a bramble maze), and it hurries home as soon as the cafe walks on. Each trip costs a little Glow.
 // So scouting (the Beast lifts the fog) and stopping in the right place (planned at the Map) feed the brewing.
-// With the Navigator on, the cafe stops for it when the pantry runs low (sim/crew.js); it goes first for a topping a
-// ticket is waiting for, and keeps away from ferals (it turns back if one comes near).
+// With the Navigator on, the cafe stops for it when the pantry runs low (sim/crew.js); it goes first for a garnish a
+// patron in line needs and the pantry lacks (sim/bar.js garnishWants), and keeps away from ferals (it turns back if one comes near).
 // Numbers: content/foragor.js.
 //
 //   S.foragor   { st: 'in' | 'out' | 'pick' | 'back', x, y, z, h (heading), k (plant) | -1, carry (ingredient) | -1,
@@ -18,6 +18,7 @@
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { ripe, pantryCount, newPantry } from './forage.js';
 import { isSeen } from './map.js';
+import { garnishWants } from './bar.js';
 import { inPatch } from './brambles.js';
 
 const F = world => world.content.balance.foragor;
@@ -25,9 +26,9 @@ const F = world => world.content.balance.foragor;
 export const hasForagor = S => !!S.cafe?.bots?.forage;
 
 // the plants it may go for from the cafe at (x, z): ripe, scouted, on the ground, outside the thickets, in reach,
-// with no feral near; a topping a ticket on the rail is waiting for counts as nearer (team play: sim/crew.js)
+// with no feral near; a garnish a patron in line needs and the pantry lacks counts as nearer (team play: sim/crew.js)
 export function foragorTarget(S, world, x, z) {
-  const P = F(world), T = world.content.balance.crew?.forage || {}, wanted = toppingsWanted(S);
+  const P = F(world), T = world.content.balance.crew?.forage || {}, wanted = garnishWants(S, world, { missing: true });
   let best = -1, bd = Infinity;
   world.plants.forEach((p, k) => {
     const d = Math.hypot(p.x - x, p.z - z), sc = d - (wanted.has(p.g) ? T.wanted || 0 : 0);
@@ -37,8 +38,6 @@ export function foragorTarget(S, world, x, z) {
   });
   return best;
 }
-// ingredients a ticket on the rail wants as a topping that the pantry doesn't hold
-const toppingsWanted = S => new Set((S.orders?.rail || []).filter(t => t.top >= 0 && !t.topped && !(S.cafe.pantry?.[t.top] > 0)).map(t => t.top));
 const feralNear = (S, x, z, r) => !!r && S.spirits.some(s => s.state === 'feral' && Math.hypot(s.x - x, s.z - z) < r);
 // where it climbs in and out: the hatch, beside the cafe (world point)
 const hatch = (S, world, api) => api.beetleToWorld(S.beetle, ...world.content.balance.avatar.out);

@@ -52,7 +52,7 @@ export function bossWants(world, kind) {
   if (kind === 'thornback') return { want: B.thornback.head.want, top: B.thornback.head.topping };
   if (kind === 'matriarch') return { want: B.matriarch.want, top: B.matriarch.topping };
   const P = world.patrons[kind], fav = P ? Object.entries(P.tastes).reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null;
-  return { want: fav, top: world.content.balance.orders?.special?.toppings?.[kind]?.[0] ?? null };
+  return { want: fav, top: B[kind]?.topping ?? null };
 }
 // a boss that needs a station the cafe has locked (the larva's launcher) stays away
 const blocked = (S, world, kind) => { const n = world.patrons[kind]?.sim?.needs; return !!n && stationLocked(S, n); };

@@ -1,7 +1,7 @@
 // The bots as a team (Moss, 2026-12-16: "improve the AI of each bot type to play more as a team and take advantage of
 // the things we've added since they were created, like travelling to map markers, hiding out, and halting when
-// foraging is needed"). The bots were written before the map, foraging, resting, growth and the order rail; this
-// module is what lets them use those, and each other. Numbers: content/crew.js (balance.crew).
+// foraging is needed"). The bots were written before the map, foraging, resting and growth; this module is what lets
+// them use those, and each other. Numbers: content/crew.js (balance.crew).
 //
 // Navigator  Thinks every half second about what the cafe needs next, in this order:
 //              molt      an evolution is picked and the Growth bar is full: it stops so the molt can start
@@ -12,7 +12,7 @@
 //                        swarm has passed (with none close by, it stays and opens up for the swarm as before)
 //              wait      a family avatar is out far from the hatch (or the Overseer is out at all): it waits for them,
 //                        for up to a minute, then says it is moving on
-//              forage    with the Foragor, when the pantry runs low or a ticket wants a topping the shelf lacks, and
+//              forage    with the Foragor, when the pantry runs low or a patron in line needs a garnish the shelf lacks, and
 //                        scouted ripe plants are in its reach: it stops (on the path beside them) and waits while the
 //                        Foragor picks them
 //              mark      a marker set at the Map station (or a pin the Overseer dropped): it walks to it (round
@@ -22,21 +22,22 @@
 //            A goal it gets no closer to for a while is put aside for a few seconds (it goes back to the path); a
 //            marker (or trail point) it fails to reach twice is taken off the map.
 //            It leaves all of this to a person at Steer.
-// Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone), and
-//            writes a ticket for a patron whose drink isn't on the rack, so the Brewor and Brew can see what's coming.
-//            It leaves the whole window to a person at the Counter (Moss, 2026-12-18: a person supersedes the bot).
-// Brewor     Brews for the tickets on the rail first, then for the line and the spirits craving nearby. Low on Glow,
-//            it only brews a drink someone in line is waiting for (or the Counter or Launcher asked for: sim/asks.js,
-//            which it also brews first). It leaves an ingredient on the shelf when a ticket needs it as a topping. It
-//            brews in its own pot beside a person at Brew (the one station a person and its bot share; Moss,
-//            2026-12-18), and counts the person's batch as on its way, so it brews something else.
+// Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone) from the
+//            rack. It leaves the whole window to a person at the Counter or the Bar (Moss, 2026-12-18: a person
+//            supersedes the bot), and the patron whose drink the Bar is making to the Bar.
+// Brewor     Brews for the line and the spirits craving nearby. Low on Glow, it only brews a drink someone in line is
+//            waiting for (or the Counter or Launcher asked for: sim/asks.js, which it also brews first). It leaves an
+//            ingredient on the shelf when a patron in line needs it as a garnish. It brews in its own pot beside a
+//            person at Brew (the one station a person and its bot share; Moss, 2026-12-18), and counts the person's
+//            batch as on its way, so it brews something else. With nobody at the Bar it also brews to order there
+//            (sim/bar.js, Moss 2026-12-20).
 // Launchor   Protects the family: a feral near an avatar outside or near a tower comes first. With the cafe open and
 //            the window staffed, it leaves nearby craving patrons to walk up to the window (they tip more there) and
 //            saves its drinks for the far ones, striders and ferals. With nothing on the rack for a feral, it lobs
 //            white brew while the sac is healthy.
 // Resting    While the cafe is bedded down (by anyone), the bots doze: they cost no Glow, and the Servor, Brewor and
 //            Launchor start nothing new (a brew already on finishes).
-// The Foragor's own choices (sim/foragor.js) favour toppings the rail asks for and keep away from ferals.
+// The Foragor's own choices (sim/foragor.js) favour garnishes the line needs and keep away from ferals.
 //
 //   S.crew   { plan, t (seconds in this plan), think (seconds to the next rethink), goal: { x, z, kind } | null,
 //              best (closest it has been to the goal), stuckT, skip: { kind: seconds } (goals put aside),
@@ -57,7 +58,7 @@ import { hasForagor, foragorTarget } from './foragor.js';
 import { pantryCount, ripe, matchingIngredient } from './forage.js';
 import { isSeen } from './map.js';
 import { inPatch } from './brambles.js';
-import { ticketOf, takeOrder } from './orders.js';
+import { garnishWants } from './bar.js';
 import { refusesWhite, flying } from './patrons.js';
 import { asked } from './asks.js';
 import { trailGoal, dropTrailPoint } from './waymarks.js';
@@ -142,7 +143,7 @@ function decide(S, world, api, ev) {
   else if (!X.told) { X.told = true; ev.push({ type: 'crewMovingOn' }); }
   // forage stops
   const max2 = C.stats?.pantry ?? world.content.balance.forage.pantry;
-  const tops = (S.orders?.rail || []).some(t => t.top >= 0 && !t.topped && !(C.pantry?.[t.top] > 0));   // a ticket wants a topping the shelf lacks
+  const tops = garnishWants(S, world, { missing: true }).size > 0;   // a patron in line needs a garnish the shelf lacks (sim/bar.js)
   if (hasForagor(S) && X.forageCD <= 0 && pantryCount(S) < max2 && (X.plan === 'forage' || tops || pantryCount(S) < N.forageBelow)) {
     const fo = S.foragor, busy = fo && fo.st !== 'in';
     if (X.plan === 'forage' && X.forageT >= N.forageMax) { X.forageCD = N.forageCooldown; }
@@ -240,37 +241,30 @@ export function servorPick(S, world, line) {
   }
   return best;
 }
-// Servor, nothing to serve: write a ticket for a patron whose drink isn't on the rack (true if it did)
-export function servorOrder(S, world, line, ev) {
-  if (!CW(world).serv.orders || !S.orders) return false;
-  const s = line.find(o => !ticketOf(S, o.id) && !S.cafe.rack.includes(o.want));
-  return !!s && takeOrder(S, world, { id: 'serv', mode: 'counter' }, s.id, ev);
-}
 // Brewor: which drink to brew (index), or -1 to wait
 export function breworPick(S, world) {
   const C = S.cafe, B = S.beetle, brew = world.bot.brew, W = CW(world).brew, n = world.content.drinks.length;
-  const score = new Array(n).fill(0), owed = new Array(n).fill(0), waiting = new Array(n).fill(false);
+  const score = new Array(n).fill(0), waiting = new Array(n).fill(false);
   for (const o of S.spirits) {
     if (brew.weights[o.state] && Math.abs(o.z - B.z) < brew.lookAhead) score[o.want] += brew.weights[o.state];
     if (o.state === 'wait' || o.state === 'impatient') waiting[o.want] = true;
   }
-  for (const t of S.orders?.rail || []) for (let k = t.got; k < t.list.length; k++) owed[t.list[k]]++;
   const low = C.glow < W.lowGlow * C.max;
   let best = -1, bv = -1e9;
   for (let i = 0; i < n; i++) {
     const coming = C.brew && C.brew.type === i ? brew.batch : 0;   // a person's batch on the fire counts as coming
     const have = rackCount(S, i) + coming, ask = asked(S, i) && !coming;   // asked for at the Counter or the Launcher (sim/asks.js)
     if (low && !((waiting[i] || ask) && !have)) continue;
-    const v = score[i] * 2 + Math.max(0, owed[i] - have) * W.ticket - have * 3 + (matchingIngredient(S, world, i) >= 0 ? 1 : 0) + (ask ? AK(world) : 0) - rand(S) * 0.5;
+    const v = score[i] * 2 - have * 3 + (matchingIngredient(S, world, i) >= 0 ? 1 : 0) + (ask ? AK(world) : 0) - rand(S) * 0.5;
     if (v > bv) { bv = v; best = i; }
   }
   return best;
 }
-// Brewor: the pantry ingredient to brew drink i with, or -1 (it leaves one a ticket wants as a topping)
+// Brewor: the pantry ingredient to brew drink i with, or -1 (it leaves one for each patron in line it would fix as a
+// garnish: sim/bar.js)
 export function breworIngredient(S, world, i) {
   const k = matchingIngredient(S, world, i); if (k < 0) return -1;
-  const tops = (S.orders?.rail || []).filter(t => t.top === k && !t.topped).length;
-  return S.cafe.pantry[k] > tops ? k : -1;
+  return S.cafe.pantry[k] > (garnishWants(S, world).get(k) || 0) ? k : -1;
 }
 // Launchor: what to lob at, { s, i (drink, or the white brew) }, or null
 export function launchorPick(S, world, api) {

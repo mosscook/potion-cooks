@@ -547,6 +547,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     mp.needsUpdate = true;
   }
+  // how a patron's flame takes a bottle served to order at the Bar, by its stars (the unified design: four reactions a
+  // child can read): a little sigh, a polite nod, a happy sway, a delighted hop
+  const BAR_REACT = ['sigh', 'nod', 'sway', 'hop'];
+  function react(v, r) {
+    if (r === 'hop') { if (v.patron) v.patron.act('hop'); else { v.e.act('flare'); v.e.jump(1.1); } return; }
+    (v.patron || v.e).act(r === 'nod' ? 'bow' : r);
+  }
   // effects for sim events
   function onEvent(e) {
     if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
@@ -561,6 +568,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
+    else if (e.type === 'served' && v && e.how === 'bar' && !e.plain) react(v, BAR_REACT[e.stars] || 'nod');
     else if (e.type === 'served' && v) { if (v.patron) v.patron.act('flare'); else { v.e.act('flare'); v.e.jump(0.8); } }
     else if (e.type === 'feral' && v) (v.patron || v.e).act('startle');
     else if ((e.type === 'snatched' || e.type === 'refused') && v?.patron) v.patron.act('flare');

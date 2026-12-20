@@ -81,7 +81,8 @@ Never copy a number from the game's content into an article if a data block show
 | `{{avatars}}` | The three avatars compared |
 | `{{keys}}` | Keyboard keys |
 | `{{pad}}` | Game controller buttons |
-| `{{serving}}` | Tips and extras at the Counter |
+| `{{serving}}` | Tips for rack drinks and the extras for handing them over |
+| `{{bar}}` | The Bar: tips by stars, moods and their fixes, garnish natures, the streak |
 | `{{regulars}}` | The regulars |
 | `{{sections}}` | The home page's section cards |
 | `{{model id Caption}}` | A live 3D model you can turn (ids in `src/learn/model-list.js`) |

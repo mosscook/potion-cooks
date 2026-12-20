@@ -9,7 +9,7 @@ import { PAPER, HAZE, BEND, setPalette } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
 import { contentFor } from '../content/places.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName } from '../sim/index.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName, gameOf } from '../sim/index.js';
 import { bootTrip, roadParam, lastRoad, keepRoad, travel } from './travel.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
@@ -268,7 +268,7 @@ function inputVec() {
 let sentStick = { x: 0, y: 0 };
 function sendStick() { const v = inputVec(); if (me.mode === 'launch') v.x = clamp(v.x + swivel.x, -1, 1); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
 const holdOff = () => send({ type: 'brewHold', on: false });
-const brewPress = () => { const b = S.cafe.brew; if (b && b.type === 1) send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
+const brewPress = () => { const b = S.cafe.brew; if (b && gameOf(b) === 'pour') send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
 addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
@@ -314,14 +314,14 @@ function worldTap(e) {
   if (me.mode === 'bar') {   // the cauldron drawn over the view (its bulbs, the dew leaf), else a pantry jar on the bar
     const r = barUI.potRect(W, H), x = e.clientX, y = H - e.clientY;
     if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-      const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+      const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
       const hit = nook.pickAt(ndc.set((x - r.x) / r.w * 2 - 1, (y - r.y) / r.h * 2 - 1), S); if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
       return;
     }
     barUI.tapAt(toNdc(e)); return;
   }
   if (me.mode === 'brew') {
-    const b = S.cafe.brew; if (b && b.type === 1 && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
+    const b = S.cafe.brew; if (b && gameOf(b) === 'pour' && b.by === PID) { send({ type: 'brewHold', on: true }); return; }
     const hit = nook.pickAt(toNdc(e), S); if (hit?.jar !== undefined) send({ type: 'drink', i: hit.jar }); else if (hit?.spore !== undefined) send({ type: 'pickSpore', k: hit.spore });
     return;
   }
