@@ -42,6 +42,7 @@ export { client as metamorph } from './metamorph.js';
 export { client as mines } from './mines.js';
 export { client as orb } from './orb.js';
 export { client as pause } from './pause.js';
+export { client as pets } from './pets.js';
 export { client as pounce } from './pounce.js';
 export { client as puddles } from './puddles.js';
 export { client as quests } from './quests.js';

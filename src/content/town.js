@@ -3,6 +3,8 @@
 // where each player walks their own spirit round the square, talks to the townsfolk and spends the family's pebbles
 // in the shops. Everyone boarding the cafe again sets off on the next run. Rules: src/sim/town.js.
 //
+import { PETS } from './pets.js';
+
 // Town units: +z is north (away from the gate), +x is west (the camera looks north, so +x is screen left, like the
 // cabin). The sim reads this as balance.town (merged into BALANCE through content/features.js).
 //
@@ -20,6 +22,8 @@
 //                 for rates (walk: Glow the beetle burns walking). needs: another item the family must own first. Ferry fx
 //                 (ferry, ferrySpeed x, ferryLoad +) are the Waiter's buddy's, read by sim/ferry.js, not cafeStats; beastJumps
 //                 (+) are the Beast's air jumps, read by sim/town.js avatarUpgrades
+//                 pen: [x, z, r], a little fenced pen beside the stall (the pet shop's critters play in it; nobody
+//                 walks through it). A pet item (pet: true, one level, no fx) is a pet the family owns (content/pets.js)
 //   houses        plain houses (no shop): x, z, r, cap, face
 //   npcs          the townsfolk: kind (a patron rig, content/patrons.js, or 'spirit' for a plain ink spirit), colour,
 //                 where they stand (at) or walk (route, in a loop, waiting `wait` seconds at each point), speed,
@@ -32,7 +36,7 @@ export const TOWN = {
   gate: { spawn: [-10, -5], cafe: { x: -18.6, z: -8, h: Math.PI / 2, r: 3.2 }, board: [-12.6, -8], boardReach: 2.2,
     dir: Math.PI, gap: 5, posts: [[-24.3, -12.6], [-24.3, -3.4]], sign: [-15.6, -12.4] },
   well: [0, 0, 1.7],                                              // in the middle of the square
-  trees: [[18, -12, 1.4], [-2, -21, 1.3], [12, -20, 1.5], [22, 4, 1.4], [-22, 8, 1.6], [-6, 22, 1.5], [7, 22, 1.4], [-14, -19, 1.2]],
+  trees: [[16.5, -19.5, 1.4], [-2, -21, 1.3], [12, -20, 1.5], [22, 4, 1.4], [-22, 8, 1.6], [-6, 22, 1.5], [7, 22, 1.4], [-14, -19, 1.2]],
   pond: [-6, -14, 2.7],
   garden: { x: 9, z: -13, w: 6, d: 3.6 },                         // rows of sprouts (walk-through)
   shops: [
@@ -65,11 +69,13 @@ export const TOWN = {
         { id: 'wick', name: 'Long wick', icon: 'sac', what: 'Glow the sac holds',
           levels: [{ price: 20, fx: { glowMax: 8 } }, { price: 45, fx: { glowMax: 10 } }, { price: 90, fx: { glowMax: 12 } }] },
       ] },
+    // little critters that tag along after a spirit, just for company (Moss, 2026-12-20; content/pets.js, sim/pets.js)
+    { id: 'pets', name: "Tansy's pet burrow", keeper: 'tansy', icon: 'pet', x: 18, z: -3, r: 2.6, cap: 0xff7aa8, pen: [21.2, -8.6, 2.0],
+      items: PETS.list.map(p => ({ id: p.id, name: p.name, icon: 'pet', what: p.what, pet: true, levels: [{ price: p.price, fx: {} }] })) },
   ],
   houses: [
     { id: 'teahouse', x: 19, z: 13, r: 3.0, cap: 0x7fe0d0 },
     { id: 'home', x: -19.5, z: 13, r: 2.4, cap: 0x6fa8ff },
-    { id: 'burrow', x: 19.5, z: -4, r: 2.2, cap: 0xff7aa8 },
   ],
   npcs: [
     // shopkeepers stand at their stalls (sim/town.js puts each in front of its house, facing the square)
@@ -90,6 +96,13 @@ export const TOWN = {
       'Slow-burn oil for your lamps: the beetle walks further on the same Glow.',
       'A long wick lets the sac hold more light. Lovely, lovely light.',
       'I promise I only nibble the old lamps.'] },
+    { id: 'tansy', name: 'Tansy', kind: 'spirit', color: 0xffb3d9, lines: [
+      'Welcome to the burrow! Every critter here hatched under a mushroom, and every one wants a spirit of its own.',
+      'A pet tags along wherever you go: round town, about the cafe, even out in the forest.',
+      "Pets don't fetch or carry or fight. They are very, very good at keeping you company.",
+      'The pillpup rolls up into a ball when it has to hurry. Nobody taught it that.',
+      'The emberkin is a spark from an old lantern. It likes to circle somewhere warm, like your head.',
+      'Your family shares its pets, so everyone can take the same one along. No squabbling!'] },
     // townsfolk out and about
     { id: 'steep', name: 'Old Steep', kind: 'drifter', at: [15.4, 8.2], lines: [
       'Sit a while. The forest can wait a cup.',
@@ -109,7 +122,7 @@ export const TOWN = {
       'From up here I can see your cafe parked at the gate.',
       'Tall folk like me cannot reach a cafe window. Toss a drink our way.',
       'Mind your step. Everything down there is so small.'] },
-    { id: 'nib', name: 'Nib', kind: 'inchling', route: [[17, 2], [16, -9], [9, -4]], speed: 1.1, wait: 3, lines: [
+    { id: 'nib', name: 'Nib', kind: 'inchling', route: [[14.5, 3], [13.5, -9.5], [9, -4]], speed: 1.1, wait: 3, lines: [
       'Auntie Loop is my aunt. She says I wriggle too much to knit.',
       'Have you been north of the square? Nothing there yet but trees.',
       'Inch by inch, that is how I go.'] },
