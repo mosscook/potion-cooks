@@ -17,14 +17,21 @@ export const LESSONS = [
     { id: 'mirror', text: 'Stand at the mirror', icon: 'spirit', at: 'pad:wardrobe', done: { type: 'maker', open: true } },
     { id: 'look', text: 'Pick a look, then Done', icon: 'spirit', done: { type: 'maker', open: false } },
   ] },
-  { id: 'serve', title: 'Serve a patron', icon: 'counter', steps: [
-    { id: 'counter', text: 'Work the Counter', icon: 'counter', at: 'station:counter', done: { type: 'entered', station: 'counter' } },
-    { id: 'serve', text: 'Hand a patron the drink it wants', icon: 'served', done: { type: 'served' } },
+  // the Bar (sim/bar.js, Moss 2026-12-20) took over the Counter and the Brew nook
+  { id: 'serve', title: 'Serve a patron', icon: 'bar', steps: [
+    { id: 'bar', text: 'Work the Bar', icon: 'bar', at: 'station:bar', done: { type: 'entered', station: 'bar' } },
+    { id: 'order', text: 'Tap a patron in line to take its order', icon: 'served', done: { type: 'barOrder' } },
+    { id: 'brew', text: 'Brew it in the cauldron', icon: 'stir', done: { type: 'barBrewed' } },
+    { id: 'slide', text: 'Flick the bottle down the bar to it', icon: 'bar', done: { type: 'served', how: 'bar' } },
   ] },
-  { id: 'brew', title: 'Brew drinks', icon: 'brew', steps: [
-    { id: 'nook', text: 'Work the Brew nook', icon: 'brew', at: 'station:brew', done: { type: 'entered', station: 'brew' } },
-    { id: 'start', text: 'Pick a drink to brew', icon: 'ember', done: { type: 'brewStart' } },
-    { id: 'done', text: 'Stir in time to fill the rack', icon: 'stir', done: { type: 'brewed' } },
+  { id: 'brew', title: 'Fill the rack', icon: 'brew', steps: [
+    { id: 'bar', text: 'Work the Bar', icon: 'bar', at: 'station:bar', done: { type: 'entered', station: 'bar' } },
+    { id: 'start', text: 'With no order on, pick a drink to brew a batch', icon: 'ember', done: { type: 'brewStart' } },
+    { id: 'done', text: 'Brew it well to fill the rack', icon: 'stir', done: { type: 'brewed' } },
+  ] },
+  { id: 'read', title: 'Read a patron', icon: 'spirit', steps: [
+    { id: 'garnish', text: 'Garnish an order from the jars on the bar', icon: 'pantry', done: { type: 'barDress' } },
+    { id: 'stars', text: 'Serve one three stars', icon: 'star', done: { type: 'barDelight' } },
   ] },
   { id: 'forage', title: 'Forage', icon: 'pantry', steps: [
     { id: 'out', text: 'Go out as the Beast or the Waiter', icon: 'beast', at: 'station:exit', done: { type: 'entered', station: 'exit' } },

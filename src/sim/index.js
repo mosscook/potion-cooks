@@ -3,6 +3,7 @@
 // (Each feature's `feature` object is left out on purpose: several modules export one. sim/features.js lists them.)
 export * from './asks.js';
 export * from './avatar.js';
+export * from './bar.js';
 export * from './beast.js';
 export * from './bosses.js';
 export * from './brambles.js';

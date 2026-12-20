@@ -21,6 +21,7 @@ export const SECTIONS = [
     ['cafe-beetle', 'The cafe beetle', 'beetle'],
     ['stations', 'Stations at a glance', 'automate'],
     ['steer', 'Steer and rest', 'steer'],
+    ['bar', 'The Bar (prototype)', 'bar'],
     ['counter', 'The Counter and cafe mode', 'counter'],
     ['serving', 'Serving: orders, regulars, the streak', 'ticket'],
     ['brewing', 'Brewing', 'brew'],

@@ -26,7 +26,7 @@ export function stepLinger(S, world, dt, ev, api) {
   const X = S.linger, P = L(world); if (!X || !P) return;
   const open = S.cafe.open, n = ev.length;
   for (let i = 0; i < n; i++) {   // served full at the window while open: take a stool if one is free
-    const e = ev[i]; if (e.type !== 'served' || e.left > 0 || !WINDOW.has(e.how) || !open) continue;
+    const e = ev[i]; if (e.type !== 'served' || e.left > 0 || !(WINDOW.has(e.how) || (e.how === 'bar' && e.stars === 3)) || !open) continue;   // (at the Bar, only a delighted one: sim/bar.js)
     const s = S.spirits.find(o => o.id === e.sid), k = X.seats.indexOf(0);
     if (!s || k < 0 || s.state !== 'content' || P.skip.includes(s.kind) || s.seat !== undefined) continue;
     X.seats[k] = s.id; s.seat = k; s.lt = P.time; ev.push({ type: 'guest', sid: s.id, seat: k });

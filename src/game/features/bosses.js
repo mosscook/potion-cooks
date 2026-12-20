@@ -22,7 +22,7 @@ export const client = {
     bossRumour: (e, me, ui) => ui.toast(`Rumour: ${name(ui, e.kind)} ahead · ${drinkName(ui, e.want)}${e.top ? ' + ' + (ingOf(ui, e.top)?.name || e.top) : ''}`, GOLD),
     bossCoil: (e, me, ui) => ui.toast('Thornback coiled round the cafe!', THORN),
     bossServed: (e, me, ui) => { if (e.by === me?.id) ui.toast(e.left > 0 ? `Boss served · ${e.left} to go` : 'Boss served!', GOLD); },
-    bossNeeds: (e, me, ui) => { if (e.by === me?.id) { const g = ingOf(ui, e.ing); ui.toast(`Needs ${g?.name || e.ing} in the pantry`, g?.css || ui.GREY); } },
+    bossNeeds: (e, me, ui) => { if (e.by === me?.id) { const g = ingOf(ui, e.ing); ui.toast(e.bar ? `Needs a ${g?.name || e.ing} special from the Bar` : `Needs ${g?.name || e.ing} in the pantry`, g?.css || ui.GREY); } },
     bossRefused: (e, me, ui) => { if (e.by === me?.id) ui.toast('Not that drink', ui.GREY); },
     bossWhite: (e, me, ui) => { if (e.by === me?.id) ui.toast(`White ${e.hits}/${e.of}`, ui.WHITE.css); },
     bossTrim: (e, me, ui) => { if (e.by === me?.id) ui.toast(e.sprig ? 'Trimmed · a Thornrose fell' : 'Trimmed', THORN); },

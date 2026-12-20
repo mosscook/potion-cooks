@@ -38,7 +38,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze', 'brewDone'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 // is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
@@ -166,7 +166,7 @@ function stepCrowds(S, world, dt, ev) {
 // the Navigator opens the cafe for a crowd (if it is on, nobody is steering or serving, and there is Glow to spare)
 function navCrowd(S, world, why, ev) {
   const C = S.cafe, O = world.bot.nav.open;
-  if (!isLive(S) || !C.bots.nav || workerAt(S, 'steer') || workerAt(S, 'counter') || C.glow < O.minGlow) return;
+  if (!isLive(S) || !C.bots.nav || workerAt(S, 'steer') || workerAt(S, 'counter') || workerAt(S, 'bar') || C.glow < O.minGlow) return;
   if (C.navOpen) { if (why === 'rush') C.navOpen.crowd = 'rush'; return; }
   if (why === 'group' && rand(S) >= O.groupChance) return;
   C.navOpen = { t: 0, crowd: why }; ev.push({ type: 'navStop', big: false, crowd: why });
@@ -177,7 +177,7 @@ export const fwd = B => ({ x: Math.sin(B.h), z: Math.cos(B.h) });
 export const right = B => ({ x: -Math.cos(B.h), z: Math.sin(B.h) });
 export function queue(S) { return S.spirits.filter(s => s.state === 'wait' || s.state === 'impatient').sort((a, b) => a.since - b.since); }
 export function stationOf(world, id) { return world.content.stations.find(s => s.id === id); }
-export function nearPad(world, p) { const r = world.content.balance.deck.padRadius; return world.content.stations.find(st => Math.hypot(p.ax - st.x, p.az - st.z) < r) || null; }
+export function nearPad(world, p) { const r = world.content.balance.deck.padRadius; return world.content.stations.find(st => !st.hidden && Math.hypot(p.ax - st.x, p.az - st.z) < r) || null; }   // (a hidden station has no pad: content/stations.js)
 export function workerAt(S, station) { return Object.values(S.players).find(p => p.mode === station) || null; }
 export function rackCount(S, i) { return S.cafe.rack.filter(r => r === i).length; }
 export function routeProgress(S, world) { const RT = world.route; return clamp((S.beetle.z - RT.start.z) / (RT.town.z - RT.start.z), 0, 1); }
@@ -235,18 +235,20 @@ function applyCommand(S, world, c, ev) {
     case 'leave': if (canLeave(S, world, p, ev)) leave(S, p.id, world, ev); break;
     case 'drink': drinkAction(S, world, p, c.i | 0, ev, Number.isInteger(c.sid) ? c.sid : null); break;
     case 'fire': fire(S, world, p, +c.x, +c.z, ev); break;
-    case 'brewTap': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b) break;
+    case 'brewTap': { const b = S.cafe.brew; if (!brewing(p) || !b) break;
       if (b.type === 0) brewEvent(S, world, stirTap(S, b, world.content.balance.brew), ev);
       else if (b.type === 2) brewEvent(S, world, pickSpore(b), ev);
       break; }
-    case 'brewHold': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
-    case 'pickSpore': { const b = S.cafe.brew; if (p.mode !== 'brew' || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
+    case 'brewHold': { const b = S.cafe.brew; if (!brewing(p) || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
+    case 'pickSpore': { const b = S.cafe.brew; if (!brewing(p) || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
     case 'avatar': applyMove(p, c); break;
     case 'avatarTap': { if (p.mode !== 'exit' || !p.av || !TAP_ACTS.includes(c.act)) break;
       p.avTaps ??= []; if (p.avTaps.length < 8) p.avTaps.push({ act: c.act, dir: Math.sign(+c.dir || 0), id: c.id ?? null }); break; }
     case 'avatarKind': if (p.mode !== 'exit') pickAvatar(world, p, c.kind); break;   // no swapping outside (Moss, 2026-12-16)
   }
 }
+// the cauldron's games are played at Brew, and at the Bar (sim/bar.js)
+const brewing = p => p.mode === 'brew' || p.mode === 'bar';
 const pickAvatar = (world, p, kind) => { if (Object.hasOwn(AVATAR_MAKERS, kind) && world.content.avatars[kind]) p.avKind = kind; };
 // is my avatar back by the hatch, close enough to climb in? (balance.avatar.returnReach)
 export function nearHatch(S, world, p) {
@@ -287,12 +289,14 @@ function leave(S, pid, world = null, ev = []) {
   p.mode = 'deck';
 }
 // loaded ammo is still usable: white always is, a coloured drink while the rack has one
-function isAmmo(S, world, i) { return i === world.content.whiteAmmo || S.cafe.rack.includes(i); }
+function isAmmo(S, world, i) { return i === world.content.whiteAmmo || S.cafe.rack.includes(i) || (i === specialAmmo(world) && S.bar?.specials?.length > 0); }
+// the launcher's load for a boss's special, brewed and garnished at the Bar (sim/bar.js); -1 without a Bar
+const specialAmmo = world => world.content.balance.bar?.specialAmmo ?? -1;
 function drinkAction(S, world, p, i, ev, sid = null) {
-  if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && i === world.content.whiteAmmo))) return;
+  if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && (i === world.content.whiteAmmo || i === specialAmmo(world))))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
-  else if (p.mode === 'brew') startBrew(S, world, p, i, ev);
+  else if (p.mode === 'brew' || (p.mode === 'bar' && !S.bar?.order)) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on (sim/bar.js)
   else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
     const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
     S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
@@ -316,7 +320,8 @@ const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHi
   spawn: (S, world, x, z, o) => spawnSpirit(S, world, x, z, false, o),     // a patron spirit (o: as spawnSpirit's)
   opened: (S, world, ev) => navCrowd(S, world, 'rush', ev),               // the Navigator opens up for a rush
   targets: (S, world, at) => avatarTargets(S, world, at),                  // what an avatar's hit could land on near at { x, z }
-  avatarHits: (S, world, p, evs, ev) => avatarHits(S, world, p, evs, ev) };   // land player p's hit events (as the Waiter's and the tail's)
+  avatarHits: (S, world, p, evs, ev) => avatarHits(S, world, p, evs, ev),   // land player p's hit events (as the Waiter's and the tail's)
+  serve: (...a) => makeContent(...a) };   // a drink went down: (S, world, s, tip, how, by, ev, o) tips, counts a serving, the served event (the Bar: sim/bar.js)   // land player p's hit events (as the Waiter's and the tail's)
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
 // (o: more for the served event, e.g. aimed: handed to that patron at the window)
 function makeContent(S, world, s, tip, how, by, ev, o = null) {
@@ -369,6 +374,7 @@ function brewEvent(S, world, e, ev) {
 function useIngredient(S, world, i) { const k = matchingIngredient(S, world, i); if (k >= 0) S.cafe.pantry[k]--; return k; }
 const brewBonus = (world, b) => b.ing != null && b.ing >= 0 ? world.content.balance.forage.brewBonus : 0;
 function finishBrew(S, world, b, ev) {
+  if (b.order != null && HOOKS.brewDone.some(f => f.brewDone(S, world, b, ev, API))) { S.cafe.brew = null; return; }   // brewed to order: that patron's bottle (sim/bar.js)
   const B = world.content.balance, st = stats(S, world), made = B.brew.yields[b.hits] + brewBonus(world, b) + st.brewExtra; let kept = 0;
   for (let k = 0; k < made; k++) if (S.cafe.rack.length < st.rack) { S.cafe.rack.push(b.type); kept++; }
   ev.push({ type: 'brewed', i: b.type, kept, by: b.by });
@@ -377,13 +383,15 @@ function finishBrew(S, world, b, ev) {
 // throw drink i from the launcher at ground point (x, z); the player and Launchor share this
 function launchDrink(S, world, i, x, z, by) {
   const L = world.content.balance.launch, B = S.beetle;
-  if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow, 'shots');   // the white brew costs Glow instead of a rack drink
+  let sp = null;
+  if (i === specialAmmo(world)) { sp = S.bar?.specials?.shift(); if (!sp) return null; i = sp.i; }   // a boss's special from the Bar: its drink, with the topping on (sim/bar.js)
+  else if (i === world.content.whiteAmmo) addGlow(S, -L.white.glow, 'shots');   // the white brew costs Glow instead of a rack drink
   else if (!takeDrink(S, i)) return null;
   const dx = x - B.x, dz = z - B.z, d = Math.hypot(dx, dz);
   if (d > L.range) { x = B.x + dx / d * L.range; z = B.z + dz / d * L.range; }
   const ty = world.hgt(x, z), o = launcherOrigin(S, world, x, z);
   const T = clamp(Math.hypot(x - o.x, z - o.z) * L.flightPerUnit, ...L.flight), g = L.gravity;
-  const p = { id: S.nextId++, i, x: o.x, y: o.y, z: o.z, vx: (x - o.x) / T, vy: (ty - o.y - 0.5 * g * T * T) / T, vz: (z - o.z) / T, t: 0, T, g, tx: x, tz: z, by };
+  const p = { id: S.nextId++, i, x: o.x, y: o.y, z: o.z, vx: (x - o.x) / T, vy: (ty - o.y - 0.5 * g * T * T) / T, vz: (z - o.z) / T, t: 0, T, g, tx: x, tz: z, by, ...(sp && { sp: sp.ing }) };
   S.projectiles.push(p);
   S.cafe.turretYaw = angDiff(0, Math.atan2(x - B.x, z - B.z) - B.h);
   return p;
@@ -401,7 +409,7 @@ function fire(S, world, p, x, z, ev) {
 function stepBeetle(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, BAL = world.content.balance, nav = world.bot.nav, live = isLive(S);
   let target = 0, turn = 0;
-  const steerer = live && workerAt(S, 'steer'), counter = live && workerAt(S, 'counter');
+  const steerer = live && workerAt(S, 'steer'), counter = live && (workerAt(S, 'counter') || workerAt(S, 'bar'));   // (the Bar holds it still too: sim/bar.js)
   const st = stats(S, world);
   const hold = live && HOOKS.hold.reduce((h, f) => h || f.hold(S, world), false);   // a feature holds it still: 'hide' also shuts the cafe (resting)
   if (live && molting(S)) { /* shedding its skin: it can't walk until the molt is done (sim/growth.js) */ }
@@ -573,7 +581,7 @@ function stepBots(S, world, dt, ev) {
   // A person supersedes the bot at its station (Moss, 2026-12-18): the Navigator, the Servor and the Launchor stop
   // while someone works Steer, the Counter or Launch. Only Brew is shared: the Brewor and a person brew side by side.
   // Servor: the patron closest to giving up first; writes tickets (sim/crew.js)
-  if (awake && C.bots.serv && !workerAt(S, 'counter')) {
+  if (awake && C.bots.serv && !workerAt(S, 'counter') && !workerAt(S, 'bar')) {
     C.servT -= dt;
     if (C.servT <= 0) {
       C.servT = serv.every;

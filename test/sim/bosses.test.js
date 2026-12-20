@@ -27,8 +27,9 @@ function coiled() {
   return { g, b };
 }
 // land a drink on (x, z) as if the launcher threw it (white = the white brew)
-function land(g, i, x, z, by = 'p1') {
-  g.S.projectiles.push({ id: g.S.nextId++, i, x, y: 3, z, vx: 0, vy: 0, vz: 0, t: 0, T: 0.01, g: 0, tx: x, tz: z, by });
+// sp: the topping on a special brewed at the Bar (sim/bar.js), as the launcher throws it
+function land(g, i, x, z, by = 'p1', sp) {
+  g.S.projectiles.push({ id: g.S.nextId++, i, x, y: 3, z, vx: 0, vy: 0, vz: 0, t: 0, T: 0.01, g: 0, tx: x, tz: z, by, ...(sp !== undefined && { sp }) });
   return g.run(1);
 }
 
@@ -83,13 +84,13 @@ test('launched drinks: a segment drinks its own colour, white needs three hits, 
   for (const o of b.segs) if (o !== w && !o.ok) { o.x += 50; }
   for (let k = 1; k < T.whiteHits; k++) assert.equal(land(g, g.world.content.whiteAmmo, w.x, w.z).find(e => e.type === 'bossWhite').hits, k);
   assert.ok(types(land(g, g.world.content.whiteAmmo, w.x, w.z)).includes('bossServed')); assert.ok(w.ok);
-  // the head: an Ember wants Thornrose from the pantry
+  // the head: an Ember with Thornrose on it, a special brewed at the Bar (sim/bar.js): a plain Ember won't do, even
+  // with Thornrose in the pantry
   const ember = DRINK(T.head.want);
   b.x = coilSpot(g.S, g.world, 0).x; b.z = coilSpot(g.S, g.world, 0).z;
-  const need = land(g, ember, b.x, b.z).find(e => e.type === 'bossNeeds'); assert.equal(need.ing, T.head.topping);
   g.S.cafe.pantry[ING('thornrose')] = 1;
-  assert.ok(land(g, ember, b.x, b.z).some(e => e.type === 'bossServed' && e.part === 0));
-  assert.equal(g.S.cafe.pantry[ING('thornrose')], 0, 'the Thornrose went on');
+  const need = land(g, ember, b.x, b.z).find(e => e.type === 'bossNeeds'); assert.equal(need.ing, T.head.topping); assert.ok(need.bar, 'from the Bar');
+  assert.ok(land(g, ember, b.x, b.z, 'p1', ING('thornrose')).some(e => e.type === 'bossServed' && e.part === 0));
 });
 
 test('served whole, Thornback pays out, uncoils and lets the cafe go', () => {
@@ -175,12 +176,11 @@ test('the Matriarch can be reached only on a dive, and only a Dew glimmering wit
   b.dt = 0.01; let low = false; for (let i = 0; i < g.secs(M.dive.time) && !low; i++) { g.run(1); low = matriarchLow(g.world, b); }
   assert.ok(low, 'she came down');
   assert.ok(types(land(g, (dew + 1) % 3, b.x, b.z)).includes('bossRefused'), 'not her drink');
-  const s1 = land(g, dew, b.x, b.z).find(e => e.type === 'bossServed'); assert.equal(s1.left, M.servings - 1);
-  assert.equal(g.S.cafe.pantry[ING(M.topping)], M.riderDust - 1);
-  assert.equal(land(g, dew, b.x, b.z).find(e => e.type === 'bossNeeds').ing, M.topping, 'no dust left');
+  const s1 = land(g, dew, b.x, b.z, 'p1', ING(M.topping)).find(e => e.type === 'bossServed'); assert.equal(s1.left, M.servings - 1);   // a special from the Bar (sim/bar.js)
+  assert.equal(land(g, dew, b.x, b.z).find(e => e.type === 'bossNeeds').ing, M.topping, 'a plain Dew has no dust on it');
   // the rest of her servings: she is satisfied and pays
-  g.S.cafe.pantry[ING(M.topping)] = 5; b.got = M.servings - 1;
-  const ev = land(g, dew, b.x, b.z);
+  b.got = M.servings - 1;
+  const ev = land(g, dew, b.x, b.z, 'p1', ING(M.topping));
   assert.ok(ev.some(e => e.type === 'bossWon' && e.kind === 'matriarch')); assert.equal(b.st, 'leave');
 });
 

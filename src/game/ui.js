@@ -104,6 +104,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       case 'navMoveOn': toast('Navigator moved on', '#7fe0d0'); break;
       case 'served': {
         const how = { quick: 'Quick!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye!', calmedFeral: 'Calmed a feral', white: 'Filled up', snatched: 'Snatched mid-air' }[e.how] || 'Served';
+        if (e.how === 'bar') { toast(e.plain ? `Served plain +${e.tip}` : `${'★'.repeat(e.stars)}${'☆'.repeat(3 - e.stars)} +${e.tip}`, DRINKS[e.want].css); break; }   // brewed to order at the Bar (sim/bar.js)
         toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip}`, DRINKS[e.want].css); break; }
       case 'boss': toast(`${PATRON(e.kind)?.name || 'Something big'}!`, '#ffd36b'); break;
       case 'stomp': toast('Stomp!', '#ffd36b'); break;
@@ -219,7 +220,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     const packN = packSize(S, world, me.id), packKey = forager ? pack.join(',') + '/' + packN : '';
     if (packKey !== lastPack) { $('pack').innerHTML = Array.from({ length: packN }, (_, i) => { const g = ING[pack[i]]; return `<span style="${g ? `background:${g.css};border-color:${g.css}` : ''}"></span>`; }).join(''); lastPack = packKey; }
     const pantry = C.pantry || [], pKey = m === 'title' ? '' : pantry.join(',');
-    $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0);
+    $('pantryBox').hidden = !pKey || !pantry.some(n => n > 0) || (!!S.bar && m !== 'exit');   // with the Bar, the pantry is the jars on the bar out in the world (game/bar-ui.js); a forager out there still sees the pill
     if (pKey !== lastPantry) { $('pantry').innerHTML = pantry.map((n, k) => n ? `<span style="--c:${ING[k].css}" aria-label="${ING[k].name} ${n}">${icon(ING[k].id)}${n}</span>` : '').join(''); lastPantry = pKey; }
     const hk = play ? harvestable(S, me) : -1, hb = $('bHarvest'), hg = hk >= 0 ? ING[world.plants[hk].g] : null;
     hb.hidden = !hg;
@@ -231,7 +232,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     $('bLeave').disabled = m === 'exit' && !homeIn;
     $('bLeave').classList.toggle('home', homeIn);   // ...and there Leave lights up, big and glowing, as the way in
     $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town'));
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'bar' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
@@ -248,22 +249,23 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew)   // the Brewor's batch in its own pot doesn't stop you;
+    const brewish = m === 'brew' || m === 'bar';   // the cauldron's games: at Brew, and at the Bar (sim/bar.js)
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (m === 'bar' && !C.brew && !S.bar?.order)   // at the Bar the drinks brew a batch for the rack while no order is on;   // the Brewor's batch in its own pot doesn't stop you;
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
     drinksEl.querySelectorAll('.drink').forEach(b => {
       const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i), ask = !white && S.asks?.find(a => a.i === i);
       b.hidden = white && m !== 'launch';
-      b.querySelector('.n').textContent = m === 'brew' ? BREW_COST : white ? '' : n;
+      b.querySelector('.n').textContent = brewish ? BREW_COST : white ? '' : n;
       b.classList.toggle('sel', m === 'launch' && me.ammo === i);
-      const ingEl = b.querySelector('.ing'), gk = m === 'brew' && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
+      const ingEl = b.querySelector('.ing'), gk = brewish && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
       if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
       // run out at the Counter or Launcher: still tappable, to ask the brewer for it (dim, with a bell once asked);
       // at Brew, an asked drink pulses and shows which station wants it
       const empty = (m === 'counter' || m === 'launch') && n === 0;
-      b.classList.toggle('empty', empty); b.classList.toggle('asked', !!ask && empty); b.classList.toggle('wanted', !!ask && m === 'brew');
-      const askEl = b.querySelector('.ask'), aKey = ask ? (m === 'brew' ? ask.from : empty ? 'bell' : '') : '';
+      b.classList.toggle('empty', empty); b.classList.toggle('asked', !!ask && empty); b.classList.toggle('wanted', !!ask && brewish);
+      const askEl = b.querySelector('.ask'), aKey = ask ? (brewish ? ask.from : empty ? 'bell' : '') : '';
       if (askEl.dataset.k !== aKey) { askEl.innerHTML = aKey ? icon(aKey) : ''; askEl.dataset.k = aKey; }
       b.disabled = m === 'counter' ? !empty && shut : m === 'launch' ? false : C.glow < BREW_COST;
       if (m === 'launch' && !b.hidden) { const [a, r] = LAUNCH_ARC[k++], rad = a * Math.PI / 180; b.style.left = 58 + Math.sin(rad) * r + 'px'; b.style.top = 280 - 58 - Math.cos(rad) * r + 'px'; }
@@ -271,13 +273,13 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     });
     // Launch: Fire, wearing the loaded bottle
     const fire = $('bFire'); fire.hidden = m !== 'launch';
-    if (m === 'launch') { const d = DRINKS[me.ammo] || WHITE, key = 'load' + me.ammo;
+    if (m === 'launch') { const sp = me.ammo === BAL.bar?.specialAmmo ? S.bar?.specials?.[0] : null, d = sp ? DRINKS[sp.i] : DRINKS[me.ammo] || WHITE, key = 'load' + me.ammo + (sp ? '/' + sp.i : '');   // (a boss's special from the Bar: sim/bar.js)
       if (fire.dataset.load !== key) { fire.querySelector('.load')?.remove(); fire.insertAdjacentHTML('beforeend', `<span class="load" style="--c:${d.css}">${bottle(d)}</span>`); fire.dataset.load = key; } }
     // Brew: the game's button (stir, or hold to pour; the moss bulbs are tapped in the view), its tries, or Brewor at work
-    const stir = $('bStir'), showStir = m === 'brew' && myBrew && myBrew.type !== 2;
+    const stir = $('bStir'), showStir = brewish && myBrew && myBrew.type !== 2;
     stir.hidden = !showStir;
     if (showStir) { const key = myBrew.type === 1 ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
-    const dots = $('dots'); dots.hidden = !(m === 'brew' && myBrew);
+    const dots = $('dots'); dots.hidden = !(brewish && myBrew);
     if (myBrew) { const col = DRINKS[myBrew.type].css;
       dots.innerHTML = [0, 1, 2].map(j => `<span style="border-color:${col};${j < myBrew.presses ? `background:${j < myBrew.hits ? col : '#3a3f44'}` : ''}"></span>`).join(''); }
     const bb = m === 'brew' && C.botBrew;

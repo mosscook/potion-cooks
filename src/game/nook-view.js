@@ -32,20 +32,22 @@ function ribbon(r, w, color, op, { a0 = 0, len = Math.PI * 2, over = true } = {}
 export function makeNookView({ drinks, looks }) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
   const g = new THREE.Group(); scene.add(g);
+  // the room round the cauldron: hidden at the Bar, where the pot sits on the bar over the forest (setBar)
+  const room = new THREE.Group(); g.add(room);
   // floor planks and the curve of the shell behind
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 24), PAPER.on ? paperMat({ color: 0x4b3f5c }) : new THREE.MeshBasicMaterial({ color: 0x07080b })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; g.add(floor);
-  for (let x = -9; x <= 9; x += 1.3) { const zz = Math.sqrt(Math.max(0, 100 - x * x)); g.add(polyline([[x, 0, -zz], [x, 0, Math.min(zz, 5)]], 0x1b2026)); }
-  for (const [y, k] of [[0, 1], [2.6, 0.93], [5.2, 0.75], [7.2, 0.5]]) g.add(polyline(arcPts(8.6 * k, y, Math.PI * 1.05, Math.PI * 1.95, 24), y ? 0x4a4438 : 0xd9c9a6));
-  for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.05 + 0.9 * i / 8); g.add(polyline([[0, 0, 1], [0.93, 2.6, 1], [0.75, 5.2, 1], [0.5, 7.2, 1]].map(([k, y]) => [Math.cos(a) * 8.6 * k, y, Math.sin(a) * 8.6 * k]), 0x3a3530)); }
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 24), PAPER.on ? paperMat({ color: 0x4b3f5c }) : new THREE.MeshBasicMaterial({ color: 0x07080b })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; room.add(floor);
+  for (let x = -9; x <= 9; x += 1.3) { const zz = Math.sqrt(Math.max(0, 100 - x * x)); room.add(polyline([[x, 0, -zz], [x, 0, Math.min(zz, 5)]], 0x1b2026)); }
+  for (const [y, k] of [[0, 1], [2.6, 0.93], [5.2, 0.75], [7.2, 0.5]]) room.add(polyline(arcPts(8.6 * k, y, Math.PI * 1.05, Math.PI * 1.95, 24), y ? 0x4a4438 : 0xd9c9a6));
+  for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.05 + 0.9 * i / 8); room.add(polyline([[0, 0, 1], [0.93, 2.6, 1], [0.75, 5.2, 1], [0.5, 7.2, 1]].map(([k, y]) => [Math.cos(a) * 8.6 * k, y, Math.sin(a) * 8.6 * k]), 0x3a3530)); }
   // shelf with a big bottle of each drink (tap one to brew it)
-  const shelf = wire(new THREE.BoxGeometry(6.4, 0.14, 0.9), 0x6f6656, 0x07060a); shelf.position.set(0, 3.4, -4.6); g.add(shelf);
-  for (const x of [-2.9, 2.9]) g.add(polyline([[x, 3.33, -4.3], [x, 2.7, -4.9]], 0x6f6656));
+  const shelf = wire(new THREE.BoxGeometry(6.4, 0.14, 0.9), 0x6f6656, 0x07060a); shelf.position.set(0, 3.4, -4.6); room.add(shelf);
+  for (const x of [-2.9, 2.9]) room.add(polyline([[x, 3.33, -4.3], [x, 2.7, -4.9]], 0x6f6656));
   const jars = drinks.map((d, i) => {
     const j = new THREE.Group(); j.position.set(-1.9 + i * 1.9, 3.47, -4.6);
     const body = makeBottle(d.id); body.scale.setScalar(2.1); body.rotation.y = 0.5 - i * 0.5; j.add(body);
     const h = halo(d.color, 2.2, 0.35); h.position.y = 0.4; j.add(h);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.5; hit.userData.jar = i; j.add(hit);
-    g.add(j); return { g: j, h, hit };
+    room.add(j); return { g: j, h, hit };
   });
   // the cauldron on three legs over a little fire
   const pot = new THREE.Group(); g.add(pot);
@@ -92,14 +94,14 @@ export function makeNookView({ drinks, looks }) {
     return { g: s, bulb, h, hit, stalk, core, foot };
   });
   // the player spirit on a stool, and the Brewor at its kettle when it is brewing
-  const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); g.add(stool);
-  let ink = playerSpirit(looks, null, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g);
+  const stool = wire(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 6), 0x6f6656, 0x07060a); stool.position.set(-3.3, 0.5, 0.9); room.add(stool);
+  let ink = playerSpirit(looks, null, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); room.add(ink.g);
   // your own spirit's look (style code), swapped in when it changes
-  function setLook(code) { if ((code ?? null) === ink.look) return; g.remove(ink.g); ink = playerSpirit(looks, code, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); g.add(ink.g); }
-  const bot = makeGolem('brew'); bot.position.set(3.7, 0, 0.0); bot.scale.setScalar(1.3); g.add(bot);
+  function setLook(code) { if ((code ?? null) === ink.look) return; room.remove(ink.g); ink = playerSpirit(looks, code, looks.player.nookScale); ink.g.position.set(-3.3, 1.0, 0.9); room.add(ink.g); }
+  const bot = makeGolem('brew'); bot.position.set(3.7, 0, 0.0); bot.scale.setScalar(1.3); room.add(bot);
   // the Brewor's own little pot on the hearth's edge (Moss, 2026-12-18: a person and the Brewor share the Brew station,
   // each with their own batch), so its batch bubbles beside yours instead of taking the cauldron
-  const KET = { y: 0.95, r: 0.62 }, kettle = new THREE.Group(); kettle.position.set(3.35, 0, 1.45); g.add(kettle);
+  const KET = { y: 0.95, r: 0.62 }, kettle = new THREE.Group(); kettle.position.set(3.35, 0, 1.45); room.add(kettle);
   const kBowl = wire(new THREE.SphereGeometry(KET.r, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), IDLE_C, 0x07050a); kBowl.position.y = KET.y; kettle.add(kBowl);
   const kLip = wire(new THREE.TorusGeometry(KET.r + 0.03, 0.06, 3, 12), IDLE_C, 0x07050a); kLip.rotation.x = Math.PI / 2; kLip.position.y = KET.y; kettle.add(kLip);
   for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + 0.3; kettle.add(polyline([[Math.cos(a) * 0.5, KET.y - 0.4, Math.sin(a) * 0.5], [Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7]], IDLE_C)); }
@@ -108,7 +110,9 @@ export function makeNookView({ drinks, looks }) {
   const kSpoon = polyline([[0, -0.12, 0], [0.12, 0.9, 0]], 0xd9c9a6); kettle.add(kSpoon);
   let kColor = -1;
   const fly = [];   // bottles flying to the rack when a batch is done
-  const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2) };
+  const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2), bar: false };
+  // the Bar (game/bar-ui.js): just the pot, its fire and the dew leaf, drawn over the forest view, framed close
+  function setBar(on) { N.bar = !!on; room.visible = !on; }
 
   function nookColor(c) {
     if (N.color === c) return; N.color = c;
@@ -208,6 +212,7 @@ export function makeNookView({ drinks, looks }) {
     ink.g.position.set(-3.3, 1.0, 0.9); inkStep(ink, -3.3, 0.9, dt, t, Math.atan2(3.3, -0.9), cam);
     // camera: a slow breathing drift, leaning toward the leaf while pouring
     const cx = b && b.type === 1 ? 0.6 : 0, cy = 6.6 + Math.sin(t * 0.4) * 0.15;
+    if (N.bar) { N.camPos.set(1.1, 8.6, 7.4); cam.position.copy(N.camPos); cam.lookAt(1.1, 2.7, 0); return; }   // held still over the pot (and the dew leaf)
     N.camPos.lerp(new THREE.Vector3(cx + Math.sin(t * 0.25) * 0.4, cy, 10.2), ease(2, dt));
     cam.position.copy(N.camPos); cam.lookAt(cx * 0.5, 2.9, 0);
   }
@@ -227,12 +232,12 @@ export function makeNookView({ drinks, looks }) {
   function pickAt(ndc, S) {
     ray.setFromCamera(ndc, cam);
     const b = S.cafe.brew;
-    if (!b) { const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
+    if (!b) { if (N.bar) return null; const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
     if (b && b.type === 2) {
       const hits = ray.intersectObjects(spores.filter((s, k) => s.g.visible && b.spores[k].res === null).map(s => s.hit));
       if (hits[0]) return { spore: hits[0].object.userData.k };
     }
     return null;
   }
-  return { scene, cam, sync, onEvent, pickAt, setLook };
+  return { scene, cam, sync, onEvent, pickAt, setLook, setBar };
 }
