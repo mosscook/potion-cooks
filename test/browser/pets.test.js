@@ -39,10 +39,10 @@ test('buy a pet in town, it follows; put it away and take it along again; rememb
     await page.waitForSelector('#shopCard:not([hidden]) [data-item="firefly"]:not([disabled])', { timeout: 15000 });
     assert.equal(await page.$$eval('#shopCard [data-item]', l => l.length), n, 'a row for every pet');
     await page.waitForFunction(k => [...document.querySelectorAll('#shopCard .row img')].filter(i => i.src.startsWith('data:image/png')).length === k, n, { timeout: 15000 });   // their portraits
-    // buy the firefly: the pebbles go, the save keeps it, and it comes along at once
+    // buy the firefly: your pebbles go, the save keeps it, and it comes along at once
     await page.click('#shopCard [data-item="firefly"]');
     await page.waitForFunction(() => __game.me.pet === 'firefly' && __game.S.prog.town?.firefly === 1, null, { timeout: 15000 });
-    assert.equal(await page.evaluate(() => __game.S.prog.pebbles), 85);
+    assert.equal(await page.evaluate(() => __game.S.prog.purses.p1), 85, 'from your own purse: the family\'s 100 were shared out to you on arrival (sim/purses.js)');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')).town.firefly), 1);
     assert.equal(await page.evaluate(() => localStorage.getItem('potion-cooks.pet')), 'firefly');
     await petShown(page, 'town');

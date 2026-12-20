@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { townSpots, cafeStats, cleanSave, saveAfter, saveMoment, ownsPet, familyPets, allShops, applyStats } from '../../src/sim/index.js';
+import { townSpots, cafeStats, cleanSave, saveAfter, saveMoment, ownsPet, familyPets, allShops, applyStats, purseOf } from '../../src/sim/index.js';
 import { PETS, PET_IDS } from '../../src/content/pets.js';
 
 const SAVE = { v: 3, stage: 'beetle', pebbles: 200 };
@@ -30,20 +30,20 @@ test('the pets: unique ids that clash with no other shop item, prices up the lis
   assert.ok(world.content.balance.town.npcs.some(n => n.id === 'tansy'), 'the keeper is one of the townsfolk');
 });
 
-test('buying a pet: the pebbles go, the family owns it, it tags along after its buyer, the save keeps it', () => {
+test('buying a pet: your pebbles go, the family owns it, it tags along after its buyer, the save keeps it', () => {
   const { S, run, cmd, world } = town(); run(1);
   assert.equal(cmd('buy', { item: 'firefly' }).length, 0, 'away from the pet shop: nothing');
   atStall(S, world, 'p1', 'pets');
   const ev = cmd('buy', { item: 'firefly' });
   assert.deepEqual(types(ev), ['bought', 'pet']);
-  assert.equal(S.prog.pebbles, SAVE.pebbles - PETS.list.find(p => p.id === 'firefly').price);
+  assert.equal(purseOf(S.prog, S.players.p1), SAVE.pebbles - PETS.list.find(p => p.id === 'firefly').price, 'from your own purse (the family\'s were shared out on arrival: sim/purses.js)');
   assert.equal(S.players.p1.pet, 'firefly'); assert.ok(ownsPet(S, world, 'firefly'));
   assert.equal(saveMoment(ev), 'bought');
   const save = saveAfter(cleanSave(SAVE, world), S, 'bought', world);
   assert.deepEqual(save.town, { firefly: 1 });
   assert.deepEqual(cleanSave(save, world).town, { firefly: 1 }, 'a save keeps its pets');
   assert.ok(types(cmd('buy', { item: 'firefly' })).includes('soldOut'), 'one of each: the family has it');
-  S.prog.pebbles = 3; assert.ok(types(cmd('buy', { item: 'emberkin' })).includes('cantAfford'));
+  S.prog.purses.p1 = 3; assert.ok(types(cmd('buy', { item: 'emberkin' })).includes('cantAfford'));
 });
 
 test('take a pet along: only one the family owns; another, or none; the same pet for two players', () => {

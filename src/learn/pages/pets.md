@@ -14,7 +14,7 @@ A pet is **just for company**. It changes nothing in the game: no pet makes you 
 
 ## Buying and taking one along
 
-Tap a pet's price to buy it with the family's pebbles. It joins the family straight away and tags along after the spirit who bought it.
+Tap a pet's price to buy it with your own pebbles (see [Sharing them out](pebbles#sharing-them-out)). It joins the family straight away and tags along after the spirit who bought it.
 
 Once the family has a pet, **anyone** in the family can take one of its kind along. In the shop, a pet the family owns has a :follow: button instead of a price: tap it and that pet comes with you. Tap the :served: button on the one with you to put it away. Brothers and sisters can each take the same kind of pet along, so two players can both have a firefly. You can only take one pet at a time.
 
@@ -33,4 +33,4 @@ Online, everyone sees everyone's pets.
 {{pets}}
 
 > [!tip] Pebbles first, pets after?
-> Pets are cheap, but pebbles are the family's. If the cafe keeps running short of shelf space or Glow, a [town upgrade](town#the-shops) might come first. Talk it over.
+> Pets are cheap, but your pebbles could also go toward an upgrade for the whole cafe. If it keeps running short of shelf space or Glow, a [town upgrade](town#the-shops) might come first. Talk it over.

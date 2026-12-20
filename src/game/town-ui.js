@@ -1,8 +1,8 @@
 // The town's controls and cards (sim/town.js): the board button top left (where Leave sits everywhere else), the
-// family's pebbles, the evolution tree button, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
+// pebbles in your own purse (sim/purses.js), the evolution tree button, the sound button (the run's HUD is put away here and town has music), the action button in the right corner (talk to whoever is near, open their shop, or climb into
 // the cafe at its hatch), talk bubbles over the townsfolk, and the shop card. Icon buttons, words only where they
 // can't be helped: what the townsfolk say, and what a shop item is.
-import { talkable, shopNear, nearBoard, nearSign, nextPrice, owned, npcDef, everyoneAboard, roadsFrom, townName } from '../sim/index.js';
+import { talkable, shopNear, nearBoard, nearSign, nextPrice, owned, npcDef, everyoneAboard, roadsFrom, townName, myPebbles } from '../sim/index.js';
 import { icon } from './icons.js';
 
 const CSS = `
@@ -58,7 +58,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null, portrait
   const style = document.head.appendChild(document.createElement('style')); style.textContent = CSS;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'townUI' }));
   root.innerHTML = `<button class="btn" id="bBoard" aria-label="Board the cafe" aria-pressed="false">${icon('beetle')}</button>
-    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="pill" id="roadPill" aria-label="Road"></button><button class="btn" id="bTownEvo" aria-label="Evolutions">${icon('grow')}</button><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
+    <div id="townTop"><div class="pill" id="pebbleBox" aria-label="Your pebbles">${icon('pebble')}<b id="pebbleN">0</b></div><div class="pill" id="aboard" aria-label="Aboard"></div><button class="pill" id="roadPill" aria-label="Road"></button><button class="btn" id="bTownEvo" aria-label="Evolutions">${icon('grow')}</button><button class="btn" id="bTownSound" aria-label="Sound" aria-pressed="true"><span class="on">${icon('sound')}</span><span class="off">${icon('mute')}</span></button></div>
     <button class="btn" id="bTownAct" hidden aria-label="Talk"></button>
     <div id="talkBubble" hidden><b></b><span></span></div>
     <div id="shopCard" hidden role="dialog" aria-label="Shop"><h2></h2><div class="items"></div><button class="btn" id="bShopClose" data-close aria-label="Close">${icon('close')}</button></div>
@@ -114,12 +114,13 @@ export function makeTownUI(world, { send, toast, project, onEvo = null, portrait
 
   function renderShop(S) {
     const s = shopDef(shop), card = $('shopCard'); if (!s) return;
-    const key = shop + JSON.stringify(S.prog?.town || {}) + (S.prog?.pebbles | 0) + '|' + (lastMe?.pet || '');
+    const purse = myPebbles(S.prog, lastMe);   // you pay from your own purse (sim/purses.js)
+    const key = shop + JSON.stringify(S.prog?.town || {}) + purse + '|' + (lastMe?.pet || '');
     if (key === lastShop) return; lastShop = key;
     card.style.setProperty('--c', css(s.cap)); card.hidden = false;
     card.querySelector('h2').innerHTML = `${icon(s.icon)}<span>${s.name}</span>`;
     card.querySelector('.items').innerHTML = s.items.map(it => {
-      const n = owned(S.prog, it.id), price = nextPrice(world, S.prog, it.id), can = price != null && (S.prog?.pebbles | 0) >= price;
+      const n = owned(S.prog, it.id), price = nextPrice(world, S.prog, it.id), can = price != null && purse >= price;
       const pips = it.levels.map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
       const need = it.needs && !owned(S.prog, it.needs) ? s.items.find(o => o.id === it.needs) : null;   // e.g. the Buddy wings wait for the Buddy basket
       // a pet the family owns (content/pets.js): take it along, or (yours) put it away
@@ -140,6 +141,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null, portrait
       case 'talk': bubble = { npc: e.npc, text: def.lines[e.line] || '', name: def.name, t: 0, life: 2.2 + (def.lines[e.line] || '').length * 0.045 }; if (e.shop) openShop(e.shop); break;
       case 'bought': { const it = shopDef(e.shop)?.items.find(i => i.id === e.item); toast(it?.pet ? `${it.name} joins the family` : `${it?.name || e.item} ${e.level}/${it?.levels.length ?? '?'}`, css(shopDef(e.shop)?.cap ?? 0xd9c9a8)); break; }
       case 'cantAfford': toast('Not enough pebbles', '#d9c9a8'); break;
+      case 'pebblesShared': if (!me || e.pids?.includes(me.id)) toast(`+${e.each} pebbles each`, '#d9c9a8'); break;   // the pot shared out as the visit began (sim/purses.js)
       case 'needsFirst': toast(`${TN.shops.flatMap(o => o.items).find(i => i.id === e.needs)?.name || e.needs} first`, '#d9c9a8'); break;
       case 'boarded': if (e.on) { closeShop(); closeRoads(); } break;
       case 'setOff': toast('Off we go!', '#7fe0d0'); closeShop(); closeRoads(); break;
@@ -150,7 +152,7 @@ export function makeTownUI(world, { send, toast, project, onEvo = null, portrait
   function frame(S, me, dt, W, H) {
     lastS = S; lastMe = me;
     if (!S?.town || S.phase !== 'town') { if (shop) closeShop(); if (roadsOpen) closeRoads(); $('talkBubble').hidden = true; bubble = null; return; }
-    $('pebbleN').textContent = S.prog?.pebbles | 0;
+    $('pebbleN').textContent = myPebbles(S.prog, me);
     const on = !!me?.tw?.board; $('bBoard').classList.toggle('on', on); $('bBoard').setAttribute('aria-pressed', String(on));
     const ps = Object.values(S.players), aKey = ps.map(p => p.tw?.board ? 1 : 0).join('');
     if (aKey !== lastAboard) { lastAboard = aKey; $('aboard').innerHTML = ps.map(p => icon('spirit', p.tw?.board ? 'on' : '')).join(''); $('aboard').hidden = ps.length < 2 && !on; }

@@ -37,7 +37,7 @@ Online, anyone can start a run from the title or the end card, and it starts for
 
 ## What carries over
 
-The family's **save** keeps what lasts between runs: the cafe's life stage, its evolutions, its pebbles, the upgrades bought in [town](town), and how many runs it has won and lost. Glow, the rack, the pantry and towers start fresh each run. See [Pebbles and the family save](pebbles).
+The family's **save** keeps what lasts between runs: the cafe's life stage, its evolutions, each player's pebbles, the upgrades bought in [town](town), and how many runs it has won and lost. Glow, the rack, the pantry and towers start fresh each run. See [Pebbles and the family save](pebbles).
 
 > [!plan] Later
 > Today there is one route and one town. The plan adds more maps, more towns between them, and camps of spirits whose wants you scout ahead. See the [Roadmap](roadmap).

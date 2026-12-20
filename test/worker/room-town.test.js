@@ -1,5 +1,5 @@
 // The online room and the town (worker/room-core.js, src/sim/town.js): from the end card into town together,
-// purchases kept in the family's save, and everyone boarding to set off on the next run.
+// the pebbles shared out, purchases kept in the family's save, and everyone boarding to set off on the next run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomCore } from '../../worker/room-core.js';
@@ -23,7 +23,8 @@ test('into town from the end card, shop, then everyone boards and the next run s
   const st = townSpots(room.world).shops.weaver.stall;
   Object.assign(room.S.players.p1.tw, { x: st.x + Math.sin(st.h) * 1.5, z: st.z + Math.cos(st.h) * 1.5 });
   msg(room, a, { t: 'cmd', n: 1, c: [{ type: 'buy', item: 'pack' }] }); steps(room, 1);
-  assert.equal(saves.at(-1).pebbles, 28); assert.deepEqual(saves.at(-1).town, { pack: 1 });
+  // the family's 40 pebbles were shared out as the visit began (20 each: src/sim/purses.js); p1 paid from their own
+  assert.deepEqual(saves.at(-1).purses, { p1: 8, p2: 20 }); assert.equal(saves.at(-1).pebbles, 0); assert.deepEqual(saves.at(-1).town, { pack: 1 });
   msg(room, a, { t: 'cmd', n: 2, c: [{ type: 'board', on: true }] }); steps(room, 1);
   assert.equal(room.S.phase, 'town', 'p2 is still walking about');
   msg(room, b, { t: 'cmd', n: 1, c: [{ type: 'board', on: true }] }); steps(room, 1);
