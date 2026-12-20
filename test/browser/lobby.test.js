@@ -17,12 +17,13 @@ test('lobby: daylight practice run, switches, wardrobe, start pad into a night r
   const { page, errors, close } = await openPage(browser, 'src', 'index.html?lobby', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game?.S?.lobby && __game.lobby.on, null, { timeout: 30000 });
-    // no spirit maker first, no title: straight into the glade, in daylight, logo top-left, Learn/practice/tutorial
+    // no spirit maker first, no title: straight into the glade, in daylight, logo at the top between the HUD's top row
+    // and the minimap, Learn/practice/tutorial
     assert.equal(await page.evaluate(() => __game.S.phase), 'play');
     assert.ok(!(await page.evaluate(() => !!__game.maker)), 'no spirit maker over the lobby');
     await page.waitForFunction(() => __game.lobby.daylight > 0.9, null, { timeout: 5000 });
-    const box = await page.evaluate(() => __game.lobby.logoBox);
-    assert.ok(box.x < 40 && box.y < 40 && box.w > 100, `logo top-left ${JSON.stringify(box)}`);
+    const box = await page.evaluate(() => __game.lobby.logoBox), row = await page.locator('#hudRow').boundingBox(), mini = await page.locator('#inset').boundingBox();
+    assert.ok(box.y < 40 && box.w > 150 && box.x >= row.x + row.width && box.x + box.w <= mini.x, `logo at the top between the HUD and the minimap ${JSON.stringify({ box, row, mini })}`);
     assert.equal(await page.getAttribute('#bLearn', 'href'), '/learn/');
     for (const id of ['#bLearn', '#bPractice', '#bTutor']) assert.ok(await page.isVisible(id), id);
 

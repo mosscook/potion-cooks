@@ -750,8 +750,8 @@ function ring(L, r, y, n, col, rot = 0) { const a = []; for (let i = 0; i < n; i
 function strip(L, pts, col) { const a = []; for (let i = 0; i < pts.length - 1; i++) a.push(...pts[i], ...pts[i + 1]); addLines(L, a, col); }
 // radius of a profile at height y (for the liquid and the decorations)
 function profR(prof, y) { for (let i = 1; i < prof.length; i++) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return prof[prof.length - 1][0]; }
-function bottleGeos(kind, color) {
-  const key = kind + ':' + color; if (bottleCache.has(key)) return bottleCache.get(key);
+function bottleGeos(kind, color, withTop = true) {
+  const key = kind + ':' + color + (withTop ? '' : ':open'); if (bottleCache.has(key)) return bottleCache.get(key);
   const lk = BOTTLE_LOOK[kind] || BOTTLE_LOOK.white, F = { p: [], c: [] }, L = { p: [], c: [] }, TF = { p: [], c: [] }, TL = { p: [], c: [] };   // T* = the parts above the neck
   const col = new THREE.Color(color), dim = k => col.clone().multiplyScalar(k).getHex(), bright = col.clone().lerp(WHITE, 0.45).getHex();
   // paper: every part is a cut of its own colour with no edge lines (twine, handles and rings stay drawn lines)
@@ -804,18 +804,19 @@ function bottleGeos(kind, color) {
   const [sr, sy, st] = lk.squat || [1, 1, 1], sq = (A, y0, ky, top0) => { for (let i = 0; i < A.length; i += 3) { A[i] *= sr; A[i + 1] = top0 + (A[i + 1] - y0) * ky; A[i + 2] *= sr; } };
   for (const A of [F.p, L.p]) sq(A, 0, sy, 0);
   for (const A of [TF.p, TL.p]) sq(A, top, st, top * sy);
-  F.p.push(...TF.p); F.c.push(...TF.c); L.p.push(...TL.p); L.c.push(...TL.c);
+  if (withTop) { F.p.push(...TF.p); F.c.push(...TF.c); L.p.push(...TL.p); L.c.push(...TL.c); }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(F.c, 3));
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3));
   const fm = PAPER.on ? paperMat({ vertexColors: true, glow: 0.3 }) : new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const lm = new THREE.LineBasicMaterial({ vertexColors: true });
-  const out = { fg, lg, fm, lm, height: top * sy + 0.3 * st }; bottleCache.set(key, out); return out;
+  const out = { fg, lg, fm, lm, height: withTop ? top * sy + 0.3 * st : top * sy, neck: neckR * sr }; bottleCache.set(key, out); return out;
 }
-// a bottle of drink `kind` ('ember' | 'dew' | 'moss' | 'white'), tinted `color` (defaults to the drink's own)
-export function makeBottle(kind = 'ember', color) {
-  const c = color ?? (DRINKS.find(d => d.id === kind) || WHITE_DRINK).color, G = bottleGeos(kind, c), g = new THREE.Group();
+// a bottle of drink `kind` ('ember' | 'dew' | 'moss' | 'white'), tinted `color` (defaults to the drink's own).
+// open: no cork or stopper, the neck left open (the logo's white potion, art/logo.js, has its spirit popping out of it)
+export function makeBottle(kind = 'ember', color, { open = false } = {}) {
+  const c = color ?? (DRINKS.find(d => d.id === kind) || WHITE_DRINK).color, G = bottleGeos(kind, c, !open), g = new THREE.Group();
   const f = new THREE.Mesh(G.fg, G.fm), l = new THREE.LineSegments(G.lg, G.lm); g.add(f, l);
-  g.userData.fill = f; g.userData.lines = l; g.userData.kind = kind; g.userData.height = G.height; return g;
+  g.userData.fill = f; g.userData.lines = l; g.userData.kind = kind; g.userData.height = G.height; g.userData.neck = G.neck; return g;
 }
 // ---------------------------------------------------------------- bots and the deck inside the beetle
 export function makeBot(color) {

@@ -1,53 +1,42 @@
-// Pixel versions of the logo emblem for the small icon sizes (favicons, and the flat B/C home-screen styles).
-// The outlines are the emblem's own profiles from src/art/logo.js (flask lathe, flame lathe with its curling tip),
-// sampled at pixel centres with no smoothing, so every pixel is a solid colour like the game's unantialiased lines.
-// 16 px is placed by hand: sampled, the orb and the drink turn to mush.
-export const PAL = { bg: '#060708', mint: '#9ff5e6', ember: '#ff8a3d', surface: '#ffd6aa', white: '#ffffff', ink: '#040e0d',
-  glass: '#0e2020', wood: '#d9a86a', woodFill: '#46301a' };
-const FLASK = [[0, 0], [0.3, 0.03], [0.52, 0.2], [0.6, 0.45], [0.52, 0.72], [0.26, 0.9], [0.17, 0.98], [0.17, 1.3], [0.23, 1.36]];
-const FILL_Y = 0.56;
+// Pixel versions of the logo emblem for the icons (favicons and the Home Screen / app icons, style B).
+// The shapes are the emblem's own (src/art/logo.js): the game's White potion bottle (BOTTLE_LOOK.white in
+// src/art/assets.js, squat, at the logo's scale) with its cork-coloured lip, the paper cap knocked off to the upper
+// left and the spirit's flame popping out of the neck with its dark mind-eye spot. The logo's wooden spoon is left out
+// (spoon: true draws it): at icon sizes its bowl only muddled the flame.
+// They are sampled at pixel centres with no smoothing, so every pixel is a solid colour like the game's unantialiased
+// look, and drawn as paper: flat colours, no outlines, each part's left side in its one shadow tone.
+// 16 px is placed by hand: sampled, the eye and the neck turn to mush.
+export const PAL = { bg: '#060708', milk: '#f2efe6', milkSh: '#a9aacd', cork: '#d9c9a6', corkSh: '#9c8f7a',
+  mint: '#9ff5e6', mintSh: '#4f9fc4', eye: '#1d1426', wood: '#d9a86a', woodSh: '#8a5f34' };
+// the White bottle's profile [radius, y] from the base up, times its squat [1.15, 0.84] and the logo's scale (3)
+const SQ = [1.15 * 3, 0.84 * 3];
+export const BOTTLE = [[0, 0], [0.17, 0], [0.18, 0.06], [0.17, 0.3], [0.11, 0.4], [0.085, 0.47], [0.09, 0.5]].map(([r, y]) => [r * SQ[0], y * SQ[1]]);
+const NECK_Y = BOTTLE[BOTTLE.length - 1][1], NECK_R = BOTTLE[BOTTLE.length - 1][0];
 const FLAME = [[0, -0.05], [0.24, 0.04], [0.36, 0.22], [0.36, 0.42], [0.26, 0.6], [0.13, 0.76], [0, 0.94]];
-const SK = 1.25, FLAME_Y = 1.2;
+const SK = 1.08, FLAME_Y = NECK_Y - 0.12;
 const curl = y => Math.max(0, y - 0.3) ** 2 * 0.9;
+// what the icon frames: the cap on the left, the bottle's right side, the bottle's foot to the flame's tip
+const BOX = [-1.02, 0.72, -0.04, FLAME_Y + 0.94 * SK + 0.04];
 
-// hand-placed 16 px icons: . background, m mint, k spirit ink, w the orb, g glass, l drink surface, e drink
-const HAND = {
-  emblem: `
+// hand-placed 16 px icon: . background, w milk, W milk shade, c cork, C cork shade, m mint, M mint shade, e eye
+const HAND = `
 ................
-..........m.....
-.........mm.....
-........mkm.....
-......mmkkm.....
-.....mkkkkkm....
-.....mkwwkkm....
-.....mkwwkkm....
-......mkkkm.....
-.......mgm......
-.....mmgggmm....
-....mlllllllm...
-...meeeeeeeeem..
-...meeeeeeeeem..
-....mmmmmmmmm...
-................`,
-  eye: `
-................
-................
-...........m....
 ..........mm....
-.........mkm....
-.......mmkkm....
-......mkkkkm....
-.....mkkkkkkm...
-....mkkwwkkkm...
-....mkkwwkkkm...
-....mkkkkkkkm...
-....mkkkkkkm....
-.....mkkkkkm....
-......mmmmm.....
-................
-................`,
-};
-const HAND_PAL = { '.': 'bg', m: 'mint', k: 'ink', w: 'white', g: 'glass', l: 'surface', e: 'ember' };
+....cc...mmm....
+..cccC..Mmmmm...
+.cCC....Mmemm...
+........Mmemm...
+........MMmmm...
+........CCccc...
+........WWwww...
+.......WWwwwww..
+......WWwwwwwww.
+......WWwwwwwww.
+......WWwwwwwww.
+......WWwwwwwww.
+......WWwwwwwww.
+................`;
+const HAND_PAL = { '.': 'bg', w: 'milk', W: 'milkSh', c: 'cork', C: 'corkSh', m: 'mint', M: 'mintSh', e: 'eye' };
 
 function inside(poly, x, y) {
   let c = false;
@@ -59,40 +48,40 @@ function inside(poly, x, y) {
 }
 // a lathe profile [[r, y]] as a closed 2D outline; f(r, y) -> [x, y]
 const outline = (prof, f) => [...prof.map(([r, y]) => f(r, y)), ...prof.slice().reverse().map(([r, y]) => f(-r, y))];
+const profR = (prof, y) => { for (let i = 1; i < prof.length; i++) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return prof[prof.length - 1][0]; };
 
-// grid[N][N] of palette keys. kind: 'emblem' (flask, spirit, spoon) or 'eye' (the spirit alone)
-export function pixelIcon(N, { kind = 'emblem', pad, spoon = N >= 32 } = {}) {
-  if (N === 16) return HAND[kind].trim().split('\n').map(row => [...row].map(c => HAND_PAL[c]));
-  const eye = kind === 'eye';
-  const flame = outline(FLAME, (r, y) => [(r + curl(y)) * SK, y * SK + FLAME_Y]);
-  const flask = outline(FLASK, (r, y) => [r, y]);
-  const lp = []; for (const [r, y] of FLASK) { if (y >= FILL_Y) break; lp.push([r * 0.82, y + 0.02]); }
-  lp.push([0.6 * 0.92 * 0.82, FILL_Y]);
-  const liquid = outline(lp, (r, y) => [r, y]);
-  const [x0, x1, y0, y1] = eye ? [-0.5, 0.85, 1.1, FLAME_Y + 0.94 * SK + 0.05] : [-0.75, 0.85, -0.08, FLAME_Y + 0.94 * SK + 0.04];
-  const p = pad ?? (N >= 48 ? 0.12 : 0.07), s = Math.max(x1 - x0, y1 - y0), sc = N * (1 - 2 * p) / s, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+// grid[N][N] of palette keys: the emblem at N x N pixels. pad: the margin round it, as a share of N (16 px with no pad
+// is the hand-placed grid)
+export function pixelIcon(N, { pad, spoon = false } = {}) {
+  if (N === 16 && !pad) return HAND.trim().split('\n').map(row => [...row].map(c => HAND_PAL[c]));
+  const [x0, x1, y0, y1] = BOX;
+  const p = pad ?? (N >= 48 ? 0.1 : 0.05), s = Math.max(x1 - x0, y1 - y0), sc = N * (1 - 2 * p) / s, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const at = (i, j) => [(i + 0.5 - N / 2) / sc + cx, (N / 2 - j - 0.5) / sc + cy];
   const grid = Array.from({ length: N }, () => Array(N).fill('bg'));
-  const mask = poly => Array.from({ length: N }, (_, j) => Array.from({ length: N }, (_, i) => inside(poly, ...at(i, j))));
-  const edge = (m, i, j) => m[j][i] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !m[j + b]?.[i + a]);
-  const paint = (m, line, fill) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (m[j][i]) grid[j][i] = edge(m, i, j) ? line : fill; };
-  if (spoon && !eye) {
-    // the wooden spoon crossed behind the flask: handle and bowl, turned like the logo's
-    const a = -0.62, ca = Math.cos(a), sa = Math.sin(a), rot = ([x, y]) => [0.35 + x * ca - y * sa, 0.85 + x * sa + y * ca];
-    const hw = Math.max(0.06, 1.2 / sc);
-    paint(mask([[-hw, -0.45], [hw, -0.45], [hw, 0.75], [-hw, 0.75]].map(rot)), 'wood', 'woodFill');
-    paint(mask(Array.from({ length: 8 }, (_, k) => rot([0.2 * Math.cos(k * Math.PI / 4), 1 + 0.29 * Math.sin(k * Math.PI / 4)]))), 'wood', 'woodFill');
+  // paint every pixel inside `test(x, y)`: lit colour, or the shade colour where shade(x, y)
+  const paint = (test, lit, sh, shade = () => false) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [x, y] = at(i, j); if (test(x, y)) grid[j][i] = shade(x, y) ? sh : lit; } };
+  const poly = P => (x, y) => inside(P, x, y);
+  if (spoon) {
+    // the wooden spoon crossed behind the bottle, turned like the logo's (pivot (0.05, 0.75), -0.62 rad)
+    const a = -0.62, ca = Math.cos(a), sa = Math.sin(a), rot = ([x, y]) => [0.05 + x * ca - y * sa, 0.75 + x * sa + y * ca];
+    const hw = Math.max(0.05, 0.6 / sc);
+    paint(poly([[-hw, -1], [hw, -1], [hw, 0.72], [-hw, 0.72]].map(rot)), 'wood', 'woodSh');
+    const bowl = Array.from({ length: 12 }, (_, k) => rot([0.21 * Math.cos(k * Math.PI / 6), 0.94 + 0.3 * Math.sin(k * Math.PI / 6)]));
+    paint(poly(bowl), 'wood', 'woodSh', (x, y) => y < 1.45);
   }
-  if (!eye) {
-    const mf = mask(flask), ml = mask(liquid);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (mf[j][i]) grid[j][i] = 'glass'; if (ml[j][i]) grid[j][i] = 'ember'; }
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (ml[j][i]) { grid[j][i] = 'surface'; break; }   // the bright drink surface
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (edge(mf, i, j)) grid[j][i] = 'mint';
-  }
-  paint(mask(flame), 'mint', 'ink');
-  // the orb, the spirit's mind eye: never smaller than a pixel or two
-  const ox = 0.02 * SK + 0.06, oy = 0.34 * SK + FLAME_Y, orr = Math.max(0.12, 1 / sc);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [x, y] = at(i, j); if ((x - ox) ** 2 + (y - oy) ** 2 <= orr * orr) grid[j][i] = 'white'; }
+  // the spirit: the flame popping out of the neck, its underside and left in shade, the mind eye a dark spot on its front
+  const flame = outline(FLAME, (r, y) => [(r + curl(y)) * SK, y * SK + FLAME_Y]);
+  paint(poly(flame), 'mint', 'mintSh', (x, y) => { const ly2 = (y - FLAME_Y) / SK; return ly2 < 0.12 || x < (curl(ly2) - 0.42 * profR(FLAME, ly2)) * SK; });
+  const ex = 0.06 * SK, ey = 0.3 * SK + FLAME_Y, erx = Math.max(0.085, 0.75 / sc), ery = Math.max(0.11, 0.95 / sc);
+  paint((x, y) => ((x - ex) / erx) ** 2 + ((y - ey) / ery) ** 2 <= 1, 'eye', 'eye');
+  // the White bottle, its left side in shade, and the cork-coloured lip round the open neck
+  paint(poly(outline(BOTTLE, (r, y) => [r, y])), 'milk', 'milkSh', (x, y) => x < -0.42 * profR(BOTTLE, y));
+  const lr = NECK_R * 1.18, ly = NECK_Y - 0.04;
+  paint((x, y) => Math.abs(x) <= lr && y >= ly - 0.08 && y <= ly + 0.08, 'cork', 'corkSh', x => x < -0.45 * lr);
+  // the cap, knocked off: a tilted flat disc up on the left, its lower edge in shade
+  const ccx = -0.62, ccy = NECK_Y + 0.5, ca2 = Math.cos(0.5), sa2 = Math.sin(0.5), cr = NECK_R * 1.35;
+  paint((x, y) => { const u = (x - ccx) * ca2 + (y - ccy) * sa2, v = -(x - ccx) * sa2 + (y - ccy) * ca2; return (u / cr) ** 2 + (v / (cr * 0.42)) ** 2 <= 1; },
+    'cork', 'corkSh', (x, y) => -(x - ccx) * sa2 + (y - ccy) * ca2 < -cr * 0.12);
   return grid;
 }
 

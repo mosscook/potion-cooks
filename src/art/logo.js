@@ -1,12 +1,13 @@
-// Potion Cooks logo: a 3D wireframe emblem (a spirit popping out of a potion flask, a wooden spoon crossed behind)
+// Potion Cooks logo: a 3D emblem (a spirit popping out of the White potion, a wooden spoon crossed behind)
 // and the title lettering, chunky ultra-low-poly block capitals with octagon curves (Moss, 2026-12-16).
 // Used at the bottom centre of the landing diorama (potioncooks.com/) and in the asset viewer (Brand › Logo).
 // Units: cap height 1. The logo is centred on its root's origin; +y up, +z faces the viewer.
 import * as THREE from 'three';
-import { wire, polyline, circlePts, haloTex, DRINKS } from './assets.js';
+import { wire, haloTex, makeBottle, PAPER } from './assets.js';
+import { EYE_DARK } from './clay-spirit.js';
 
 const TAU = Math.PI * 2;
-export const LOGO_COLORS = { potion: 0xffcf6b, cooks: 0x9ff5e6, glass: 0xbff6ee, spirit: 0x9ff5e6, orb: 0xffffff, wood: 0xd9a86a };
+export const LOGO_COLORS = { potion: 0xffcf6b, cooks: 0x9ff5e6, milk: 0xf2efe6, cap: 0xd9c9a6, spirit: 0x9ff5e6, orb: 0xffffff, wood: 0xd9a86a };
 export const LOGO_LAYOUTS = { row: 'Row', stack: 'Stacked', emblem: 'Emblem', title: 'Title' };
 export const LOGO_DEFAULTS = { layout: 'row', depth: 0.3, sway: 1, bounce: 1, intro: true };
 
@@ -51,67 +52,57 @@ function makeWord(text, color, depth) {
   return { g, letters, width };
 }
 
-// ---------------------------------------------------------------- emblem: a spirit popping out of a flask
+// ---------------------------------------------------------------- emblem: a spirit popping out of the white potion
+// The potion is the game's own White bottle (makeBottle in art/assets.js, the squat milk bottle; Moss 2026-12-20:
+// "use the new potion brews ... just a white potion"), its cork left off so the spirit can pop out of the neck, and
+// its flat paper cap knocked off to one side.
 // glow that adds light but leaves the render target's alpha alone, so it lays over the scene as pure light
-function glowMat(color, opacity) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-}
 function glowHalo(color, size, opacity) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
   s.scale.set(size, size, 1); return s;
 }
 const lathe = (prof, sides) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), sides);
-const FLASK = [[0, 0], [0.3, 0.03], [0.52, 0.2], [0.6, 0.45], [0.52, 0.72], [0.26, 0.9], [0.17, 0.98], [0.17, 1.3], [0.23, 1.36]];
-const FILL_Y = 0.56;
-function profR(y) { for (let i = 1; i < FLASK.length; i++) { const [r0, y0] = FLASK[i - 1], [r1, y1] = FLASK[i]; if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return FLASK[FLASK.length - 1][0]; }
+export const LOGO_BOTTLE = 3;     // the White bottle's scale in the emblem (it is about 1.26 tall and 1.25 wide)
+export const LOGO_FLAME = [[0, -0.05], [0.24, 0.04], [0.36, 0.22], [0.36, 0.42], [0.26, 0.6], [0.13, 0.76], [0, 0.94]];
+export const LOGO_CURL = y => Math.max(0, y - 0.3) ** 2 * 0.9;   // how far the flame's tip curls to one side at height y
 
 function makeEmblem() {
   const g = new THREE.Group(), C = LOGO_COLORS;
-  // wooden spoon crossed behind the flask
+  // wooden spoon crossed behind the bottle
   const spoon = new THREE.Group();
   spoon.add(wire(new THREE.BoxGeometry(0.09, 1.7, 0.06, 1, 1, 1).translate(0, -0.15, 0), C.wood, 0x120b05));
   const bowl = wire(new THREE.SphereGeometry(0.2, 6, 4).scale(1, 1.45, 0.3).translate(0, 0.94, 0.03), C.wood, 0x120b05);
   spoon.add(bowl); spoon.position.set(0.05, 0.75, -0.72); spoon.rotation.z = -0.62; g.add(spoon);
-  // flask: drink-tinted glass light, pale edges, a lip ring at the neck
-  const glassGeo = lathe(FLASK, 7);
-  const glass = new THREE.Mesh(glassGeo, glowMat(C.glass, 0.07)); g.add(glass);
-  // the inside of the far wall is solid dark, so the spoon and the scene behind don't show through the drink
-  const back = new THREE.Mesh(glassGeo, new THREE.MeshBasicMaterial({ color: 0x030809, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })); g.add(back);
-  g.add(wire(glassGeo, C.glass, null));
-  const lip = polyline(circlePts(0.24, 7, 1.36), C.glass, { loop: true }); g.add(lip);
-  // the drink inside: an inset body up to the fill line, a bright surface ring; its colour drifts through the drinks
-  const lp = []; for (const [r, y] of FLASK) { if (y >= FILL_Y) break; lp.push([r * 0.82, y + 0.02]); }
-  const lr = profR(FILL_Y) * 0.82; lp.push([lr, FILL_Y], [0, FILL_Y]);
-  const liqGeo = lathe(lp, 7), liqMat = glowMat(DRINKS[0].color, 0.38), liq = new THREE.Mesh(liqGeo, liqMat); g.add(liq);
-  const liqLines = wire(liqGeo, DRINKS[0].color, null); liqLines.userData.lines.material.transparent = true; liqLines.userData.lines.material.opacity = 0.55; g.add(liqLines);
-  const surf = polyline(circlePts(lr, 7, FILL_Y), 0xffffff, { loop: true }); g.add(surf);
-  // bubbles rising through the drink
-  const bubbles = [0, 1, 2].map(i => { const b = wire(new THREE.OctahedronGeometry(0.055, 0), 0xffffff, null); b.userData.ph = i / 3; b.userData.x = [-0.18, 0.12, -0.02][i]; g.add(b); return b; });
-  // the spirit: a single-mass flame leaning out of the neck, black fill, its white orb (the mind eye) inside
-  const spirit = new THREE.Group(); spirit.position.y = 1.2; g.add(spirit); const SK = 1.2;
-  const fp = [[0, -0.05], [0.24, 0.04], [0.36, 0.22], [0.36, 0.42], [0.26, 0.6], [0.13, 0.76], [0, 0.94]];
-  const flameGeo = lathe(fp, 5), pp = flameGeo.attributes.position;
-  for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); pp.setX(i, pp.getX(i) + Math.max(0, y - 0.3) ** 2 * 0.9); }   // the tip curls to one side
+  // the White potion, uncorked
+  const bottle = makeBottle('white', undefined, { open: true }); bottle.scale.setScalar(LOGO_BOTTLE); g.add(bottle);
+  const neckY = bottle.userData.height * LOGO_BOTTLE, neckR = bottle.userData.neck * LOGO_BOTTLE;
+  // its flat paper cap, knocked off: tumbling in the air beside the neck
+  const cap = wire(new THREE.CylinderGeometry(neckR * 1.35, neckR * 1.35, 0.07, 6), C.cap, C.cap); g.add(cap);
+  // a cork-coloured lip round the open neck
+  g.add(wire(new THREE.CylinderGeometry(neckR * 1.18, neckR * 1.1, 0.1, 6, 1, true).translate(0, neckY - 0.04, 0), C.cap, C.cap));
+  // the spirit: a single-mass flame leaning out of the neck, its mind eye on its front
+  const spirit = new THREE.Group(); spirit.position.y = neckY - 0.12; g.add(spirit); const SK = 1.08;
+  const flameGeo = lathe(LOGO_FLAME, 5), pp = flameGeo.attributes.position;
+  for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); pp.setX(i, pp.getX(i) + LOGO_CURL(y)); }   // the tip curls to one side
   flameGeo.computeVertexNormals();
   const flame = wire(flameGeo, C.spirit, 0x020807); spirit.add(flame);
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: C.orb })); orb.position.set(0.02, 0.32, 0.4); spirit.add(orb);
-  const orbHalo = glowHalo(0xffffff, 0.7, 0.5); orbHalo.position.copy(orb.position); spirit.add(orbHalo);
-  const halo = glowHalo(DRINKS[0].color, 2.6, 0.22); halo.position.set(0, 0.55, -0.2); g.add(halo);
-  const col = new THREE.Color(), cA = new THREE.Color(), cB = new THREE.Color();
+  // paper: the game's plain dark spot (clay-spirit.js); the wire look keeps the white orb glowing inside the black flame
+  const eye = PAPER.on
+    ? new THREE.Mesh(new THREE.CircleGeometry(0.12, 7).scale(0.78, 1, 1), new THREE.MeshBasicMaterial({ color: EYE_DARK, side: THREE.DoubleSide }))
+    : new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: C.orb }));
+  eye.position.set(0.02, 0.3, PAPER.on ? 0.375 : 0.4); spirit.add(eye);
+  const eyeHalo = PAPER.on ? null : glowHalo(0xffffff, 0.7, 0.5); if (eyeHalo) { eyeHalo.position.copy(eye.position); spirit.add(eyeHalo); }
+  const halo = glowHalo(C.milk, 2.6, 0.22); halo.position.set(0, 0.55, -0.2); g.add(halo);
   const tick = t => {
-    // drink colour: hold each drink, then blend to the next
-    const n = DRINKS.length, k = ((t / 3.2) % n + n) % n || 0, i = Math.floor(k) % n, f = THREE.MathUtils.smoothstep(k - i, 0.7, 1);
-    col.copy(cA.setHex(DRINKS[i].color)).lerp(cB.setHex(DRINKS[(i + 1) % DRINKS.length].color), f);
-    liqMat.color.copy(col); liqLines.userData.lines.material.color.copy(col); halo.material.color.copy(col);
-    for (const b of bubbles) { const p = (t * 0.45 + b.userData.ph) % 1; b.position.set(b.userData.x + Math.sin(t * 3 + b.userData.ph * 9) * 0.03, 0.08 + p * (FILL_Y - 0.1), 0.05); b.scale.setScalar(0.6 + p * 0.6); }
-    surf.position.y = Math.sin(t * 2.3) * 0.012; surf.rotation.z = Math.sin(t * 1.7) * 0.05;
-    // the spirit sways, breathes and flickers; the mind eye bobs inside it
+    // the cap hangs where it flew off, turning over slowly
+    const ct = t * 1.3; cap.position.set(-0.6 + Math.sin(ct * 0.8) * 0.03, neckY + 0.5 + Math.sin(ct) * 0.06, 0.15);
+    cap.rotation.set(0.45 + Math.sin(ct * 0.7) * 0.15, 0, 0.5 + Math.sin(ct * 0.9) * 0.15);
+    // the spirit sways, breathes and flickers; the mind eye bobs on it
     spirit.rotation.z = Math.sin(t * 1.6) * 0.12 - 0.05; spirit.rotation.y = Math.sin(t * 0.7) * 0.5;
     const fl = 1 + Math.sin(t * 9.1) * 0.03 + Math.sin(t * 13.7) * 0.02;
     spirit.scale.set(SK / Math.sqrt(fl), SK * fl * (1 + Math.sin(t * 2.2) * 0.05), SK / Math.sqrt(fl));
-    orb.position.y = 0.32 + Math.sin(t * 2.2 + 1) * 0.03; orbHalo.position.y = orb.position.y;
+    eye.position.y = 0.3 + Math.sin(t * 2.2 + 1) * 0.03; if (eyeHalo) eyeHalo.position.y = eye.position.y;
   };
   return { g, tick, width: 1.3, height: 2.35 };
 }

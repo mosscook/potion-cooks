@@ -5,8 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <!-- site icons: made by npm run icons (scripts/make-icons.mjs) -->
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="120x120" href="/icons/apple-touch-icon-120.png">
+<link rel="apple-touch-icon" sizes="152x152" href="/icons/apple-touch-icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="/icons/apple-touch-icon-167.png">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#9ff5e6">
+<meta name="application-name" content="Potion Cooks">
+<meta name="msapplication-TileColor" content="#060708">
+<meta name="msapplication-config" content="/browserconfig.xml">
 <script>
 // iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
 (() => {
@@ -279,7 +288,7 @@ V.logoLayout = 'row'; V.logoSway = true; V.logoIntro = 0;
 const LOGO_VARIANTS = [
   { id: 'row', name: LOGO_LAYOUTS.row, desc: 'The landing layout: POTION, the emblem, COOKS in one line. Letters pop in one by one, then bob; the whole logo sways so its depth shows.' },
   { id: 'stack', name: LOGO_LAYOUTS.stack, desc: 'The emblem above the title, for tall screens (the landing switches to this in portrait).' },
-  { id: 'emblem', name: LOGO_LAYOUTS.emblem, desc: 'The emblem alone: a spirit popping out of a potion flask, its white mind eye showing, a wooden spoon crossed behind. The drink drifts through Ember, Dew and Moss.' },
+  { id: 'emblem', name: LOGO_LAYOUTS.emblem, desc: 'The emblem alone: a spirit popping out of the White potion (the game\'s milk bottle), its cap knocked off and tumbling, its mind eye on its front, a wooden spoon crossed behind.' },
   { id: 'title', name: LOGO_LAYOUTS.title, desc: 'The title lettering alone: chunky low-poly capitals with octagon curves, black fills and glowing edges.' },
 ];
 function logoModel(layout) {

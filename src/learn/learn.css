@@ -32,7 +32,9 @@ code { font: .88em var(--mono); background: var(--panel); border: 1px solid var(
 .icon-btn:active { background: var(--panel2); }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; min-width: 0; height: 44px; padding-right: 4px; }
 .brand .emblem { width: 30px; height: 30px; stroke-width: 1.6; }
-.emblem .flask { stroke: var(--mint); } .emblem .drink { stroke: var(--ember); } .emblem .flame { stroke: var(--mint); fill: rgba(159, 245, 230, .12); } .emblem .orb { fill: #fff; stroke: none; }
+/* the logo emblem: the spirit popping out of the White potion, its cap knocked off (src/art/logo.js) */
+.emblem .flame { fill: var(--mint); stroke: none; } .emblem .eye { fill: #1d1426; stroke: none; } .emblem .bottle { fill: #f2efe6; stroke: none; }
+.emblem .lip, .emblem .cap { stroke: #d9c9a6; stroke-width: 2.2; stroke-linecap: round; fill: none; }
 .brand .word { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 15px; white-space: nowrap; }
 .brand .potion { color: var(--amber); } .brand .cooks { color: var(--mint); }
 .brand .learn { font-size: 13px; color: var(--muted); border-left: 1px solid var(--line2); padding-left: 8px; letter-spacing: .04em; }

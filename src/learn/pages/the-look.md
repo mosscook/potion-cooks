@@ -36,7 +36,9 @@ Player spirits wear a **base look**: a clear silhouette made of a few parts (rou
 
 ## The logo
 
-The **Potion Cooks** logo is a 3D wireframe emblem, a spirit popping out of a potion flask with a wooden spoon crossed behind, over chunky low-poly capitals: amber **POTION**, mint **COOKS**. It sits on the landing page at [potioncooks.com](/).
+The **Potion Cooks** logo is a 3D emblem, a mint spirit popping out of a **White potion** (the game's own milk bottle, its cap knocked off and tumbling) with a wooden spoon crossed behind, between chunky low-poly capitals: amber **POTION**, mint **COOKS**. It sits at the top of the screen in the [practice lobby](practice-lobby).
+
+The site's icons are the same emblem as pixel art, without the spoon: the browser tab, bookmarks, the iPad and iPhone Home Screen, Safari's pinned tabs, Android and desktop app installs and Windows Start tiles all have their own size of it.
 
 {{model logo The logo in 3D. Its letters bob and the whole logo sways so its depth shows.}}
 

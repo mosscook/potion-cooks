@@ -1,51 +1,46 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title>
-<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body>
+<!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title></head><body>
 <script type="module">
-// Renders every icon file (see scripts/make-icons.mjs). window.makeIcons(style) -> { 'path under src/': dataURL }
-import * as THREE from 'three';
-import { makeLogo } from '/src/art/logo.js';
-import { pixelIcon, drawGrid } from './pixel.js';
+// Renders every raster icon file (see scripts/make-icons.mjs). window.makeIcons() -> { 'path under src/': dataURL }
+import { pixelIcon, drawGrid, PAL } from './pixel.js';
 
-const BG = 0x060708;
-// the 3D emblem from src/art/logo.js, unantialiased like the game. room: how much space around it (1 tight)
-function emblem3d(size, room = 1, px = 1) {
-  const n = Math.round(size / px);
-  const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-  r.setPixelRatio(1); r.setSize(n, n);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG);
-  const logo = makeLogo({ layout: 'emblem', intro: false, sway: 0, bounce: 0 });
-  scene.add(logo.root); logo.tick(1.2);   // t = 1.2: the drink is Ember, the spirit leans toward the spoon
-  // icon look: a solid drink colour and fainter glass and glow, so the drink still reads at 76 pt
-  logo.root.traverse(m => {
-    const mt = m.material; if (!mt) return;
-    if (m.isSprite) mt.opacity *= 0.5;
-    else if (mt.blending === THREE.CustomBlending && mt.opacity < 0.1) mt.opacity = 0.02;
-    else if (mt.blending === THREE.CustomBlending) m.material = new THREE.MeshBasicMaterial({ color: mt.color.clone().multiplyScalar(0.9) });
-  });
-  logo.root.rotation.set(0.2, -0.5, 0);   // three-quarter view: the spoon clear of the flask on the right
-  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100); cam.position.set(0.1, 0.6, 8.4 * room); cam.lookAt(0.1, 0.1, 0);
-  r.render(scene, cam);
-  const out = document.createElement('canvas'); out.width = out.height = size;
-  const c = out.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(r.domElement, 0, 0, size, size);
-  r.dispose(); return out;
+// size x size: the emblem as chunky pixel art, each cell k x k real pixels (k a whole number, so every cell is the same
+// size); a sampled grid at 1:1 for the small favicons. pad: margin as a share of the grid; corner: rounded tab corners
+function icon(size, { pad, corner = 0, w = size, mono = false } = {}) {
+  const k = size < 64 ? 1 : Math.max(2, Math.round(size / 60)), n = Math.floor(size / k), off = Math.floor((size - n * k) / 2);
+  const grid = pixelIcon(n, { pad }), c = document.createElement('canvas'); c.width = w; c.height = size;
+  const ctx = c.getContext('2d');
+  if (mono) {   // Android's themed icon: a white silhouette on clear, the system tints it
+    ctx.fillStyle = '#fff'; grid.forEach((row, j) => row.forEach((v, i) => { if (v !== 'bg') ctx.fillRect(off + i * k, off + j * k, k, k); })); return c;
+  }
+  if (!corner) { ctx.fillStyle = PAL.bg; ctx.fillRect(0, 0, w, size); }
+  ctx.translate(Math.floor((w - size) / 2) + off, off); drawGrid(ctx, grid, k, corner); return c;
 }
-function pixel(size, kind, opts = {}) {
-  const grid = pixelIcon(opts.grid ?? size, { kind, pad: opts.pad }), k = size / grid.length;
-  const out = document.createElement('canvas'); out.width = out.height = size;
-  drawGrid(out.getContext('2d'), grid, k, opts.corner ?? 0); return out;
-}
-// style B (the site's): pixel emblem everywhere. A: 3D emblem on the home screen, pixel emblem in tabs. C: the spirit alone.
-window.makeIcons = (style = 'B') => {
-  const kind = style === 'C' ? 'eye' : 'emblem';
-  const big = (size, room = 1) => style === 'A' ? emblem3d(size, room) : pixel(size, kind, { grid: size >= 180 ? 60 + (size % 60 ? 4 : 0) : size, pad: (kind === 'eye' ? 0.14 : 0.1) * room });
+window.makeIcons = () => {
   const files = {
-    'icons/favicon-16.png': pixel(16, kind, { corner: 2 }),
-    'icons/favicon-32.png': pixel(32, kind, { corner: 4 }),
-    'icons/favicon-48.png': pixel(48, kind, { corner: 6 }),
-    'apple-touch-icon.png': big(180),
-    'icons/icon-192.png': big(192),
-    'icons/icon-512.png': big(512),
-    'icons/icon-maskable-512.png': big(512, 1.25),
+    // browser tabs, bookmarks, search results (multiples of 48 for Google), favicon.ico is made from 16/32/48
+    'icons/favicon-16.png': icon(16, { corner: 2 }),
+    'icons/favicon-32.png': icon(32, { corner: 4 }),
+    'icons/favicon-48.png': icon(48, { corner: 6 }),
+    'icons/favicon-96.png': icon(96, { corner: 12 }),
+    // iOS / iPadOS Home Screen and Safari favourites (opaque: iOS rounds the corners itself). The root files are the
+    // ones iOS asks for when a page names none; the sized ones are iPhone (120), iPad (152), iPad Pro (167)
+    'apple-touch-icon.png': icon(180),
+    'apple-touch-icon-precomposed.png': icon(180),
+    'icons/apple-touch-icon-120.png': icon(120),
+    'icons/apple-touch-icon-152.png': icon(152),
+    'icons/apple-touch-icon-167.png': icon(167),
+    // the web app manifest: Android, Chrome / Edge installs, macOS Add to Dock; maskable keeps the emblem in the
+    // middle 80 % circle that a launcher's mask never cuts; monochrome is Android's themed icon
+    'icons/icon-192.png': icon(192),
+    'icons/icon-512.png': icon(512),
+    'icons/icon-maskable-192.png': icon(192, { pad: 0.22 }),
+    'icons/icon-maskable-512.png': icon(512, { pad: 0.22 }),
+    'icons/icon-monochrome-512.png': icon(512, { pad: 0.22, mono: true }),
+    // Windows Start tiles (browserconfig.xml): drawn at Windows' 1.8x tile scale
+    'icons/mstile-128.png': icon(128, { pad: 0.16 }),
+    'icons/mstile-270.png': icon(270, { pad: 0.2 }),
+    'icons/mstile-558x270.png': icon(270, { pad: 0.2, w: 558 }),
+    'icons/mstile-558.png': icon(558, { pad: 0.2 }),
   };
   return Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')]));
 };
