@@ -248,6 +248,16 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 /* Map: back to following the beetle after a drag, in the right corner */
 #bRecenter{position:fixed;right:var(--R);bottom:var(--B);width:88px;height:88px;color:#7fe0d0;border-color:#7fe0d0}
 #bRecenter .ic{width:52%;height:52%}
+/* the Map station's bag of lenses (game/map-bag.js): bottom left, its lenses in a row beside it */
+#bBag{position:fixed;left:var(--L);bottom:var(--B);color:#e9d8b0;border-color:#8a7a60}
+#bBag.on{border-color:#e9d8b0}
+#bBag.open{background:color-mix(in srgb,#e9d8b0 20%,rgba(6,10,12,.6))}
+#bagCard{position:fixed;left:calc(var(--L) + 84px);bottom:calc(var(--B) + 8px);z-index:6;display:flex;gap:10px;padding:8px;border-radius:40px;background:rgba(5,8,10,.92);border:2px solid var(--line)}
+#bagCard[hidden]{display:none}
+#bagCard .btn{width:56px;height:56px;color:var(--lc);border-color:color-mix(in srgb,var(--lc) 45%,transparent)}
+#bagCard .btn .ic{width:54%;height:54%}
+#bagCard .btn.on{background:var(--lc);color:#06100f;border-color:var(--lc)}
+#bagCard .btn.on .n{color:var(--lc)}
 /* Steer: Rest beds the cafe down (sim/rest.js), above the look stick; lit while it rests */
 #bRest{position:fixed;right:calc(var(--R) + 58px);bottom:calc(var(--B) + 186px);width:88px;height:88px;color:#c49bff;border-color:#c49bff}
 #bRest .ic{width:54%;height:54%}
@@ -327,7 +337,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
 body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bPounce,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
-body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
+body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin,body.watching #bBag,body.watching #bagCard{display:none!important}
 body.watching #growBox{pointer-events:none}body.watching #mGrow{display:none!important}
 body.watching #hud{left:var(--L)}
 #watchBar{position:fixed;left:50%;bottom:var(--B);transform:translateX(-50%);display:flex;gap:12px;align-items:center;z-index:4}
@@ -449,6 +459,8 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <button class="btn" id="bPounce" aria-label="Pounce" hidden data-icon="pounce"></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
+<button class="btn" id="bBag" aria-label="Map lenses" aria-expanded="false" hidden data-icon="pack"></button>
+<div id="bagCard" hidden role="group" aria-label="Map lenses"></div>
 <button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>
 <div id="navPin" hidden aria-label="Next marker"><i></i><span data-icon="pin"></span></div>
 <div id="overlay"><div class="card" id="card">
@@ -463,7 +475,7 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
   <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
   <b>U</b><span>UFO: morph into the glider · back</span><b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>Space · Shift</b><span>glider: climb · dive</span><b>1 to 4</b><span>waymarks: pin · star · warning · trail</span><b>M</b><span>sound on · off</span>
-  <b>T (hold) · C · R</b><span>Beast: tail · camouflage · orb</span><b>P</b><span>pause · carry on, for everyone</span>
+  <b>T (hold) · C · R</b><span>Beast: tail · camouflage · orb</span><b>P</b><span>pause · carry on, for everyone</span><b>B</b><span>Map: the bag of lenses</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module" src="./game/main.js"></script>

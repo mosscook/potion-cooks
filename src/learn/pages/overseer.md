@@ -2,7 +2,7 @@
 summary: The UFO, which morphs into a glider to travel, and the towers it drops to hold off swarm waves.
 status: live
 code: src/sim/overseer.js, src/sim/towers.js, src/sim/sky.js, src/sim/waymarks.js, src/sim/mines.js, src/sim/sleepy.js, src/game/features/waymarks.js, src/art/overseer.js, src/art/towers.js, src/art/sky.js, src/art/mines.js, src/game/overseer-out.js, src/game/sleepy-drop.js, src/content/avatars.js, src/content/towers.js, src/content/sky.js, src/content/mines.js, src/content/sleepy.js
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 ## A UFO that turns into a glider
 
@@ -102,7 +102,7 @@ From up high the UFO sees farther than anyone, so as the **glider** it marks the
 
 ![Steer view with the UFO's waymarks](img/waymarks.jpg "What the steerer sees: pale arrows of a trail on the ground ahead, a gold star and a red warning floating over the forest.")
 
-Stars and warnings float as round badges over the ground, so the steerer can see them from far off. A warning has a spiky ring on the ground. A trail is a line of pale blue arrows lying on the ground, pointing the way it was flown. They all show on the Map chart and on everyone's minimap too.
+Stars and warnings stand on the ground as a glowing ring under a thin pole in their colour, so the steerer can see them from far off. A warning's ring is spiky. The round badge with the icon only floats over them up close, except for the UFO, which sees badges from far off. A trail is a line of pale blue arrows lying on the ground, pointing the way it was flown. They all show on the Map chart and on everyone's minimap too, as a plain gold star and a red spiky ring.
 
 Mark the same spot again to take a star or warning away, or a star on a warning to turn it into a star. When there are too many, the oldest star or trail goes. At the Map station, a tap on a star, warning or trail takes it away.
 

@@ -2,7 +2,7 @@
 summary: The twelve ingredients, where and when they grow, carrying them home, and what they do in a brew.
 status: live
 code: src/sim/forage.js, src/content/ingredients.js, src/content/forage.js, src/art/plants.js
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 ## Why forage
 
@@ -38,7 +38,7 @@ Each ingredient has a **ripe window** on the night clock. Emberberries are ripe 
 - **Bramblenuts** grow only deep inside the [bramble mazes](brambles), where the shadow spirits sleep: a rare prize for a brave forager.
 
 > [!tip] Scout first, then pick
-> Plants show on the [Map](map-station) as diamonds in their colour once the fog is cleared. Send the Beast ahead to find a patch, mark it, and pick on the way past.
+> Plants show on the [Map](map-station) as diamonds in their colour once the fog is cleared: turn on the Forage lens in the [bag](map-station#the-bag). The minimap always shows the ones round you. Send the Beast ahead to find a patch, mark it, and pick on the way past.
 
 ## What the others do
 

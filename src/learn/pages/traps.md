@@ -2,11 +2,11 @@
 summary: Three kinds of trap, each laid for one avatar and cleared by another, so the family spots them, sees them on the map and works together.
 status: live
 code: src/sim/traps.js, src/art/traps.js, src/content/traps.js, src/game/features/traps.js
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 ## Traps for every avatar
 
-Something in the forest doesn't want visitors. Along the route lie three kinds of boobytrap, and each one is laid for one avatar. The avatar a trap is for **never sees it coming**. Everyone else does: come close as another avatar, or float over it on the Kite, and the trap is **spotted**. From then on the whole family sees it, out in the forest, on the [Map](map-station) and on the minimap, with a badge showing the avatar that can clear it.
+Something in the forest doesn't want visitors. Along the route lie three kinds of boobytrap, and each one is laid for one avatar. The avatar a trap is for **never sees it coming**. Everyone else does: come close as another avatar, or float over it on the Kite, and the trap is **spotted**. From then on the whole family sees it in the forest, with a badge over it showing the avatar that can clear it. The badge only shows up close, so the forest doesn't fill up with icons. The UFO and the Kite see badges from much farther off. On the minimap a spotted trap is a dot in its colour. On the [Map](map-station) it waits behind the Traps lens in the [bag](map-station#the-bag), and a trap holding someone shows there anyway.
 
 {{model traps Left to right: a Tangleroot, a Tripsilk thread and a Burrshot pod.}}
 

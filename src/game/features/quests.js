@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { questsOf, wantOf } from '../../sim/quests.js';
 import { makePatron } from '../../art/patrons.js';
 import { makeTrinket, makeCamp, makeWish } from '../../art/quests.js';
-import { halo } from '../../art/assets.js';
+import { badgeTexture } from './traps.js';
+import { chartMark, chartStyle } from '../symbols.js';
 
 const css = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
 // small line drawings of the trinkets (24 x 24, currentColor), for the bag and the bubbles
@@ -187,23 +188,21 @@ export const client = {
     }
     return { sync, onEvent };
   },
-  // marks on the Map station's chart and the local minimap (map-view.js): a lantern dot for each traveller you have met,
-  // pulsing while they wait for a trinket, dim once helped
+  // marks on the Map station's chart and the local minimap (map-view.js), for each traveller you have met: behind the
+  // bag's Travellers lens on the chart (a talk badge ringed in their colour), a dot on the minimap; pulsing while they
+  // wait for a trinket, dim once helped (game/symbols.js)
   chart({ scene, world, over }) {
     const Q = world.content.balance.quests, L = questsOf(world); if (!Q || !L.folk.length) return { sync() {} };
-    const marks = L.folk.map((f, k) => {
-      const g = new THREE.Group(), col = Q.folk[k].color ?? 0xffd98a;
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(1.3, 6), new THREE.MeshBasicMaterial({ color: col })); dot.rotation.x = -Math.PI / 2; g.add(dot);
-      const glow = halo(col, 7, 0.35); g.add(glow);
-      g.position.set(f.x, 3, f.z); g.visible = false; scene.add(over(g)); return { g, dot, glow };
-    });
+    const marks = L.folk.map((f, k) => { const col = Q.folk[k].color ?? 0xffd98a; return chartMark({ scene, over, lens: 'folk', color: col, tex: badgeTexture('talk', col), size: 3.4 }); });
     return {
-      sync(S, time) {
+      lens: 'folk',
+      count: S => (S.quests?.st || []).filter(v => v > 0).length,
+      sync(S, time, view) {
         const st = S.quests?.st; if (!st) return;
         marks.forEach((m, k) => {
-          m.g.visible = st[k] > 0;
-          const wait = st[k] === 1, pulse = wait ? 1 + 0.25 * Math.sin(time * 4 + k) : 0.7;
-          m.dot.scale.setScalar(pulse); m.dot.material.opacity = wait ? 1 : 0.5; m.glow.material.opacity = wait ? 0.35 : 0.1;
+          const wait = st[k] === 1, f = L.folk[k];
+          m.set(st[k] > 0 ? chartStyle(view, 'folk') : null, f.x, f.z, wait ? 1 + 0.2 * Math.sin(time * 4 + k) : 0.8);
+          m.dot.material.opacity = m.badge.children[0].material.opacity = wait ? 1 : 0.5;
         });
       },
     };
