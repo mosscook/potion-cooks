@@ -1,10 +1,12 @@
 {
+  "id": "/",
   "name": "Potion Cooks",
   "short_name": "Potion Cooks",
   "description": "Tiny forest night spirits run a walking beetle cafe.",
-  "start_url": "/play/",
+  "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "background_color": "#060708",
   "theme_color": "#060708",
   "icons": [
