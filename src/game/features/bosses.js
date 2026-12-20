@@ -7,7 +7,7 @@ import { makePlant } from '../../art/plants.js';
 import { halo } from '../../art/assets.js';
 
 const GOLD = '#ffd36b', THORN = '#ff5a8a';
-const name = (ui, kind) => ({ thornback: 'Thornback', matriarch: 'The Lantern Matriarch', hollow: 'Old Hollow' }[kind] || 'A boss');
+const name = (ui, kind, e) => e?.name || ({ thornback: 'Thornback', matriarch: 'The Lantern Matriarch', hollow: 'Old Hollow' }[kind] || 'A boss');   // boss kit bosses carry their name (sim/boss-kit.js)
 const drinkName = (ui, id) => ui.DRINKS.find(d => d.id === id)?.name || id;
 const ingOf = (ui, k) => (typeof k === 'number' ? ui.ING[k] : ui.ING.find(g => g.id === k)) || null;
 
@@ -19,7 +19,7 @@ export const client = {
     { id: 'matriarch', group: 'Run', label: 'Call the Matriarch', icon: 'feral', color: '#c49bff', kind: 'action', run: c => c.send({ type: 'bossCall', kind: 'matriarch' }) },
   ],
   toasts: {
-    bossRumour: (e, me, ui) => ui.toast(`Rumour: ${name(ui, e.kind)} ahead · ${drinkName(ui, e.want)}${e.top ? ' + ' + (ingOf(ui, e.top)?.name || e.top) : ''}`, GOLD),
+    bossRumour: (e, me, ui) => ui.toast(`Rumour: ${name(ui, e.kind, e)} ahead${e.want ? ' · ' + drinkName(ui, e.want) : ''}${e.top ? ' + ' + (ingOf(ui, e.top)?.name || e.top) : ''}`, GOLD),
     bossCoil: (e, me, ui) => ui.toast('Thornback coiled round the cafe!', THORN),
     bossServed: (e, me, ui) => { if (e.by === me?.id) ui.toast(e.left > 0 ? `Boss served · ${e.left} to go` : 'Boss served!', GOLD); },
     bossNeeds: (e, me, ui) => { if (e.by === me?.id) { const g = ingOf(ui, e.ing); ui.toast(e.bar ? `Needs a ${g?.name || e.ing} special from the Bar` : `Needs ${g?.name || e.ing} in the pantry`, g?.css || ui.GREY); } },
@@ -31,8 +31,8 @@ export const client = {
     bossSettle: (e, me, ui) => ui.toast('The Matriarch settled on the shell!', '#ffc45a'),
     bossShoo: (e, me, ui) => { if (e.by === me?.id) ui.toast(`Shoo ${e.n}/${e.of}`, ui.WHITE.css); },
     riderDust: (e, me, ui) => { if (e.n) ui.toast(`Starmoth dust +${e.n}`, '#fff2a8'); },
-    bossWon: (e, me, ui) => ui.toast(`${name(ui, e.kind)} is content! +${e.glow} · ${e.pebbles} pebbles`, GOLD),
-    bossGone: (e, me, ui) => ui.toast({ split: 'Thornback split into thornlings!', shooed: 'The Matriarch flew off', lost: 'Thornback gave up' }[e.why] || 'The boss left', ui.GREY),
+    bossWon: (e, me, ui) => ui.toast(`${name(ui, e.kind, e)} is content! +${e.glow} · ${e.pebbles} pebbles`, GOLD),
+    bossGone: (e, me, ui) => ui.toast({ split: 'Thornback split into thornlings!', shooed: 'The Matriarch flew off', lost: e.name ? `${e.name} gave up` : 'Thornback gave up', tired: `${e.name || 'The boss'} wandered off` }[e.why] || 'The boss left', ui.GREY),
   },
   positions(S, put) {
     for (const b of S.bosses?.list || []) {

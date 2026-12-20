@@ -69,6 +69,9 @@ function toPantry(S, world, id, n) {
 const topped = (S, world, pr, id) => hasBar(world) ? pr.sp === ingIndex(world, id) : takeFromPantry(S, world, id);
 function takeFromPantry(S, world, id) { const k = ingIndex(world, id), P = S.cafe.pantry; if (k < 0 || !P || !(P[k] > 0)) return false; P[k]--; return true; }
 
+// a sprig of ingredient `ing` sprouts at (x, z) for `life` seconds: any foraging avatar picks it up by walking over it
+// (the boss kit's sprouts and brood drops use these too: sim/boss-kit.js)
+export function sprout(S, x, z, ing, life) { (S.bosses ??= newBosses()).sprigs.push({ x: +(+x).toFixed(2), z: +(+z).toFixed(2), t: life, ing }); }
 export function newBosses() { return { n: 0, said: {}, list: [], sprigs: [] }; }
 export const bossById = (S, id) => S.bosses?.list.find(b => b.id === id) || null;
 // a Waiter target id ('B3:2') -> { b, part } or null

@@ -5,6 +5,8 @@ export * from './asks.js';
 export * from './avatar.js';
 export * from './bar.js';
 export * from './beast.js';
+export * from './boss-gen.js';
+export * from './boss-kit.js';
 export * from './bosses.js';
 export * from './brambles.js';
 export * from './brew.js';

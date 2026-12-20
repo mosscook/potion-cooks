@@ -200,6 +200,11 @@ import { makeFlameSpirit, FLAME_TECHS, FLAME_TECH_IDS, FLAME_SPIRIT_DEFAULTS, FL
 import { makeInkSpirit, makeInkHorde, INK_DEFAULTS, INK_PRESETS, INK_PRESET_IDS, INK_RANGES, inkPreset } from './art/ink.js';
 import { makeBeast, BEAST_DEFAULTS, BEAST_RANGES } from './art/beast.js';
 import { makePatron, favouriteOf, DRINK_COLORS, PATRON_MOVES } from './art/patrons.js';
+import { makeKitBoss } from './art/boss-kit.js';
+import { BOSSKIT } from './content/boss-kit.js';
+import { INGREDIENTS } from './content/ingredients.js';
+import { rollBoss } from './sim/boss-gen.js';
+import { focusOf } from './sim/boss-kit.js';
 import { PATRONS, PATRON_IDS } from './content/patrons.js';
 import { makeAvatarPlay, SPEED_LOOKS } from './game/avatar-play.js';
 import { makeWaiter, WAITER_DEFAULTS, WAITER_RANGES } from './art/waiter.js';
@@ -375,6 +380,22 @@ V.ipreset = 'moss'; V.ink = inkPreset('moss'); V.imove = 0; V.hcount = 40; V.hfr
 let liveInks = [], liveHorde = null;
 // ---------------------------------------------------------------- patron types (art/patrons.js + content/patrons.js)
 V.pkind = 'drifter'; V.bkind = 'hollow'; V.pmove = 0; V.pmood = 'crave';
+// ---- the boss kit's bosses (art/boss-kit.js): Old Wickhorn and a few the generator rolled (sim/boss-gen.js)
+V.kboss = 'wickhorn'; V.kphase = 0; V.kwalk = 0;
+const KIT_WORLD = { content: { balance: { bosskit: BOSSKIT }, ingredients: INGREDIENTS, drinks: DRINKS } };
+const kitDef = id => id === 'wickhorn' ? BOSSKIT.bosses.wickhorn : rollBoss(KIT_WORLD, { seed: +id.slice(5), at: 0.8 });
+const KIT_VARIANTS = ['wickhorn', 'seed-7', 'seed-42', 'seed-1234', 'seed-777'].map(id => { const d = kitDef(id);
+  return { id, name: d.name, desc: `${d.body === 'toad' ? 'A toad' : 'A stag'} that wants ${d.drink} with ${INGREDIENTS.find(g => g.id === d.topping)?.name || d.topping}. Phases: ${d.phases.map(p => p.name).join(', ')}.` }; });
+function kitBossModel(id) {
+  const def = kitDef(id), m = makeKitBoss(def, BOSSKIT), w = new THREE.Group(); w.add(m.root); w.scale.setScalar(0.42 * (def.size || 1));
+  const drink = DRINKS.find(d => d.id === def.drink)?.color, top = INGREDIENTS.find(g => g.id === def.topping)?.color;
+  w.userData.tick = (t, dt) => {
+    const ph = def.phases[Math.min(V.kphase, def.phases.length - 1)];
+    const foci = ph.foci.map(f => { const F = focusOf(KIT_WORLD, f); return { look: F.look, slot: F.slot, i: f.i, seat: F.seat, state: 'closed', k: 0 }; });
+    m.update({ t, dt, walk: V.kwalk ? t * 3 : 0, kneel: ph.stance?.mode === 'kneel', foci, roots: ph.pressure?.hold ? { x: 0, z: 9 } : null, drink, top });
+  };
+  return w;
+}
 let livePatrons = [];
 // shown at the game's patron size, so the spirit for scale beside it is the plain patron they all grew from
 function patronModel(kind, seed = 3) {
@@ -825,6 +846,11 @@ const ASSETS = [
     ctl: () => [liveChips('Move', ['Stand', 'Wander'], 'pmove', [0, 1]),
       liveChips('Mood', ['Craving', 'Content', 'Feral'], 'pmood', ['crave', 'content', 'feral'], m => livePatrons.forEach(p => p.setMood(m))),
       button('Signature move', () => livePatrons.forEach(p => p.act('move'))), button('Startle', () => livePatrons.forEach(p => p.act('startle')))] },
+  { id: 'kitboss', group: 'Patrons', name: 'Boss kit bosses', fn: 'makeKitBoss(def, BOSSKIT)', zoom: 0.8,
+    desc: 'Bosses built on the boss kit: a body plan with glowing focus points in the colour of the seat that opens them (lilac for the UFO or Kite, orange for the Beast or Waiter, pink for the Bar and launcher). Old Wickhorn is hand-made; the others are rolled by the generator from a seed.',
+    variants: KIT_VARIANTS, vkey: 'kboss',
+    build() { if (V.lineup) return row(KIT_VARIANTS.map(v => kitBossModel(v.id)), 4.2); return kitBossModel(V.kboss); },
+    ctl: () => [liveChips('Phase', ['1', '2', '3'], 'kphase', [0, 1, 2]), liveChips('Move', ['Stand', 'Walk'], 'kwalk', [0, 1])] },
   { id: 'ink', group: 'Spirits', name: 'Ink spirit', fn: 'makeInkSpirit(opts)', desc: "The game's spirit (your spirit and the patrons): Moss's boiling-ink pick with rising licks, a true silhouette from any angle and springy physics. The older flame explorations are in the archived viewer.", zoom: 0.62,
     variants: INK_PRESET_IDS.map(id => ({ id, ...INK_PRESETS[id] })), vkey: 'ipreset', panel: 'ink', ref: false,
     onVariant() { V.ink = inkPreset(V.ipreset); },

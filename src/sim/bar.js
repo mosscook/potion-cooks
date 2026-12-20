@@ -43,6 +43,7 @@ import { newBrew } from './brew.js';
 import { handsOf } from './levels.js';
 import { addGrowth, addPebbles } from './growth.js';
 import { bossWants } from './bosses.js';
+import { kitOrder } from './boss-kit.js';
 
 const BAR = world => world.content.balance.bar;
 const inLine = s => s.state === 'wait' || s.state === 'impatient';
@@ -94,6 +95,7 @@ export function slideAt(world, sl, t) { const F = BAR(world).slide.friction, u =
 
 // a boss that wants a special brewed at the Bar now: { bid, kind, i (drink), ing (its topping) } or null
 export function bossOrder(S, world, bid) {
+  if (typeof bid === 'string' && bid[0] === 'K') return kitOrder(S, world, bid);   // a boss on the boss kit (sim/boss-kit.js)
   const b = (S.bosses?.list || []).find(o => o.id === bid); if (!b || b.st === 'leave') return null;
   if (b.kind === 'thornback' ? b.head?.ok : b.kind !== 'matriarch') return null;
   const w = bossWants(world, b.kind), i = world.content.drinks.findIndex(d => d.id === w.want), ing = world.content.ingredients.findIndex(g => g.id === w.top);
