@@ -72,6 +72,9 @@ export const FLAME_FORMS = {
   toadstool: { name: 'Toadstool', desc: 'A wide flat cap on a small round body, like a toadstool.', body: 0.85,
     parts: [{ at: [0, 0.85], r: 0.85 }, { at: [-0.6, 1.95], to: [0.6, 1.95], r: 0.7, side: true }, { at: [-0.3, 1.95, -0.52], to: [0.3, 1.95, 0.52], r: 0.7, side: true },
       { at: [0.3, 1.95, -0.52], to: [-0.3, 1.95, 0.52], r: 0.7, side: true }] },
+  // pointed ears to go with Bunny's round ones (2026-12-20): a canine, hunter's ears
+  fox:    { name: 'Fox', desc: 'A round head with two tall pointed ears, like a fox or a wolf.', body: 1,
+    parts: [{ at: [0, 1], r: 1 }, { at: [0.5, 1.5], r: 0.52, tip: [0.8, 3.0], mirror: true, side: true, bow: -0.03 }] },
 };
 export const FORM_IDS = Object.keys(FLAME_FORMS);
 

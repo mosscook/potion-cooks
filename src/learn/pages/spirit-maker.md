@@ -23,7 +23,7 @@ Each tab has picture tiles drawn on your own spirit and a few sliders. **Surpris
 
 ## Base looks
 
-A base look is your spirit's silhouette: the shape other players know you by from across the deck. There are twenty, built from two kinds of part: **balls** (a head, a bun, or a pill when stretched) and **petals** (a ball drawn up to a sharp tip).
+A base look is your spirit's silhouette: the shape other players know you by from across the deck. There are twenty-one, built from two kinds of part: **balls** (a head, a bun, or a pill when stretched) and **petals** (a ball drawn up to a sharp tip).
 
 | Look | What it is |
 |---|---|
@@ -47,6 +47,7 @@ A base look is your spirit's silhouette: the shape other players know you by fro
 | **Candle** | A stout round-topped candle with a little flame burning on top. |
 | **Stack** | Three round buns piled up, each smaller than the last. |
 | **Toadstool** | A wide flat cap on a small round body, round from every side. |
+| **Fox** | A round head with two tall pointed ears, like a fox or a wolf. |
 
 The sliders reshape any look: **Tall** stretches the tips, **Wide** scales it all, **Side size** and **Spread** grow the side flames or buns and move them out, **Lean** and **Tip curl** bend the tips, and **Pointy** thins them.
 

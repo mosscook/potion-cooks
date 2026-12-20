@@ -25,7 +25,7 @@
 // ('pogo' stays in the list only so the codes keep their digits: cleanStyle turns it into legs)
 export const MOVES = ['legs', 'quad', 'spider', 'pogo', 'slither', 'wheel', 'tentacles'];
 export const FORM_IDS = ['drop', 'duo', 'tulip', 'crown', 'bun', 'puff', 'ears', 'cloud', 'horns', 'sprout', 'blaze',
-  'wisp', 'dumpling', 'pigtails', 'ponytail', 'spiky', 'bunny', 'candle', 'stack', 'toadstool'];   // = art/flame-forms.js FORM_IDS
+  'wisp', 'dumpling', 'pigtails', 'ponytail', 'spiky', 'bunny', 'candle', 'stack', 'toadstool', 'fox'];   // = art/flame-forms.js FORM_IDS
 export const HAIR_IDS = ['none', 'ponytail', 'pigtails', 'buns', 'topknot', 'mohawk', 'spikes', 'bob', 'long', 'puff', 'braid', 'quiff', 'swoop', 'curl'];   // = art/hair.js HAIR_IDS (old codes only)
 export const ACC_IDS = ['none', 'crown', 'halo', 'tophat', 'witch', 'bow', 'flower', 'antenna', 'horns', 'wings', 'scarf',
   'bowtie', 'headphones', 'beanie', 'propeller', 'lantern', 'moon', 'star', 'catears', 'seedling', 'butterfly', 'shell', 'ring'];   // = art/accessories.js ACC_IDS
