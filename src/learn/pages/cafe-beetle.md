@@ -16,7 +16,7 @@ Every part of the body is a job:
 | --- | --- |
 | **Head** | The player at :steer: Steer *becomes* the head, and the shell fades so you can see them |
 | **Launcher** on top | A swivel base and a nozzle; the :launch: Launch player sits in the seat above it, and the ammo bulb takes the loaded drink's colour |
-| **Counter window** on the right side | Where the line forms and the :counter: Counter player serves |
+| **Bar window** on the right side | Where the line forms and the :bar: Bar player slides bottles to the patron who is up |
 | **Abdomen sac** | The cafe's Glow. It swells and brightens as it fills, and blinks pink when Glow is low |
 | **Exit hatch** with a ramp | Opens while someone is outside as an avatar |
 | **Chimney** | Puffs smoke rings into the night |
@@ -39,8 +39,8 @@ Inside is a cosy round cabin about seven wide and ten long, with a little alcove
 - **Steer** cockpit in the head dome: viewport, console, compass, cushion.
 - **Launch** column with a ladder, hopper and periscope.
 - **Counter** at the serving window, with a register, cups and a menu board.
-- **Brew** corner with a stove, cauldron, drying herbs and the bottle rack.
-- **Automate** bot dock with charging bays and a workbench.
+- **Bar** cauldron just right of the window, with a stove, jar shelves, drying herbs and the bottle rack.
+- **Automate** bot dock on the left wall, with charging bays and a workbench.
 - **Map** plan table on the rug in the middle.
 - **Exit** hatch with the avatar suits on stands.
 - **Kite** reel by the front right wall, its string up through a skylight, a spare kite pinned beside it.

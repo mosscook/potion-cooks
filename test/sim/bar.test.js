@@ -46,7 +46,8 @@ test('the Bar is the only pad at the window: the Counter and Brew are hidden but
   const g = setup({ over: quiet }), bar = g.world.content.stations.find(s => s.id === 'bar');
   const p = g.S.players.p1; p.ax = bar.x; p.az = bar.z;
   assert.equal(nearPad(g.world, p).id, 'bar');
-  p.ax = 4.0; p.az = -1.4; assert.equal(nearPad(g.world, p), null, 'no Brew pad');
+  const brew = g.world.content.stations.find(s => s.id === 'brew'); p.ax = brew.x; p.az = brew.z; assert.equal(nearPad(g.world, p), null, 'no Brew pad');
+  assert.ok(brew.z < bar.z && Math.abs(brew.x - bar.x) < 2, 'the cauldron stands just right of the counter, facing the window (toward the stern)');
 });
 
 test('every patron that wants a drink gets a mood and a serve; the locals crave what grows near them', () => {
@@ -182,13 +183,39 @@ test('short of everyone it waits on the bar for another flick; past the end it s
   assert.ok(types(out).includes('barSmash')); assert.equal(S.bar.order, null); assert.ok(s2.patience < pat - P.wrongPatience + 1);
 });
 
+// only the patron who is up stands at the bar (sim/line.js), so another one is there only for a moment, as it steps
+// back; pinned at the bar here, each tick, to check what happens then
+const pinnedSlide = (g, v, pins) => {
+  const out = g.cmd('barSlide', { v }), n = g.secs(slideStop(g.world, g.S.bar.order?.at ?? 0, v).T + 0.2);
+  for (let t = 0; t < n; t++) { for (const [s, along] of pins) inLine(g, { want: s.want, along, k: g.S.spirits.filter(o => !o.decor).indexOf(s), patience: s.patience }); out.push(...g.run(1)); }
+  return out;
+};
 test('the wrong patron: one that wants that drink takes it plain; anyone else spills it', () => {
   const g = bar(), { S } = g, mine = inLine(g, { want: 0, along: 3 }), other = inLine(g, { want: 0, along: -1.5, k: 1 }), third = inLine(g, { want: 2, along: 1.5, k: 2 });
+  const pins = [[other, -1.5], [third, 1.5]];
   g.cmd('barTake', { sid: mine.id }); brew(g);
-  const sv = slideAndWait(g, flickTo(g, alongBar(S, other))).find(e => e.type === 'served');
+  const sv = pinnedSlide(g, flickTo(g, -1.5), pins).find(e => e.type === 'served');
   assert.equal(sv.sid, other.id); assert.ok(sv.plain); assert.equal(sv.tip, P.tip.base);
   g.cmd('barTake', { sid: mine.id }); brew(g);
-  assert.ok(types(slideAndWait(g, flickTo(g, alongBar(S, third)))).includes('barWrong'));
+  assert.ok(types(pinnedSlide(g, flickTo(g, 1.5), pins.slice(1))).includes('barWrong'));
+});
+
+test('the patron leaves the line or changes its mind: the bottle goes to the next who wants that drink', () => {
+  const g = bar(), { S } = g, mine = inLine(g, { want: 0, along: 3 }), other = inLine(g, { want: 0, along: -1.5, k: 1 }), third = inLine(g, { want: 2, along: 1.5, k: 2 });
+  g.cmd('barTake', { sid: mine.id }); g.cmd('brewTap');
+  mine.state = 'wander';   // served off the rack, say, while its bottle brews
+  const ev = g.run(1);
+  assert.ok(types(ev).includes('barRetarget')); assert.equal(S.bar.order.sid, other.id, 'now for the next one who wants Ember');
+  assert.equal(S.cafe.brew.order, other.id, 'the brew in the pot is still the order\'s'); brew(g);
+  g.run(g.secs(4));   // it steps up to the bar
+  const sv = slideAndWait(g, flickTo(g, alongBar(S, other))).find(e => e.type === 'served');
+  assert.equal(sv.sid, other.id); assert.ok(!sv.plain, 'brewed to order for it, with stars');
+  // nobody else wants it: the order stays; the one it was for, now wanting Dew, turns it down
+  g.cmd('barTake', { sid: third.id }); brew(g); third.want = 1;
+  assert.ok(!types(g.run(1)).includes('barRetarget')); assert.equal(S.bar.order.sid, third.id);
+  g.run(g.secs(4));
+  const ev2 = slideAndWait(g, flickTo(g, alongBar(S, third)));
+  assert.ok(types(ev2).includes('barWrong') && !ev2.some(e => e.type === 'served'), 'a Moss bottle is not for a patron who now wants Dew');
 });
 
 test('at the Bar with no order on, the drinks brew a batch for the rack; walking off drops an order', () => {
@@ -198,6 +225,14 @@ test('at the Bar with no order on, the drinks brew a batch for the rack; walking
   const s = inLine(g); g.cmd('barTake', { sid: s.id }); g.cmd('brewTap'); g.cmd('brewHold', { on: true }); g.cmd('pickSpore', { k: 0 });   // (its game begun)
   assert.ok(!types(g.cmd('drink', { i: 1 })).includes('brewStart'), 'one pot');
   assert.ok(types(g.cmd('leave')).includes('barDropped')); assert.equal(S.bar.order, null); assert.equal(S.cafe.brew, null);
+});
+
+test('tapping the order\'s own drink before its game starts keeps the order; another drink makes a rack batch', () => {
+  const g = bar(), { S } = g, s = inLine(g, { want: 1 });
+  g.cmd('barTake', { sid: s.id }); const o = S.bar.order;
+  assert.ok(!types(g.cmd('drink', { i: 1 })).includes('brewStart')); assert.equal(S.bar.order, o, 'still the patron\'s order');
+  assert.equal(S.cafe.brew.order, s.id);
+  assert.ok(types(g.cmd('drink', { i: 2 })).includes('brewStart')); assert.equal(S.cafe.brew.order, undefined, 'a batch for the rack instead');
 });
 
 test('serving at the Bar holds the cafe still and the Servor steps back', () => {

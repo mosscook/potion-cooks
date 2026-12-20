@@ -30,6 +30,7 @@ import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { levelCfg, handsOf } from './levels.js';
 import { barYield } from './bar.js';
+import { lineSpots } from './line.js';
 import { navigate as crewNavigate, dozing, servorPick, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
@@ -297,7 +298,7 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && (i === world.content.whiteAmmo || i === specialAmmo(world))))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
-  else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
+  else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, i, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
   else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
     const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
     S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
@@ -480,6 +481,7 @@ function stepSpirits(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, SP = world.content.balance.spirits, live = isLive(S), open = C.open;
   const r = right(B), f = fwd(B), cpx = B.x + r.x * 2.9, cpz = B.z + r.z * 2.9, half = world.route.halfWidth;
   const q = queue(S), waiting = q.filter(o => o.state === 'wait').length; let qi = 0, ii = 0; C.ferals = 0; C.cling = 0;
+  const spots = lineSpots(S, world, q);   // the line along the bar, or snaking after the walking cafe (sim/line.js); null: the fan below
   // a content Old Hollow calms the patrons around it
   const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
@@ -521,6 +523,7 @@ function stepSpirits(S, world, dt, ev) {
         const k = qi; qi += K?.queueSlots || 1;   // an inchling takes up more of the line
         const side = k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5 : 0; // the queue fans out in front of the window
         tx = cpx + r.x * (k * 0.9) + f.x * side; tz = cpz + r.z * (k * 0.9) + f.z * side; sp = 7;
+        const at = spots?.get(s.id); if (at) [tx, tz] = at;
         if (s.patience <= 0) {
           if (s.kind === 'drifter') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id }); }
           else { s.state = 'impatient'; ev.push({ type: 'impatient', sid: s.id, want: s.want }); if (s.kind === 'hollow') stomp(S, world, s, ev, false); }

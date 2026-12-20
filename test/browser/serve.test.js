@@ -26,6 +26,9 @@ test('counter: a bubble over each patron, hand a bottle over, tap to serve', asy
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await page.evaluate(() => { const C = __game.CONTENT.balance; C.crowds.group.first = C.crowds.rush.first = 1e9; __game.S.crowd.groupT = __game.S.crowd.rushT = 1e9; __game.S.regulars.t = 1e9; });
     await leaveGlade(page);   // no patron comes into the Lantern Glade round the start
+    // the old Counter's fan of patrons, not the Bar's line (sim/line.js puts the next ones behind the one who's up, where
+    // their bubbles can overlap from the Counter's view), and no Brewor taking their orders
+    await page.evaluate(() => { __game.CONTENT.balance.bar.line = null; __game.S.cafe.bots.brew = false; });
     await page.evaluate(() => __game.enterStation('counter'));
     await page.waitForFunction(() => __game.me.mode === 'counter' && __game.S.cafe.open, null, { timeout: 15000 });
     const ids = await lineUp(page);

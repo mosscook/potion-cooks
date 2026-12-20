@@ -35,6 +35,13 @@
 //                   (moved here from the Counter): window (seconds the streak waits for the next one), tipPer (extra
 //                   tip per step), max (steps that count). A patron going impatient or drifting off, a bottle to the
 //                   wrong patron or off the end, or a long quiet ends it
+//   line            where the line stands (sim/line.js; Moss 2026-12-20: patrons at different spots so each throw
+//                   differs, clear who's up, a snaking line while the cafe walks): out (how far from the cafe's middle
+//                   the bar's patrons stand), spots (the range along the bar the patron who's up steps up to, from
+//                   its id), deck (how far along from it the next one waits at the bar), back/rowGap/row/jitter (the
+//                   rows the rest stand in, out of the bottle's way), near (only patrons nearer the cafe than this
+//                   take a bottle), snake (while the cafe walks faster than `moving`: the first keeps `lead` along
+//                   beside it, each next one follows the one ahead at `gap`)
 //   brewor          the Brewor at the Bar (Moss 2026-12-20: "the Brewor bot should do everything, including brewing to
 //                   order, so it can be used for testing and development, with some margin of error and failure built
 //                   in"). With nobody at the Bar and the cafe open it serves the line to order: think (seconds before
@@ -48,7 +55,9 @@ export const BAR = {
   quality: 2,
   delight: { growth: 2, pebbles: 1 },
   wrongPatience: 4,
-  slide: { start: -4.2, half: 5.0, friction: 6, max: 14, reach: 0.85 },
+  slide: { start: -2.4, half: 4.6, friction: 6, max: 14, reach: 0.85 },
+  line: { out: 3.05, spots: [-0.5, 2.9], deck: { along: 1.3, out: 4.6 }, back: 5.8, rowGap: 1.4, row: [0.6, -1.0, 2.2, -2.6, 3.8], jitter: 0.5, near: 4.2,
+    snake: { moving: 0.5, gap: 1.5, lead: -2.5 } },
   moods: [
     { id: 'sleepy', traits: ['bright', 'fizz', 'spicy'] },
     { id: 'jittery', traits: ['calm', 'sleepy'] },

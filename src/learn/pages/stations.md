@@ -25,9 +25,9 @@ Some stations open only as the cafe grows. A **larva** cafe has no Launch yet; i
 ## Which station when?
 
 - **Moving through quiet forest**: someone on Steer, someone outside foraging or scouting.
-- **A line at the window**: stop, so the cafe opens, and put someone on Counter. Brew behind them.
+- **A line at the window**: stop, so the cafe opens, and put someone on the Bar.
 - **Craving spirits out of reach**: Launch.
-- **A swarm wave announced**: stop somewhere good, a UFO out building towers, Counter and Brew busy.
+- **A swarm wave announced**: stop somewhere good, a UFO out building towers, the Bar busy and the rack full.
 - **Not enough players**: switch on [bots](bots) for the jobs nobody is doing.
 
 More in [Family roles](family-roles).

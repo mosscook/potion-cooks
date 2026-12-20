@@ -6,8 +6,9 @@
 // Layout (deck coordinates, +z is the bow, -x is the beetle's right side where the counter window is):
 //   bow: Steer cockpit inside the head dome, chart desk and levers   centre: Launch column with ladder to the turret,
 //   and the Map station's round plan table on the rug, where the crew fogs, scouts and pins the way ahead
-//   right wall: Counter with the serving window, register, menu board   left: Brew corner with stove, cauldron,
-//   jars and the drink rack   back right: Automate bot dock   back left: Exit hatch with the avatar suit on its stand
+//   right wall: the Bar's counter with the serving window, register, menu board, and just right of it (facing the
+//   window) the brew corner with stove, cauldron and jars (Moss 2026-12-20: brew beside the counter)   left wall: the
+//   drink rack, and behind it the Automate bot dock   back left: Exit hatch with the avatar suit on its stand
 //   front right: the Kite reel, its string running up through a round skylight, a spare kite pinned to the wall
 //   back alcove (the abdomen): the Glow tank, the same sac as the beetle's abdomen outside (art/glow-sac.js),
 //   which fills, drains and sloshes with the real meter and the walk.
@@ -136,37 +137,39 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
     B.wire(new THREE.PlaneGeometry(1.2, 0.9), WOOD, 0x0a0c0a, { p: [mxx, 2.0, mz], r: [0, Math.PI / 2 + 0.3, 0] });
     [0xff8a3d, 0x5cc8ff, 0x8be36b].forEach((c, i) => B.line([[0, 0.22 - i * 0.2, -0.35], [0, 0.22 - i * 0.2, 0.25]], c, { t: { p: [mxx + 0.02, 2.0, mz], r: [0, 0.3, 0] } }));
     // cups on hooks along the wall
-    for (let i = 0; i < 4; i++) { const z = cz - 2.5 - i * 0.35, x = -rx * Math.sqrt(1 - (z / rz) ** 2) + 0.2; B.line([[x, 2.3, z], [x + 0.1, 2.2, z]], WOOD); B.edges(new THREE.CylinderGeometry(0.08, 0.06, 0.12, 6), [0xff9f6b, 0xfff1cc, 0xc49bff, 0x5cc8ff][i], { p: [x + 0.12, 2.1, z] }); }
+    for (let i = 0; i < 4; i++) { const z = cz + 3.3 + i * 0.35, x = -rx * Math.sqrt(1 - (z / rz) ** 2) + 0.2; B.line([[x, 2.3, z], [x + 0.1, 2.2, z]], WOOD); B.edges(new THREE.CylinderGeometry(0.08, 0.06, 0.12, 6), [0xff9f6b, 0xfff1cc, 0xc49bff, 0x5cc8ff][i], { p: [x + 0.12, 2.1, z] }); }
   }
   const winGlow = halo(AMBER, 5, 0.3); winGlow.position.set(-rx + 0.6, 1.8, cz); root.add(winGlow);
 
-  // ---------------------------------------------------------------- Brew: stove, cauldron, jars, drying herbs, the rack
-  const Br = S('brew'), bx = (Br.x ?? 4.4) + 1.0, bz = (Br.z ?? -1.6) - 1.4;
+  // ---------------------------------------------------------------- Brew: stove, cauldron, jars, drying herbs
+  // just right of the counter as you face the window (toward the stern): the Bar's brew spot (sim/bar.js barSpot)
+  const Br = S('brew'), bx = (Br.x ?? -3.3) - 1.3, bz = (Br.z ?? -3.4) - 0.9;
   let cauldronGlow;
   { B.wire(new THREE.CylinderGeometry(1.0, 1.1, 0.5, 8), 0x9a6a4a, 0x0a0605, { p: [bx, 0.25, bz] });
     for (let i = 0; i < 8; i += 2) { const a = i / 8 * TAU + 0.4; B.wire(new THREE.BoxGeometry(0.22, 0.14, 0.04), AMBER, null, { p: [bx + Math.sin(a) * 1.08, 0.25, bz + Math.cos(a) * 1.08], r: [0, a, 0] }); }
     B.wire(new THREE.SphereGeometry(1.0, 9, 5, 0, TAU, Math.PI / 2, Math.PI / 2), LILAC, 0x07050a, { p: [bx, 1.45, bz] });
     B.line(circlePts(1.0, 18, 1.45).map(([x, y, z]) => [bx + x, y, bz + z]), LILAC);
-    for (const s of [-1, 1]) B.line([[bx + s * 1.0, 1.4, bz], [bx + s * 1.25, 1.55, bz], [bx + s * 1.25, 1.3, bz]], LILAC);
+    for (const s of [-1, 1]) B.line([[bx, 1.4, bz + s * 1.0], [bx, 1.55, bz + s * 1.25], [bx, 1.3, bz + s * 1.25]], LILAC);
     // a long stirring paddle leaning in
-    B.line([[bx - 0.3, 1.2, bz + 0.2], [bx - 0.9, 2.6, bz + 0.6]], WOOD);
+    B.line([[bx + 0.3, 1.2, bz + 0.2], [bx + 0.9, 2.6, bz + 0.6]], WOOD);
     cauldronGlow = halo(LILAC, 3.6, 0.45); cauldronGlow.position.set(bx, 1.7, bz); root.add(cauldronGlow);
-    // jar shelves on the wall beside the stove
-    const jz = bz - 1.45, jx = rx * Math.sqrt(1 - (jz / rz) ** 2) - 0.45;
-    for (const y of [1.1, 1.75, 2.4]) B.line([[jx, y, jz - 0.8], [jx - 0.12, y, jz + 0.8]], WOOD);
+    // jar shelves on the wall behind the stove
+    const jz = bz - 1.35, jx = -rx * Math.sqrt(1 - (jz / rz) ** 2) + 0.5;
+    for (const y of [1.1, 1.75, 2.4]) B.line([[jx, y, jz + 0.8], [jx + 0.12, y, jz - 0.8]], WOOD);
     const JAR = [0xff8a3d, 0x5cc8ff, 0x8be36b, 0xc49bff, 0xffd27a, 0xff6f91];
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const z = jz - 0.55 + i * 0.55, h = 0.22 + ((r + i) % 3) * 0.07;
-      B.wire(new THREE.CylinderGeometry(0.12, 0.13, h, 6), JAR[(r * 3 + i) % 6], null, { p: [jx - 0.1 - i * 0.05, 1.1 + r * 0.65 + h / 2, z] }); }
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const z = jz + 0.55 - i * 0.55, h = 0.22 + ((r + i) % 3) * 0.07;
+      B.wire(new THREE.CylinderGeometry(0.12, 0.13, h, 6), JAR[(r * 3 + i) % 6], null, { p: [jx + 0.1 + i * 0.05, 1.1 + r * 0.65 + h / 2, z] }); }
     // herbs drying on a string over the stove
-    const hs = []; for (let i = 0; i <= 8; i++) hs.push([bx - 1.1 + i * 0.28, 3.0 - Math.sin(i / 8 * Math.PI) * 0.25, bz + 0.6]); B.line(hs, 0x6a5a48);
-    for (let i = 1; i < 8; i += 2) { const [x, y, z] = hs[i]; B.line([[x, y, z], [x, y - 0.4, z]], MOSS_D); for (const s of [-1, 1]) B.line([[x, y - 0.2, z], [x + s * 0.1, y - 0.35, z]], MOSS); }
-    // mortar and pestle on a crate
-    B.wire(new THREE.BoxGeometry(0.6, 0.6, 0.6), WOOD, 0x0a0805, { p: [bx + 0.2, 0.3, bz + 1.8] });
-    B.wire(new THREE.SphereGeometry(0.2, 7, 3, 0, TAU, Math.PI / 2, Math.PI / 2), 0xc4b490, 0x07060a, { p: [bx + 0.2, 0.82, bz + 1.8] });
-    B.line([[bx + 0.2, 0.75, bz + 1.8], [bx + 0.35, 1.05, bz + 1.7]], 0xc4b490);
+    const hs = []; for (let i = 0; i <= 8; i++) hs.push([bx + 0.6, 3.0 - Math.sin(i / 8 * Math.PI) * 0.25, bz - 1.1 + i * 0.28]); B.line(hs, 0x6a5a48);
+    for (let i = 1; i < 8; i += 2) { const [x, y, z] = hs[i]; B.line([[x, y, z], [x, y - 0.4, z]], MOSS_D); for (const s of [-1, 1]) B.line([[x, y - 0.2, z], [x, y - 0.35, z + s * 0.1]], MOSS); }
+    // mortar and pestle on a crate, in the corner by the jars
+    const kx = bx + 0.2, kz = bz - 1.9;
+    B.wire(new THREE.BoxGeometry(0.6, 0.6, 0.6), WOOD, 0x0a0805, { p: [kx, 0.3, kz] });
+    B.wire(new THREE.SphereGeometry(0.2, 7, 3, 0, TAU, Math.PI / 2, Math.PI / 2), 0xc4b490, 0x07060a, { p: [kx, 0.82, kz] });
+    B.line([[kx, 0.75, kz], [kx + 0.15, 1.05, kz + 0.1]], 0xc4b490);
   }
-  // the drink rack: three shelves of bottles on the wall between Brew and Launch
-  const rz0 = bz + 2.2, rxx = rx * Math.sqrt(1 - ((rz0 + 1.3) / rz) ** 2) - 0.55, perShelf = Math.ceil(rackMax / 3);
+  // the drink rack: three shelves of bottles on the left wall, across the room from the window, fed down a pipe to the launcher
+  const rz0 = -0.6, rxx = rx * Math.sqrt(1 - ((rz0 + 1.3) / rz) ** 2) - 0.55, perShelf = Math.ceil(rackMax / 3);
   for (let r = 0; r < 3; r++) B.line([[rxx, 1.3 + r * 0.7, rz0 - 0.2], [rxx, 1.3 + r * 0.7, rz0 + perShelf * 0.46]], DIM);
   B.line([[rxx, 0, rz0 - 0.2], [rxx, 2.9, rz0 - 0.2]], WOOD_D).line([[rxx, 0, rz0 + perShelf * 0.46], [rxx, 2.9, rz0 + perShelf * 0.46]], WOOD_D);
   // each slot holds one bottle of every drink; setBottle(slot, drinkIndex) shows the right one (-1 = empty)
@@ -178,21 +181,20 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // a glowing feed pipe from the rack along the floor to the launcher column
   B.line([[rxx - 0.1, 0.3, rz0 + perShelf * 0.46], [rxx - 0.6, 0.06, rz0 + perShelf * 0.46 + 0.4], [lx + 1.2, 0.06, lz - 0.2], [lx + 0.7, 0.4, lz - 0.1]], ROSE);
 
-  // ---------------------------------------------------------------- Automate: the bot dock
-  const Au = S('automate'), ax = Au.x ?? -3.6, az = Au.z ?? -5.4;
-  { // charging alcoves along the back right wall, each with a cable and a plug light
-    const bays = [[-6.0, -3.6], [-5.3, -5.4], [-4.3, -6.9], [-3.0, -8.0]];
-    for (const [x, z] of bays) { const a = Math.atan2(-x, -z);
-      B.line([[x - Math.cos(a) * 0.7, 0, z + Math.sin(a) * 0.7], [x - Math.cos(a) * 0.7, 2.6, z + Math.sin(a) * 0.7], [x + Math.cos(a) * 0.7, 2.6, z - Math.sin(a) * 0.7], [x + Math.cos(a) * 0.7, 0, z - Math.sin(a) * 0.7]], BLUE);
-      B.line([[x, 2.6, z], [x + 0.3, 2.0, z + 0.2], [x + 0.1, 1.5, z + 0.3]], 0x3a4a70); }
-    // workbench with tools, a spare bot head, a schematic pinned up
-    B.wire(new THREE.BoxGeometry(1.6, 0.08, 0.8), WOOD, 0x0a0805, { p: [ax + 1.6, 0.9, az + 1.4], r: [0, 0.5, 0] });
-    for (const [dx, dz] of [[-0.6, -0.5], [0.8, 0.2], [-0.8, 0.4], [0.6, 0.9]]) B.line([[ax + 1.6 + dx * 0.9, 0, az + 1.4 + dz * 0.6], [ax + 1.6 + dx * 0.9, 0.86, az + 1.4 + dz * 0.6]], WOOD_D);
-    B.wire(new THREE.BoxGeometry(0.5, 0.36, 0.4), BLUE, 0x05070a, { p: [ax + 1.4, 1.12, az + 1.3], r: [0, 0.5, 0.2] });
-    B.line([[ax + 1.9, 0.96, az + 1.5], [ax + 2.3, 0.96, az + 1.8]], 0xc4b490).line([[ax + 2.3, 0.96, az + 1.8], [ax + 2.35, 0.96, az + 1.95], [ax + 2.25, 0.96, az + 1.9]], 0xc4b490);
-    const sx = -rx * Math.sqrt(1 - ((az + 0.6) / rz) ** 2) + 0.4;
-    B.wire(new THREE.PlaneGeometry(1.0, 0.8), BLUE, 0x05070f, { p: [sx, 2.0, az + 0.6], r: [0, Math.PI / 2 - 0.5, 0] });
-    B.line([[0, -0.2, -0.3], [0, 0.2, -0.1], [0, 0.0, 0.1], [0, 0.25, 0.3]], BLUE, { t: { p: [sx + 0.03, 2.0, az + 0.6], r: [0, -0.5, 0] } });
+  // ---------------------------------------------------------------- Automate: the bot dock, on the left wall behind the rack
+  const Au = S('automate'), ax = Au.x ?? 3.6, az = Au.z ?? -2.4;
+  const bench = [ax - 0.1, az + 1.75];
+  { // charging alcoves along the left wall, each with a cable and a plug light (the bots park in front: content/bots.js bay)
+    for (const z of [-1.6, -2.75, -3.9, -5.0]) { const x = rx * Math.sqrt(1 - (z / rz) ** 2) - 0.12, a = Math.atan2(x / rx ** 2, z / rz ** 2), tx = Math.cos(a) * 0.5, tz = -Math.sin(a) * 0.5;
+      B.line([[x - tx, 0, z - tz], [x - tx, 2.5, z - tz], [x + tx, 2.5, z + tz], [x + tx, 0, z + tz]], BLUE);
+      B.line([[x, 2.5, z], [x - 0.3, 2.0, z + 0.15], [x - 0.15, 1.5, z + 0.25]], 0x3a4a70); }
+    // workbench with tools, a spare bot head, a schematic propped at the back
+    B.wire(new THREE.BoxGeometry(1.6, 0.08, 0.8), WOOD, 0x0a0805, { p: [bench[0], 0.9, bench[1]], r: [0, -0.3, 0] });
+    for (const [dx, dz] of [[-0.7, -0.3], [0.7, -0.3], [-0.7, 0.3], [0.7, 0.3]]) { const c = Math.cos(-0.3), sn = Math.sin(-0.3); B.line([[bench[0] + dx * c + dz * sn, 0, bench[1] - dx * sn + dz * c], [bench[0] + dx * c + dz * sn, 0.86, bench[1] - dx * sn + dz * c]], WOOD_D); }
+    B.wire(new THREE.BoxGeometry(0.5, 0.36, 0.4), BLUE, 0x05070a, { p: [bench[0] - 0.35, 1.12, bench[1] - 0.05], r: [0, -0.3, 0.2] });
+    B.line([[bench[0] + 0.2, 0.96, bench[1]], [bench[0] + 0.6, 0.96, bench[1] - 0.2]], 0xc4b490).line([[bench[0] + 0.6, 0.96, bench[1] - 0.2], [bench[0] + 0.68, 0.96, bench[1] - 0.08], [bench[0] + 0.55, 0.96, bench[1] - 0.1]], 0xc4b490);
+    B.wire(new THREE.PlaneGeometry(0.9, 0.6), BLUE, 0x05070f, { p: [bench[0] + 0.1, 1.3, bench[1] + 0.3], r: [-0.2, -0.3, 0] });
+    B.line([[-0.3, -0.15, 0], [-0.1, 0.15, 0], [0.1, 0.0, 0], [0.3, 0.2, 0]], BLUE, { t: { p: [bench[0] + 0.1, 1.3, bench[1] + 0.29], r: [-0.2, -0.3 + Math.PI, 0] } });
   }
 
   // ---------------------------------------------------------------- Exit: the hatch avatars leave by, and the suit stand
@@ -342,14 +344,14 @@ export function makeCabin(stations = DECK_STATIONS, rackMax = 18) {
   // spot, the station's bot (bots.js `station`) takes the bot spot, so both can be there at once (Moss 2026-12-15).
   const face = (from, to) => Math.atan2(to[0] - from[0], to[2] - from[2]);
   const spot = (p, f, pose = 'stand') => ({ p, face: typeof f === 'number' ? f : face(p, f), pose });
-  const z0 = S('steer').z ?? 7.6, bench = [ax + 1.6, az + 1.4], bn = [Math.sin(0.5), Math.cos(0.5)];
+  const z0 = S('steer').z ?? 7.6;
   const posts = {
     steer: { spirit: spot([0, 0.18, z0 - 1.0], 0, 'sit'), bot: spot([1.45, 0, z0 - 2.0], [2.6, 0, z0 - 1.8]) },             // cushion; Navigator at the map table
     launch: { spirit: spot([lx, 1.35, lz - 1.12], 0, 'climb'), bot: spot([lx + 1.75, 0, lz + 0.15], [lx + 0.9, 0, lz + 0.1]) },   // up the ladder; Launchor at the hopper
     counter: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: spot([cx + 1.0, 0, cz - 1.05], -Math.PI / 2) },     // behind the counter, facing the window
-    bar: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: null },                                                     // the Bar: where the Counter was (sim/bar.js)
-    brew: { spirit: spot([bx - 1.3, 0, bz + 1.0], [bx, 0, bz]), bot: spot([bx - 1.5, 0, bz - 0.75], [bx, 0, bz]) },            // either side of the cauldron
-    automate: { spirit: spot([bench[0] + bn[0] * 0.85, 0, bench[1] + bn[1] * 0.85], Math.PI + 0.5), bot: null },   // at the workbench
+    bar: { spirit: spot([cx + 0.9, 0, cz + 0.45], -Math.PI / 2), bot: null },                                                     // the Bar: where the Counter was (sim/bar.js); its brew spot is brew's
+    brew: { spirit: spot([bx + 1.3, 0, bz + 0.9], [bx, 0, bz]), bot: spot([bx + 1.55, 0, bz - 0.7], [bx, 0, bz]) },            // either side of the cauldron (the Bar's brew spot too)
+    automate: { spirit: spot([bench[0] + 0.25, 0, bench[1] - 0.85], -0.3), bot: null },   // at the workbench
     exit: { spirit: spot([exx - 0.55, 0, exz + 0.3], Math.PI / 2 - 0.3), bot: null },                                             // on the doormat
     map: { spirit: spot([MT.x - 0.2, 0, MT.z - 1.75], [MT.x, 0, MT.z]), bot: null, table: [MT.x, MT.z], around: 1.75 },             // at the plan table (several can stand round it)
     kite: { spirit: spot([KR.x + 0.9, 0, KR.z - 0.6], [KR.x, 0, KR.z]), bot: null },                                               // at the reel (their spirit is up on the string)

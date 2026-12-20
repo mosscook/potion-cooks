@@ -16,7 +16,7 @@ Every patron follows the same path. Where it ends up depends on you.
 
 1. **Wandering.** It drifts about. As the cafe comes near, it starts getting **hungry**.
 2. **Craving.** Hungry enough, it heads for the cafe once it notices it (from 50 away, or 75 while the cafe is open).
-3. **Waiting.** At the window it joins the **line**, which fans out in front of the counter. It waits patiently for a while.
+3. **Waiting.** At the window it joins the **line**: the patron who is up stands at the bar, the others wait in loose rows behind. It waits patiently for a while, and if the cafe walks on it follows in a snaking line. See [Who is up](bar#who-is-up).
 4. Then one of these:
    - **Served**: it gets its drink, tips the cafe, and floats away **content**. Some kinds want several drinks first.
    - **Impatient**: its patience runs out. It climbs onto the cafe's shell and **sips Glow** until it is full, then leaves with no tip. Serve it to get it off.

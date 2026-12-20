@@ -32,7 +32,7 @@ function ribbon(r, w, color, op, { a0 = 0, len = Math.PI * 2, over = true } = {}
 export function makeNookView({ drinks, looks }) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
   const g = new THREE.Group(); scene.add(g);
-  // the room round the cauldron: hidden at the Bar, where the pot sits on the bar over the forest (setBar)
+  // the room round the cauldron (the Bar's brew spot too, game/bar-ui.js)
   const room = new THREE.Group(); g.add(room);
   // floor planks and the curve of the shell behind
   const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 24), PAPER.on ? paperMat({ color: 0x4b3f5c }) : new THREE.MeshBasicMaterial({ color: 0x07080b })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; room.add(floor);
@@ -81,6 +81,13 @@ export function makeNookView({ drinks, looks }) {
   const bandLo = bandRing(), bandHi = bandRing();
   const bandFill = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), glowMat(0x5cc8ff, 0.16)); bandFill.renderOrder = 19;
   band.add(bandLo, bandHi, bandFill);
+  // the dew's own surface, ringed over everything in a colour the blue can't swallow (Moss 2026-12-20: "I can't see the
+  // liquid level well in the blue potion game"): gold while it's low, green between the rings, red once it's over
+  const surf = new THREE.Group(), surfGlow = ribbon(1, 0.2, 0xffb040, 0.6), surfCore = ribbon(1, 0.07, 0xfff0c0, 0.95);
+  for (const m of [surfGlow, surfCore]) { m.material.blending = THREE.NormalBlending; m.renderOrder = 22; }   // (added light would wash to white on the dew)
+  surfCore.material.color.setHex(0x1a0f06); surfCore.material.opacity = 0.85;   // a dark line down its middle, so the edge reads sharp
+  surf.add(surfGlow, surfCore); surf.visible = false; g.add(surf);
+  const SURF = { lo: 0xffb040, in: 0x6dff8a, hi: 0xff5a5a };
   // Moss: bulbs that sprout on the rim
   const spores = Array.from({ length: 3 }, (_, k) => {
     const s = new THREE.Group(); s.visible = false; g.add(s);
@@ -110,9 +117,7 @@ export function makeNookView({ drinks, looks }) {
   const kSpoon = polyline([[0, -0.12, 0], [0.12, 0.9, 0]], 0xd9c9a6); kettle.add(kSpoon);
   let kColor = -1;
   const fly = [];   // bottles flying to the rack when a batch is done
-  const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2), bar: false };
-  // the Bar (game/bar-ui.js): just the pot, its fire and the dew leaf, drawn over the forest view, framed close
-  function setBar(on) { N.bar = !!on; room.visible = !on; }
+  const N = { color: IDLE_C, level: 0.55, flash: 0, bubT: 0, dropT: 0, camPos: new THREE.Vector3(0, 6.6, 10.2) };
 
   function nookColor(c) {
     if (N.color === c) return; N.color = c;
@@ -170,7 +175,11 @@ export function makeNookView({ drinks, looks }) {
       const inBand = dewLevel >= b.band[0] && dewLevel <= b.band[1];
       bandFill.material.opacity = inBand ? 0.3 + 0.1 * Math.sin(t * 16) : 0.15;
       for (const r of [bandLo, bandHi]) r.userData.glow.material.opacity = inBand ? 0.8 : 0.45 + 0.1 * Math.sin(t * 6);
+      surf.position.y = L.y + 0.02; surf.scale.set(L.r, 1, L.r);
+      surfGlow.material.color.setHex(inBand ? SURF.in : dewLevel > b.band[1] ? SURF.hi : SURF.lo);
+      surfGlow.material.opacity = inBand ? 0.85 + 0.15 * Math.sin(t * 16) : 0.9;
     }
+    surf.visible = band.visible;
     N.dropT -= dt;
     if (pouring && N.dropT <= 0) { N.dropT = 0.045; const d = drops.find(o => !o.on); if (d) { d.on = true; d.m.visible = true; leafTip.getWorldPosition(d.m.position); d.m.position.x += (Math.random() - 0.5) * 0.15; d.v = -1; } }
     for (const d of drops) if (d.on) { d.v -= 18 * dt; d.m.position.y += d.v * dt; if (d.m.position.y < L.y) { d.on = false; d.m.visible = false; } }
@@ -212,7 +221,6 @@ export function makeNookView({ drinks, looks }) {
     ink.g.position.set(-3.3, 1.0, 0.9); inkStep(ink, -3.3, 0.9, dt, t, Math.atan2(3.3, -0.9), cam);
     // camera: a slow breathing drift, leaning toward the leaf while pouring
     const cx = b && gameOf(b) === 'pour' ? 0.6 : 0, cy = 6.6 + Math.sin(t * 0.4) * 0.15;
-    if (N.bar) { N.camPos.set(1.1, 8.6, 7.4); cam.position.copy(N.camPos); cam.lookAt(1.1, 2.7, 0); return; }   // held still over the pot (and the dew leaf)
     N.camPos.lerp(new THREE.Vector3(cx + Math.sin(t * 0.25) * 0.4, cy, 10.2), ease(2, dt));
     cam.position.copy(N.camPos); cam.lookAt(cx * 0.5, 2.9, 0);
   }
@@ -232,12 +240,12 @@ export function makeNookView({ drinks, looks }) {
   function pickAt(ndc, S) {
     ray.setFromCamera(ndc, cam);
     const b = S.cafe.brew;
-    if (!b) { if (N.bar) return null; const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
+    if (!b) { const h = ray.intersectObjects(jars.map(j => j.hit))[0]; return h ? { jar: h.object.userData.jar } : null; }
     if (b && gameOf(b) === 'pick') {
       const hits = ray.intersectObjects(spores.filter((s, k) => s.g.visible && b.spores[k].res === null).map(s => s.hit));
       if (hits[0]) return { spore: hits[0].object.userData.k };
     }
     return null;
   }
-  return { scene, cam, sync, onEvent, pickAt, setLook, setBar };
+  return { scene, cam, sync, onEvent, pickAt, setLook };
 }

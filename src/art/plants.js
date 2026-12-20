@@ -226,6 +226,58 @@ export function addPlantBody(B, id, t) {
   }
 }
 
+// A pantry portion (Moss 2026-12-20: "make pantry items isolated/simplified portions of the foraging models, not in jars"):
+// what the forager brought home, on its own: the plant's ripe part with a scrap of its stem or leaf so it reads as a
+// thing picked, sitting on a shelf. Clay in the paper look (its own mesh), the wire fruit otherwise. Not centred or
+// sized: game/bar-ui.js fits each one into its slot on the shelf.
+export function makePantryPortion(id, color) {
+  if (!PAPER.on) { const f = makeFruit(id, color); f.set?.({ grown: true, ripe: true }, 0); return f.root; }
+  const hi = mix(color, 0xffffff, 0.45), leafy = (c, x, y, z, a, k = 1) => c.ball({ m: M(x, y, z, 0.2, a, 0.6, 0.12 * k, 0.022 * k, 0.06 * k), color: LEAF, top: 0xb8d8a8, lod: 0.5 });
+  return clay(c => {
+    switch (id) {
+      case 'emberberry':   // a sprig: five berries on two short stems, a leaf
+        c.tube([[0, 0.3, 0], [0.04, 0.44, 0], [0.12, 0.52, 0.02]], [0.014, 0.01], { color: STEM, sides: 4 }); leafy(c, -0.08, 0.44, 0.02, 2.6);
+        for (const [x, y, z] of [[0.1, 0.5, 0.05], [0.16, 0.44, -0.02], [0.04, 0.42, 0.08], [0.12, 0.38, 0.1], [0.2, 0.52, 0.06]]) c.ball({ m: M(x, y, z, 0, x * 9, 0, 0.065), color, top: hi, glow: 0.6, lod: 0.4 });
+        break;
+      case 'dewdrop':      // a fat drop cupped in a curled blade
+        c.ball({ m: M(0, 0.33, 0, 0, 0.4, 0.15, 0.2, 0.03, 0.09), color: LEAF, top: 0xb8d8a8, lod: 0.5 });
+        c.lathe([[0, -0.1], [0.09, -0.04], [0.07, 0.05], [0, 0.17]], { m: M(0.02, 0.46, 0, 0, 0, -0.15), color, top: 0xe6fbff, glow: [0.7, 0.35], sides: 7 });
+        break;
+      case 'firecress':    // a sprig of round peppery leaves, a speck of flower
+        c.tube([[0, 0.28, 0], [0.02, 0.42, 0]], [0.012, 0.009], { color: STEM, sides: 4 });
+        for (const [k, [x, y, z]] of [[-0.08, 0.4, 0.02], [0.09, 0.44, -0.01], [-0.02, 0.5, 0.05], [0.06, 0.36, 0.06]].entries()) c.ball({ m: M(x, y, z, 0.4, k * 1.7, 0.3, 0.075, 0.02, 0.065), color, top: hi, glow: [0.25, 0.6], lod: 0.4 });
+        c.ball({ m: M(0.02, 0.53, 0.02, 0, 0, 0, 0.032), color: 0xfff6e8, glow: 0.8, lod: 0.3 });
+        break;
+      case 'fiddlehead':   // one curled tip on a stub of stalk
+        c.tube([[0, 0.2, 0], [0.01, 0.36, 0], [0, 0.46, 0]], [0.026, 0.022], { color: mix(color, STEM, 0.5), sides: 5 });
+        c.at(M(0, 0.46, 0, 0, 0.2, 0, 1.6, 1.6, 1.6), () => c.tube(curl(0.09), [0.032, 0.014], { color, top: hi, glow: [0.3, 0.55], sides: 5 }));
+        break;
+      case 'dozypoppy': {  // the nodding flower on its bent stub of stem
+        c.tube([[0.02, 0.22, 0], [0.04, 0.42, 0], [0.12, 0.52, 0], [0.2, 0.48, 0]], [0.016, 0.012], { color: STEM, sides: 4 });
+        const h = [0.21, 0.44, 0];
+        for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4;
+          c.ball({ m: new THREE.Matrix4().multiplyMatrices(M(h[0], h[1], h[2], 0, 0, -2.4), new THREE.Matrix4().multiplyMatrices(M(0, 0, 0, 0, a, 0), M(0.08, 0.06, 0, 0, 0, 0.7, 0.09, 0.02, 0.085))), color: mix(color, 0x2a2a70, 0.3), top: hi, glow: [0.15, 0.5], lod: 0.5 }); }
+        c.ball({ m: M(h[0] + 0.02, h[1] - 0.04, h[2], 0, 0, 0, 0.04), color: 0x1a1830, lod: 0.3 });
+        break; }
+      case 'starmoth':     // a pinch of moth dust: a little heap of glowing motes, a wing scale on top
+        for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.03 + (k % 3) * 0.045; c.ball({ m: M(Math.cos(a) * r, 0.3 + (2 - (k % 3)) * 0.035, Math.sin(a) * r, 0, 0, 0, 0.035), color, top: 0xffffff, glow: 1, lod: 0.3 }); }
+        for (const sd of [-1, 1]) c.ball({ m: M(sd * 0.07, 0.43, 0, 0, 0, sd * 0.5, 0.08, 0.012, 0.05), color: mix(color, 0xffffff, 0.3), top: 0xffffff, glow: 0.7, lod: 0.4 });
+        break;
+      case 'puffcap':      // the cap on a short stalk
+        c.cyl(0.07, 0.05, { m: M(0, 0.1, 0, 0, 0, 0, 1, 0.26, 1), color: CAPSTEM, sides: 6 });
+        clayFruit(c, id, color, false); break;
+      case 'mossbulb':     // the bulbs on a pad of moss
+        c.ball({ m: M(0, 0.26, 0, 0, 0, 0, 0.2, 0.06, 0.16), color: 0x4f7a48, top: 0x6f9a60, lod: 0.5 });
+        clayFruit(c, id, color, false); break;
+      case 'thornrose':    // the bloom on a thorny stub
+        c.tube([[THORN_CANES[0][0], 0.42, THORN_CANES[0][2]], [THORN_CANES[0][0], 0.63, THORN_CANES[0][2]]], [0.014, 0.012], { color: 0x6a5a48, sides: 4 });
+        leafy(c, THORN_CANES[0][0] - 0.07, 0.52, THORN_CANES[0][2], 2.8, 0.8);
+        clayFruit(c, id, color, false); break;
+      default: clayFruit(c, id, color, false);
+    }
+  }, { own: true });
+}
+
 // the fruit: what ripens. Built from a batch too (lines only), so each is one draw plus its halo when ripe.
 export function makeFruit(id, color) {
   if (PAPER.on) return makePaperFruit(id, color);
