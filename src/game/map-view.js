@@ -15,7 +15,8 @@
 import * as THREE from 'three';
 import { U, GL_NOISE, halo, label, polyline } from '../art/assets.js';
 import { makeBatch } from '../art/batch.js';
-import { clamp, ease, mapGrid, mapCfg } from '../sim/index.js';
+import { clamp, ease, mapGrid, mapCfg, isSeen } from '../sim/index.js';
+import { CHART_VIEW } from './symbols.js';
 import { playerInk } from './world-view.js';
 import * as CLIENT_FEATURES from './features/index.js';
 
@@ -78,17 +79,19 @@ export function makeMapView(world, { looks }) {
     ring(o.r, o.kind === 'stump' ? STUMP : CRAG); ring(o.r * 0.5, o.kind === 'stump' ? STUMP : CRAG, 6);
     if (o.beastOnly) ring(o.r + 0.6, BEAST_ONLY, 12);
   }
-  // ingredient plants: a small diamond each, in the ingredient's colour (where to forage)
-  for (const p of world.plants || []) {
-    if (p.yard) continue;   // the practice yard (sim/yard.js) is only there in the lobby
+  // ingredient plants: a small diamond each, in the ingredient's colour (where to forage). Their own batch: on the
+  // chart they are behind the bag's Forage lens (game/symbols.js); the minimap round an avatar always shows them
+  const PB = makeBatch(), PLANTS = (world.plants || []).filter(p => !p.yard);   // the practice yard (sim/yard.js) is only there in the lobby
+  for (const p of PLANTS) {
     const c = ING[p.g]?.color ?? 0xffffff, r = 0.7;
-    B.line([[p.x + r, y0, p.z], [p.x, y0, p.z + r], [p.x - r, y0, p.z], [p.x, y0, p.z - r]], c, { loop: true });
+    PB.line([[p.x + r, y0, p.z], [p.x, y0, p.z + r], [p.x - r, y0, p.z], [p.x, y0, p.z - r]], c, { loop: true });
   }
   // the town at the far end: little mushroom houses round a square
   for (const [x, z] of R.town.houses) {
     B.line([[x - 2, y0, z - 1.6], [x + 2, y0, z - 1.6], [x + 2.6, y0, z], [x, y0, z + 2.2], [x - 2.6, y0, z], [x - 2, y0, z - 1.6]].map(([a, b, c]) => [a, b, c]), TOWN);
   }
   const chart = B.build(); scene.add(chart);
+  const plants = PB.build(); scene.add(plants);
   // the town's sign stays over the fog: everyone knows where the trip is going
   const townMark = new THREE.Group(); townMark.renderOrder = 6;
   { const g = new THREE.Group();
@@ -166,7 +169,8 @@ export function makeMapView(world, { looks }) {
     const glow = halo(PIN, 10, 0.45); g.add(glow); g.userData.glow = glow;
     g.position.y = 3; scene.add(over(g)); pins[i] = g; return g;
   }
-  // each feature's own marks (game/features/: a feature's chart({ scene, world, over }) -> { sync(S, time) })
+  // each feature's own marks (game/features/: a feature's chart({ scene, world, over }) -> { lens, sync(S, time, view),
+  // count(S) }): view says whether this is the minimap and which of the bag's lenses are on (game/symbols.js)
   const featureMarks = Object.values(CLIENT_FEATURES).filter(f => f.chart).map(f => f.chart({ scene, world, over }));
   const planGeo = new THREE.BufferGeometry(), planPos = new Float32Array((M.marks + 1) * 3);
   planGeo.setAttribute('position', new THREE.BufferAttribute(planPos, 3));
@@ -183,10 +187,12 @@ export function makeMapView(world, { looks }) {
     cam.position.set(UP, 100, cz); cam.lookAt(UP, 0, cz);
   }
 
-  function sync(S, I, dt, asp, me) {
+  // view: { local } for the minimap round an avatar, else the Map station's chart with the bag's lenses
+  function sync(S, I, dt, asp, me, view = CHART_VIEW) {
     aspect = asp;
     if (!S.map) return;
     syncFog(S.map.seen);
+    plants.visible = !!view.local || !!view.lens?.('forage');
     const Bt = I.beetle;
     beetle.position.set(Bt.x, 2, Bt.z); beetle.rotation.y = Bt.h;
     // avatars out in the forest
@@ -203,7 +209,7 @@ export function makeMapView(world, { looks }) {
     planPos[0] = Bt.x; planPos[1] = 3; planPos[2] = Bt.z;
     marks.forEach((m, i) => { planPos[(i + 1) * 3] = m.x; planPos[(i + 1) * 3 + 1] = 3; planPos[(i + 1) * 3 + 2] = m.z; });
     planGeo.setDrawRange(0, marks.length ? marks.length + 1 : 0); planGeo.attributes.position.needsUpdate = true; plan.computeLineDistances();
-    for (const f of featureMarks) f.sync(S, t);
+    for (const f of featureMarks) f.sync(S, t, view);
     // the camera eases after the beetle (looking a little ahead) unless someone dragged the chart
     if (follow) cz += (clampZ(Bt.z + spanZ() * 0.18) - cz) * ease(4, dt);
     cz = clampZ(cz); aim();
@@ -232,7 +238,17 @@ export function makeMapView(world, { looks }) {
     const dx = x - local.x, dz = z - local.z, up = dx * lf.x + dz * lf.y, rt = -dx * lf.y + dz * lf.x;   // the camera's right is up x world-up = (-fz, fx)
     return { x: rt / (local.halfH * local.aspect), y: up / local.halfH };
   }
+  // how many things each of the bag's lenses would show (its count on the bag's card): plants on uncovered ground,
+  // and each feature's own count
+  let plantKey = null, plantN = 0;
+  function counts(S) {
+    const out = {}; if (!S.map) return out;
+    if (plantKey !== fogKey) { plantKey = fogKey; plantN = PLANTS.filter(p => isSeen(S, world, p.x, p.z)).length; }
+    out.forage = plantN;
+    for (const f of featureMarks) if (f.lens && f.count) out[f.lens] = (out[f.lens] || 0) + f.count(S);
+    return out;
+  }
   aim();
-  return { scene, cam, sync, pick, panBy, recenter, toScreen, get panned() { return !follow; }, get centerZ() { return cz; }, fogTex,
+  return { scene, cam, sync, counts, get plantsShown() { return plants.visible; }, pick, panBy, recenter, toScreen, get panned() { return !follow; }, get centerZ() { return cz; }, fogTex,
     localCam, aimLocal, endLocal, toLocal };
 }

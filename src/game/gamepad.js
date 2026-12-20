@@ -40,6 +40,7 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
   Object.assign(b, DPAD_DRINKS, { A: 'Space' });
   if (mode === 'launch') b.RT = 'Space';
   if (mode === 'counter') Object.assign(b, { X: 'KeyT', Y: 'KeyB' });
+  if (mode === 'map') b.Y = 'KeyB';   // the Map's bag of lenses (game/map-bag.js)
   return b;
 }
 
@@ -47,7 +48,7 @@ export function padBindings({ phase = 'play', mode = 'deck', av = null, atExit =
 export const PAD_GUIDE = [
   ['Left stick', 'Walk, drive, run; pan the map'], ['Right stick', 'Look, aim the launcher'],
   ['A', 'Enter a station, jump, fire, stir or pour'], ['B', 'Leave (the Waiter: harvest or roll)'], ['X', 'Enter, harvest; Counter: take an order'],
-  ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell'], ['LB / RB', 'On the Exit pad: pick the avatar'],
+  ['D-pad', 'Drinks 1 to 4, white brew, bots'], ['Y', 'Counter: ring the bell; Map: the bag of lenses'], ['LB / RB', 'On the Exit pad: pick the avatar'],
   ['Start', 'The evolution card'], ['Back', 'Leave'],
   ['Beast', 'A jump, X harvest, Y camouflage, RT (hold) pounce: let go to leap (camouflaged, Y again does it too), RB rolling orb, LB / LT (hold) tail swing: the right stick swings it'],
   ['Waiter', 'A mace, B harvest or roll (climbs in at the hatch), Y (hold) bow, X (hold) bomb, the right stick aims it, LB / LT lock on (flick the right stick for the next spirit), RB / RT jump, the D-pad picks the brew (left Ember, up Dew, right Moss, down White)'],

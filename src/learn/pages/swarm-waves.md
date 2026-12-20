@@ -2,7 +2,7 @@
 summary: Numbered swarms that hatch from nests along the route and get harder through the night, frenzies, and the bounty for clearing them.
 status: live
 code: src/sim/waves.js, src/content/waves.js, src/sim/frenzy.js, src/content/frenzy.js, src/art/nest.js
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 ## Waves
 
@@ -18,7 +18,7 @@ Every wave hatches from a **swarm nest**: a low dark mound ringed with thorny st
 
 The **next wave** always comes from one nest: the nearest one that isn't behind the cafe yet. That nest **stirs**. Its stalks glow, a violet wisp floats over it and brightens as the wave gets close, and its **pods** show what is coming: one egg for each spirit, in the colour of the drink it will want. Bigger eggs are tougher kinds. Scout it and you know what to brew.
 
-- **Find it.** Nests show on the [Map](map-station) once someone has scouted that ground. The next one pulses with its wave number.
+- **Find it.** Nests show on the [Map](map-station) under the Nests lens in the [bag](map-station#the-bag) once someone has scouted that ground. The next one pulses with its wave number. A nest whose wave is ripe or warned shows even with the lens off.
 - **Keep away until you're ready.** When the wave is due but the cafe is far from its nest, the nest **holds** the wave. It throbs, and waits for you to come near. It won't wait for ever, though.
 - **Wake it on purpose.** Walk the cafe right up to the nest and the wave wakes early: the warning starts at once. Do it when your towers are up. Avatars never wake a nest, so the Beast can scout one up close safely.
 
