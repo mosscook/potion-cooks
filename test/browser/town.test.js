@@ -1,6 +1,6 @@
 // Mushroom Hollow in the game (src/game/town-view.js, town-ui.js; rules in src/sim/town.js): from the end card into
 // town, walk up to a shop, talk to its keeper, buy an upgrade (kept in this browser's save), and board the cafe to
-// set off on the next run with it.
+// set off on the next run with it, down the road picked at the signpost.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, openPage } from './harness.mjs';
@@ -45,11 +45,21 @@ test('into town after a win: talk, shop, buy, board and set off', async () => {
     assert.equal(save.town.pack, 1); assert.equal(save.pebbles, await page.evaluate(() => __game.S.prog.pebbles));
     // the close button shuts the card; walking off would too
     await page.click('#bShopClose'); assert.ok(await page.$eval('#shopCard', e => e.hidden));
-    // board at the hatch: alone, that sets off at once, with the bigger pack
+    // the signpost by the gate: on along the Mistfen, or back to the Lantern Glade (sim/travel.js)
+    await page.evaluate(() => { const [x, z] = __game.world.content.balance.town.gate.sign; Object.assign(__game.me.tw, { x: x + 1.2, z }); });
+    await page.waitForFunction(() => !document.querySelector('#bTownAct').hidden && __game.townUI && document.querySelector('#bTownAct').getAttribute('aria-label') === 'Roads', null, { timeout: 15000 });
+    await page.click('#bTownAct');
+    await page.waitForSelector('#roadsCard:not([hidden]) [data-road="mistfen"]', { timeout: 15000 });
+    assert.deepEqual(await page.$$eval('#roadsCard [data-road]', l => l.map(b => b.dataset.road)), ['mistfen', 'hollow-run:back']);
+    assert.equal(await page.evaluate(() => __game.S.travel.dest), 'mistfen', 'onward by default');
+    await page.click('#bRoadsClose');
+    // board at the hatch: alone, that sets off at once down the Mistfen (the page loads its forest), with the bigger pack
     await page.evaluate(() => { const [x, z] = __game.world.content.balance.town.gate.board; Object.assign(__game.me.tw, { x, z }); });
     await page.waitForFunction(() => document.querySelector('#bTownAct').getAttribute('aria-label') === 'Board the cafe', null, { timeout: 15000 });
     await page.keyboard.press('KeyE');
-    await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 15000 });
+    const end = Date.now() + 30000; let ok = false;
+    while (!ok && Date.now() < end) { ok = await page.evaluate(() => window.__game?.worldKey === 'mistfen' && __game.S.phase === 'play').catch(() => false); if (!ok) await page.waitForTimeout(250); }
+    assert.ok(ok, 'off down the Mistfen');
     assert.equal(await page.evaluate(() => __game.S.cafe.stats.pack), await page.evaluate(() => __game.CONTENT.balance.forage.pack + 2));
     assert.ok(await page.$eval('#townUI', e => getComputedStyle(e).display === 'none'));
     assert.deepEqual(errors, []);

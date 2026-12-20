@@ -8,9 +8,9 @@ import { polyline, circlePts } from '../../art/assets.js';
 export const client = {
   id: 'puddles',
   view({ scene, world, hgt, farCull }) {
-    const list = world.route.puddles || []; if (!list.length) return {};
-    for (let i = 0; i < list.length; i += 4) {   // a batch per few puddles along the road
-      const B = makeBatch(), part = list.slice(i, i + 4);
+    const list = [...(world.route.puddles || [])].sort((a, b) => a[1] - b[1]); if (!list.length) return {};
+    for (let i = 0; i < list.length; i += 6) {   // a batch per few puddles along the road
+      const B = makeBatch(), part = list.slice(i, i + 6);
       for (const [x, z, r] of part) addPuddle(B, x, hgt(x, z), z, r, x + z);
       const g = B.build(); g.name = 'puddles'; scene.add(g);
       farCull?.(g, Math.min(...part.map(p => p[1] - p[2])), Math.max(...part.map(p => p[1] + p[2])));

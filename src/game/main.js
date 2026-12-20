@@ -726,6 +726,8 @@ function goRoad(key, phase, at = null) {
   }
   newRun(phase); aim = null; ui.hideOverlay(); if (phase === 'town') townView.reset(); ui.sync(S, me);
 }
+// a tester's jump (features/travel.js, __game.goto): { place } parks the cafe in that town and goes there, { road } runs that road
+function gotoPlace(m) { if (net) { net.goto(m); return; } if (m.road) goRoad(m.road, 'play', S); else if (m.place) { storeSave({ ...loadSave(world), at: m.place }); go('open'); } }
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
 // frame stats for the perf budget (test/perf-budget.js); add ?perf to the URL to see them on the device
@@ -770,7 +772,7 @@ const dev = makeDev({ menu, controls: [...DEV_CORE, ...Object.values(CLIENT_FEAT
   send, world, toast: (t, c) => ui.toast(t, c), get S() { return S; }, get me() { return me; }, get online() { return !!ROOM; },
   page: { get speed() { return devSpeed; }, setSpeed: v => { devSpeed = v; }, get perf() { return !!perfHud; }, setPerf,
     // a tester's jump (features/travel.js): { place } parks the cafe in that town and goes there, { road } runs that road
-    goto: m => { if (net) { net.goto(m); return; } if (m.road) goRoad(m.road, 'play', S); else if (m.place) { storeSave({ ...loadSave(world), at: m.place }); go('open'); } } },
+    goto: m => gotoPlace(m) },
 } });
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
@@ -898,7 +900,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
-  sound, send, stepTicks, gamepad, pause, levels, counterUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
+  sound, send, stepTicks, goto: gotoPlace, get worldKey() { return WORLD_KEY; }, gamepad, pause, levels, counterUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   enterStation: id => send({ type: 'enter', station: id }), drinkAction: i => send({ type: 'drink', i }),
   // stand my avatar right by the hatch (solo only: tests that come back in, now that Leave needs you there)

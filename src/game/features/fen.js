@@ -7,11 +7,11 @@ import { makeRandom } from '../../sim/index.js';
 export const client = {
   id: 'fen',
   view({ scene, world, hgt, farCull }) {
-    const R = world.route, reeds = R.reeds || [], lilies = R.lilies || [];
+    const R = world.route, reeds = [...(R.reeds || [])].sort((a, b) => a[1] - b[1]), lilies = R.lilies || [];   // (batched along the road: sorted by z)
     if (!reeds.length && !lilies.length) return {};
     const rnd = makeRandom((R.worldSeed | 0) * 211 + 5);
-    for (let i = 0; i < reeds.length; i += 3) {
-      const B = makeBatch(), part = reeds.slice(i, i + 3);
+    for (let i = 0; i < reeds.length; i += 6) {
+      const B = makeBatch(), part = reeds.slice(i, i + 6);
       for (const [x, z, r] of part) addReeds(B, x, z, r, rnd, hgt);
       const g = B.build(); g.name = 'reeds'; scene.add(g);
       farCull?.(g, Math.min(...part.map(p => p[1] - p[2])) - 4, Math.max(...part.map(p => p[1] + p[2])) + 4);
