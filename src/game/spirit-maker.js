@@ -42,12 +42,15 @@ const LABELS = { accSize: 'Size', accTilt: 'Tilt · side',
 const TABS = [
   { id: 'look', name: 'Look', title: 'Base look', tiles: FORM_IDS.map(id => ({ id, name: FLAME_FORMS[id].name, patch: { form: id } })), sliders: ['height', 'width', 'side', 'spread', 'lean', 'hook', 'taper'], az: 0, head: true },
   // wire accessories (Moss 2026-12-19: they replace hair cuts): one strand of wire each
-  { id: 'wear', name: 'Wear', title: 'Wire accessory', tiles: ACC_IDS.map(id => ({ id, name: ACCESSORIES[id].name, patch: { acc: id } })), sliders: ['accSize', 'accTilt'], az: 0.9, head: true, wire: true },
+  { id: 'wear', name: 'Wear', title: 'Wire accessory', tiles: ACC_IDS.map(id => ({ id, name: ACCESSORIES[id].name, patch: { acc: id } })), sliders: ['accSize', 'accTilt'], az: 0.9, head: true, swatches: ['wire'] },
   { id: 'fire', name: 'Fire', title: 'How it burns', tiles: FIRES, sliders: ['flicker', 'sway', 'crackle', 'licks', 'lickSize', 'blobs'], az: 0, head: true },
-  { id: 'colour', name: 'Colour', swatches: true, sliders: ['heat', 'core', 'glow'] },
-  { id: 'legs', name: 'Moves', tiles: LEGS, sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
+  // the flame's fill runs from the bottom colour up to the top colour (2026-12-20: two colour choices)
+  { id: 'colour', name: 'Colour', swatches: ['color', 'color2', 'wire'], sliders: ['heat', 'core', 'glow'] },
+  { id: 'legs', name: 'Moves', tiles: LEGS, swatches: ['legColor'], sliders: ['legLen', 'stance', 'knee'], az: 0.7 },
   { id: 'save', name: 'Save' },
 ];
+// colour rows: [heading, the chip for -1 (none of its own: the flame decides)]
+const SWATCH_ROWS = { color: ['Bottom colour'], color2: ['Top colour', 'Warm'], wire: ['Wire colour', 'Bright'], legColor: ['Leg colour', 'Match'] };
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-3 : a === b;
 
@@ -187,8 +190,8 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     if (T.id === 'save') return renderSave();
     let html = '';
     if (T.tiles) html += `<h3>${T.title || T.name}</h3><div class="tiles">${T.tiles.map(o => `<button class="tile" data-tile="${o.id}"><img alt=""><span>${o.name}</span></button>`).join('')}</div>`;
-    if (T.swatches) html += `<h3>Flame colour</h3><div class="swatches" data-sw="color">${PALETTE.map(c => `<button style="background:${hex(c)}" data-c="${c}" aria-label="${hex(c)}"></button>`).join('')}</div>`;
-    if (T.swatches || T.wire) html += `<h3>Wire colour</h3><div class="swatches" data-sw="wire"><button class="same" data-c="-1">Bright</button>${PALETTE.map(c => `<button style="background:${hex(c)}" data-c="${c}" aria-label="${hex(c)}"></button>`).join('')}</div>`;
+    for (const k of T.swatches || []) { const [title, auto] = SWATCH_ROWS[k];
+      html += `<h3>${title}</h3><div class="swatches" data-sw="${k}">${auto ? `<button class="same" data-c="-1">${auto}</button>` : ''}${PALETTE.map(c => `<button style="background:${hex(c)}" data-c="${c}" aria-label="${hex(c)}"></button>`).join('')}</div>`; }
     if (T.sliders) html += `<h3>Fine tune</h3>${T.sliders.map(sliderRow).join('')}`;
     body.innerHTML = html; refresh(true);
   }
@@ -265,7 +268,8 @@ export function openSpiritMaker({ parent = document.body, code = savedStyleCode(
     const col = pick(PALETTE), acc = Math.random() < 0.45 ? pick(ACC_IDS.slice(1)) : 'none';   // often bare: the base look is the silhouette
     return { form: pick(FORM_IDS), height: r(0.7, 1.4), width: r(0.85, 1.2), side: r(0.8, 1.25), spread: r(0.85, 1.2), lean: Math.random() < 0.7 ? 0 : r(-0.5, 0.5), hook: Math.random() < 0.6 ? 0 : r(-0.7, 0.7), taper: r(0.8, 1.3),
       ...pick(FIRES.slice(1)).patch, ...pick(LEGS).patch, acc, color: col,
-      wire: Math.random() < 0.4 ? pick(PALETTE.filter(c => c !== col)) : -1, accSize: r(0.85, 1.25), accTilt: Math.random() < 0.5 ? 0 : r(-1, 1),
+      wire: Math.random() < 0.4 ? pick(PALETTE.filter(c => c !== col)) : -1, color2: Math.random() < 0.45 ? pick(PALETTE.filter(c => c !== col)) : -1,
+      legColor: Math.random() < 0.3 ? pick(PALETTE) : -1, accSize: r(0.85, 1.25), accTilt: Math.random() < 0.5 ? 0 : r(-1, 1),
       seed: 1 + Math.floor(Math.random() * 36), heat: r(0.4, 0.9) };
   }
   // drag the stage to turn your spirit, tap it to make it hop
