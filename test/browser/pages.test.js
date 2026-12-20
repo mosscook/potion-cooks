@@ -166,9 +166,17 @@ test('a zoomed page stands the guard down so it can be pinched out, retries the 
 // real touches (sent through the browser's own input pipeline, so its taps, clicks, focus and scrolling are real)
 const touchKit = async page => {
   const cdp = await page.context().newCDPSession(page);
-  // at: the finger's own times for this tap, in s since the epoch (the touch events' timeStamps); left out, the time it is sent
-  const send = (type, touchPoints, timestamp) => cdp.send('Input.dispatchTouchEvent', timestamp ? { type, touchPoints, timestamp } : { type, touchPoints });
-  const tap = async (x, y, gap = 60, at = null) => { await send('touchStart', [{ x, y, id: 1 }], at); await page.waitForTimeout(30); await send('touchEnd', [], at && at + 0.03); await page.waitForTimeout(gap); };
+  // Every touch carries the finger's own time (its event's timeStamp, which the guard's double-tap window measures): the
+  // time it is sent, less any time the page took to handle an earlier one. A busy CI runner can take most of a second to
+  // handle a touchend, and the next tap, sent only once that returns, would otherwise land that much later than the
+  // finger meant, outside the 700 ms window.
+  let stalled = 0;
+  const send = async (type, touchPoints) => {
+    const t = Date.now() / 1000;
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t - stalled });
+    const took = Date.now() / 1000 - t; if (took > 0.05) stalled += took - 0.01;
+  };
+  const tap = async (x, y, gap = 60) => { await send('touchStart', [{ x, y, id: 1 }]); await page.waitForTimeout(30); await send('touchEnd', []); await page.waitForTimeout(gap); };
   return { send, tap };
 };
 const centre = (page, sel) => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
@@ -234,11 +242,8 @@ test('the game with the guard on: the menu button toggles once a tap, a double t
     await page.waitForFunction(() => __game.S.phase === 'play' && document.getElementById('bMenu').offsetParent !== null, null, { timeout: 20000 });
     const { tap } = await touchKit(page);
     // the Glow pill lets touches through to the canvas under it, a control: a double tap there is cancelled from each touchstart
-    // (the two taps carry the finger's own times, 90 ms apart: a busy CI runner can take longer than the guard's 700 ms
-    // double-tap window to handle the first tap's touchend, which made the second tap's time late enough not to count)
     await page.waitForTimeout(800);
-    const pill = await centre(page, '#glowBox'), t0 = Date.now() / 1000;
-    await tap(...pill, 60, t0); await tap(...pill, 60, t0 + 0.09);
+    const pill = await centre(page, '#glowBox'); await tap(...pill); await tap(...pill);
     const pair = await page.evaluate(() => window.__zoom.log.filter(l => l.e === 'start' || l.e === 'end'));
     assert.deepEqual(pair.map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')]),
       [['start', true, 0, 'cancelled'], ['end', null, 0, 'clicked by hand'], ['start', true, 1, 'cancelled'], ['end', null, 0, 'clicked by hand']]);
