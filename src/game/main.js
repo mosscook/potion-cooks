@@ -45,6 +45,7 @@ import { makeSound } from './sound.js';
 import { makeGamepad } from './gamepad.js';
 import { makeDev, CORE as DEV_CORE } from './dev.js';
 import { makeMenu } from './menu.js';
+import { makeZoomLog } from './zoom-log.js';
 import { makePause } from './pause.js';
 import { makeLobbyHud, hazeTo } from './lobby.js';
 import { makeLevelsUI } from './levels-ui.js';
@@ -157,7 +158,7 @@ const showSound = () => { for (const id of SOUND_BTNS) { $(id).classList.toggle(
 for (const id of SOUND_BTNS) $(id).addEventListener('click', () => { sound.setMuted(!sound.muted); showSound(); });
 // watching: the watcher's cameras and bar; for players, the eye button that shares the watch link (watch.js)
 if (WATCH) { document.body.classList.add('watching'); watch = makeWatch({ world, looks: CONTENT.looks, outside, deck, outCam, deckCam, onKite: on => { kiteAsked = -1e9; if (!on && PID) net?.kite(false); } }); }
-// the top bar's menu: Sound, Invite, the watch link, Growth, Level and (?dev) the dev panel, out of the way (menu.js)
+// the top bar's menu: Sound, Invite, the watch link, Growth, Level, (?dev) the dev panel and the Zoom log, out of the way (menu.js)
 const menu = makeMenu({ button: $('bMenu'), card: $('menuCard') });
 const share = ROOM && !WATCH ? makeWatchShare({ row: menu.buttons, before: null, toast: ui.toast, linkOf: watchLink }) : null;
 // players: the invite that brings another iPad into this very cafe, in the menu and by the room's flames (invite.js)
@@ -402,7 +403,7 @@ function fireRepeat(dt) {
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
   context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, glide: me.av?.form === 'glide', atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || dev.menu() || menu.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || zoomLog.el || dev.menu() || menu.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -806,8 +807,11 @@ const dev = makeDev({ menu, controls: [...DEV_CORE, ...Object.values(CLIENT_FEAT
   send, world, toast: (t, c) => ui.toast(t, c), get S() { return S; }, get me() { return me; }, get online() { return !!ROOM; },
   page: { get speed() { return devSpeed; }, setSpeed: v => { devSpeed = v; }, get perf() { return !!perfHud; }, setPerf,
     // a tester's jump (features/travel.js): { place } parks the cafe in that town and goes there, { road } runs that road
-    goto: m => gotoPlace(m) },
+    goto: m => gotoPlace(m),
+    zoomLog: () => zoomLog.open() },
 } });
+// the Zoom log: what the zoom guard saved when the page ended up zoomed; in the menu once there is one (zoom-log.js)
+const zoomLog = makeZoomLog({ menu, toast: (t, c) => ui.toast(t, c), dev: dev.on });
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;

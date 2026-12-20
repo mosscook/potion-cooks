@@ -35,6 +35,8 @@ const P = {
   menu: '<path d="M4 6.5h16M4 12h11M4 17.5h16"/><polygon points="18.5,10 20.5,12 18.5,14 16.5,12" class="f"/>',
   // the tester's panel (?dev, game/dev.js): a wrench
   dev: '<path d="M14.5 3.5a5 5 0 0 0-4.6 6.8L3.5 16.7l3.8 3.8 6.4-6.4a5 5 0 0 0 6.8-4.6l-3 3-3.3-1-1-3.3z"/>',
+  // the Zoom log (game/zoom-log.js): a magnifier with a plus
+  zoom: '<polygon points="10,3 15,5 17,10 15,15 10,17 5,15 3,10 5,5"/><path d="M15.2 15.2L21 21"/><path d="M7 10h6M10 7v6"/>',
   // skip ahead (dev): two chevrons
   skip: '<path d="M4 5l7 7-7 7M12 5l7 7-7 7"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',

@@ -76,7 +76,7 @@ test('the panel lists the cafe-wide controls and the features\' own; its tools w
     await play(page);
     await openDev(page);
     const ids = await page.$$eval('#devList [data-dev]', bs => bs.map(b => b.dataset.dev));
-    for (const id of ['automate', 'glow', 'keepGlow', 'rack', 'pantry', 'growth', 'stage', 'reset', 'skip', 'clear', 'speed', 'perf', 'off',
+    for (const id of ['automate', 'glow', 'keepGlow', 'rack', 'pantry', 'growth', 'stage', 'reset', 'skip', 'clear', 'speed', 'perf', 'zoomlog', 'off',
       'thornback', 'matriarch', 'wave', 'reveal', 'level', 'ferry']) assert.ok(ids.includes(id), id);
     // Glow stays full: kept on this device, and the run follows it
     await page.evaluate(() => { __game.S.cafe.glow = 3; });
@@ -95,6 +95,12 @@ test('the panel lists the cafe-wide controls and the features\' own; its tools w
     assert.equal(await page.$eval('[data-dev="speed"] em', e => e.textContent), '2x');
     await page.click('[data-dev="perf"]');
     await page.waitForSelector('#perfHud', { timeout: 5000 });
+    // the Zoom log: the page-zoom guard's last touches (the menu shows it without ?dev once a zoom was saved on the device)
+    await page.click('[data-dev="zoomlog"]');
+    await page.waitForSelector('#zoomCard:not([hidden])', { timeout: 5000 });
+    assert.match(await page.$eval('#zoomText', el => el.textContent), /^Now: x1\.00, guard (log only|on), 0 saved/);
+    await page.click('#bZoomClose');
+    assert.equal(await page.$eval('#zoomCard', el => el.hidden), true);
     // a reload without ?dev is still in dev mode, with the kept choices back
     await page.goto(page.url().replace(/[?&]dev\b/, '').replace('index.html&', 'index.html?'));
     await play(page);

@@ -22,7 +22,7 @@
 //                                                          get() differs, set() is sent again (at most once a second)
 //     local: true,                                         not part of the run (a page tool): the value is the kept one
 //     when(ctx) -> bool }                                  shown only then (e.g. playing alone)
-//   ctx = { send, S, me, world, online, toast, page: { speed, setSpeed, perf, setPerf } }
+//   ctx = { send, S, me, world, online, toast, page: { speed, setSpeed, perf, setPerf, zoomLog } }
 //
 // Sim side: each dev command lives with the rules it bends, named dev*, in that feature's src/sim file (sim/dev.js
 // for the cafe as a whole), with frozen: true so it works while paused. Toasts for them: game/features/dev.js.
@@ -57,6 +57,8 @@ export const CORE = [
   { id: 'speed', group: 'Page', label: 'Speed', icon: 'clock', color: TEAL, kind: 'cycle', local: true, keep: true, options: ['1x', '2x', '4x'],
     when: c => !c.online, set: (v, c) => c.page.setSpeed([1, 2, 4][v] || 1) },
   { id: 'perf', group: 'Page', label: 'Frame stats', icon: 'keys', color: TEAL, kind: 'toggle', local: true, keep: true, set: (on, c) => c.page.setPerf(!!on) },
+  // the touches the zoom guard kept, and every time the page ended up zoomed on this device (game/zoom-log.js)
+  { id: 'zoomlog', group: 'Page', label: 'Zoom log', icon: 'zoom', color: GLOW, kind: 'action', run: c => c.page.zoomLog?.() },
   { id: 'off', group: 'Page', label: 'Dev mode off', icon: 'close', color: DIM, kind: 'action', run: () => {
     store.set(ON_KEY, '0'); const u = new URL(location.href); u.searchParams.delete('dev'); location.replace(u); } },
 ];
