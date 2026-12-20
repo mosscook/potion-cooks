@@ -35,6 +35,7 @@ export const client = {
   toasts: {
     barSmash(e, me, ui) { if (e.pid === me?.id) ui.toast('Off the end!', '#8ea3a6'); },
     barWrong(e, me, ui) { if (e.pid === me?.id) ui.toast('Not for them', '#8ea3a6'); },
+    barRetarget(e, me, ui) { if (e.pid === me?.id) ui.toast('For the next one who wants it', '#8ea3a6'); },
     barDropped(e, me, ui) { if (e.pid === me?.id) ui.toast('Order dropped', '#8ea3a6'); },
     barNeeds(e, me, ui) { if (e.pid === me?.id && e.ing >= 0) ui.toast(`Needs ${ui.ING[e.ing].name}`, ui.ING[e.ing].css); },
     barSpecialsFull(e, me, ui) { if (e.pid === me?.id) ui.toast('Launcher full of specials', ui.GREY); },

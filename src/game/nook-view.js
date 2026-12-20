@@ -81,6 +81,13 @@ export function makeNookView({ drinks, looks }) {
   const bandLo = bandRing(), bandHi = bandRing();
   const bandFill = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), glowMat(0x5cc8ff, 0.16)); bandFill.renderOrder = 19;
   band.add(bandLo, bandHi, bandFill);
+  // the dew's own surface, ringed over everything in a colour the blue can't swallow (Moss 2026-12-20: "I can't see the
+  // liquid level well in the blue potion game"): gold while it's low, green between the rings, red once it's over
+  const surf = new THREE.Group(), surfGlow = ribbon(1, 0.2, 0xffb040, 0.6), surfCore = ribbon(1, 0.07, 0xfff0c0, 0.95);
+  for (const m of [surfGlow, surfCore]) { m.material.blending = THREE.NormalBlending; m.renderOrder = 22; }   // (added light would wash to white on the dew)
+  surfCore.material.color.setHex(0x1a0f06); surfCore.material.opacity = 0.85;   // a dark line down its middle, so the edge reads sharp
+  surf.add(surfGlow, surfCore); surf.visible = false; g.add(surf);
+  const SURF = { lo: 0xffb040, in: 0x6dff8a, hi: 0xff5a5a };
   // Moss: bulbs that sprout on the rim
   const spores = Array.from({ length: 3 }, (_, k) => {
     const s = new THREE.Group(); s.visible = false; g.add(s);
@@ -168,7 +175,11 @@ export function makeNookView({ drinks, looks }) {
       const inBand = dewLevel >= b.band[0] && dewLevel <= b.band[1];
       bandFill.material.opacity = inBand ? 0.3 + 0.1 * Math.sin(t * 16) : 0.15;
       for (const r of [bandLo, bandHi]) r.userData.glow.material.opacity = inBand ? 0.8 : 0.45 + 0.1 * Math.sin(t * 6);
+      surf.position.y = L.y + 0.02; surf.scale.set(L.r, 1, L.r);
+      surfGlow.material.color.setHex(inBand ? SURF.in : dewLevel > b.band[1] ? SURF.hi : SURF.lo);
+      surfGlow.material.opacity = inBand ? 0.85 + 0.15 * Math.sin(t * 16) : 0.9;
     }
+    surf.visible = band.visible;
     N.dropT -= dt;
     if (pouring && N.dropT <= 0) { N.dropT = 0.045; const d = drops.find(o => !o.on); if (d) { d.on = true; d.m.visible = true; leafTip.getWorldPosition(d.m.position); d.m.position.x += (Math.random() - 0.5) * 0.15; d.v = -1; } }
     for (const d of drops) if (d.on) { d.v -= 18 * dt; d.m.position.y += d.v * dt; if (d.m.position.y < L.y) { d.on = false; d.m.visible = false; } }

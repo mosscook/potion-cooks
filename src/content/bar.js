@@ -56,7 +56,7 @@ export const BAR = {
   delight: { growth: 2, pebbles: 1 },
   wrongPatience: 4,
   slide: { start: -2.4, half: 4.6, friction: 6, max: 14, reach: 0.85 },
-  line: { out: 3.05, spots: [-0.5, 2.9], deck: 1.7, back: 5.0, rowGap: 1.4, row: [0.6, -1.0, 2.2, -2.6, 3.8], jitter: 0.5, near: 4.2,
+  line: { out: 3.05, spots: [-0.5, 2.9], deck: { along: 1.3, out: 4.6 }, back: 5.8, rowGap: 1.4, row: [0.6, -1.0, 2.2, -2.6, 3.8], jitter: 0.5, near: 4.2,
     snake: { moving: 0.5, gap: 1.5, lead: -2.5 } },
   moods: [
     { id: 'sleepy', traits: ['bright', 'fizz', 'spicy'] },

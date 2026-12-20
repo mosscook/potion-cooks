@@ -31,7 +31,7 @@ You can't brew when the rack is full. The [Brewor](bots#brewor) never gets in yo
 ## The three games
 
 - **Ember: Stir.** A ladle sweeps round the pot. Tap as it passes the bright arc on the rim; the arc flares while the ladle is in it. The ladle speeds up and the arc narrows each time.
-- **Dew: Pour.** Hold to tip a leaf of dew into the pot, and let go while the level is between the two bright rings. They show through the side of the pot and blaze when the dew sits between them.
+- **Dew: Pour.** Hold to tip a leaf of dew into the pot, and let go while the level is between the two bright rings. They show through the side of the pot and blaze when the dew sits between them. The dew's own surface wears a ring too: gold while it is low, green between the rings, red once it is over.
 - **Moss: Pick.** Bulbs grow round the rim. Tap each one while it is ripe (it glows white with a ring at its foot), before it wilts.
 
 > [!kids] Practice makes three

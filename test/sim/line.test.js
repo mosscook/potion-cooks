@@ -1,5 +1,5 @@
 // Where the line stands (src/sim/line.js; Moss 2026-12-20, the brewing batch): the patron who's up steps up to the bar at
-// its own spot, the next one waits at the bar beside it, the rest stand back out of the bottle's way; a walking cafe
+// its own spot, the next one waits just behind it, the rest stand back in rows (only the one who's up is at the bar); a walking cafe
 // pulls its line after it in a snake; the Bar's two spots (sim/bar.js barSpot).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,13 +23,14 @@ function line(g, n) {
   });
 }
 
-test('the patron who is up steps up to the bar at its own spot; the next waits beside it; the rest stand back', () => {
+test('the patron who is up steps up to the bar at its own spot; the next waits just behind it; the rest stand back', () => {
   const g = setup({ over: quiet }), { S } = g, L = line(g, 6);
   g.run(g.secs(4));
   const up = upNext(S, g.world); assert.equal(up.id, L[0].id, 'first in line is up');
   assert.ok(Math.abs(alongBar(S, up) - barSpotOf(g.world, up)) < 0.15, 'at its own spot along the bar');
   assert.ok(Math.abs(outOf(S, up) - LN.out) < 0.15 && atTheBar(S, g.world, up), 'right at the bar');
-  assert.ok(atTheBar(S, g.world, L[1]) && Math.abs(Math.abs(alongBar(S, L[1]) - alongBar(S, up)) - LN.deck) < 0.15, 'the next one waits at the bar beside it');
+  assert.ok(!atTheBar(S, g.world, L[1]) && Math.abs(Math.abs(alongBar(S, L[1]) - alongBar(S, up)) - LN.deck.along) < 0.15 && Math.abs(outOf(S, L[1]) - LN.deck.out) < 0.3, 'the next one waits just behind it, off the bar');
+  assert.deepEqual(L.filter(q => atTheBar(S, g.world, q)).map(q => q.id), [up.id], 'only the patron who is up stands at the bar');
   for (const s of L.slice(2)) assert.ok(!atTheBar(S, g.world, s) && outOf(S, s) >= LN.back - 0.3, 'the rest stand back');
   // spots differ from patron to patron, and stay inside the range
   const spots = S.spirits.filter(s => !s.decor).map(s => barSpotOf(g.world, s));

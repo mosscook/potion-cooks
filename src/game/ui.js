@@ -262,7 +262,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i), ask = !white && S.asks?.find(a => a.i === i);
       b.hidden = white && m !== 'launch';
       b.querySelector('.n').textContent = brewish ? BREW_COST : white ? '' : n;
-      b.classList.toggle('sel', m === 'launch' && me.ammo === i);
+      b.classList.toggle('sel', (m === 'launch' && me.ammo === i) || (yieldable && bo.i === i));   // (at the cauldron: the order's own drink, already on)
       const ingEl = b.querySelector('.ing'), gk = brewish && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
       if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
       // run out at the Counter or Launcher: still tappable, to ask the brewer for it (dim, with a bell once asked);

@@ -6,9 +6,10 @@
 //   moving     the cafe walking: the line snakes after it. The first patron keeps to a spot just behind the window, and
 //              each one after follows the one ahead of it at `snake.gap`, so the line bends along the way the cafe went
 //   at the Bar the cafe still, with a Bar: the patron who is up (its order is on, or it's first in line) steps up to the
-//              bar at its own spot along it (from its id: every patron a different throw); the next one waits at the
-//              bar a little way along (miss long and it takes the bottle); everyone else stands back in rows, out of
-//              the bottle's way (only patrons at the bar take a bottle: sim/bar.js atTheBar)
+//              bar at its own spot along it (from its id: every patron a different throw); the next one waits just
+//              behind it, a step to the side, and everyone else stands back in rows. Only the patron who is up stands
+//              at the bar, so only it can take the bottle (sim/bar.js atTheBar): a short or long slide just stops
+//              (Moss 2026-12-20: a patron waiting beside it at the bar took bottles meant for the one up: "not for them")
 //   otherwise  null: the old fan in front of the window (no Bar)
 import { hasBar, barOrder, barHash } from './bar.js';
 
@@ -51,7 +52,7 @@ export function lineSpots(S, world, q) {
   const u = barSpotOf(world, up), [, hi] = L.spots;
   out.set(up.id, place(B, L.out, u));
   const rest = wait.filter(s => s !== up), deck = rest.shift();
-  if (deck) out.set(deck.id, place(B, L.out, u + L.deck <= hi + 1 ? u + L.deck : u - L.deck));
+  if (deck) out.set(deck.id, place(B, L.deck.out, u + L.deck.along <= hi + 1 ? u + L.deck.along : u - L.deck.along));
   rest.forEach((s, j) => {   // rows behind, out of the bottle's way, each patron a little off its slot
     const row = Math.floor(j / L.row.length), k = j % L.row.length, jit = (barHash(s.id, s.seed | 0, 9) - 0.5) * L.jitter;
     out.set(s.id, place(B, L.back + row * L.rowGap, L.row[k] + (row % 2) * 0.8 + jit));

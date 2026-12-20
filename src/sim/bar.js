@@ -173,9 +173,11 @@ function cancel(S, world, api) {
   S.bar.order = null;
 }
 // a person at the Bar taps a drink while their order hasn't started: they want a batch for the rack instead, so the
-// order steps back (free) and the core brews the batch (sim.js drinkAction). True if the order stepped back
-export function barYield(S, world, pid, api) {
-  if (!swappable(S, world, pid)) return false;
+// order steps back (free) and the core brews the batch (sim.js drinkAction). True if the order stepped back. Tapping the
+// order's own drink keeps the order: it is already that drink, brewing for the patron (Moss 2026-12-20 picked the
+// patron's drink to make it, which used to turn the order into a rack batch)
+export function barYield(S, world, pid, i, api) {
+  if (!swappable(S, world, pid) || S.bar.order.i === i) return false;
   cancel(S, world, api); S.bar.next = 0; return true;
 }
 // take patron c.sid's order (or brew boss c.bid's special) for `by` (a player id at the Bar, or the Brewor)
@@ -239,7 +241,7 @@ function arrive(S, world, o, at, ev, api) {
   for (const q of api.queue(S)) { const d = Math.abs(alongBar(S, q) - at); if (d <= best && atTheBar(S, world, q)) { best = d; s = q; } }
   if (!s) { ev.push({ type: 'barStop', at, pid: o.by }); return; }   // waits on the bar for another flick
   X.order = null; X.next = 0;
-  if (s === ordered) {
+  if (s === ordered && s.want === o.i) {   // (one that changed its mind since is just another patron, below)
     const st = starsFor(world, s, o), stars = starCount(st);
     if (o.g >= 0 && S.cafe.pantry?.[o.g] > 0) S.cafe.pantry[o.g]--;
     X.n++;
@@ -329,6 +331,20 @@ export function stepBar(S, world, dt, ev, api) {
   if (o.by !== BOT) {
     const p = S.players[o.by];
     if (!p || p.mode !== 'bar') { X.order = null; X.next = 0; if (S.cafe.brew?.order === keyOf(o)) S.cafe.brew = null; ev.push({ type: 'barDropped', pid: o.by }); return; }   // walked off: the order is lost
+  }
+  // the patron it was for left the line (served off the rack, drifted off) or now wants another drink: the bottle goes to
+  // the next one in line who wants that drink instead (Moss 2026-12-20: "check the potion-patron match rule logic"),
+  // so the patron who is up is always one it suits. Nobody wants it: it stays for whoever does next.
+  if (o.sid != null && !o.boss) {
+    const s = S.spirits.find(q => q.id === o.sid);
+    if (!s || !inLine(s) || s.want !== o.i) {
+      const n = api.queue(S).find(q => q.state === 'wait' && q.want === o.i);
+      if (n && n.id !== o.sid) {
+        if (S.cafe.brew?.order === o.sid) S.cafe.brew.order = n.id;
+        o.sid = n.id; o.pat = Math.max(n.patience, P.patience); if (!n.mood) readPatron(S, world, n);
+        ev.push({ type: 'barRetarget', sid: n.id, i: o.i, pid: o.by });
+      }
+    }
   }
   if (o.q < 0 && o.sid != null) {   // its patience pauses while its drink brews
     const s = S.spirits.find(q => q.id === o.sid);

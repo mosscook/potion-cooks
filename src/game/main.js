@@ -11,7 +11,7 @@ import { CONTENT } from '../content/index.js';
 import { contentFor } from '../content/places.js';
 import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName, gameOf } from '../sim/index.js';
 import { bootTrip, roadParam, lastRoad, keepRoad, travel } from './travel.js';
-import { makeWorldView, playerInk, overSpirit } from './world-view.js';
+import { makeWorldView, playerInk, overSpirit, SETTLE } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeMapView } from './map-view.js';
@@ -564,7 +564,7 @@ function updateCameras(dt, B) {
     const P = [0, 3.0, 1.5], dy = -Math.sin(steerPitch), dz = Math.cos(steerPitch);
     off = [0, P[1] - dy * 9, P[2] - dz * 9]; look = [0, P[1] + dy * 6.5, P[2] + dz * 6.5];
   } else if (lockedHere()) document.exitPointerLock();
-  const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y, p.z); };
+  const yaw = m === 'launch' ? me.launchYaw : m === 'steer' ? B.h + steerYaw : B.h, sink = m === 'bar' ? barUI.sink : SETTLE * outside.openK, v3 = o => { const p = beetleToWorld(B, ...o, yaw); return new THREE.Vector3(p.x, p.y - sink, p.z); };   // (settled with the open cafe: world-view.js)
   if (off) { camPos.lerp(v3(off), k); camLook.lerp(v3(look), k); }
   else if (m === 'bar') { // the Bar: from behind the counter, out of the window at the line (game/bar-ui.js). The view stays put; the
     // move stick only leans you (Moss 2026-12-20: "peer around the sides of the counter but not full 360"): left and right

@@ -24,10 +24,10 @@
 // the corner map at the window, and the room itself is a handful of batched pieces.
 import * as THREE from 'three';
 import { icon, bottle } from './icons.js';
-import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar } from '../sim/index.js';
+import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar, barSpotOf } from '../sim/index.js';
 import { wire, polyline, halo, makeBottle } from '../art/assets.js';
 import { makePantryPortion } from '../art/plants.js';
-import { playerSpirit, inkStep } from './world-view.js';
+import { playerSpirit, inkStep, SETTLE } from './world-view.js';
 
 const CSS = `
 #barLayer{position:fixed;inset:0;pointer-events:none;z-index:2}
@@ -81,6 +81,8 @@ const CSS = `
 #pantryShelf .pc{position:absolute;top:4px;min-width:30px;height:26px;padding:0 6px;border-radius:13px;background:rgba(4,6,8,.85);border:2px solid var(--c);color:#fff;
   font:700 16px/22px system-ui;text-align:center;transform:translateX(-50%);pointer-events:none;z-index:1}
 #pantryShelf .pc.none{opacity:.35;border-color:#666}
+#pantryShelf .ph{position:absolute;bottom:3px;display:flex;gap:2px;padding:1px 5px;border-radius:9px;background:rgba(4,6,8,.55);transform:translateX(-50%);pointer-events:none;opacity:.85}
+#pantryShelf .ph svg{width:16px;height:16px;display:block}
 #pantryShelf .sel{position:absolute;bottom:4px;width:86px;height:86px;margin-left:-43px;border-radius:18px;border:3px solid #ffd36b;box-shadow:0 0 16px #ffb040;pointer-events:none}
 #pantryShelf .edge{position:absolute;top:0;bottom:0;width:34px;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#ffd36b;font:700 22px/1 system-ui}
 #pantryShelf .edge.l{left:0;background:linear-gradient(90deg,rgba(10,6,4,.85),transparent)}
@@ -223,11 +225,21 @@ export function makeBarUI({ world, send, camera, outside }) {
   let garnK = -2;
   function setGarnish(k) { if (k === garnK) return; garnK = k; garn.clear(); if (k >= 0) garn.add(portion(k, 0.32)); }
   const v3 = new THREE.Vector3();
+  let sink = 0;   // how far the bar sits below the cafe's middle (above)
   function syncWorld(S, I, dt, time, show, inRoom) {
     const B = I.beetle; G.visible = !!show && S.phase === 'play';
     room.visible = G.visible && inRoom; upRing.visible = false; mark.visible = false;
+    outside.cutGround(B, room.visible ? -cOut : null);   // seen from the room, no ground pokes up through the counter
     if (!G.visible) return;
-    G.position.set(B.x, B.y, B.z); G.rotation.set(0, B.h, 0);
+    // settled with the cafe (world-view.js); from the room, also down to the ground where the patron who's up stands,
+    // when that is lower than under the cafe (the glade slopes away from the window: Moss saw only the tops of heads)
+    let want = SETTLE * outside.openK;
+    if (room.visible) {
+      const u0 = upNext(S, world), Ln = P.line, u = u0 ? barSpotOf(world, u0) : (Ln.spots[0] + Ln.spots[1]) / 2;
+      const p = beetleToWorld(B, -Ln.out, 0, u); want += clamp(B.y - world.hgt(p.x, p.z), 0, 1.2);
+    }
+    sink += (want - sink) * Math.min(1, dt * 4);
+    G.position.set(B.x, B.y - sink, B.z); G.rotation.set(0, B.h, 0);
     const o = S.bar?.order;
     // who's up: the ring at its feet, the mark on the bar in front of it (only while the cafe stands still)
     const up = upNext(S, world);
@@ -273,9 +285,29 @@ export function makeBarUI({ world, send, camera, outside }) {
   { const plank = wire(new THREE.BoxGeometry(N * SLOT + 0.6, 0.1, 0.7), WOOD, 0x2a1a10); plank.position.set((N - 1) * SLOT / 2, -0.05, 0); pan0.add(plank);
     const back = wire(new THREE.BoxGeometry(N * SLOT + 0.6, 1.4, 0.06), 0x3a2a22, 0x140c08); back.position.set((N - 1) * SLOT / 2, 0.55, -0.4); pan0.add(back);
     for (let k = 0; k <= N; k++) { const b = wire(new THREE.BoxGeometry(0.04, 0.12, 0.6), WOOD_D, 0x140c08); b.position.set((k - 0.5) * SLOT, 0.04, 0); pan0.add(b); } }
+  // a patron tell as a little picture (the colours of game/features/bar.js KINDS)
+  const TELL_SVG = {
+    sleepy: '<circle cx="6" cy="11" r="3.2" fill="none" stroke="#c8b8ff" stroke-width="1.6"/><circle cx="11.5" cy="5" r="2.4" fill="none" stroke="#c8b8ff" stroke-width="1.4"/>',
+    jittery: '<path d="M9 1 L5 9 L8.5 9 L6 15 L12 6.5 L8.6 6.5 L11 1 Z" fill="#ffe066"/>',
+    gloomy: '<path d="M3.5 9 a3 3 0 0 1 2.4-4.6 a3.6 3.6 0 0 1 6.6 1 a2.4 2.4 0 0 1 0 3.6 Z" fill="#8fa3c4"/><path d="M6 11.5 l-0.8 2.5 M9.5 11.5 l-0.8 2.5" stroke="#7fb4ff" stroke-width="1.4" stroke-linecap="round"/>',
+    peckish: '<rect x="3" y="4" width="3.2" height="3.2" fill="#c89a5a" transform="rotate(12 4.6 5.6)"/><rect x="9" y="7" width="3" height="3" fill="#c89a5a" transform="rotate(-20 10.5 8.5)"/><rect x="5" y="11" width="2.6" height="2.6" fill="#c89a5a"/>',
+    chilly: '<path d="M8 2 L13 5 L13 11 L8 14 L3 11 L3 5 Z" fill="#d8f4ff" opacity=".9"/>',   // frost: a warm garnish soothes it
+    toasty: '<path d="M5 14 q-2-3 0-6 t0-6 M11 14 q-2-3 0-6 t0-6" fill="none" stroke="#ff9a4a" stroke-width="1.6" stroke-linecap="round"/>',   // heat: a cool one does
+    any: '<path d="M8 1.5 L9.6 6.4 L14.5 8 L9.6 9.6 L8 14.5 L6.4 9.6 L1.5 8 L6.4 6.4 Z" fill="#fff2a8"/>',   // rare: fixes every mood, suits any temperature
+  };
+  function hintSvg(k) {
+    const g = ING[k], sv = b => `<svg viewBox="0 0 16 16">${b}</svg>`;
+    if (P.fancy.includes(g.trait)) return sv(TELL_SVG.any);
+    const moods = P.moods.filter(m => garnishFits(world, m.id, k)).map(m => sv(TELL_SVG[m.id] || ''));
+    return moods.join('') + (g.nature === 'warm' ? sv(TELL_SVG.chilly) : g.nature === 'cool' ? sv(TELL_SVG.toasty) : '');
+  }
   const items = ING.map((g, k) => { const w = portion(k, 0.62); w.position.set(k * SLOT, 0.38, 0); pan0.add(w); return { w, n: -1, lit: false }; });
   const shelf = document.body.appendChild(mk('div', { id: 'pantryShelf' })); shelf.hidden = true; shelf.setAttribute('aria-label', 'Pantry');
   const badges = ING.map(g => { const b = shelf.appendChild(mk('span', { className: 'pc' })); b.style.setProperty('--c', g.css); return b; });
+  // under each one, small and quiet, the patron tells it answers (Moss 2026-12-20: "subtle visual indications to the
+  // foraged items about how they'll affect the potion to match the patrons' symptoms"): the mood it fixes, drawn like
+  // that mood's tell round a patron (game/features/bar.js), and the temperature, drawn like the tell it soothes
+  const hints = ING.map((g, k) => { const h = shelf.appendChild(mk('span', { className: 'ph', innerHTML: hintSvg(k) })); h.setAttribute('aria-hidden', 'true'); return h; });
   const selEl = shelf.appendChild(mk('i', { className: 'sel' })); selEl.hidden = true;
   const edgeL = shelf.appendChild(mk('i', { className: 'edge l', textContent: '‹' })), edgeR = shelf.appendChild(mk('i', { className: 'edge r', textContent: '›' }));
   let scroll = 0, fling = 0, pdrag = null, slotPx = 96, pr = { x: 0, y: 0, w: 0, h: 0 };
@@ -321,7 +353,7 @@ export function makeBarUI({ world, send, camera, outside }) {
       if (n !== it.n) { it.n = n; badges[k].textContent = n; badges[k].classList.toggle('none', !n); for (const m of it.w.userData.mats) { if (m.flash) { m.flash.setRGB(0.32, 0.3, 0.36); m.flashK = n ? 0 : 0.75; } } }
       const lift = k === sel ? 0.12 + 0.03 * Math.sin(time * 6) : 0;
       it.w.position.y = 0.38 + lift; it.w.rotation.y = Math.sin(time * 0.6 + k) * 0.25 + (k === sel ? time * 1.5 : 0);
-      badges[k].style.left = ((k - scroll + 0.5) * slotPx + 24) + 'px';
+      badges[k].style.left = ((k - scroll + 0.5) * slotPx + 24) + 'px'; hints[k].style.left = ((k - scroll + 0.5) * slotPx) + 'px';
     });
     selEl.hidden = sel < 0; if (sel >= 0) selEl.style.left = ((sel - scroll + 0.5) * slotPx) + 'px';
     edgeL.style.opacity = scroll > 0.05 ? 1 : 0; edgeR.style.opacity = scroll < maxScroll() - 0.05 ? 1 : 0;
@@ -452,6 +484,8 @@ export function makeBarUI({ world, send, camera, outside }) {
   let lastI = null;
   return {
     BAR_CAM, BAR_ROOM, layer, pantry: { scene: pScene, cam: pCam, rect: pantryRect },
+    // how far the bar (and so the view from it) sits below the cafe's middle (main.js lowers the camera with it)
+    get sink() { return sink; },
     // where I stand at the Bar: 'serve', 'brew', or null when not at the Bar
     get spot() { return spot(); }, goSpot,
     // a tap on the window view: nothing in the room takes taps (the bubbles, the bottle and the shelf are their own)

@@ -11,14 +11,14 @@ The :bar: **Bar** takes the place of the Counter and the Brew nook. It has **two
 - **The window.** Most of the view is an open window onto the forest and the line of patrons, with the long bar in front of you for sliding bottles. A few things sit on the counter below it (a lantern, cups, a tip jar), and your own spirit stands on the bar and joins in: it watches the bottle, hops at a delighted patron and sighs at a smash. The **pantry shelf** runs along the top of the screen.
 - **The cauldron**, just to the right of the window. It fills the whole screen like the old Brew nook, with the window's view in the corner so you can keep an eye on the line.
 
-The round **spot button** by the main buttons turns you from one to the other (Y on a controller, [[B]] on a keyboard). It pulses when the other spot needs you: at the window when an order is waiting to be brewed, at the cauldron once the drink is ready. Steer, Launch, the Map, the Kite and the hatch are where they were; the bot dock moved to the left wall.
+While the cafe is open it settles low on its tucked-in legs, so from the window the patrons stand tall over the bar. The round **spot button** by the main buttons turns you from one to the other (Y on a controller, [[B]] on a keyboard). It pulses when the other spot needs you: at the window when an order is waiting to be brewed, at the cauldron once the drink is ready. Steer, Launch, the Map, the Kite and the hatch are where they were; the bot dock moved to the left wall.
 
 At the window, push the stick (or drag on the left) to **lean** and peer round the sides of the window. It eases back to the middle when you let go; it never spins all the way round.
 
 ## One serve, one decision
 
 1. **The order starts by itself.** When you are at the Bar and nothing is brewing, the patron who is **up** steps forward and its drink goes into the cauldron. Its patience stops running while it watches you make it. Want someone else first? **Tap their bubble** before your first move in the brewing game and the order swaps to them, for free.
-2. **Brew it.** Tap the spot button (or the bubble of the patron you are brewing for) to turn to the cauldron, and play that drink's mini game. Hit at least 2 of its 3 moves and the drink is well brewed. When it is done you are turned back to the window by yourself.
+2. **Brew it.** Tap the spot button (or the bubble of the patron you are brewing for) to turn to the cauldron, and play that drink's mini game. The drink is already in the pot: its button is lit, and tapping another drink instead brews a batch for the rack. Hit at least 2 of its 3 moves and the drink is well brewed. When it is done you are turned back to the window by yourself.
 3. **Garnish it.** Tap one ingredient on the pantry shelf at the top (tap it again to take it off). That one garnish is the decision: it should fix the patron's **mood**, and its **nature**, warm or cool, should suit the patron's temperature.
 4. **Slide it.** Flick the bottle along the bar. It slides, slows and stops: if it stops in front of the patron who ordered, the patron takes it. Too hard and it flies off the end and smashes. The patron who is up stands at a different spot along the bar each time, so every slide needs its own aim.
 
@@ -26,7 +26,9 @@ You can still brew for the rack at the cauldron: while no order is on, the drink
 
 ## Who is up
 
-The patron whose order you are on, or else the next one in line, is **up**. Its bubble is big and bright, a ring in its drink's colour glows round its feet, and a brass mark on the bar shows where it stands. The bubbles of the patrons behind it are small and dim. Only the patrons standing at the bar take bottles: the rest wait their turn in loose rows behind, and step up one by one.
+The patron whose order you are on, or else the next one in line, is **up**. Its bubble is big and bright, a ring in its drink's colour glows round its feet, and a brass mark on the bar shows where it stands. The bubbles of the patrons behind it are small and dim. Only the patron who is up stands at the bar, so only it can take the bottle: the next one waits just behind it, a step to the side, and the rest wait their turn in loose rows further back. A bottle that stops short or long of it just waits on the bar for another flick.
+
+**If the patron leaves.** If the patron your order was for leaves the line before you serve it (served off the rack, say) or starts wanting something else, the bottle goes to the next patron in line who wants that drink, who steps up instead. If nobody does, it waits for whoever wants it next.
 
 **On the move.** While the cafe walks, the patrons waiting in line don't give up: they follow it in a snaking line, each one walking behind the one ahead, and fold back into their places at the bar when it stops.
 
@@ -70,6 +72,8 @@ When a boss wants a special drink (Thornback's head, the Lantern Matriarch), its
 ## The pantry shelf
 
 The pantry is a shelf along the top of the screen at the Bar's window: one little portion of each ingredient (a sprig of Emberberries, a dewdrop on its blade, a curl of fiddlehead, a poppy head and so on), each with a badge saying how many the cafe holds. An ingredient you have none of is dimmed and shows 0. Drag the shelf sideways to scroll it (it keeps gliding a little when you let go); the arrows at its ends show there is more. The garnish on the bottle has a gold box round it. The pantry pill in the top bar only shows for avatars out in the forest.
+
+Under each ingredient, small and quiet, are the **tells it answers**, drawn the way they look round a patron: drowsy rings, a spark, a little rain cloud or crumbs for the mood it fixes, then a frost puff (it warms a chilly patron) or heat flecks (it cools a toasty one). Thornrose and Starmoth dust show a star: they fix every mood and suit any temperature.
 
 ## Still to try
 

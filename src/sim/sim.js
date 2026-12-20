@@ -298,7 +298,7 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && (i === world.content.whiteAmmo || i === specialAmmo(world))))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
-  else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
+  else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, i, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
   else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
     const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
     S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
