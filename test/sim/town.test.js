@@ -1,9 +1,9 @@
 // Mushroom Hollow, the town between runs (src/sim/town.js, content/town.js): walking, the townsfolk, talking,
-// shops, the family's pebbles and save, and everyone boarding to set off.
+// shops, the pebbles (your own purse: sim/purses.js) and save, and everyone boarding to set off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types } from './helpers.js';
-import { townSpots, talkable, shopNear, nextPrice, cafeStats, cleanSave, saveAfter, saveMoment, stepPlayer, packSize, harvest, nearBoard, TICK } from '../../src/sim/index.js';
+import { townSpots, talkable, shopNear, nextPrice, cafeStats, cleanSave, saveAfter, saveMoment, stepPlayer, packSize, harvest, nearBoard, purseOf, TICK } from '../../src/sim/index.js';
 
 const SAVE = { v: 3, stage: 'beetle', pebbles: 100 };
 const town = (o = {}) => setup({ phase: 'town', progress: SAVE, ...o });
@@ -64,21 +64,23 @@ test('townsfolk walk their routes and stop to talk', () => {
   void world;
 });
 
-test('buy: at the shop, with the pebbles, level by level, kept in the save', () => {
+test('buy: at the shop, with your pebbles, level by level, kept in the save', () => {
   const { S, run, cmd, world } = town(); run(1);
+  const mine = () => purseOf(S.prog, S.players.p1);
+  assert.equal(mine(), 100, "the family's pebbles are shared out as the visit begins: all to the one player");
   assert.equal(cmd('buy', { item: 'pack' }).length, 0, 'not at the shop: nothing happens');
   at(S, 'p1', ...atStall(world, 'weaver'));
   const ev = cmd('buy', { item: 'pack' }), b = ev.find(e => e.type === 'bought');
   assert.deepEqual([b.item, b.level, b.price], ['pack', 1, 12]);
-  assert.equal(S.prog.pebbles, 88); assert.deepEqual(S.prog.town, { pack: 1 });
+  assert.equal(mine(), 88); assert.equal(S.prog.pebbles, 0); assert.deepEqual(S.prog.town, { pack: 1 });
   assert.equal(saveMoment(ev), 'bought');
   const save = saveAfter(cleanSave(SAVE, world), S, 'bought', world);
-  assert.equal(save.pebbles, 88); assert.deepEqual(save.town, { pack: 1 });
+  assert.deepEqual(save.purses, { p1: 88 }); assert.equal(save.pebbles, 0); assert.deepEqual(save.town, { pack: 1 });
   assert.equal(cmd('buy', { item: 'jars' }).length, 0, "the potter's item isn't sold at the weaver");
   cmd('buy', { item: 'pack' }); cmd('buy', { item: 'pack' });   // 30 + 60 > 88: the second can't be paid
-  assert.equal(S.prog.town.pack, 2); assert.equal(S.prog.pebbles, 58);
+  assert.equal(S.prog.town.pack, 2); assert.equal(mine(), 58);
   assert.ok(types(cmd('buy', { item: 'pack' })).includes('cantAfford'));
-  S.prog.pebbles = 999; cmd('buy', { item: 'pack' }); cmd('buy', { item: 'pack' });
+  S.prog.purses.p1 = 999; cmd('buy', { item: 'pack' }); cmd('buy', { item: 'pack' });
   assert.equal(S.prog.town.pack, 4); assert.equal(nextPrice(world, S.prog, 'pack'), null);
   assert.ok(types(cmd('buy', { item: 'pack' })).includes('soldOut'));
 });

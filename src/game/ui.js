@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, runShare, whoOf, myPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
 import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button is lit while it lays one
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
@@ -315,12 +315,12 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (evoOpen) drawEvo(P, play ? G : null, ready, mo);
     else lastEvo = '';
     $('evoCard').hidden = !evoOpen;
-    // the title card: the family's pebbles and evolutions so far
-    const sKey = m === 'title' && P ? P.pebbles + '/' + P.evo.join(',') : '';
+    // the title card: your pebbles (sim/purses.js) and the family's evolutions so far
+    const sKey = m === 'title' && P ? myPebbles(P, me) + '/' + P.evo.join(',') : '';
     if (sKey !== lastSave) {
       const sl = $('saveLine');   // only on the title card (the end card replaces it)
       if (sl) sl.hidden = !sKey;
-      if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
+      if (sKey && sl) sl.innerHTML = `<span aria-label="Your pebbles">${icon('pebble')}${myPebbles(P, me)}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
       lastSave = sKey;
     }
     // Exit: the avatar picker on the pad (the last pick lit), Jump outside (for the UFO only as the glider: it climbs)
@@ -370,14 +370,21 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (m !== 'title') $('keysCard').hidden = true;
   }
 
-  function showEnd(S, won) {
+  function showEnd(S, won, me = null) {
     const C = S.cafe, mins = Math.floor(S.time / 60), secs = String(Math.floor(S.time % 60)).padStart(2, '0');
     const stat = (ic, v, label, color = '') => `<div aria-label="${label}" style="color:${color}">${icon(ic)}<span style="color:var(--ink)">${v}</span></div>`;
     $('card').innerHTML = won
       ? `<h1>${icon('mushroom', 'big')}</h1><div class="stats">${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('glow', Math.ceil(C.glow), 'Glow left', '#ffcf6b')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`
       : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
-    // what lasts: pebbles banked from this run, and the molts it made
-    if (S.prog) $('card').insertAdjacentHTML('beforeend', `<div class="stats">${stat('pebble', `+${runPebbles(S, world, won)}<small>${S.prog.pebbles + runPebbles(S, world, won)}</small>`, 'Pebbles', '#d9c9a8')}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
+    // what lasts: the run's pebbles shared out evenly between its spirits (sim/purses.js; the save does the same:
+    // sim/progress.js runShare): with others, your share and the whole lot split n ways; alone, the run's and your new
+    // purse; and the molts it made
+    if (S.prog) {
+      const sh = runShare(S.prog, S, world, won), mine = me && Object.hasOwn(sh.purses, whoOf(me)) ? sh.purses[whoOf(me)] : null;
+      const peb = sh.n > 1 ? stat('pebble', `+${sh.each}<small>${sh.each * sh.n + sh.left} ÷ ${sh.n}</small>`, `Pebbles: ${sh.each} each for ${sh.n} spirits`, '#d9c9a8')
+        : stat('pebble', `+${runPebbles(S, world, won)}<small>${mine ?? sh.each}</small>`, 'Pebbles', '#d9c9a8');
+      $('card').insertAdjacentHTML('beforeend', `<div class="stats">${peb}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
+    }
     // into town (sim/town.js): the main button after a win, beside Play again after a loss
     const town = onTown ? `<button class="btn${won ? ' go' : ''}" id="bTown" aria-label="Into town">${icon('mushroom')}</button>` : '';
     $('card').insertAdjacentHTML('beforeend', `<div class="gorow">${won ? town : ''}<button class="btn${won && onTown ? '' : ' go'}" id="bAgain" aria-label="Play again">${icon('replay')}</button>${won ? '' : town}${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}<button class="btn" id="bEvoEnd" aria-label="Evolutions" hidden>${icon('grow')}</button></div>`);

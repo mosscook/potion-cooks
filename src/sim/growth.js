@@ -2,7 +2,8 @@
 // picks one evolution from the tree (content/evolutions.js), which is kept for good. Pebbles, the lasting currency,
 // are counted here too and banked by the family's save (sim/progress.js) when the run ends.
 //
-//   S.prog   { stage, evo: [ids], pebbles (banked before this run), got (pebbles this run), molts (this run),
+//   S.prog   { stage, evo: [ids], pebbles (the family's pot, banked before this run and not shared out yet), purses
+//              ({ who: pebbles }, each player's own: sim/purses.js), got (pebbles this run), molts (this run),
 //              regs: { regular's name: times served full } (sim/regulars.js) }
 //   S.grow   { pts, next: id | null (picked, molts at the next stop), molt: { id, t } | null, still, found: [perch i] }
 //   S.cafe.stats   the cafe's numbers for its stage and evolutions (cafeStats); the sim reads these, not balance.js
@@ -24,7 +25,7 @@ const node = (world, id) => world.content.evolutions?.find(e => e.id === id) || 
 export function newGrowth() { return { pts: 0, next: null, molt: null, still: 0, found: [] }; }
 export function newProgress(world, save = null) {
   const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : grownStage(world);
-  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.regs && { regs: { ...save.regs } }), ...(save?.town && { town: { ...save.town } }) };
+  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.purses && { purses: { ...save.purses } }), ...(save?.regs && { regs: { ...save.regs } }), ...(save?.town && { town: { ...save.town } }) };
 }
 // a new family's first stage (the larva: content/evolutions.js STAGES start), and the full-grown one a run without a
 // save plays (tests and tools: today's Cozy beetle, the highest tier)

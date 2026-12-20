@@ -85,7 +85,7 @@ test('the evolution card shows the whole tree any time, to plan ahead: from the 
   } finally { await close(); }
 });
 
-test('the end card banks the run\'s pebbles onto the save\'s', async () => {
+test('the end card banks the run\'s pebbles onto the save\'s, into your purse', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await page.evaluate(() => localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: 'beetle', evo: ['stride', 'thick'], pebbles: 37 })));
@@ -99,7 +99,8 @@ test('the end card banks the run\'s pebbles onto the save\'s', async () => {
     await page.waitForSelector('#overlay:not(.off) [aria-label="Pebbles"]', { timeout: 15000 });
     const txt = await page.$eval('#overlay [aria-label="Pebbles"]', el => el.textContent);
     assert.ok(txt.includes('+12') && txt.includes('49'), txt);
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')).pebbles), 49);
+    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('potion-cooks.save')));
+    assert.deepEqual([save.purses, save.pebbles], [{ p1: 49 }, 0], 'all into the one player\'s purse (src/sim/purses.js)');
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
