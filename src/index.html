@@ -15,40 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#060708">
-<script>
-// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
-(() => {
-  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
-  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
-  const stop = e => { if (!zoomed()) e.preventDefault(); };
-  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
-  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
-    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
-    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
-    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
-    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
-    // cancelled touchend also drops the click that buttons listen for.
-    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
-      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
-    let lastEnd = -1e9;
-    document.addEventListener('touchend', e => {
-      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
-      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
-    }, { passive: false });
-  }
-  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
-  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
-  const unzoom = window.__unzoom = () => {
-    if (!zoomed()) return false;
-    vp.content = base + ',minimum-scale=1';
-    setTimeout(() => { vp.content = base; }, 300);
-    return true;
-  };
-  vv?.addEventListener('resize', unzoom);
-  addEventListener('pageshow', unzoom);
-  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
-})();
-</script>
+<!-- no page zoom on the iPad (Safari ignores user-scalable=no), and the log of how it happened when it does: zoom-guard.js -->
+<script src="./zoom-guard.js"></script>
 <title>Spirit cafe prototype</title>
 <meta name="claude:search" content="A playable 3D browser game prototype about tiny forest night spirits running a walking beetle cafe. Steer the beetle down a moonlit forest corridor, run between stations inside it to brew, serve and launch drinks to craving spirits, and keep the shared Glow meter from running out. Drawn as crisp glowing wireframe on black with a tilt-shift miniature look, made for iPad touch controls.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +32,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:non
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}   /* a game control: the zoom guard takes its touches whole */
 h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 .ic{width:100%;height:100%;display:block}.ic .f{fill:currentColor}.ic .t{fill:currentColor;fill-opacity:.16}
 /* round icon buttons: every control in the game is one of these (labels only where an icon can't say it) */

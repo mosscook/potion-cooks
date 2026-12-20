@@ -401,7 +401,7 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   in dev mode (localStorage `potionCooks.dev`) until the panel's "Dev mode off" (or `?dev=0`). The menu then has a
   dashed wrench that opens the dev panel (` on a keyboard). The panel is a registry: `CORE` in dev.js (the cafe as a
   whole: all bots, Glow, rack, pantry, Growth, next life stage, pebbles, reset to larva, skip ahead, send spirits home;
-  and the page's tools: sim speed when playing alone, frame stats, dev mode off) plus each client feature's `dev` list
+  and the page's tools: sim speed when playing alone, frame stats, the Zoom log, dev mode off) plus each client feature's `dev` list
   (`game/features/<f>.js`: bosses, waves, map, levels, ferry), grouped Cafe / Run / Spirits / Page. A control is an
   action (optionally `confirm`: two taps), a toggle or a cycle; `keep` ones are remembered on the device and sent again
   into every run that differs (so they work online too: the room takes dev commands from anyone). Sim side, each dev
@@ -409,6 +409,15 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   for the tester's toast (`game/features/dev.js`). Forced stations never go into the family's save. Reset to larva
   (`devReset`) and Next life stage (`devStage`, sent as `metamorphosed`) do write the save, even from the practice
   lobby (`saveMoment(ev, lobby)`). Pebbles, town upgrades and regulars stay through a reset.
+- Page zoom (`src/zoom-guard.js`, a plain script in every page's head, before the styles): iPad Safari ignores
+  `user-scalable=no`, and its double-tap zoom on a `width=device-width` page is not governed by `touch-action`, so the
+  guard cancels the touch events that would become a zoom (every touch on a `touch-action: none` control, a second
+  finger, a second tap within 700 ms) and dispatches the click a cancelled tap lost. Only where `GestureEvent` exists
+  (Safari); elsewhere it just keeps its log. The header comment has the WebKit reasoning. When the page is zoomed
+  anyway it stands aside, sets `html.page-zoomed` (touch-action becomes `pinch-zoom`, so it can be pinched out), and
+  saves the last touches in localStorage `potionCooks.zoomLog` (five at most). `window.__zoom.text()` prints them on any
+  page; in the game `game/zoom-log.js` shows them in a card, from a menu button that appears once a zoom was saved and
+  from the Dev panel's Zoom log. New pages need the same `<script src="./zoom-guard.js">` line (the build copies it).
 
 ## Artifacts
 

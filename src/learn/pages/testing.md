@@ -2,7 +2,7 @@
 summary: The test suites, what each one checks, and the iPad performance budget.
 status: reference
 code: test/, test/perf-budget.js, .github/workflows/test.yml
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 ## Three suites
 
@@ -24,4 +24,5 @@ The game targets an iPad. `test/perf-budget.js` holds the most draw calls, trian
 
 - New features get **their own test files**. The shared ones belong to everyone.
 - Browser tests on the CI machine run slowly (about 20 frames a second). Wait on game state with generous timeouts rather than fixed sleeps, and hold keys until the state changes.
+- The **page-zoom guard** (`src/zoom-guard.js`) only cancels touches in Safari, and only an iPad can show whether Safari then stays unzoomed. Its tests in `test/browser/pages.test.js` switch the cancelling on in Chromium by pretending to be Safari, and check what the guard does with each touch. `PRETEND_SAFARI=1` in front of any browser test command does the same for that run, which is a quick check that touch controls still work with the guard on. On a real iPad, the [Zoom log](home-screen#if-the-page-zooms-in) says what happened.
 - The guide's tests check every article in the table of contents exists, every link points to a real article, every data block and icon is known, and every image is there.

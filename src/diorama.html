@@ -22,40 +22,8 @@
 if (new URLSearchParams(location.search).has('landing')) document.documentElement.setAttribute('data-landing', '');
 if (document.documentElement.hasAttribute('data-landing')) document.title = 'Potion Cooks';
 </script>
-<script>
-// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
-(() => {
-  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
-  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
-  const stop = e => { if (!zoomed()) e.preventDefault(); };
-  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
-  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
-    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
-    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
-    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
-    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
-    // cancelled touchend also drops the click that buttons listen for.
-    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
-      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
-    let lastEnd = -1e9;
-    document.addEventListener('touchend', e => {
-      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
-      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
-    }, { passive: false });
-  }
-  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
-  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
-  const unzoom = window.__unzoom = () => {
-    if (!zoomed()) return false;
-    vp.content = base + ',minimum-scale=1';
-    setTimeout(() => { vp.content = base; }, 300);
-    return true;
-  };
-  vv?.addEventListener('resize', unzoom);
-  addEventListener('pageshow', unzoom);
-  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
-})();
-</script>
+<!-- no page zoom on the iPad (Safari ignores user-scalable=no), and the log of how it happened when it does: zoom-guard.js -->
+<script src="./zoom-guard.js"></script>
 <title>Spirit cafe diorama</title>
 <meta name="claude:search" content="A 3D diorama of a night forest at ladybug scale: a beetle cafe parked and serving, a line of patrons of every type (drifters, hoppers, striders, inchlings, a pillbug knight, a duskwing rider) waiting at its window with a player spirit piloting, one on the launcher and the Servor bot at the counter, feral patrons and an Old Hollow lurking in the grass at the edges, a Beast with its cargo pack, a Waiter and a few player spirits with hair cuts from the spirit maker standing around, and ripe forage plants by the trail. A style panel switches the rendering between wireframe, lit low-poly, toon outline, pixel art, four-shade handheld, glow lines, sepia and ink on paper looks, with sliders for resolution, tilt-shift, bloom, posterize and fog. Orbit the camera or jump to preset views.">
 <link rel="preconnect" href="https://fonts.googleapis.com">

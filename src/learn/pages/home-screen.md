@@ -1,7 +1,7 @@
 ---
 summary: Put Potion Cooks on the iPad's Home Screen and it opens like an app, with no Safari bars, edge to edge.
 status: live
-code: src/site.webmanifest, src/index.html
+code: src/site.webmanifest, src/index.html, src/zoom-guard.js, src/game/zoom-log.js
 updated: 2026-12-20
 ---
 ## Play without the Safari bars
@@ -22,3 +22,15 @@ The icon opens on the [practice lobby](practice-lobby), the same as potioncooks.
 - **Getting out.** Swipe up from the bottom edge (or press the Home button) to leave, as with any app. If the iPad closes the game while you are away, tap the icon to open it again: back within ten minutes, a run you were in offers to take you back.
 - **Learn opens on top.** The Learn button opens this guide over the game; close it to go back to where you were.
 - **Kids and Guided Access.** To keep a child in the game, turn on Guided Access (Settings, Accessibility, Guided Access) and triple-click the side or Home button inside the game.
+
+## If the page zooms in
+
+The game is meant to stay at one size: pinching and double taps should never zoom the page, in Safari or from the Home Screen. Safari doesn't make that easy, so the game watches every touch and takes the risky ones itself (a second quick tap, two fingers down at once).
+
+If the whole page does end up zoomed in, with buttons off the edge of the screen:
+
+1. **Pinch it back out** with two fingers, anywhere. While the page is zoomed the game lets pinches through.
+2. Open the :menu: menu. Once a zoom has happened on this iPad it has a dashed :zoom: **Zoom log** button. Tap it.
+3. Tap **Copy** and paste the text into a message to whoever is looking after the game. It lists the last touches before the zoom: what was under the finger, and what the game did with each. **Clear** forgets the saved zooms and the button goes away.
+
+The log stays on the iPad and holds only touches (where, on what, when) and the kind of iPad and browser. Safari and the Home Screen game each keep their own.
