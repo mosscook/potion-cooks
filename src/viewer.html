@@ -286,6 +286,12 @@ function row(items, gap) {
   items.forEach((m, i) => { m.position.x = (i - (n - 1) / 2) * gap; g.add(m); });
   g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
 }
+// a long lineup in rows, front to back, like a class photo (the spirits' base looks and accessories)
+function grid(items, gap, cols) {
+  const g = new THREE.Group(), rows = Math.ceil(items.length / cols);
+  items.forEach((m, i) => { const r = Math.floor(i / cols), n = Math.min(cols, items.length - r * cols); m.position.set((i % cols - (n - 1) / 2) * gap, 0, (r - (rows - 1) / 2) * -gap * 1.2); g.add(m); });
+  g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
+}
 function beetleModel(style) {
   const b = makeCafeBody(style);
   if (b.kind === 'cozy') {
@@ -803,7 +809,7 @@ const ASSETS = [
   { id: 'forms', group: 'Spirits', name: 'Base looks', fn: "makeInkSpirit({ form })", zoom: 0.62, ref: false,
     desc: 'The player spirit\'s base looks: a few clear parts (balls and sharp-tipped petals) outlined exactly and joined with hard corners, so the silhouette holds still while the edge crackles.',
     variants: FORM_VARIANTS, vkey: 'form',
-    build() { liveInks = []; if (V.lineup) return row(FORM_IDS.map((id, i) => inkModel({ ...PLAYER_INK, form: id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, form: V.form }); },
+    build() { liveInks = []; if (V.lineup) return grid(FORM_IDS.map((id, i) => inkModel({ ...PLAYER_INK, form: id, seed: 3 + i })), 1.9, 7); return inkModel({ ...PLAYER_INK, form: V.form }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare')))] },
   { id: 'hair', group: 'Spirits', name: 'Hair cuts', fn: "makeInkSpirit({ hair })", zoom: 0.62, ref: false,
     desc: 'Hair cuts for ink spirits: extra flame parts on the crown that join the body\'s outline in one silhouette and stream behind as it runs.',
@@ -813,7 +819,7 @@ const ASSETS = [
   { id: 'acc', group: 'Spirits', name: 'Wire accessories', fn: "makeInkSpirit({ acc })", zoom: 0.62, ref: false,
     desc: 'Wire accessories for the player spirit: each one a single strand of wire (a crown, a halo, a hat, a bow, wings...) that bends with the flame as it moves.',
     variants: ACC_VARIANTS, vkey: 'acc',
-    build() { liveInks = []; if (V.lineup) return row(ACC_VARIANTS.map((v, i) => inkModel({ ...PLAYER_INK, acc: v.id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, acc: V.acc }); },
+    build() { liveInks = []; if (V.lineup) return grid(ACC_VARIANTS.map((v, i) => inkModel({ ...PLAYER_INK, acc: v.id, seed: 3 + i })), 1.9, 8); return inkModel({ ...PLAYER_INK, acc: V.acc }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
   { id: 'shadow', group: 'Spirits', name: 'Shadow spirit', fn: 'makeShadowSpirit(seed, k)', zoom: 0.8,
     desc: 'The shadow spirits that sleep under the bramble mazes and rise when an avatar steps in.', variants: SHADOW_VARIANTS, vkey: 'smood',

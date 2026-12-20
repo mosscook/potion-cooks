@@ -38,7 +38,7 @@ export const INK_DEFAULTS = { height: 0.3, width: 1.25, taper: 2.2, lean: 0, hoo
   flicker: 2.5, sway: 2, speed: 0.5, seed: 1, color: 0xff5a4a, heat: 0.7, fps: 8, glow: 0, eye: true, legs: true, legLen: 0.6, stance: 0.04, foot: 0.05, knee: 0.2,
   res: 20, chunk: 4, jitter: 0, boil: 24, passes: 3, dark: 1, view: 1, roil: 0, roilFreq: 0.5, roilSpeed: 0, climb: 0, climbSpeed: 0.1, blobs: 2, blobSize: 1.5, blobRise: 3,
   overlap: 0, rings: 0, shade: 0, onion: 0, gradient: 1, pixel: 0, breaks: 0, drag: 1.1, spring: 0.55, stretch: 2, squash: 2, jump: 2,
-  move: 'legs', acc: 'none', accSize: 1, accTilt: 0, wire: -1, ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
+  move: 'legs', acc: 'none', accSize: 1, accTilt: 0, wire: -1, color2: -1, legColor: -1, ...HAIR_DEFAULTS };   // move: how it gets about (InkBody.legs); hair cuts (hair.js): hair 'none' unless a look picks one
 // pinch-off blobs mostly travel with the spirit: they slip back this share of its speed (1 = left behind in the world)
 const TRAIL = 0.4;
 // [min, max, step, label, group]; shape sliders come from FLAME_SHAPE_RANGES in flames.js
@@ -93,6 +93,8 @@ export class InkBody {
   }
   setColor(hex) { const p = this.pal; p.outer.set(hex); p.core.copy(p.outer).lerp(WARM, this.o.heat); p.mid.copy(p.outer).lerp(p.core, 0.5);
     p.hot.copy(p.core).lerp(WARM, 0.4); p.deep.copy(p.outer).multiplyScalar(0.55).add(new THREE.Color(0.12, 0, 0.04));
+    // a second colour (color2) the flame runs up into, top to bottom; -1: none, the heat gradient as before
+    if (this.o.color2 != null && this.o.color2 >= 0) (p.top || (p.top = new THREE.Color())).set(this.o.color2);
     // hair tint (hairColor -1 = the flame's colour): its own outer / hot / deep for the outline where it runs round hair
     const hp = this.hpal, hc = this.o.hairColor; if (hc != null && hc >= 0) { hp.outer.set(hc); hp.hot.copy(hp.outer).lerp(WARM, this.o.heat * 0.5); hp.deep.copy(hp.outer).multiplyScalar(0.6); }
     this.lastBoil = -1; }
@@ -319,6 +321,7 @@ export class InkBody {
     const tmp = new THREE.Color(), hp = this.hpal, colAt = (kind, y, hair) => {
       if (hair) { if (!o.gradient) return hp.outer; const ty = (y - y0) / Math.max(0.01, y1 - y0); return tmp.copy(hp.hot).lerp(hp.outer, smooth(0, 0.5, ty)).lerp(hp.deep, smooth(0.75, 1, ty) * 0.6).lerp(hp.outer, 1 - o.gradient); }
       if (kind === 1) return p.core; if (kind === 2) return tmp.copy(p.outer).multiplyScalar(0.85); if (kind === 3) return tmp.copy(p.outer).multiplyScalar(0.6); if (kind === 4) return tmp.copy(p.outer).multiplyScalar(0.75);
+      if (o.color2 != null && o.color2 >= 0 && p.top) return tmp.copy(p.outer).lerp(p.top, smooth(0.1, 0.9, (y - y0) / Math.max(0.01, y1 - y0)));
       if (!o.gradient) return p.outer; const ty = (y - y0) / Math.max(0.01, y1 - y0); tmp.copy(p.hot).lerp(p.outer, smooth(0.1, 0.6, ty)).lerp(p.deep, smooth(0.7, 1, ty)); return tmp.lerp(p.outer, 1 - o.gradient); };
     const snap = v => px > 0 ? Math.round(v / px) * px : v;
     for (let pass = 0; pass < Math.max(1, Math.round(o.passes)); pass++) {
@@ -443,11 +446,11 @@ export function makeInkSpirit(opts = {}) {
   const glow = halo(0xffffff, 1, 1); glow.material.color = B.pal.outer; body.add(glow);
   const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); bb.add(eye);
   const hist = []; let lastPos = null;
-  const tmpV = new THREE.Vector3(), M = new THREE.Matrix4(), tmpC = new THREE.Color();
+  const tmpV = new THREE.Vector3(), M = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpL = new THREE.Color();
   const e = { root, body: B, opts: o,
     drive(vx, vz) { B.want.set(vx, vz); },
     jump(p) { return B.jump(p); }, act(n) { B.act(n); },
-    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'heat' in patch || 'hairColor' in patch) B.setColor(o.color); B.lastQ = -1; B.lastBoil = -1; if ('onion' in patch) hist.length = 0; return true; },
+    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'color2' in patch || 'heat' in patch || 'hairColor' in patch) B.setColor(o.color); B.lastQ = -1; B.lastBoil = -1; if ('onion' in patch) hist.length = 0; return true; },
     tick(t, dt = 1 / 60, camera = null) {
       B.step(dt, t);
       root.position.set(B.pos.x, 0, B.pos.z); root.rotation.y = B.heading; body.position.y = B.lift; root.updateMatrixWorld(true);
@@ -472,7 +475,7 @@ export function makeInkSpirit(opts = {}) {
           for (let i = 0; i < h.n; i++) ghosts.v(h.P[i * 3] + ox, h.P[i * 3 + 1] + oy, -0.01, h.C[i * 3] * f, h.C[i * 3 + 1] * f, h.C[i * 3 + 2] * f); }); }
       ghosts.end();
       legs.begin(); const wp = B.wirePts(); legs.obj.visible = !!o.legs || !!wp;
-      if (o.legs) { const c = B.pal.outer; B.legs((a, b) => { legs.v(a[0], a[1], a[2], c.r, c.g, c.b); legs.v(b[0], b[1], b[2], c.r, c.g, c.b); }); }
+      if (o.legs) { const c = o.legColor != null && o.legColor >= 0 ? tmpL.set(o.legColor) : B.pal.outer; B.legs((a, b) => { legs.v(a[0], a[1], a[2], c.r, c.g, c.b); legs.v(b[0], b[1], b[2], c.r, c.g, c.b); }); }
       if (wp) { const c = wireColor(o, B.pal, tmpC), ly = B.lift; for (let i = 1; i < wp.length; i++) { const a = wp[i - 1], b = wp[i]; legs.v(a[0], a[1] + ly, a[2], c.r, c.g, c.b); legs.v(b[0], b[1] + ly, b[2], c.r, c.g, c.b); } }
       legs.end();
       const f = B.basis.f, rB = B.F.rB; glow.position.set(-f.x * rB * 1.6, rB * B.s, -f.z * rB * 1.6); glow.scale.setScalar(rB * 9 * (0.3 + o.glow) * (1 + B.flare * 0.5)); glow.material.opacity = o.glow * (1 + B.flare);

@@ -84,21 +84,26 @@ export const AVATARS = {
     camo: { time: 7, recharge: 6 },
     // rolling orb (Moss, 2026-12-17, then 2026-12-18: "have it curl up and hurl with/inside the potion, zooming along
     // with it", "limit its distance a bit more"; sim/orb.js): the Beast curls up inside a big white brew orb and rolls
-    // in a straight line where the player looks. It rolls `dist` units at `speed` (easing off over the last `ease`
+    // in a straight line the way the Beast faces (Moss, 2026-12-20: "based on direction avatar is facing, not the
+    // camera"). It rolls `dist` units at `speed` (easing off over the last `ease`
     // share; a gallop is 6), stops early on a rock, a perch wall, a hedge or the leash, and gives every patron it rolls
     // through `hits` white-brew hits (each spirit once). Then it bursts and the Beast uncurls with a `hop` (units high;
-    // a jump press pops out early, higher), keeping `keep` of its speed. r = the orb's radius; reload = seconds before the next.
-    orb: { reload: 10, speed: 8, dist: 8, ease: 0.3, r: 0.42, hits: 2, hop: 0.3, keep: 0.5 },
-    // stealth potion pounce (Moss, 2026-12-19: "activated when camouflaged, like the waiter potion bombs but instead the
-    // beast pounces with a potion in their mouth which bursts upon impact"; sim/pounce.js). Only while camouflaged: hold
+    // a jump press pops out early, higher), keeping `keep` of its speed. r = the orb's radius; reload = seconds before the
+    // next (10 until Moss asked for a shorter cooldown, 2026-12-20).
+    orb: { reload: 5, speed: 8, dist: 8, ease: 0.3, r: 0.42, hits: 2, hop: 0.3, keep: 0.5 },
+    // potion pounce (Moss, 2026-12-19: "activated when camouflaged, like the waiter potion bombs but instead the
+    // beast pounces with a potion in their mouth which bursts upon impact"; then 2026-12-20: "available out of stealth,
+    // any time"; sim/pounce.js). Hold
     // Pounce to crouch with a white brew bottle in its mouth (rooted; root = how fast it skids to a stop, turn = how fast
     // it turns to its aim, rad/s), longer to aim farther (minDist to maxDist units over `charge` s; a thumb slid on the
     // button aims it instead, like the Waiter's bomb), and let go to leap (no sooner than `crouch` s, so a tap still
-    // pounces). The leap is an arc of flightPerUnit s per unit, kept within `flight` [min, max] s, under `gravity`. Where
+    // pounces). The leap is an arc of flightPerUnit s per unit, kept within `flight` [min, max] s, under `gravity`, that
+    // lands exactly on the aimed spot. Where
     // it lands the bottle bursts `height` above the ground: every spirit within `splash` takes `hits` white-brew hits and
-    // cracked stones break, as for a bomb. It keeps `keep` of its speed, and the burst ends its camouflage.
+    // cracked stones break, as for a bomb. It keeps `keep` of its speed (0.25 until 2026-12-20; 0 now, so it stays on the
+    // spot it aimed at), and the burst ends its camouflage if it had one.
     pounce: { crouch: 0.22, charge: 0.8, minDist: 2, maxDist: 6.5, root: 14, turn: 14, flightPerUnit: 0.1, flight: [0.38, 0.7], gravity: 26,
-      splash: 1.7, hits: 2, height: 0.25, keep: 0.25 },
+      splash: 1.7, hits: 2, height: 0.25, keep: 0 },
   },
   // The Waiter: a stick frame for running around and energizing spirits with white brew. Units as above. Its body is
   // drawn at `scale` (1 = about 1.3 tall); eyeHeight and the mace reach are in body units and scale with it.
