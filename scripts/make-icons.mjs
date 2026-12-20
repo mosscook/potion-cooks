@@ -1,15 +1,13 @@
-// Make the site's icon files from the logo emblem (src/art/logo.js; designs: the "Potion Cooks brand assets" canvas):
-// the spirit popping out of the White potion, as pixel art at every size (style B, Moss 2026-12-16; the White potion,
-// Moss 2026-12-20).   npm run icons
-// Renders scripts/icons/icons.html in headless Chromium for the PNGs and writes the SVGs from the same pixel grid,
-// into src/ (served at the site root). src/site.webmanifest, src/browserconfig.xml and every page's <head> name them
-// (test/worker/icons.test.js checks they all exist at their sizes). Re-run after the logo emblem changes.
+// Make the site's icon files: the game's White potion bottle alone (makeBottle in src/art/assets.js), rendered in 3D in
+// the paper look on the night background (Moss 2026-12-20, replacing the pixel-art emblem of style B).   npm run icons
+// Renders scripts/icons/icons.html in headless Chromium for the PNGs, and the Safari mask icon from the same render's
+// silhouette, into src/ (served at the site root). src/site.webmanifest, src/browserconfig.xml and every page's <head>
+// name them (test/worker/icons.test.js checks they all exist at their sizes). Re-run after the White bottle changes.
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
-import { pixelIcon, PAL } from './icons/pixel.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -26,22 +24,12 @@ export function ico(pngs) {
   });
   return Buffer.concat([head, ...pngs]);
 }
-// a pixel grid as SVG path data, one path per colour: each row's runs of a colour as 1-high rectangles
-function runs(grid, keep) {
-  const d = {};
-  grid.forEach((row, y) => { for (let x = 0; x < row.length;) { const v = row[x]; let e = x; while (e < row.length && row[e] === v) e++; if (keep(v)) d[v] = (d[v] || '') + `M${x} ${y}h${e - x}v1h${x - e}z`; x = e; } });
-  return d;
-}
-// favicon.svg: the 32 px emblem as crisp squares on the dark rounded tile (Safari 26, Chrome, Firefox, Edge tabs)
-export function faviconSvg(n = 32) {
-  const d = runs(pixelIcon(n), v => v !== 'bg'), r = n / 8;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges">` +
-    `<rect width="${n}" height="${n}" rx="${r}" fill="${PAL.bg}"/>` + Object.entries(d).map(([v, p]) => `<path fill="${PAL[v]}" d="${p}"/>`).join('') + '</svg>\n';
-}
-// safari-pinned-tab.svg: one black silhouette, the shape Safari's mask-icon wants (it fills it with MASK_COLOR)
-export function maskSvg(n = 32) {
-  const d = runs(pixelIcon(n), v => v !== 'bg'), all = Object.values(d).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}"><path d="${all}"/></svg>\n`;
+// safari-pinned-tab.svg: the bottle's silhouette (grid rows of 0/1) as one black shape, each row's runs as 1-high
+// rectangles: the shape Safari's mask-icon wants (it fills it with MASK_COLOR)
+export function maskSvg(grid) {
+  let d = '';
+  grid.forEach((row, y) => { for (let x = 0; x < row.length;) { let e = x; while (e < row.length && row[e] === row[x]) e++; if (row[x]) d += `M${x} ${y}h${e - x}v1h${x - e}z`; x = e; } });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${grid.length} ${grid.length}"><path d="${d}"/></svg>\n`;
 }
 
 export async function makeIcons() {
@@ -54,13 +42,12 @@ export async function makeIcons() {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.port}/scripts/icons/icons.html`);
     await page.waitForFunction(() => window.ready, null, { timeout: 20000 }).catch(() => { throw new Error(`icons page did not load: ${errors.join('; ')}`); });
-    const files = await page.evaluate(() => window.makeIcons());
+    const { files, mask } = await page.evaluate(() => window.makeIcons());
     const out = {}, write = async (path, data) => { await mkdir(dirname(join(ROOT, 'src', path)), { recursive: true }); await writeFile(join(ROOT, 'src', path), data); };
     for (const [path, url] of Object.entries(files)) { out[path] = Buffer.from(url.split(',')[1], 'base64'); await write(path, out[path]); }
     await write('favicon.ico', ico(['icons/favicon-16.png', 'icons/favicon-32.png', 'icons/favicon-48.png'].map(p => out[p])));
-    await write('favicon.svg', faviconSvg());
-    await write('safari-pinned-tab.svg', maskSvg());
-    return [...Object.keys(out), 'favicon.ico', 'favicon.svg', 'safari-pinned-tab.svg'];
+    await write('safari-pinned-tab.svg', maskSvg(mask));
+    return [...Object.keys(out), 'favicon.ico', 'safari-pinned-tab.svg'];
   } finally { await srv.close(); await browser.close(); }
 }
 

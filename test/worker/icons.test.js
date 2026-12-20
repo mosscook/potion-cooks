@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pixelIcon } from '../../scripts/icons/pixel.js';
-import { ico, faviconSvg, maskSvg } from '../../scripts/make-icons.mjs';
+import { ico, maskSvg } from '../../scripts/make-icons.mjs';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 const pngSize = buf => { assert.equal(buf.toString('latin1', 1, 4), 'PNG'); return [buf.readUInt32BE(16), buf.readUInt32BE(20)]; };
@@ -32,7 +31,7 @@ test('favicon.ico holds the 16, 32 and 48 px pixel icons; the touch icon is 180 
 test('every page links every icon, each at the size it says; the site pages link the manifest too', async () => {
   for (const [page, site] of [['index.html', true], ['diorama.html', true], ['learn/index.html', true], ['viewer.html', false], ['spirit.html', false], ['sfx.html', false], ['styles.html', false]]) {
     const html = (await file(page)).toString();
-    for (const href of ['/favicon.ico', '/favicon.svg', '/icons/favicon-32.png', '/apple-touch-icon.png', '/icons/apple-touch-icon-167.png', '/safari-pinned-tab.svg'])
+    for (const href of ['/favicon.ico', '/icons/favicon-32.png', '/apple-touch-icon.png', '/icons/apple-touch-icon-167.png', '/safari-pinned-tab.svg'])
       assert.ok(html.includes(`href="${href}"`), `${page} links ${href}`);
     assert.ok(html.includes('<meta name="msapplication-config" content="/browserconfig.xml">'), `${page}: Windows tiles`);
     for (const [, sizes, href] of [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" type="image\/png" sizes="(\d+x\d+)" href="([^"]+)">|<link rel="apple-touch-icon" sizes="(\d+x\d+)" href="([^"]+)">/g)].map(m => [m[0], m[1] || m[3], m[2] || m[4]])) {
@@ -42,11 +41,11 @@ test('every page links every icon, each at the size it says; the site pages link
   }
 });
 
-test('Safari, Windows and the iOS fallbacks: the SVG icons, the mask icon, browserconfig tiles, the precomposed touch icon', async () => {
-  const svg = (await file('favicon.svg')).toString(), mask = (await file('safari-pinned-tab.svg')).toString();
-  assert.equal(svg, faviconSvg(), 'favicon.svg is up to date (npm run icons)'); assert.equal(mask, maskSvg(), 'safari-pinned-tab.svg is up to date');
-  assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 32 32"/);
+test('Safari, Windows and the iOS fallbacks: the mask icon, browserconfig tiles, the precomposed touch icon', async () => {
+  const mask = (await file('safari-pinned-tab.svg')).toString();
+  assert.match(mask, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64"><path d="M/);
   assert.equal(mask.match(/<path /g).length, 1, 'the mask icon is one black shape');
+  assert.equal(maskSvg([[0, 1, 1], [1, 1, 0], [0, 0, 0]]), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3"><path d="M1 0h2v1h-2zM0 1h2v1h-2z"/></svg>\n');
   const xml = (await file('browserconfig.xml')).toString();
   const tiles = { square70x70logo: '128x128', square150x150logo: '270x270', wide310x150logo: '558x270', square310x310logo: '558x558' };
   for (const [tile, size] of Object.entries(tiles)) {
@@ -65,10 +64,6 @@ test('the site pages open as a Home Screen web app: no Safari bars, status bar o
   }
 });
 
-test('pixel icons: the hand-placed 16 px grid is square; every size shows the White potion, its cap and the spirit\'s eye', () => {
-  for (const n of [16, 32, 60]) {
-    const g = pixelIcon(n); assert.equal(g.length, n); assert.ok(g.every(r => r.length === n));
-    for (const c of ['milk', 'milkSh', 'cork', 'mint', 'eye']) assert.ok(g.flat().includes(c), `${n} px emblem has ${c}`);
-  }
+test('favicon.ico holds PNG entries at their sizes', () => {
   assert.equal(ico([Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10', 'latin1')]).readUInt8(6), 16);
 });

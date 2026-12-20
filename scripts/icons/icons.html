@@ -1,27 +1,56 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title></head><body>
+<!doctype html><html><head><meta charset="utf-8"><title>Potion Cooks icons</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head><body>
 <script type="module">
-// Renders every raster icon file (see scripts/make-icons.mjs). window.makeIcons() -> { 'path under src/': dataURL }
-import { pixelIcon, drawGrid, PAL } from './pixel.js';
+// Renders every raster icon file (see scripts/make-icons.mjs): the game's White potion bottle alone, rendered in 3D in
+// the paper look (Moss 2026-12-20: "just the potion ... a 3D rendering for the icon instead of pixel art"), on the
+// night background. window.makeIcons() -> { files: { 'path under src/': dataURL }, mask: 0/1 rows for the mask icon }
+import * as THREE from 'three';
+import { makeBottle, U } from '/src/art/assets.js';
+import { BEND } from '/src/art/paper.js';
 
-// size x size: the emblem as chunky pixel art, each cell k x k real pixels (k a whole number, so every cell is the same
-// size); a sampled grid at 1:1 for the small favicons. pad: margin as a share of the grid; corner: rounded tab corners
-function icon(size, { pad, corner = 0, w = size, mono = false } = {}) {
-  const k = size < 64 ? 1 : Math.max(2, Math.round(size / 60)), n = Math.floor(size / k), off = Math.floor((size - n * k) / 2);
-  const grid = pixelIcon(n, { pad }), c = document.createElement('canvas'); c.width = w; c.height = size;
-  const ctx = c.getContext('2d');
+const BG = '#060708', GLOW = 'rgba(242, 239, 230, 0.16)';
+U.fogNear.value = 1e4; U.fogFar.value = 2e4; BEND.value = 0;   // no haze, no rolling-world bend
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene(), bottle = makeBottle('white'); scene.add(bottle);
+// a three-quarter view from a little above, so the cap's top and the shaded side both show
+bottle.rotation.y = -0.62;
+const box = new THREE.Box3().setFromObject(bottle), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+const cam = new THREE.PerspectiveCamera(22, 1, 0.01, 100), tilt = 0.24;
+const fit = Math.max(size.x, size.y) * 1.06 / 2 / Math.tan(THREE.MathUtils.degToRad(11));
+cam.position.set(mid.x, mid.y + Math.sin(tilt) * fit, mid.z + Math.cos(tilt) * fit); cam.lookAt(mid);
+
+// the bottle rendered n x n (supersampled 2x, then smoothed down), filling 1 - 2 * pad of it
+function shot(n) {
+  const m = n * 2; renderer.setSize(m, m, false); renderer.render(scene, cam);
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(renderer.domElement, 0, 0, n, n); return c;
+}
+// size x size icon: the night square (rounded tab corners for favicons), a soft milk glow, the bottle
+function icon(size, { pad = 0.1, corner = 0, w = size, mono = false } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = size; const x = c.getContext('2d');
+  const inner = Math.round(size * (1 - 2 * pad)), ox = Math.round((w - inner) / 2), oy = Math.round((size - inner) / 2), b = shot(inner);
   if (mono) {   // Android's themed icon: a white silhouette on clear, the system tints it
-    ctx.fillStyle = '#fff'; grid.forEach((row, j) => row.forEach((v, i) => { if (v !== 'bg') ctx.fillRect(off + i * k, off + j * k, k, k); })); return c;
+    x.drawImage(b, ox, oy); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, size); return c;
   }
-  if (!corner) { ctx.fillStyle = PAL.bg; ctx.fillRect(0, 0, w, size); }
-  ctx.translate(Math.floor((w - size) / 2) + off, off); drawGrid(ctx, grid, k, corner); return c;
+  x.fillStyle = BG;
+  if (corner) { x.beginPath(); x.roundRect(0, 0, w, size, corner); x.fill(); } else x.fillRect(0, 0, w, size);
+  const g = x.createRadialGradient(w / 2, size / 2, 0, w / 2, size / 2, size * 0.48); g.addColorStop(0, GLOW); g.addColorStop(1, 'rgba(242, 239, 230, 0)');
+  x.fillStyle = g; x.fillRect(0, 0, w, size);
+  x.drawImage(b, ox, oy); return c;
+}
+// the mask icon's shape: the bottle's silhouette on an n x n grid (1 where the render is mostly opaque)
+function maskGrid(n = 64) {
+  const c = shot(n), d = c.getContext('2d').getImageData(0, 0, n, n).data;
+  return Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => d[(j * n + i) * 4 + 3] > 127 ? 1 : 0));
 }
 window.makeIcons = () => {
   const files = {
-    // browser tabs, bookmarks, search results (multiples of 48 for Google), favicon.ico is made from 16/32/48
-    'icons/favicon-16.png': icon(16, { corner: 2 }),
-    'icons/favicon-32.png': icon(32, { corner: 4 }),
-    'icons/favicon-48.png': icon(48, { corner: 6 }),
-    'icons/favicon-96.png': icon(96, { corner: 12 }),
+    // browser tabs, bookmarks, search results (multiples of 48 for Google); favicon.ico is made from 16/32/48
+    'icons/favicon-16.png': icon(16, { pad: 0.02, corner: 3 }),
+    'icons/favicon-32.png': icon(32, { pad: 0.04, corner: 6 }),
+    'icons/favicon-48.png': icon(48, { pad: 0.06, corner: 9 }),
+    'icons/favicon-96.png': icon(96, { pad: 0.08, corner: 18 }),
     // iOS / iPadOS Home Screen and Safari favourites (opaque: iOS rounds the corners itself). The root files are the
     // ones iOS asks for when a page names none; the sized ones are iPhone (120), iPad (152), iPad Pro (167)
     'apple-touch-icon.png': icon(180),
@@ -29,20 +58,20 @@ window.makeIcons = () => {
     'icons/apple-touch-icon-120.png': icon(120),
     'icons/apple-touch-icon-152.png': icon(152),
     'icons/apple-touch-icon-167.png': icon(167),
-    // the web app manifest: Android, Chrome / Edge installs, macOS Add to Dock; maskable keeps the emblem in the
+    // the web app manifest: Android, Chrome / Edge installs, macOS Add to Dock; maskable keeps the bottle inside the
     // middle 80 % circle that a launcher's mask never cuts; monochrome is Android's themed icon
     'icons/icon-192.png': icon(192),
     'icons/icon-512.png': icon(512),
-    'icons/icon-maskable-192.png': icon(192, { pad: 0.22 }),
-    'icons/icon-maskable-512.png': icon(512, { pad: 0.22 }),
-    'icons/icon-monochrome-512.png': icon(512, { pad: 0.22, mono: true }),
+    'icons/icon-maskable-192.png': icon(192, { pad: 0.2 }),
+    'icons/icon-maskable-512.png': icon(512, { pad: 0.2 }),
+    'icons/icon-monochrome-512.png': icon(512, { pad: 0.2, mono: true }),
     // Windows Start tiles (browserconfig.xml): drawn at Windows' 1.8x tile scale
     'icons/mstile-128.png': icon(128, { pad: 0.16 }),
     'icons/mstile-270.png': icon(270, { pad: 0.2 }),
-    'icons/mstile-558x270.png': icon(270, { pad: 0.2, w: 558 }),
+    'icons/mstile-558x270.png': icon(270, { pad: 0.14, w: 558 }),
     'icons/mstile-558.png': icon(558, { pad: 0.2 }),
   };
-  return Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')]));
+  return { files: Object.fromEntries(Object.entries(files).map(([k, c]) => [k, c.toDataURL('image/png')])), mask: maskGrid() };
 };
 window.ready = true;
 </script></body></html>
