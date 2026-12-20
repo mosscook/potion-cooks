@@ -166,7 +166,16 @@ test('a zoomed page stands the guard down so it can be pinched out, retries the 
 // real touches (sent through the browser's own input pipeline, so its taps, clicks, focus and scrolling are real)
 const touchKit = async page => {
   const cdp = await page.context().newCDPSession(page);
-  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  // Every touch carries the finger's own time (its event's timeStamp, which the guard's double-tap window measures): the
+  // time it is sent, less any time the page took to handle an earlier one. A busy CI runner can take most of a second to
+  // handle a touchend, and the next tap, sent only once that returns, would otherwise land that much later than the
+  // finger meant, outside the 700 ms window.
+  let stalled = 0;
+  const send = async (type, touchPoints) => {
+    const t = Date.now() / 1000;
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: t - stalled });
+    const took = Date.now() / 1000 - t; if (took > 0.05) stalled += took - 0.01;
+  };
   const tap = async (x, y, gap = 60) => { await send('touchStart', [{ x, y, id: 1 }]); await page.waitForTimeout(30); await send('touchEnd', []); await page.waitForTimeout(gap); };
   return { send, tap };
 };
@@ -235,7 +244,8 @@ test('the game with the guard on: the menu button toggles once a tap, a double t
     // the Glow pill lets touches through to the canvas under it, a control: a double tap there is cancelled from each touchstart
     await page.waitForTimeout(800);
     const pill = await centre(page, '#glowBox'); await tap(...pill); await tap(...pill);
-    assert.deepEqual(await page.evaluate(() => window.__zoom.log.filter(l => l.e === 'start' || l.e === 'end').map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')])),
+    const pair = await page.evaluate(() => window.__zoom.log.filter(l => l.e === 'start' || l.e === 'end'));
+    assert.deepEqual(pair.map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')]),
       [['start', true, 0, 'cancelled'], ['end', null, 0, 'clicked by hand'], ['start', true, 1, 'cancelled'], ['end', null, 0, 'clicked by hand']]);
     // the menu button (click): three fast taps leave it open (open, shut, open), five leave it open again
     const menu = await centre(page, '#bMenu');

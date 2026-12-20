@@ -1,5 +1,6 @@
 // The Beast's rolling orb (Moss, 2026-12-17): a big white brew orb rolls a medium distance in a straight line, hits
-// every patron in its path once, bursts on rocks, and takes 10 seconds to reload. Also foraging on the move: a Harvest
+// every patron in its path once, bursts on rocks, and reloads (10 seconds, 5 since Moss asked for a shorter cooldown,
+// 2026-12-20). It rolls the way the Beast faces, not where the camera looks (Moss, 2026-12-20). Also foraging on the move: a Harvest
 // tap just before a plant comes into reach waits for it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,13 +20,14 @@ function beastOut(g, { rocks = [] } = {}) {
   return p;
 }
 
-test('the Beast curls up in the orb and rolls with it in a straight line, then pops out with a hop', () => {
-  const g = setup(), p = beastOut(g), x0 = p.av.x, z0 = p.av.z;
-  const ev = g.cmd('orb', { dx: 1, dz: 0 });   // where the player looks: +x, though the Beast faces +z
+test('the Beast curls up in the orb and rolls with it in a straight line the way it faces, then pops out with a hop', () => {
+  const g = setup(), p = beastOut(g); p.av.heading = Math.PI / 2;   // facing +x
+  const x0 = p.av.x, z0 = p.av.z;
+  const ev = g.cmd('orb', { dx: 0, dz: -1 });   // an old client's camera direction (-z) plays no part
   const e = ev.find(o => o.type === 'orb');
   assert.ok(e, 'rolled');
   assert.ok(Math.abs(e.x - x0) < 1e-3 && Math.abs(e.z - z0) < 1e-3, 'starts round the Beast');
-  assert.ok(p.av.ride && p.av.ride.dx === 1, 'the Beast is inside, rolling the way the view looks');
+  assert.ok(p.av.ride && p.av.ride.dx === 1 && p.av.ride.dz === 0, 'the Beast is inside, rolling the way it faces');
   assert.equal(g.S.orb.list.length, 1);
   let end = null, t = 0, wobble = 0;
   for (; t < 10 && !end; t += 1 / 30) {
@@ -71,7 +73,7 @@ test('every patron in its path takes the hits once; those off to the side are mi
   assert.ok(ev.some(e => e.type === 'av' && e.act === 'hit' && e.by === 'orb'), 'the hits go out like the Waiter\'s');
 });
 
-test('a rock stops it; it reloads in 10 seconds (sooner with Spark), and only the Beast rolls one', () => {
+test('a rock stops it; it reloads in 5 seconds (sooner with Spark), and only the Beast rolls one', () => {
   const g = setup(), p = beastOut(g, { rocks: [] }), rz = p.av.z + 4;
   g.world.colliders = g.world.rockColliders = [{ x: p.av.x, z: rz, r: 0.8 }];
   g.cmd('orb');
@@ -83,6 +85,7 @@ test('a rock stops it; it reloads in 10 seconds (sooner with Spark), and only th
   assert.ok(!types(g.cmd('orb')).includes('orb'), 'not again yet');
   let ready = null, t = 0; for (; t < 15 && !ready; t += 1 / 30) ready = g.run(1).find(e => e.type === 'orbReady');
   assert.ok(ready, 'ready again');
+  assert.equal(O.reload, 5, 'the shorter cooldown (Moss, 2026-12-20)');
   assert.ok(Math.abs(t - O.reload) < 1.5, `reloaded in ${t.toFixed(1)} s`);
   // back inside and out again does not reload it early
   g.cmd('orb'); g.cmd('leave'); g.cmd('enter', { station: 'exit', kind: 'beast' });

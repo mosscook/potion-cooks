@@ -1,10 +1,11 @@
 // The Beast's rolling orb (Moss, 2026-12-17): "send a large white potion orb rolling in a straight line for a medium
 // distance, hits all patrons in its path. Takes 10 seconds to reload." Then (2026-12-18): "instead of shooting the large
 // potion, have it curl up and hurl with/inside the potion, zooming along with it" and "limit its distance a bit more".
-// Numbers in content/avatars.js (AVATARS.beast.orb). Pure like the rest of the sim.
+// Then (2026-12-20): "shorter cool down for roll move" and "aiming of roll should be based on direction avatar is
+// facing, not the camera". Numbers in content/avatars.js (AVATARS.beast.orb). Pure like the rest of the sim.
 //
-// The 'orb' command (a Beast outside, reloaded) curls the Beast up inside a big white brew orb that rolls off along
-// (dx, dz): where the player looks (the camera's forward), else the way the Beast faces. The ride is part of the
+// The 'orb' command (a Beast outside, reloaded) curls the Beast up inside a big white brew orb that rolls off the way
+// the Beast faces (its heading, as the room has it; where the camera looks plays no part). The ride is part of the
 // Beast's own step (stepRide, called from sim/beast.js stepBeast), so it is predicted like running: cfg.dist units over
 // the ground at cfg.speed, easing off over the last cfg.ease share. The stick does nothing on the way; a fresh jump
 // press pops out early. Anything that pushes the Beast off its line (a rock, a perch wall, a hedge, the leash, the
@@ -25,13 +26,11 @@ import { launchSpeed } from './avatar.js';
 const cfgOf = (S, world, p) => levelCfg(S, world, p, world.content.avatars.beast)?.orb;
 const r3 = v => +v.toFixed(3);
 
-// curl player p's Beast up in an orb and roll it off; dir = { x, z } world direction (length ignored), else its heading
-export function rollOrb(S, world, p, dir, ev) {
+// curl player p's Beast up in an orb and roll it off the way it faces
+export function rollOrb(S, world, p, ev) {
   const av = p.av, O = cfgOf(S, world, p);
   if (!O || p.mode !== 'exit' || av?.kind !== 'beast' || av.climb || av.ride || p.orbCD > 0 || !S.orb) return false;
-  let dx = +dir?.x || 0, dz = +dir?.z || 0, l = Math.hypot(dx, dz);
-  if (!(l > 0.01) || !Number.isFinite(l)) { dx = Math.sin(av.heading); dz = Math.cos(av.heading); l = 1; }
-  dx = r3(dx / l); dz = r3(dz / l);
+  const h = Number.isFinite(av.heading) ? av.heading : 0, dx = r3(Math.sin(h)), dz = r3(Math.cos(h));
   const o = { id: ++S.orb.n, pid: p.id, x: r3(av.x), y: r3(av.y + O.r), z: r3(av.z), dx, dz, hit: [] };
   S.orb.list.push(o); p.orbCD = O.reload;
   av.ride = { id: o.id, dx, dz, d: 0, vy: 0 };
@@ -102,15 +101,14 @@ export function followOrbs(S, world, p, ev, api) {
 }
 
 // ---------------------------------------------------------------- the feature (sim/features.js)
-const forward = c => Math.min(1, Math.hypot(+c.dx || 0, +c.dz || 0)) > 0.01 ? { x: +c.dx, z: +c.dz } : null;
 export const feature = {
   id: 'orb', version: 2, order: 51, live: true,
   init: () => ({ n: 0, list: [] }),
   step: (S, world, dt, ev) => stepOrbs(S, world, dt, ev),
   avatarStepped: (S, world, p, ev, api) => followOrbs(S, world, p, ev, api),
   commands: {
-    orb: { doc: 'dx, dz: the way to roll it (the view\'s forward; the Beast\'s heading if left out). The Beast curls up inside a big white brew orb and rolls off in it (AVATARS.beast.orb), then reloads', run(S, world, p, c, ev) {
-      rollOrb(S, world, p, forward(c), ev);
+    orb: { doc: 'the Beast curls up inside a big white brew orb and rolls off in it the way it faces (AVATARS.beast.orb), then reloads', run(S, world, p, c, ev) {
+      rollOrb(S, world, p, ev);
     } },
   },
 };
