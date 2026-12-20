@@ -166,8 +166,9 @@ test('a zoomed page stands the guard down so it can be pinched out, retries the 
 // real touches (sent through the browser's own input pipeline, so its taps, clicks, focus and scrolling are real)
 const touchKit = async page => {
   const cdp = await page.context().newCDPSession(page);
-  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  const tap = async (x, y, gap = 60) => { await send('touchStart', [{ x, y, id: 1 }]); await page.waitForTimeout(30); await send('touchEnd', []); await page.waitForTimeout(gap); };
+  // at: the finger's own times for this tap, in s since the epoch (the touch events' timeStamps); left out, the time it is sent
+  const send = (type, touchPoints, timestamp) => cdp.send('Input.dispatchTouchEvent', timestamp ? { type, touchPoints, timestamp } : { type, touchPoints });
+  const tap = async (x, y, gap = 60, at = null) => { await send('touchStart', [{ x, y, id: 1 }], at); await page.waitForTimeout(30); await send('touchEnd', [], at && at + 0.03); await page.waitForTimeout(gap); };
   return { send, tap };
 };
 const centre = (page, sel) => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
@@ -233,18 +234,12 @@ test('the game with the guard on: the menu button toggles once a tap, a double t
     await page.waitForFunction(() => __game.S.phase === 'play' && document.getElementById('bMenu').offsetParent !== null, null, { timeout: 20000 });
     const { tap } = await touchKit(page);
     // the Glow pill lets touches through to the canvas under it, a control: a double tap there is cancelled from each touchstart
-    // (a busy CI runner can stall more than the guard's 700 ms double-tap window between the two taps, and then the second
-    // is rightly not a second tap: such a pair is tried again, up to three times)
-    const pill = await centre(page, '#glowBox');
-    let pair = null;
-    for (let k = 0; k < 3; k++) {
-      await page.waitForTimeout(800);
-      const t0 = await page.evaluate(() => performance.now());
-      await tap(...pill); await tap(...pill);
-      pair = await page.evaluate(t0 => window.__zoom.log.filter(l => l.t >= t0 - 1 && (l.e === 'start' || l.e === 'end')), t0);
-      const stalled = pair.length === 4 && !pair[2].again && pair[2].t - pair[1].t >= 700;
-      if (!stalled) break;
-    }
+    // (the two taps carry the finger's own times, 90 ms apart: a busy CI runner can take longer than the guard's 700 ms
+    // double-tap window to handle the first tap's touchend, which made the second tap's time late enough not to count)
+    await page.waitForTimeout(800);
+    const pill = await centre(page, '#glowBox'), t0 = Date.now() / 1000;
+    await tap(...pill, 60, t0); await tap(...pill, 60, t0 + 0.09);
+    const pair = await page.evaluate(() => window.__zoom.log.filter(l => l.e === 'start' || l.e === 'end'));
     assert.deepEqual(pair.map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')]),
       [['start', true, 0, 'cancelled'], ['end', null, 0, 'clicked by hand'], ['start', true, 1, 'cancelled'], ['end', null, 0, 'clicked by hand']]);
     // the menu button (click): three fast taps leave it open (open, shut, open), five leave it open again
