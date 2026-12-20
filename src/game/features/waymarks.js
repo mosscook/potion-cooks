@@ -4,12 +4,13 @@
 // and the chart's numbered pins draw it.
 //
 // On the ground: a trail is a line of paper arrows lying along it, pointing the way it was flown; a star is a badge
-// floating over a small ring; a warning is a badge over a spiky ring. Badges keep their size on screen, so a star far
-// off still catches the eye.
+// floating over a small ring; a warning is a badge over a spiky ring. Badges keep their size on screen but show only up
+// close (game/symbols.js: 2026-12-20, too many icons): from afar a star is its glowing ring and thin pole.
 import * as THREE from 'three';
 import { halo, polyline, PAPER } from '../../art/assets.js';
 import { paperMat } from '../../art/paper.js';
 import { icon } from '../icons.js';
+import { badgeFade } from '../symbols.js';
 
 export const WAYMARK_LOOK = { star: 0xffe27a, warn: 0xff6a4a, trail: 0x8fe8ff };
 const BADGE = 0.07;          // a badge's size on screen (a share of the view's height)
@@ -70,6 +71,16 @@ function plainRing(r, n = 24) {
     out.push(...p(a, r), ...p(b, r), ...p(b, r * 0.78), ...p(a, r), ...p(b, r * 0.78), ...p(a, r * 0.78)); }
   return new Float32Array(out);
 }
+// a five-pointed star lying flat (the star waymark on the maps), and a plain disc
+function starShape(r) {
+  const out = [], p = (k, rr) => { const a = k / 10 * Math.PI * 2; return [Math.sin(a) * rr, 0, Math.cos(a) * rr]; };
+  for (let k = 0; k < 10; k++) out.push(0, 0, 0, ...p(k, k % 2 ? r * 0.45 : r), ...p(k + 1, (k + 1) % 2 ? r * 0.45 : r));
+  return new Float32Array(out);
+}
+function plainDisc(r, n = 8) {
+  const out = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; out.push(0, 0, 0, Math.sin(a) * r, 0, Math.cos(a) * r, Math.sin(b) * r, 0, Math.cos(b) * r); }
+  return new Float32Array(out);
+}
 const mesh = (pos, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; };
 const trailKey = t => t.pts.length + ':' + t.pts[0] + ',' + t.pts[1];
 const spotKey = s => s.k + s.x + ',' + s.z;
@@ -93,7 +104,7 @@ export const client = {
       const ring = mesh(s.k === 'warn' ? warnRing : starRing, groundMat(col)); ring.position.y = 0.1; g.add(ring);
       g.add(polyline([[0, 0.2, 0], [0, 3.1, 0]], col, { o: 0.8 }));
       const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.k, col), transparent: true, depthWrite: false, sizeAttenuation: false, fog: false }));
-      badge.scale.setScalar(BADGE); badge.position.y = 3.6; badge.renderOrder = 3; g.add(badge);
+      badge.scale.setScalar(BADGE); badge.position.y = 3.6; badge.renderOrder = 3; badge.name = 'waymarkBadge'; g.add(badge);
       const glow = halo(col, 4, 0.35); glow.position.y = 0.6; g.add(glow);
       g.position.set(s.x, hgt(s.x, s.z), s.z); scene.add(g);
       return { g, badge, ring };
@@ -112,6 +123,8 @@ export const client = {
       for (const s of W.spots) {
         const k = spotKey(s); here.add(k); let v = spots.get(k); if (!v) { v = spotView(s); spots.set(k, v); }
         v.g.visible = Math.abs(s.z - B.z) < SEE && Math.abs(s.x - B.x) < SEE;
+        // the icon badge only up close (or for the scouts: game/symbols.js); farther off, the ring, pole and glow
+        const fade = badgeFade(s.x, s.z); v.badge.visible = fade > 0.01; v.badge.material.opacity = fade;
         v.badge.position.y = 3.6 + Math.sin(time * 2 + s.x) * 0.15;
         v.ring.rotation.y = s.k === 'warn' ? time * 0.3 : 0;
       }
@@ -130,11 +143,12 @@ export const client = {
       const arrows = mesh(trailArrows(t.pts, () => 0, 1.4), new THREE.MeshBasicMaterial({ color: WAYMARK_LOOK.trail, side: THREE.DoubleSide })); g.add(arrows);
       g.position.y = 2.6; scene.add(over(g)); return g;
     }
+    // no icon discs on the maps (game/symbols.js): a star is a small cut-out star, a warning a spiky ring round a dot,
+    // both in their colour, the same on the chart and the minimap
     function spotView(s) {
-      const g = new THREE.Group(), col = WAYMARK_LOOK[s.k];
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(s.k, col), transparent: true, depthWrite: false }));
-      sp.scale.setScalar(4); g.add(sp); g.add(halo(col, 6, 0.3));
-      if (s.k === 'warn') g.add(mesh(spikyRing(3.6), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })));
+      const g = new THREE.Group(), col = WAYMARK_LOOK[s.k], mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true });
+      if (s.k === 'warn') { g.add(mesh(spikyRing(2.6), mat)); const d = mesh(plainDisc(0.8), mat); g.add(d); }
+      else g.add(mesh(starShape(1.9), mat));
       g.position.set(s.x, 3.2, s.z); scene.add(over(g)); return g;
     }
     const drop = (map, keep) => { for (const [k, g] of map) if (!keep.has(k)) { scene.remove(g); g.traverse(c => c.geometry?.dispose()); map.delete(k); } };

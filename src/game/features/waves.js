@@ -16,7 +16,8 @@
 import * as THREE from 'three';
 import { halo, polyline, circlePts, label } from '../../art/assets.js';
 import { nestModel, podModel } from '../../art/nest.js';
-import { clamp, nestsOf } from '../../sim/index.js';
+import { clamp, nestsOf, isSeen } from '../../sim/index.js';
+import { chartStyle } from '../symbols.js';
 
 const GOLD = '#ffd36b', VIOLET = 0xb48cff, VIOLET_CSS = '#c9a6ff', NEST_SPENT = 0x4a4652, WARN = 0xffd36b, TAU = Math.PI * 2;
 // how far a nest is still drawn from the beetle (beyond the paper haze it is all one colour anyway)
@@ -32,6 +33,9 @@ export const client = {
   },
   // the nests on the Map chart: under the fog (drawn before it, renderOrder 3), so only scouted ones show; a warned one
   // goes over it (only the parts take a renderOrder: a group's renderOrder sorts its whole subtree after the fog)
+  //
+  // Nests are behind the bag's Nests lens (game/symbols.js): with it off, the chart shows only the next nest once its
+  // wave is ripe or warned (urgent); the minimap shows the rings round you without numbers, and no spent ones.
   chart({ scene, world }) {
     const marks = nestsOf(world).map(o => {
       const g = new THREE.Group(), r = 2.2, n = 7, ring = [];
@@ -43,11 +47,15 @@ export const client = {
       return { g, line, glow, o, num: null, n: 0, order: 3 };
     });
     return {
-      sync(S, t) {
+      lens: 'nests',
+      count: S => S.waves && S.map ? marks.filter(m => !S.waves.spent?.[m.o.i] && isSeen(S, world, m.o.x, m.o.z)).length : 0,
+      sync(S, t, view) {
         const X = S.waves; if (!X) { marks.forEach(m => { m.g.visible = false; }); return; }
         for (const m of marks) {
-          const i = m.o.i, spent = !!X.spent?.[i], next = i === X.next && X.armed && !spent, warned = next && !!X.warn, n = next ? X.n + 1 : 0;
-          m.g.visible = true;
+          const i = m.o.i, spent = !!X.spent?.[i], next = i === X.next && X.armed && !spent, warned = next && !!X.warn;
+          const style = chartStyle(view, 'nests', { alert: next && (X.ripe > 0 || warned) });
+          const n = next && style === 'badge' ? X.n + 1 : 0;   // the wave number: on the chart only
+          m.g.visible = !!style && !(spent && style === 'dot');
           m.line.material.color.setHex(spent ? NEST_SPENT : warned ? WARN : VIOLET);
           m.glow.material.opacity = next ? 0.25 + 0.2 * Math.sin(t * (X.ripe > 0 || warned ? 7 : 3)) : 0;
           if (n !== m.n) {   // the wave number beside the next nest
