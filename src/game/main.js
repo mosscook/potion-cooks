@@ -5,10 +5,12 @@
 // Online (served from /play/, see net.js) the room server runs the same sim: commands go to it instead of the local tick,
 // and its state comes back 10 times a second. The views only ever read state and events, so they work either way.
 import * as THREE from 'three';
-import { PAPER, HAZE, BEND } from '../art/paper.js';
+import { PAPER, HAZE, BEND, setPalette } from '../art/paper.js';
 import { U, postMat, halo, wire, polyline } from '../art/assets.js';
 import { CONTENT } from '../content/index.js';
-import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby } from '../sim/index.js';
+import { contentFor } from '../content/places.js';
+import { makeWorld, newGame, addPlayer, tick, TICK, lerp, clamp, ease, angDiff, right, beetleToWorld, topSpeed, plantAhead, forages, patchAt, saveMoment, saveAfter, nearHatch, kiteAnchor, makeLobby, whereNext, townName } from '../sim/index.js';
+import { bootTrip, roadParam, lastRoad, keepRoad, travel } from './travel.js';
 import { makeWorldView, playerInk, overSpirit } from './world-view.js';
 import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
@@ -51,7 +53,14 @@ const FEATURE_POSITIONS = Object.values(CLIENT_FEATURES).filter(f => f.positions
 
 const $ = id => document.getElementById(id);
 let PID = 'p1';   // online, the room gives us our id
-const world = makeWorld(CONTENT);
+// The road this page draws (Moss 2026-12-20: roads between towns, both ways; game/travel.js): the one it was reloaded
+// for, ?road= in the address, the room's (online: the road the tab was last on, put right by the first state), or the
+// one the family's own save says (alone). One world per page: going down another road loads the page again.
+const TRIP = bootTrip(), ONLINE_PAGE = onlinePossible() && !!roomFromUrl();
+const WORLD_KEY = TRIP?.key || roadParam() || (ONLINE_PAGE ? lastRoad() : null)
+  || whereNext(CONTENT, loadSave({ content: CONTENT }), document.documentElement.hasAttribute('data-lobby') || /[?&]lobby\b/.test(location.search) ? 'open' : 'start').key;
+const world = makeWorld(contentFor(WORLD_KEY));
+setPalette(world.route.palette);   // the road's own colours (the Mistfen's teal haze), before anything is drawn
 const opts = { drinks: CONTENT.drinks, white: CONTENT.white, feral: CONTENT.feral, stations: CONTENT.stations, bots: CONTENT.bots, looks: CONTENT.looks };
 
 // ---------------------------------------------------------------- game state + commands
@@ -94,6 +103,8 @@ let net = null, netAt = 0, netHz = 10, netStatus = ROOM ? 'connecting' : null, l
 const pred = makePredictor(world);   // our own spirit, moved at once (predict.js)
 let roomMe = null;   // the room's own copy of us in the last state (tests compare it with the prediction)
 function takeState(next, events, ack) {
+  if (next.route && next.route !== WORLD_KEY && next.phase !== 'title') { goRoad(next.route, null, next); return; }   // the family is on another road: load its world
+  if (next.route === WORLD_KEY) keepRoad(WORLD_KEY);
   prev = S ? snapshot() : null; S = next; netAt = performance.now(); roomMe = S.players[PID] || null;
   if (following()) { me = WATCH_ME; if (events?.length) onEvents(events); return; }
   pred.reconcile(S, PID, ack?.[PID]); usePredicted();
@@ -408,11 +419,11 @@ let shake = 0, lastOut = false, launchedN = 0;
 function onEvents(evs) {
   let changed = false;
   if (!net) { const why = saveMoment(evs, !!S.lobby); if (why) storeSave(saveAfter(loadSave(world), S, why, world)); }   // solo: the save is ours to keep (practice never changes it, a tester's reset does)
-  let setOff = false;
+  let setOff = null;
   for (const e of evs) {
     changed = true;
     ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
-    if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = true;   // everyone boarded in town, or stood on the lobby's start pad: the run (online the room starts it)
+    if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = e.type;   // everyone boarded in town (down the road picked at the signpost), or stood on the lobby's start pad: the run (online the room starts it)
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'roomTown') { ui.hideOverlay(); townView.reset(); pred.reset(S.players[PID]); usePredicted(); sentStick = { x: 0, y: 0 }; }
     sound.onEvent(e, PID, S);
@@ -432,7 +443,7 @@ function onEvents(evs) {
     if (e.type === 'left') ui.toast(`A spirit left · ${e.players}`, '#8ea3a6');
     if (e.type === 'watching' && share && e.n > share.count) ui.toast(`Someone is watching · ${e.n}`, '#7fe0d0');
   }
-  if (setOff) { startGame(); return; }
+  if (setOff) { go(setOff); return; }
   if (changed) ui.sync(S, me);
 }
 
@@ -696,12 +707,24 @@ function listenerNow(I, m) {
 function startGame() {
   if (maker?.close) { const first = makerFirst; maker.close(true); if (first) return; }   // Play from the maker goes in with its look
   if (net) { net.start(); return; }   // the room starts a run for everyone; 'roomStart' arrives with the next state
-  newRun('play'); aim = null; ui.hideOverlay(); ui.sync(S, me);
+  go('start');
 }
 // into town from the end card (sim/town.js): online the room takes everyone in ('roomTown' arrives with the next state)
 function goTown() {
   if (net) { net.town(); return; }
-  newRun('town'); aim = null; ui.hideOverlay(); townView.reset(); ui.sync(S, me);
+  go('town');
+}
+// playing alone: what comes next by the family's save (sim/travel.js whereNext: 'start', 'town', 'open', 'setOff',
+// 'lobbyGo'), on this page if it is this road's world, else the page loads that road's world and starts it there
+function go(how) { const n = whereNext(world.content, loadSave(world), how, S); goRoad(n.key, n.phase, S); }
+function goRoad(key, phase, at = null) {
+  if (key !== WORLD_KEY) {
+    const lobby = phase === 'lobby' || (!phase && at?.lobby), town = phase === 'town' || (!phase && at?.phase === 'town');
+    const R = contentFor(key).route, dest = townName(CONTENT, R.to);
+    travel(key, phase, lobby ? townName(CONTENT, R.from) : town ? dest : `To ${dest}`, lobby || town ? '' : R.name);
+    return;
+  }
+  newRun(phase); aim = null; ui.hideOverlay(); if (phase === 'town') townView.reset(); ui.sync(S, me);
 }
 // advance n ticks now (tests and tools); returns the events
 function stepTicks(n = 1) { if (net) return []; const all = []; for (let i = 0; i < n; i++) { prev = snapshot(); const evs = tick(S, world, pending.splice(0)); onEvents(evs); all.push(...evs); } return all; }
@@ -745,7 +768,9 @@ function perfFrame(dt, n, simMs, drawMs) {
 let devSpeed = 1;
 const dev = makeDev({ menu, controls: [...DEV_CORE, ...Object.values(CLIENT_FEATURES).flatMap(f => f.dev || [])], ctx: {
   send, world, toast: (t, c) => ui.toast(t, c), get S() { return S; }, get me() { return me; }, get online() { return !!ROOM; },
-  page: { get speed() { return devSpeed; }, setSpeed: v => { devSpeed = v; }, get perf() { return !!perfHud; }, setPerf },
+  page: { get speed() { return devSpeed; }, setSpeed: v => { devSpeed = v; }, get perf() { return !!perfHud; }, setPerf,
+    // a tester's jump (features/travel.js): { place } parks the cafe in that town and goes there, { road } runs that road
+    goto: m => { if (net) { net.goto(m); return; } if (m.road) goRoad(m.road, 'play', S); else if (m.place) { storeSave({ ...loadSave(world), at: m.place }); go('open'); } } },
 } });
 let acc = 0, last = performance.now(), uiT = 0, lastI = null;
 function frame(now) {
@@ -816,7 +841,9 @@ async function openMaker(first) {
 }
 $('bSpirit').addEventListener('click', () => openMaker(false));
 ui.hideOverlay();
-if (LOBBY_PAGE && !WATCH) { if (!onlinePossible() || !ROOM) { newRun('lobby'); ui.sync(S, me); } }   // the lobby (online: once the room says hello)
+const START_ROAD = !ROOM && (TRIP || (roadParam() && { key: roadParam(), phase: 'play' }));   // reloaded alone to start something on this road, or ?road=
+if (START_ROAD) { newRun(START_ROAD.phase); if (START_ROAD.phase === 'town') townView.reset(); ui.sync(S, me); }
+else if (LOBBY_PAGE && !WATCH) { if (!onlinePossible() || !ROOM) go('open'); }   // the lobby, or the town the family's cafe is parked in (online: once the room says hello)
 else if (!WATCH) openMaker(true);
 if (onlinePossible()) setupRoom();
 requestAnimationFrame(frame);
@@ -830,7 +857,8 @@ function setupRoom() {
   backCard = makeBackCard($('backCard'), spot => net?.back(spot), () => !!maker);
   net = connectRoom(ROOM, {
     watch: WATCH, family: FAMILY,
-    onHello: m => { PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide();
+    onHello: m => { if (m.S?.route && m.S.route !== WORLD_KEY && m.S.phase !== 'title') { takeState(m.S); return; }   // (on another road: takeState loads its world)
+      PID = m.pid; netHz = m.hz; if (m.max > 0 && m.max <= 16) netMax = m.max; S = null; if (PID) pred.reset(m.S.players[m.pid]); else me = WATCH_ME; takeState(m.S); sendMe(); document.body.classList.toggle('kiting', !!(WATCH && PID)); if (S.phase === 'play' && !maker) ui.hideOverlay(); ui.sync(S, me); roomLine(); if (m.back) backCard.show(m.back); else backCard.hide();
       if (LOBBY_PAGE && PID && !WATCH && S.phase !== 'play' && S.phase !== 'town') net.lobby(); },   // the lobby page: practise until everyone is on the start pad (the family's run, if one is on, just takes us in)
     onState: m => { takeState(m.S, m.ev, m.ack); share?.setCount(m.w || 0); roomLine(); rememberFamily(); },
     onLink: l => { share?.setLink(l); invite?.setLink(l); roomLink = l; rememberFamily(); },

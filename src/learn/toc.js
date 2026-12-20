@@ -38,6 +38,7 @@ export const SECTIONS = [
   { id: 'forest', title: 'The forest', icon: 'mushroom', blurb: 'The route, what grows on it, and what hides in it.', pages: [
     ['the-route', 'The route to Mushroom Hollow', 'mushroom'],
     ['town', 'Mushroom Hollow, the town', 'talk'],
+    ['roads', 'Roads and towns: the Mistfen and Dewmere', 'map'],
     ['foraging', 'Foraging and ingredients', 'pack'],
     ['high-places', 'High places', 'legs'],
     ['brambles', 'Bramble mazes', 'feral'],

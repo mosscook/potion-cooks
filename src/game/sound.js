@@ -19,6 +19,9 @@ const SPEAKS = { joined: { words: 3, ask: true }, marked: { words: 2, ask: true 
 // big moments that get a musical sting over the run music (song.stings)
 const STINGS = { boss: 'boss', bossWon: 'cleared', waveCleared: 'cleared', won: 'won' };
 
+// a road's ambience (route.ambience: its forest bed levels) over the forest's own, made once a road
+const AMB = new WeakMap();
+const ambFor = R => { let a = AMB.get(R); if (!a) AMB.set(R, a = { ...AMBIENCE, forest: { ...AMBIENCE.forest, ...R.ambience } }); return a; };
 const KEY = 'potioncooks.muted';
 // sim event type -> bank id
 const ROUTE = {};
@@ -27,13 +30,14 @@ ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till 
 ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/overseer.js), the same till it has its own
 ROUTE.pounce ??= 'lob';   // the Beast leaps in its pounce (sim/pounce.js; the burst is a 'boom')
 ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
+ROUTE.wisp ??= 'cache'; ROUTE.wade ??= 'splash'; ROUTE.road ??= 'mode';   // the Mistfen's wisps and puddles, a road picked in town (sim/wisps.js, sim/puddles.js, sim/travel.js) till the bank has their own
 ROUTE.askBrew ??= 'bell';   // the Counter or Launcher asks the brewer for a drink (sim/asks.js), till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
 const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them
 const PERSONAL = new Set(['nope', 'entered', 'brewStart', 'pluck', 'unload', 'cache', 'talk', 'bought', 'boarded', 'evoPicked']);
 // event types played softer than their bank sound
-const SOFT = { snatched: 0.7, splash: 0.7, forageIn: 0.45, bossWhite: 0.8, shadowStun: 0.8 };
+const SOFT = { wade: 0.45, wisp: 0.8, snatched: 0.7, splash: 0.7, forageIn: 0.45, bossWhite: 0.8, shadowStun: 0.8 };
 
 // Where you hear from (Moss, 2026-12-17): sounds in the world come from their place, quieter far away and panned
 // to their side (game/sound-place.js, content HEARING); in the cabin the outside world is muffled; the night forest
@@ -136,7 +140,7 @@ export function makeSound({ bank = SOUNDS } = {}) {
     const town = S?.phase === 'town';
     sfx.setMuffle(L?.inside ? 1 : 0);
     const zones = L && world ? zonesAt(world, L, AMBIENCE.zones) : { dirs: {} };
-    const levels = bedLevels(zones, L, AMBIENCE, town);
+    const levels = bedLevels(zones, L, world?.route.ambience ? ambFor(world.route) : AMBIENCE, town);   // a road's own forest (the Mistfen's patter and water)
     const master = town || L ? (L?.inside ? AMBIENCE.inside : 1) : 0.4;
     lastZones = zones; lastLevels = levels;
     const id = amb.update({ levels, dirs: zones.dirs, listener: L, zone: callZone(zones, town), master });

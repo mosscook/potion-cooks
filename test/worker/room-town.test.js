@@ -14,7 +14,7 @@ test('into town from the end card, shop, then everyone boards and the next run s
   const room = new RoomCore({ seed: 5, save: { v: 3, stage: 'beetle', pebbles: 40 }, onSave: s => saves.push(s) }), a = conn(), b = conn();
   room.join(a); room.join(b);
   msg(room, a, { t: 'town' }); assert.equal(room.S.phase, 'title', 'only from the end of a run');
-  msg(room, a, { t: 'start' }); room.S.phase = 'won';
+  msg(room, a, { t: 'start' }); room.S.phase = 'won'; room.save.at = 'hollow';   // (as a won run on the Hollow Road leaves it: sim/progress.js)
   msg(room, b, { t: 'town' });
   assert.equal(room.S.phase, 'town'); assert.ok(a.last('s').ev.some(e => e.type === 'roomTown'));
   msg(room, a, { t: 'start' }); assert.equal(room.S.phase, 'town', "start doesn't skip the town");
@@ -38,7 +38,7 @@ test("a watcher's kite lands for the town and the family sets off without it", (
   room.join(a); room.watch(w);
   msg(room, a, { t: 'start' }); steps(room, 2);
   msg(room, w, { t: 'kite', on: true }); assert.ok(room.S.players.w1);
-  room.S.phase = 'won'; msg(room, a, { t: 'town' });
+  room.S.phase = 'won'; room.save.at = 'hollow'; msg(room, a, { t: 'town' });
   assert.equal(room.S.phase, 'town'); assert.equal(room.kites.size, 0); assert.ok(!room.S.players.w1);
   assert.equal(w.last('hello').pid, null, 'the watcher is told its kite is down');
   msg(room, w, { t: 'kite', on: true }); assert.equal(room.kites.size, 0, 'no kites in town');

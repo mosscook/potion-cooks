@@ -38,11 +38,15 @@ export function townSpots(world) {
   for (const h of TN.houses) solid.push([h.x, h.z, h.r]);
   for (const c of [TN.well, ...(TN.trees || []), TN.pond]) if (c) solid.push(c);
   for (const [x, z] of TN.gate.posts || []) solid.push([x, z, 0.9]);
+  if (TN.gate.sign) solid.push([TN.gate.sign[0], TN.gate.sign[1], 0.35]);   // the signpost (sim/travel.js)
   const C = TN.gate.cafe; if (C.r) solid.push([C.x, C.z, C.r]);   // the parked cafe
   const out = { shops, solid, keeperOf: Object.fromEntries(TN.shops.map(s => [s.keeper, s.id])) };
   SPOTS.set(world, out); return out;
 }
-export const shopOfItem = (world, item) => T(world).shops.find(s => s.items.some(i => i.id === item)) || null;
+// every town's shops (balance.towns, content/towns.js): the family's items count wherever it goes; this town's only
+// when there is no list of towns
+export const allShops = world => { const TS = world.content.balance.towns; return TS ? Object.values(TS).flatMap(t => t.shops || []) : T(world)?.shops || []; };
+export const shopOfItem = (world, item) => allShops(world).find(s => s.items.some(i => i.id === item)) || null;
 export const itemDef = (world, item) => shopOfItem(world, item)?.items.find(i => i.id === item) || null;
 export const npcDef = (world, id) => T(world).npcs.find(n => n.id === id) || null;
 // levels of an item the family owns, and the next level's price (null when sold out)
@@ -58,9 +62,16 @@ export function avatarUpgrades(S, world, kind, cfg) {
   for (const id of S.dev?.unlock || []) for (const l of itemDef(world, id)?.levels.slice(0, 1) || []) n += l.fx.beastJumps || 0;
   return n ? { ...cfg, airJumps: (cfg.airJumps || 0) + n } : cfg;
 }
+// the sum of one fx (e.g. 'wispGlow') over the levels the family owns, and one level of each item a tester unlocked
+export function townFx(S, world, key) {
+  let n = 0;
+  for (const fx of upgradeFx(world, S.prog)) n += +fx[key] || 0;
+  for (const id of S.dev?.unlock || []) for (const l of itemDef(world, id)?.levels.slice(0, 1) || []) n += +l.fx[key] || 0;
+  return n;
+}
 export function upgradeFx(world, prog) {
   const out = [];
-  for (const s of T(world)?.shops || []) for (const it of s.items) {
+  for (const s of allShops(world)) for (const it of s.items) {
     const n = Math.min(owned(prog, it.id), it.levels.length);
     for (let k = 0; k < n; k++) out.push(it.levels[k].fx);
   }
@@ -133,6 +144,8 @@ export function shopNear(S, world, p) {
   const keepers = townSpots(world).keeperOf, near = talkable(S, world, p).find(o => keepers[o.id]);
   return near ? keepers[near.id] : null;
 }
+// standing by the signpost at the gate (where the roads out of town are picked: sim/travel.js, game/town-ui.js)
+export const nearSign = (world, p) => { const G = T(world).gate, w = p?.tw; return !!w && !!G.sign && !w.board && Math.hypot(w.x - G.sign[0], w.z - G.sign[1]) <= (G.signReach ?? 2.2); };
 export const nearBoard = (world, p) => { const G = T(world).gate, w = p?.tw; return !!w && Math.hypot(w.x - G.board[0], w.z - G.board[1]) <= G.boardReach; };
 
 // ---------------------------------------------------------------- commands
@@ -147,7 +160,7 @@ function talk(S, world, p, id, ev) {
 }
 function buy(S, world, p, item, ev) {
   if (!inTown(S) || !S.prog || p.tw?.board) return;
-  const shop = shopOfItem(world, item); if (!shop || shopNear(S, world, p) !== shop.id) return;
+  const shop = shopOfItem(world, item); if (!shop || !T(world).shops.includes(shop) || shopNear(S, world, p) !== shop.id) return;
   const price = nextPrice(world, S.prog, item), need = itemDef(world, item)?.needs;
   if (need && !owned(S.prog, need)) { ev.push({ type: 'needsFirst', pid: p.id, item, needs: need }); return; }   // e.g. the Buddy wings need the Buddy basket
   if (price == null) { ev.push({ type: 'soldOut', pid: p.id, item }); return; }

@@ -7,8 +7,11 @@ import { icon } from '../game/icons.js';
 import { esc } from './md.js';
 import { MODEL_NAMES } from './model-list.js';
 import { PAD_GUIDE } from '../game/gamepad.js';
+import { routeFor } from '../content/roads.js';
 
 const C = CONTENT, B = C.balance;
+// a town's content by id ({{shops dewmere}}); Mushroom Hollow by default
+const townOf = id => (id && B.towns?.[id.trim()]?.shops) ? B.towns[id.trim()] : B.town;
 const DRINK = Object.fromEntries([...C.drinks, C.white].map(d => [d.id, d]));
 const n = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toString();
 const pct = v => Math.round(v * 100) + '%';
@@ -31,7 +34,8 @@ const TIER = { common: 'Common', augmented: 'Augmented', boss: 'Boss' };
 // what a town upgrade level does, in words (content/town.js fx)
 const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v => `+${v} rack slots`, pantry: v => `+${v} pantry jars`, glowMax: v => `+${v} Glow in the sac`,
   walk: v => `walking burns ${pct(1 - v)} less Glow`,
-  ferry: () => 'the buddy flies pickings home', ferrySpeed: v => `buddy flies ${pct(v - 1)} faster`, ferryLoad: v => `+${v} a trip` };
+  ferry: () => 'the buddy flies pickings home', ferrySpeed: v => `buddy flies ${pct(v - 1)} faster`, ferryLoad: v => `+${v} a trip`,
+  waders: () => 'puddles no longer slow you', wispGlow: v => `+${v} Glow a wisp` };
 const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
 
 export const BLOCKS = {
@@ -377,15 +381,28 @@ export const BLOCKS = {
   },
 
   // the town's shops: each item, its levels' prices and what each level adds (content/town.js)
-  shops() {
-    const T = B.town;
+  shops(args) {
+    const T = townOf(args);
     return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
       s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
   },
   // the townsfolk: who they are and where to find them
-  townsfolk() {
-    const T = B.town, shopOf = id => T.shops.find(s => s.keeper === id);
+  townsfolk(args) {
+    const T = townOf(args), shopOf = id => T.shops.find(s => s.keeper === id);
     return table(['Who', 'What they are', 'Where'], T.npcs.map(n => [esc(n.name), esc(C.patrons.find(p => p.id === n.kind)?.name || 'A forest spirit'), esc(shopOf(n.id) ? `Behind the counter of ${shopOf(n.id).name}` : n.route ? 'Out and about' : 'By the tea house')]));
+  },
+
+  // the towns and the roads between them, in order along the way (content/towns.js, content/roads.js)
+  roads() {
+    const T = B.towns, R = C.roads, ROUTES = Object.fromEntries(R.map(r => [r.id, routeFor(r.id)]));
+    const order = [Object.keys(T).find(id => T[id].lobby)]; for (let r; (r = R.find(r => r.from === order.at(-1)));) order.push(r.to);
+    const rows = [];
+    order.forEach((id, k) => {
+      const t = T[id]; rows.push([ic(t.lobby ? 'practice' : 'mushroom'), `<b>${esc(t.name)}</b>`, esc(t.lobby ? 'The first town: the practice lobby, in the glade' : `${t.shops.length} shops, ${t.npcs.length} townsfolk`)]);
+      const r = R.find(r => r.from === id), rt = r && ROUTES[r.id];
+      if (rt) rows.push([ic('steer'), esc(cap(r.name)), esc(`${Math.round(rt.town.z - rt.start.z)} long${rt.weather?.rain ? ', rain and mist' : ''}${rt.puddles?.length ? `, ${rt.puddles.length} puddles` : ''}${rt.wisps?.count ? `, ${rt.wisps.count} wisps` : ''}`)]);
+    });
+    return table(['', 'Town or road', 'What is there'], rows);
   },
 
   keys() {

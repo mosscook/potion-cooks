@@ -2,7 +2,14 @@
 // Moss 2026-12-19 ("expand+extend the map a bit"): the valley floor is 4 wider on each side (floor 24 -> 28) and the
 // Fernwood, a new 90-long stretch of fern beds, a bramble and a Beast-only climb, runs before the town (town 402 -> 492).
 export const ROUTE = {
-  id: 'hollow-run',
+  id: 'hollow-run', name: 'the Hollow Road',
+  // the towns at each end (content/towns.js): the run sets off from `from` and is won on reaching `to` (Moss
+  // 2026-12-20: "a second route ... a new town at the end and the ability to travel back and forth. Make the lobby
+  // into the first town"). content/roads.js runs every road both ways.
+  from: 'glade', to: 'hollow',
+  // the town the run sets off from, drawn round the start (game/world-view.js): mushroom houses behind the glade and a
+  // few townsfolk (decor spirits), so the practice lobby is the first town
+  home: { name: 'Lantern Glade', houses: [[-17, -5], [16, -7], [-25, 8], [25, 11], [-8, -14], [9, -15]], spirits: [[-12, -9], [12, -10], [1, -14]] },
   town: { name: 'Mushroom Hollow', z: 492, houses: [[-14, 504], [-22, 516], [15, 508], [23, 522], [-9, 528], [8, 530]],
     spirits: [[-10, 508], [-4, 514], [5, 506], [12, 518], [-16, 522], [2, 526]] },
   // floor: the valley's flat floor runs out to |x| = floor, then its banks climb (sim/terrain.js); halfWidth: how far

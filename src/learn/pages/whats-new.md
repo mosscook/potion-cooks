@@ -1,8 +1,14 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-19
+updated: 2026-12-20
 ---
+## 20 December 2026
+
+- **A second road and a new town.** Past Mushroom Hollow the cafe can walk on along the **Mistfen**, a rainy wetland with its own colours, drizzle and drifting mist, puddles that slow you down, will-o'-wisps to catch for Glow, reeds and lily pads. At its end is **Dewmere**, a town of stilt houses round a pond with two new shops (Wader boots, a Wisp jar, a rain barrel and more). See [Roads and towns](roads).
+- **Travel both ways.** Every town has a signpost by the gate: pick the road onward or the road back, and the cafe sets off down it when everyone is aboard. The way back is the same valley turned round. A won run parks the cafe in the town at the road's end, and the game opens where it is parked. See [Where the cafe is parked](roads#where-the-cafe-is-parked).
+- **The lobby is the first town.** The practice lobby in the Lantern Glade now has a few houses round it, and it is where the Hollow Road begins and where the way back ends. See [Roads and towns](roads).
+
 ## 19 December 2026
 
 - **Caught in a maze? Out the door, not home.** A shadow spirit that catches you in a bramble maze still saps Glow and spills your pack, but now it throws you out at the maze's nearest entrance instead of sending you back into the cafe, so you can catch your breath and try again. See [Getting caught](brambles#getting-caught).

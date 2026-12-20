@@ -2,13 +2,15 @@
 summary: potioncooks.com opens on a daytime practice cafe in the glade, where nothing can go wrong. Stand on the start pad together to begin a run.
 status: live
 code: src/sim/lobby.js, src/sim/yard.js, src/content/lobby.js, src/content/tutorial.js, src/art/lobby.js, src/game/lobby.js, src/game/practice.js, src/game/tutorial.js, src/game/features/lobby.js
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 ## Practice before the night
 
 Open [potioncooks.com](/) and you are straight in the cafe, parked in the **Lantern Glade** in full daylight. This is the **practice lobby**: a calm cafe where the family gathers, tries everything out and starts the run together. Nothing here can go wrong, and nothing you do here is saved.
 
 Every iPad on the home Wi-Fi lands in the same lobby, just like [potioncooks.com/play](/play/).
+
+The glade is also the **first town**: a few mushroom houses stand round it, the Hollow Road starts here, and the way back from Mushroom Hollow ends here. Once the family has won a run, the game opens in the town where the cafe is parked instead. See [Roads and towns](roads).
 
 {{lobby}}
 

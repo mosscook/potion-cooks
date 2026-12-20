@@ -35,11 +35,31 @@ vec3 paperHaze(vec3 c, float d) { return mix(c, uHaze, floor(smoothstep(fogNear,
 `;
 export const paperUniforms = () => ({ ...PU, time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uBend: BEND, uViewH: U.viewH });
 
+// A road's own colours (Moss 2026-12-20, the Mistfen: "new palettes"; route.palette, content/route-fen.js): the night
+// haze and shadow tone here, and the colours the floor, the water and the grass are drawn in (game/world-view.js and
+// makeGrass in assets.js read PALETTE when they build their shaders, so a page sets it once, before building the
+// world view: game/main.js). Unset fields keep the first road's colours.
+export const PALETTE = {
+  moss: [[0.13, 0.42, 0.36], [0.17, 0.50, 0.38]], sand: [0.62, 0.55, 0.40], wet: [0.20, 0.40, 0.56], water: 0x2f6f9e,
+  grass: [[0.11, 0.36, 0.30], [0.17, 0.54, 0.38], [0.62, 0.88, 0.56]],
+};
+// a colour as GLSL: vec3(r,g,b) from [r, g, b]
+export const glv = c => `vec3(${c.map(v => (+v).toFixed(3)).join(',')})`;
+
 // Full daylight (Moss 2026-12-17: the practice lobby is lit as by day): the haze and the sky turn a pale morning blue,
 // the one shadow tone lifts, and the post pass brightens a little (U.day). k: 0 night .. 1 day. HAZE changes in place:
 // whoever copied it (the renderer's clear colour, a scene's fog) copies it again when daylight() says it changed.
 export const DAY = { fog: 0xc7dcea, shade: 0xb4bcdf };
 const NIGHT_FOG = new THREE.Color(PAPER.fog), DAY_FOG = new THREE.Color(DAY.fog), NIGHT_SHADE = PAPER.shade.clone(), DAY_SHADE = new THREE.Color(DAY.shade);
+export function setPalette(p) {
+  if (!p) return;
+  for (const k of Object.keys(PALETTE)) if (p[k] != null) PALETTE[k] = p[k];
+  if (!PAPER.on) return;
+  if (p.fog != null) NIGHT_FOG.setHex(p.fog);
+  if (p.shade != null) NIGHT_SHADE.setHex(p.shade);
+  const k = U.day.value; HAZE.copy(NIGHT_FOG).lerp(DAY_FOG, k); PU.uHaze.value.set(HAZE.r, HAZE.g, HAZE.b);
+  const sh = NIGHT_SHADE.clone().lerp(DAY_SHADE, k); PU.uShade.value.set(sh.r, sh.g, sh.b);
+}
 export function setDaylight(k) {
   k = Math.max(0, Math.min(1, k)); if (!PAPER.on || Math.abs(k - U.day.value) < 1e-4) return false;
   U.day.value = k;

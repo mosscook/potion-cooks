@@ -229,6 +229,8 @@ import { addVines } from './sim/climb.js';
 import { newOverseer } from './sim/overseer.js';
 import { CONTENT } from './content/index.js';
 import { makeTown } from './art/town.js';
+import { addReeds, addLily, addPuddle, makeWisp, addSignpost } from './art/fen.js';
+import { DEWMERE } from './content/dewmere.js';
 import { addGlade } from './art/glade.js';
 import { nestModel as makeNest, podModel as makeNestPods } from './art/nest.js';
 import { makeKite } from './art/kite.js';
@@ -689,6 +691,20 @@ function folkModel(id) {
   const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: n.color ?? 0x9ff5e6, seed: seed % 97 }), w = wrap(e.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6);
   w.userData.tick = (t, dt) => { e.drive(0, 0); e.tick(t, dt, cam); }; return w;
 }
+// ---- Dewmere (the same art/town.js, content/dewmere.js), the town at the end of the Mistfen
+function dewmereModel() { const t = makeTown(DEWMERE, townSpots({ content: { ...CONTENT, balance: { ...CB, town: DEWMERE } } })), g = wrap(t.root); g.userData.tick = tt => t.tick(tt); return g; }
+// ---- the Mistfen's bits (art/fen.js): a reed bed, lily pads, a puddle, wisps and a town's signpost
+function fenModel() {
+  let sd = 11; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  const B = makeBatch(); addReeds(B, -5, 0, 2.2, rnd, flat);
+  for (let i = 0; i < 4; i++) addLily(B, 1 + (i % 2) * 1.6, 0.06, -1 + Math.floor(i / 2) * 1.7, 0.6 + i * 0.1, i * 1.7, i === 1 ? 1 : 0);
+  addPuddle(B, 1.8, 0, 0.2, 2.6, 3);
+  const S = makeBatch(); addSignpost(S, [{ a: 0.4, color: 0x8fd6c4 }, { a: Math.PI + 0.3, color: 0xffc56b }]);
+  const g = wrap(B.build()), post = S.build(); post.position.set(6, 0, 0); g.add(post);
+  const W = [0, 1, 2].map(k => { const w = makeWisp(); w.g.position.set(-1 + k * 2.6, 1.6, 3); g.add(w.g); return w; });
+  g.userData.tick = t => W.forEach((w, k) => { w.tick(t + k); w.g.position.y = 1.6 + Math.sin(t * 1.3 + k) * 0.25; });
+  return g;
+}
 // ---- the Lantern Glade (art/glade.js): the safe ring where a run begins
 function gladeModel() {
   const G = { x: 0, z: 0, r: C.route.glade?.r || 11 }, B = makeBatch(), spots = addGlade(B, G, flat), g = wrap(B.build({ glassOpacity: 0.7 }));
@@ -900,6 +916,9 @@ const ASSETS = [
   { id: 'town', group: 'Town', name: 'Mushroom Hollow', fn: 'makeTown(TOWN, townSpots(world))', zoom: 0.8,
     desc: 'The little town between runs: mushroom houses and shops round a square with a well, trees and a pond, and the gate where the cafe parks. Swaying shop signs and glowing lamps.',
     build: () => townModel() },
+  { id: 'dewmere', group: 'Town', name: 'Dewmere', fn: 'makeTown(DEWMERE, townSpots(world))', zoom: 0.8,
+    desc: 'The town at the end of the Mistfen: a tea house, a boathouse and a stilt house round a pond, two shops (Granny Wade\'s boots and Lune\'s kettles) and the signpost by the gate.',
+    build: () => dewmereModel() },
   { id: 'folk', group: 'Town', name: 'Townsfolk', fn: 'makePatron(kind) · makeInkSpirit()', zoom: 0.75,
     desc: 'The people of Mushroom Hollow: shopkeepers and folk out and about, each a patron rig or a plain spirit.', variants: FOLK_VARIANTS, vkey: 'folk',
     build() { livePatrons = []; return V.lineup ? row(FOLK_VARIANTS.map(v => folkModel(v.id)), 3.4) : folkModel(V.folk); } },
@@ -950,6 +969,9 @@ const ASSETS = [
       for (let i = 0; i < 10; i++) pushBlade(A, (rnd() - 0.5) * 5, 0, (rnd() - 0.5) * 5, 4 + rnd() * 9, 0.35 + rnd() * 0.35, rnd); return makeGrass(A); },
     ctl: () => [button('New clump', () => { V.grass++; rebuild(); })] },
   { id: 'log', group: 'Forest', name: 'Log bridge', fn: 'makeLog()', desc: 'The fallen log the beetle walks over to cross the creek. 23 long.', build() { const g = makeLog(); g.position.y = 1.2; return g; } },
+  { id: 'fen', group: 'Forest', name: 'Mistfen bits', fn: 'addReeds · addLily · addPuddle · makeWisp() · addSignpost(B, roads)',
+    desc: 'The rainy Mistfen road\'s own decor: a bed of reeds with cattails, lily pads (one with a flower) on a puddle that slows avatars, three will-o\'-wisps the Beast and Waiter catch for Glow, and the signpost every town has by its gate, one arm per road out.',
+    build: () => fenModel() },
   { id: 'lantern', group: 'Forest', name: 'Lantern', fn: 'makeLantern()', desc: 'A town lantern on a post. A row of them marks the edge of Mushroom Hollow.', build: () => makeLantern() },
   { id: 'bottle', group: 'Cafe', name: 'Potion bottles', minFit: 1, fn: "makeBottle(kind)", desc: 'One very low-poly bottle per drink. Ember: round flask, twine and a flame stopper. Dew: teardrop vial on a foot, droplet stopper and a hanging tag. Moss: two-bulb gourd jug with a handle and a leaf sprout. White: the launcher\'s plain milk bottle. Two draw calls each.',
     build() { const B = BOTTLE_KINDS.map(k => { const b = makeBottle(k); b.scale.setScalar(3); return b; }); const g = new THREE.Group(); B.forEach((b, i) => { b.position.set((i % 2 - 0.5) * 2.2, 0, (Math.floor(i / 2) - 0.5) * 2.2); g.add(b); }); g.userData.tick = t => B.forEach((b, i) => { b.rotation.y = t * 0.6 + i; }); return g; } },

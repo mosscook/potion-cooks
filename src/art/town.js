@@ -8,6 +8,7 @@ import { makeBatch } from './batch.js';
 import { PAPER } from './paper.js';
 import { halo, label, circlePts, makeBottle, HULL } from './assets.js';
 import { makeCargoPack } from './cargo-pack.js';
+import { addSignpost } from './fen.js';
 
 const faceOf = h => h.face ?? Math.PI;   // as sim/town.js: doors look south, toward the camera, unless given
 
@@ -72,9 +73,10 @@ export function makeTown(TOWN, spots) {
   // ---- the ground: faint rings and spokes fading out past the fence, the cobbled square, paths to every door
   const GR = RAD + 9, step = 2.5, SQ = 9.6;   // a faint tiled ground, cut to a circle, left out of the cobbled square
   if (PAPER.on) {   // paper: a mossy sheet for the clearing and a pale stone one for the cobbled square
-    B.fill(new THREE.CircleGeometry(GR + 30, 48), 0x1d5148, { p: [0, -0.04, 0], r: [-Math.PI / 2, 0, 0] });
-    B.fill(new THREE.CircleGeometry(GR, 48), 0x2a6a55, { p: [0, -0.03, 0], r: [-Math.PI / 2, 0, 0] });
-    B.fill(new THREE.CircleGeometry(9.4, 40), 0x6f6890, { p: [0, -0.02, 0], r: [-Math.PI / 2, 0, 0] });
+    const PT = TOWN.palette || {};   // a town's own ground colours (Dewmere's damp teal, content/dewmere.js)
+    B.fill(new THREE.CircleGeometry(GR + 30, 48), PT.moss ?? 0x1d5148, { p: [0, -0.04, 0], r: [-Math.PI / 2, 0, 0] });
+    B.fill(new THREE.CircleGeometry(GR, 48), PT.clearing ?? 0x2a6a55, { p: [0, -0.03, 0], r: [-Math.PI / 2, 0, 0] });
+    B.fill(new THREE.CircleGeometry(9.4, 40), PT.square ?? 0x6f6890, { p: [0, -0.02, 0], r: [-Math.PI / 2, 0, 0] });
   }
   for (let v = -GR + step; v < GR; v += step) {
     const h = Math.sqrt(GR * GR - v * v), s = Math.abs(v) < SQ ? Math.sqrt(SQ * SQ - v * v) : 0;
@@ -129,7 +131,7 @@ export function makeTown(TOWN, spots) {
     for (const dx of [-0.25, 0.15]) B.wire(new THREE.CylinderGeometry(0.09, 0.07, 0.14, 6), 0x7fe0d0, HULL, { p: [tx - 1.2 + dx, 0.73, tz + 0.1] }); }
 
   // ---- the well in the middle of the square: stone ring, posts, a pointed roof, a bucket on its rope
-  {
+  if (TOWN.well) {
     const [wx, wz, wr] = TOWN.well;
     B.wire(new THREE.CylinderGeometry(wr * 0.82, wr * 0.88, 0.75, 9, 1, true), 0xa9b4c0, HULL, { p: [wx, 0.375, wz] });
     B.line(circlePts(wr * 0.62, 9, 0.7).map(([x, y, z]) => [x + wx, y, z + wz]), 0x6fa8ff, { loop: true });
@@ -148,6 +150,11 @@ export function makeTown(TOWN, spots) {
     const h = halo(WARM, 2.6, 0.45); h.position.copy(lp); root.add(h); glows.push({ m: h, base: 0.45, ph: k * 1.7 });
   }
   // ---- trees round the edge, with a few more out in the dark beyond the fence
+  if (G.sign) {   // the signpost by the gate, an arm for each road out of town (game/town-ui.js picks one)
+    const SB = makeBatch(), roads = (TOWN.roads || [{ a: -Math.PI / 2, color: 0xffcf6b }, { a: -Math.PI / 2 + 0.5, color: 0x7fe0d0 }]); addSignpost(SB, roads);
+    const sg = SB.build(); sg.position.set(G.sign[0], 0, G.sign[1]); sg.name = 'signpost'; root.add(sg);
+    const sh = halo(0xffcf6b, 1.2, 0.4); sh.position.set(G.sign[0], 2.75, G.sign[1]); root.add(sh); glows.push({ m: sh, base: 0.4, ph: 3 });
+  }
   for (const [x, z] of G.posts) {   // the gateposts
     B.wire(new THREE.CylinderGeometry(0.28, 0.34, 2.8, 6), WOOD, HULL, { p: [x, 1.4, z] });
     B.wire(new THREE.ConeGeometry(0.45, 0.5, 6), 0xffcf6b, 0x0b0809, { p: [x, 3.05, z] });
