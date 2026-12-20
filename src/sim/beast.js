@@ -40,7 +40,7 @@ export const rooted = av => !!av?.tail?.on;
 // swing when its flag is held, otherwise the ordinary run (sim/avatar.js)
 export function stepBeast(av, cfg, input = {}, dt, groundAt = null, targets = null) {
   if (av.ride) return stepRide(av, cfg, input, dt, groundAt);
-  // the stealth pounce (sim/pounce.js): a press while camouflaged drops it into a crouch, then it leaps
+  // the potion pounce (sim/pounce.js): a press (any time it's on its feet) drops it into a crouch, then it leaps
   const pv = pouncePressed(av, input) ? startPounce(av, cfg, input) : null;
   if (av.pounce) { const e = stepPounce(av, cfg, input, dt, groundAt, targets); return pv ? pv.concat(e) : e; }
   const T = cfg.tail, ev = [];

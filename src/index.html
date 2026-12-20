@@ -157,8 +157,9 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bTail.down{background:color-mix(in srgb,var(--avatar) 24%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo{right:calc(var(--R) + 124px);bottom:var(--B);width:80px;height:80px;--k:1}
 #bOrb{right:calc(var(--R) + 128px);bottom:calc(var(--B) + 100px);width:74px;height:74px;--k:1}   /* above Camo, round the Jump corner */
-/* Pounce: only while camouflaged, to the left of Camo; its ring is the camouflage time left */
-#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;animation:p .9s infinite;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+/* Pounce: any time, to the left of Camo; it pulses while the Beast is camouflaged */
+#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+#bPounce.camo{animation:p .9s infinite}
 #bPounce.down,#bPounce.on{animation:none;background:color-mix(in srgb,var(--avatar) 30%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo::before,#bOrb::before,#bPounce::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
 #bCamo.wait,#bOrb.wait{opacity:.45}
