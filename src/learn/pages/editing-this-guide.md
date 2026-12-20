@@ -64,6 +64,8 @@ Never copy a number from the game's content into an article if a data block show
 | `{{stations}}` | Every station |
 | `{{bots}}` | Every bot and its cost |
 | `{{patrons}}` | A card per patron kind |
+| `{{patronLinks}}` | Each kind's home garnish, best seat and favour, as pictures |
+| `{{favours}}` | What each favour does and the seat it helps |
 | `{{ingredients}}` | A card per ingredient |
 | `{{evolutions}}` | The evolution tree |
 | `{{molt-costs}}` | Growth costs and sources |
