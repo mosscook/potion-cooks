@@ -17,6 +17,8 @@ const tipOf = (c, heat, out) => { c.getHSL(_hsl); return out.copy(c).lerp(_hsl.h
 // flame's colour
 const PALE_WIRE = new THREE.Color(0xfff6dc);
 export function wireColor(o, pal, out = new THREE.Color()) { return o.wire != null && o.wire >= 0 ? out.set(o.wire) : out.copy(pal.outer).lerp(PALE_WIRE, 0.6); }
+// the colour of a spirit's legs (or tail, wheel, tentacles): its own leg colour, or (legColor -1) a shade of the flame
+export function legColor(o, pal, out = new THREE.Color()) { return o.legColor != null && o.legColor >= 0 ? out.set(o.legColor) : out.copy(pal.outer).multiplyScalar(0.8); }
 
 // o: the spirit's options (INK_DEFAULTS + overrides), B: its InkBody, lod: { INK_LOD, inkLodFor } from ink-lod.js
 export function makeClaySpirit(o, B, lod) {
@@ -28,8 +30,11 @@ export function makeClaySpirit(o, B, lod) {
   const tmpV = new THREE.Vector3();
   function rebuild() {
     const S = B.S3, SK = B.SK, SG = B.SG, n = B.ns, res = B.res3, far = res < 9, sides = res >= 18 ? 7 : res >= 13 ? 6 : far ? 4 : 5;
-    const p = B.pal, y0 = B.yb + B.F.rB * 1.3, y1 = B.yb + B.ht, tinted = o.hairColor != null && o.hairColor >= 0, g0 = 0.06 + o.glow * 0.3;
-    if (o.tip != null) _top.set(o.tip); else tipOf(p.outer, o.heat, _top); _hot.copy(_top).lerp(PALE, 0.25);
+    // the fill runs up from the flame's colour to its top colour: its own second colour (color2, 2026-12-20: a
+    // vertical gradient with two colour choices), blended over the whole height, or else (-1) the tips burning warmer
+    const two = o.color2 != null && o.color2 >= 0, tinted = o.hairColor != null && o.hairColor >= 0, g0 = 0.06 + o.glow * 0.3;
+    const p = B.pal, y0 = two ? B.yb + B.ht * 0.12 : B.yb + B.F.rB * 1.3, y1 = two ? B.yb + B.ht * 0.92 : B.yb + B.ht;
+    if (o.tip != null) _top.set(o.tip); else if (two) _top.set(o.color2); else tipOf(p.outer, o.heat, _top); _hot.copy(_top).lerp(PALE, 0.25);
     buf.begin();
     for (let i = 0; i < n; i++) {
       const j = i * 8, k = SK[i];
@@ -46,7 +51,8 @@ export function makeClaySpirit(o, B, lod) {
         if (prev) buf.tri(c, prev, q); else first = q; prev = q; }
       buf.tri(c, prev, first); }
     // legs (or a tail, a wheel, tentacles): thin three-sided sticks, no feet
-    if (o.legs) { const lift = B.lift, lr = 0.018 * (o.legThick ?? 1); buf.flat(_leg.copy(p.outer).multiplyScalar(0.8));
+    // their colour: the spirit's own leg colour (legColor), or (-1) a shade of the flame's
+    if (o.legs) { const lift = B.lift, lr = 0.018 * (o.legThick ?? 1); buf.flat(legColor(o, p, _leg));
       B.legs((a, b) => buf.stick([a[0], a[1] - lift, a[2]], [b[0], b[1] - lift, b[2]], lr)); }
     // the wire accessory (accessories.js): one strand, a thin tube a little finer than the legs
     const wp = B.wirePts(); if (wp && wp.length > 1) { buf.flat(wireColor(o, p, _wire), 0.15); buf.wire(wp, 0.011 * (o.wireThick ?? 1), far ? 3 : 4); }
@@ -55,7 +61,7 @@ export function makeClaySpirit(o, B, lod) {
   const e = { root, body: B, opts: o, eye, mesh: buf.mesh,
     drive(vx, vz) { B.want.set(vx, vz); },
     jump(p) { return B.jump(p); }, act(n) { B.act(n); },
-    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'heat' in patch || 'hairColor' in patch) B.setColor(o.color); B.lastQ = -1; return true; },
+    set(patch = {}) { Object.assign(o, patch); if ('color' in patch || 'color2' in patch || 'heat' in patch || 'hairColor' in patch) B.setColor(o.color); B.lastQ = -1; return true; },
     tick(t, dt = 1 / 60, camera = null) {
       B.step(dt, t);
       root.position.set(B.pos.x, 0, B.pos.z); root.rotation.y = B.heading; body.position.y = B.lift;
