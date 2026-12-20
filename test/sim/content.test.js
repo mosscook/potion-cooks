@@ -16,11 +16,12 @@ test('drinks: three, unique ids, each has a brewing game', () => {
   }
 });
 
-test('stations: the eight the game needs, pads on the deck and apart', () => {
-  const S = CONTENT.stations, D = CONTENT.balance.deck;
-  assert.deepEqual(S.map(s => s.id).sort(), ['automate', 'brew', 'counter', 'exit', 'kite', 'launch', 'map', 'steer']);
+test('stations: the nine the game needs, pads on the deck and apart (the Counter and Brew have none: the Bar took them over)', () => {
+  const S = CONTENT.stations, D = CONTENT.balance.deck, pads = S.filter(s => !s.hidden);
+  assert.deepEqual(S.map(s => s.id).sort(), ['automate', 'bar', 'brew', 'counter', 'exit', 'kite', 'launch', 'map', 'steer']);
+  assert.deepEqual(S.filter(s => s.hidden).map(s => s.id).sort(), ['brew', 'counter']);
   for (const s of S) assert.ok((s.x / D.rx) ** 2 + (s.z / D.rz) ** 2 <= 1, `${s.id} pad is on the deck`);
-  for (const a of S) for (const b of S) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > D.padRadius * 2, `${a.id} and ${b.id} pads overlap`);
+  for (const a of pads) for (const b of pads) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > D.padRadius * 2, `${a.id} and ${b.id} pads overlap`);
 });
 
 test('bots: the five the sim knows, posts in the cabin, each one an upgrade', () => {

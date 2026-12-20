@@ -52,7 +52,7 @@ export function makeAskAlerts({ drinks }) {
 
   // each frame: the reminder bubbles while asks stay up
   function frame(S, me, mode, W, h, dt = 0) {
-    H = h; brewNow = mode === 'brew';
+    H = h; brewNow = mode === 'brew' || mode === 'bar';
     const asks = brewNow ? S.asks || [] : [];
     for (const i of [...next.keys()]) if (!asks.some(a => a.i === i)) next.delete(i);
     for (const a of asks) {

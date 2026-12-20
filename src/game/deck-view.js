@@ -44,7 +44,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     // Brewor keeps to its side of the cauldron while a person brews on the other.
     for (const b of BOTS) {
       const bot = bots[b.id]; if (!bot) continue; const on = C.bots[b.id], post = on ? cabin.posts[b.station]?.bot : null;
-      const aside = post && b.station !== 'brew' && workerAt(S, b.station) ? stepAside(cabin.posts[b.station]) : null, spot = aside || post;
+      const aside = post && b.station !== 'brew' && (workerAt(S, b.station) || (b.station === 'counter' && workerAt(S, 'bar'))) ? stepAside(cabin.posts[b.station]) : null, spot = aside || post;
       const [x, , z] = spot ? spot.p : on ? [b.deck[0], 0, b.deck[1]] : [b.bay[0], 0, b.bay[1]], k = ease(2, dt);
       bot.position.x = lerp(bot.position.x, x, k); bot.position.z = lerp(bot.position.z, z, k);
       const far = Math.hypot(x - bot.position.x, z - bot.position.z) > 0.3;   // still walking there: face the way it goes
@@ -62,7 +62,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
     // pads glow where someone stands or works
     const lit = new Set();
     for (const p of Object.values(S.players)) { if (p.mode === 'deck') { const np = nearPad(world, p); if (np) lit.add(np.id); } else lit.add(p.mode); }
-    for (const st of stations) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
+    for (const st of stations) if (padRings[st.id]) padRings[st.id].disc.material.opacity = lit.has(st.id) ? 0.35 + Math.sin(t * 6) * 0.1 : 0.1;
     root.rotation.z = Math.sin(S.beetle.phase * 0.5) * 0.012 * clamp(Math.abs(S.beetle.speed), 0, 1);
   }
   // a superseded bot's spot: a step back from its post, away from the person's spot, facing them

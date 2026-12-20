@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-19
+updated: 2026-12-20
 ---
+## 20 December 2026
+
+- **The Bar: brew to order (prototype).** The Counter and the Brew nook are now one station, the **Bar**, at the cafe's window. Tap a patron's bubble to take its order, brew it in the little cauldron window in the corner, garnish it from the pantry jars on the bar and pick hot or iced, then flick the bottle down the bar to the patron. Read each patron's mood from its tell (drowsy rings, sparks, a rain cloud, crumbs) and the garnish that fixes it: locals crave what grows near them. Three stars delight the patron for big tips, growth and a pebble. The launcher, the Waiter and the Servor still serve plain drinks off the rack. Boss specials are brewed at the Bar with the boss's topping and fired from the launcher. See [The Bar](bar).
+
 ## 19 December 2026
 
 - **Caught in a maze? Out the door, not home.** A shadow spirit that catches you in a bramble maze still saps Glow and spills your pack, but now it throws you out at the maze's nearest entrance instead of sending you back into the cafe, so you can catch your breath and try again. See [Getting caught](brambles#getting-caught).

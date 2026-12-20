@@ -2,8 +2,10 @@
 summary: The brew nook, the three brewing mini games, the rack, and what ingredients add.
 status: live
 code: src/sim/brew.js, src/sim/asks.js, src/game/nook-view.js, src/game/features/asks.js, src/game/ask-alerts.js, src/content/balance.js, src/content/drinks.js, src/content/asks.js
-updated: 2026-12-18
+updated: 2026-12-20
 ---
+> **Prototype:** the Counter and Brew pads are hidden in the cabin while the [Bar](bar) is tried out; the Bar brews and serves in one place. The rules below still run for the bots and the plain rack drinks.
+
 ## The drinks
 
 The cafe brews three drinks, and the launcher has a fourth, basic one:
