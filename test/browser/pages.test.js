@@ -233,9 +233,19 @@ test('the game with the guard on: the menu button toggles once a tap, a double t
     await page.waitForFunction(() => __game.S.phase === 'play' && document.getElementById('bMenu').offsetParent !== null, null, { timeout: 20000 });
     const { tap } = await touchKit(page);
     // the Glow pill lets touches through to the canvas under it, a control: a double tap there is cancelled from each touchstart
-    await page.waitForTimeout(800);
-    const pill = await centre(page, '#glowBox'); await tap(...pill); await tap(...pill);
-    assert.deepEqual(await page.evaluate(() => window.__zoom.log.filter(l => l.e === 'start' || l.e === 'end').map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')])),
+    // (a busy CI runner can stall more than the guard's 700 ms double-tap window between the two taps, and then the second
+    // is rightly not a second tap: such a pair is tried again, up to three times)
+    const pill = await centre(page, '#glowBox');
+    let pair = null;
+    for (let k = 0; k < 3; k++) {
+      await page.waitForTimeout(800);
+      const t0 = await page.evaluate(() => performance.now());
+      await tap(...pill); await tap(...pill);
+      pair = await page.evaluate(t0 => window.__zoom.log.filter(l => l.t >= t0 - 1 && (l.e === 'start' || l.e === 'end')), t0);
+      const stalled = pair.length === 4 && !pair[2].again && pair[2].t - pair[1].t >= 700;
+      if (!stalled) break;
+    }
+    assert.deepEqual(pair.map(l => [l.e, l.el ? /^canvas#c .*\[none \(control\)\]$/.test(l.el + ' [' + l.ta + ']') : null, l.again || 0, l.did.replace(/:.*/, '')]),
       [['start', true, 0, 'cancelled'], ['end', null, 0, 'clicked by hand'], ['start', true, 1, 'cancelled'], ['end', null, 0, 'clicked by hand']]);
     // the menu button (click): three fast taps leave it open (open, shut, open), five leave it open again
     const menu = await centre(page, '#bMenu');
