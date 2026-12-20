@@ -45,6 +45,9 @@ test('sound: run music on a run, town music in Mushroom Hollow, back to the run 
     await page.click('#sm [data-a="close"]');   // unlocks audio
     await page.waitForFunction(() => __game.sound.music.playing?.name === 'Night Walk', null, { timeout: 15000 });   // the run's song
     assert.equal(await page.evaluate(() => __game.sound.music.mood), 'calm', 'the run starts calm, in the glade');
+    // into Mushroom Hollow: the town the cafe is parked in (save.at; a run won on the Hollow Road parks it there)
+    const park = at => page.evaluate(at => { const k = 'potion-cooks.save'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), at })); }, at);
+    await park('hollow');
     await page.evaluate(() => __game.goTown());
     await page.waitForFunction(() => __game.S.phase === 'town' && __game.sound.music.playing?.name === 'Mushroom Hollow', null, { timeout: 15000 });
     await page.waitForFunction(() => __game.sound.music.bar >= 1, null, { timeout: 15000 });   // the scheduler is running
@@ -62,6 +65,7 @@ test('sound: run music on a run, town music in Mushroom Hollow, back to the run 
     await page.waitForFunction(() => __game.sound.music.playing === null, null, { timeout: 5000 });
     await page.click('#bTownSound');
     await page.waitForFunction(() => __game.sound.music.playing?.name === 'Mushroom Hollow', null, { timeout: 5000 });
+    await park('glade');   // (so Play sets off down the Hollow Road again, on this page: from Mushroom Hollow it is the Mistfen, which loads the page again)
     await page.evaluate(() => __game.startGame());
     await page.waitForFunction(() => __game.S.phase === 'play' && __game.sound.music.playing?.name === 'Night Walk', null, { timeout: 15000 });
     assert.deepEqual(errors, []);
