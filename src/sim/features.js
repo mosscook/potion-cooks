@@ -8,7 +8,7 @@
 //     version: 1,                      bump when its state's shape changes (newGame records it in S.fv[id])
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
-//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, sleepy 32, orb 51, forage 52, caches 53, map 54, sky 55, mines 55.5, foragor 56, tracks 57, bosses 58, traps 59, waiterKit 59.5, beast 61, ferry 62, ufo 63 (no step), waymarks 64, brambles 65,
+//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, sleepy 32, orb 51, forage 52, caches 53, map 54, sky 55, mines 55.5, foragor 56, tracks 57, bosses 58, bosskit 58.2, traps 59, waiterKit 59.5, beast 61, ferry 62, ufo 63 (no step), waymarks 64, brambles 65,
 //                                      asks 71, bar 72, orders 75, regulars 76, linger 77, favours 78, grow 90, levels 91, dev 95, pets 96 (no step), purses 96.5, town 97; pause 1 has no step; travel 98 and puddles 58.5 have none either, wisps 55.2)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
@@ -51,6 +51,7 @@
 export { feature as asks } from './asks.js';
 export { feature as bar } from './bar.js';
 export { feature as beast } from './beast.js';
+export { feature as bosskit } from './boss-kit.js';
 export { feature as bosses } from './bosses.js';
 export { feature as brambles } from './brambles.js';
 export { feature as caches } from './caches.js';

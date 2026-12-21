@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { icon, bottle } from './icons.js';
 import { TELL_SVG } from './tells.js';
-import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar, barSpotOf } from '../sim/index.js';
+import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar, barSpotOf, kitTickets } from '../sim/index.js';
 import { wire, polyline, halo, makeBottle } from '../art/assets.js';
 import { makePantryPortion } from '../art/plants.js';
 import { playerSpirit, inkStep, SETTLE } from './world-view.js';
@@ -393,7 +393,7 @@ export function makeBarUI({ world, send, camera, outside }) {
       let el = tickets.get(t.bid);
       if (!el) { el = layer.appendChild(mk('button', { className: 'tk' })); el.dataset.bid = t.bid; tickets.set(t.bid, el);
         el.innerHTML = `${icon('star')}${bottle(DRINKS[t.i])}<span class="g" style="--g:${ING[t.ing].css}">${icon(ING[t.ing].id)}</span>`;
-        el.setAttribute('aria-label', `Brew the ${world.patrons[t.kind]?.name || 'boss'}'s special`); }
+        el.setAttribute('aria-label', `Brew the ${world.patrons[t.kind]?.name || t.name || 'boss'}'s special`); }
       el.style.left = `calc(50% + ${(n - 0.5) * 150}px)`; el.style.transform = 'translateX(-50%)';
       el.classList.toggle('mine', o?.boss === t.bid); bseen.add(t.bid);
     });
@@ -402,7 +402,7 @@ export function makeBarUI({ world, send, camera, outside }) {
   function bossTickets(S) {
     return (S.bosses?.list || []).filter(b => b.st !== 'leave' && (b.kind === 'thornback' ? !b.head?.ok : b.kind === 'matriarch')).map(b => {
       const w = bossWants(world, b.kind); return { bid: b.id, kind: b.kind, i: DRINKS.findIndex(d => d.id === w.want), ing: ING.findIndex(g => g.id === w.top) };
-    }).filter(t => t.i >= 0 && t.ing >= 0);
+    }).filter(t => t.i >= 0 && t.ing >= 0).concat(kitTickets(S, world));   // and the boss kit's (sim/boss-kit.js)
   }
 
   // ---------------------------------------------------------------- the bottle to flick

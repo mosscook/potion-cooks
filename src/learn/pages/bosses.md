@@ -1,8 +1,8 @@
 ---
 summary: The three big spirits of the route, Thornback, Old Hollow and the Lantern Matriarch, what each one wants and how the family deals with it.
 status: live
-code: src/sim/bosses.js, src/content/bosses.js, src/art/patrons.js, src/game/features/bosses.js
-updated: 2026-12-16
+code: src/sim/bosses.js, src/content/bosses.js, src/art/patrons.js, src/game/features/bosses.js, src/sim/boss-kit.js, src/sim/boss-gen.js, src/content/boss-kit.js, src/art/boss-kit.js, src/game/features/boss-kit.js
+updated: 2026-12-20
 ---
 ## Three bosses on the road
 
@@ -64,3 +64,20 @@ A content boss pays **Glow**, **pebbles** and **Growth**, and leaves an **ingred
 
 > [!tip] Testing
 > Open the game with `?dev` (for example `/play/?dev`) and a dashed gold button calls a boss right away: Thornback first, then the Lantern Matriarch.
+
+## Old Wickhorn and the boss kit
+
+**Old Wickhorn** is a great stag whose antlers burn like candles. It is the first boss built on the **boss kit**: a boss in phases, with several glowing parts (focus points) to work on at once and a job for everyone in the family in every phase. It turns up about two thirds of the way along the road, after a rumour. What it really wants is to sleep: **Dew with a Dozy poppy** on top.
+
+Each focus point glows in the colour of who it is meant for: **lilac** for the UFO or a Kite flyer, **orange** for the Beast or the Waiter, **pink** for the Bar and the launcher. Every one also has a slower second way in, so a small family can still finish.
+
+| Phase | Focus points | What it does meanwhile |
+| --- | --- | --- |
+| Lit antlers | Four candles: hover the UFO or a Kite by one, or 2 Waiter arrows, or 3 white shots | Drinks Glow for every lit candle. Stomps a ring on the cafe: walk out of it and it staggers (everything counts double). Wax moths walk out to the cafe: hungry ones relight a candle, fed ones drop a Dozy poppy. |
+| Rooted | Two roots: the Beast or Waiter stands by one, or mace and tail hits. The heart lantern: hidden until the UFO, a Kite, a camouflaged Beast or a waymark spots it, then it wants the special | Its roots hold the cafe still. Dozy poppies sprout round it for the Beast to pick. |
+| Thirsty | Its maw wants two specials. Two burrs on its back (Waiter or Beast hits). Two poppy pods on its antlers (the UFO's sleepy brew, or hovering) | Stomps again, a little faster. |
+
+Each phase pays Glow, pebbles and Growth as it clears, and the last one adds 2 Dozy poppies to the pantry. If a phase runs out of time, Old Wickhorn wanders off, but what you already cleared stays paid. With fewer people in the room, the hovering, standing and hits it takes are shorter.
+
+The boss kit can also **roll new bosses** from a seed: a stag or a toad, a drink and topping, an opening phase, maybe a middle one, and a thirsty last phase, always with a job for the air, the ground and the inside crew. Testers can try one from the dev panel (**Roll a new boss**).
+

@@ -106,7 +106,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
         const how = { quick: 'Quick!', counter: 'Served', servor: 'Servor served', bullseye: 'Bullseye!', calmedFeral: 'Calmed a feral', white: 'Filled up', snatched: 'Snatched mid-air' }[e.how] || 'Served';
         if (e.how === 'bar') { toast(e.plain ? `Served plain +${e.tip}` : `${'★'.repeat(e.stars)}${'☆'.repeat(3 - e.stars)} +${e.tip}`, DRINKS[e.want].css); break; }   // brewed to order at the Bar (sim/bar.js)
         toast(`${e.by === 'lob' ? 'Launchor: ' + how.toLowerCase() : how} +${e.tip}`, DRINKS[e.want].css); break; }
-      case 'boss': toast(`${PATRON(e.kind)?.name || 'Something big'}!`, '#ffd36b'); break;
+      case 'boss': toast(`${PATRON(e.kind)?.name || e.name || 'Something big'}!`, '#ffd36b'); break;
       case 'stomp': toast('Stomp!', '#ffd36b'); break;
       case 'snatched': toast('Snatched by a Duskwing!', '#e8d8b0'); break;
       case 'refused': if (e.by === me?.id) toast('Not white, thanks', GREY); break;
