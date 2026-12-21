@@ -1,7 +1,7 @@
 ---
 summary: The money ideas built into the game, for talking through with kids while you play.
 status: live
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## A cafe is a little business
 
@@ -30,7 +30,7 @@ But Glow sitting in the sac isn't doing anything else. If you had spent it on a 
 
 ## Opportunity cost
 
-Every choice means not choosing something else. Stopping to serve means not walking toward town. Sending the Beast to forage means one less player at the Counter. Spending Glow on a sprinkler means it isn't there for a brew. Good players ask: **what am I giving up?**
+Every choice means not choosing something else. Stopping to serve means not walking toward town. Sending the Beast to forage means one less player at the Bar. Spending Glow on a sprinkler means it isn't there for a brew. Good players ask: **what am I giving up?**
 
 ## Risk
 

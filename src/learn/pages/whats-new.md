@@ -5,6 +5,9 @@ updated: 2026-12-21
 ---
 ## 21 December 2026
 
+- **An update no longer ends your run.** When a new version of the game goes out in the middle of a run, the cafe comes back where it was a few seconds before, and each iPad reconnects by itself. See [Playing together](playing-together#when-the-game-is-updated).
+- **A clear view from the Bar.** Tall grass no longer stands between the Bar's window and the patrons. In the practice lobby one clump used to hide half the line.
+- **The beginner's guide knows the Bar.** [Your first night](first-night), [Family roles](family-roles) and the pages round them no longer send you to the old Counter and Brew stations.
 - **One small counter, seen from outside.** From outside the cafe you now see just its own little counter and striped awning. The long bar the bottles slide along, and a second, bigger awning, used to show out there too, over the small ones; the long bar is now drawn only in your own view from the Bar's window.
 - **The road in town reads in full.** The pill up top in town that names the next town (tap it to pick a road) shows the whole name again, instead of running under the evolution button beside it.
 - **Calls across the room and the bar book.** When a patron in line has a tell nothing on the shelf answers, the Bar **pins** a garnish that would: jar bubbles float up the side of every iPad, and its nearest ripe plant gets a jar badge on the Map, a dot on the minimap and a column of light in the forest. A mint bubble says when it reaches the shelf. While the cafe walks, the tells waiting on the road ahead float up for everyone away from the Bar too. The gold :book: **bar book** at the Bar's window fills in as you play and keeps from run to run: which garnish answers which tell, every garnish and potion found, and each regular's favourite. See [Calls across the room](bar#calls-across-the-room) and [The bar book](bar#the-bar-book).

@@ -2,14 +2,14 @@
 summary: The three big spirits of the route, Thornback, Old Hollow and the Lantern Matriarch, what each one wants and how the family deals with it.
 status: live
 code: src/sim/bosses.js, src/content/bosses.js, src/art/patrons.js, src/game/features/bosses.js, src/sim/boss-kit.js, src/sim/boss-gen.js, src/content/boss-kit.js, src/art/boss-kit.js, src/game/features/boss-kit.js
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 ## Three bosses on the road
 
 Once a run, at its own spot on the route, each boss turns up. Each one asks for something special, and each one needs a different part of the family:
 
 - **Thornback** coils round the cafe. It's a job for the **launcher**, the **Waiter** and the **Beast** together.
-- **Old Hollow** wants a long order at the window. It's a job for the **Counter** and the **Brewer**.
+- **Old Hollow** wants a long order at the window. It's a job for the **Bar**.
 - **The Lantern Matriarch** circles high above the lights. It's a job for the **launcher**, **Steer** and whoever serves her riders.
 
 {{model bosses Thornback, the bramble centipede, and the Lantern Matriarch with her lantern hive.}}

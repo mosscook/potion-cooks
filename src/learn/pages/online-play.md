@@ -2,7 +2,7 @@
 summary: How a family cafe runs on a Cloudflare room, what goes over the wire, and how your own spirit moves without lag.
 status: reference
 code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/invite.js, src/game/predict.js, src/game/watch.js
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 ## One room per cafe
 
@@ -30,10 +30,11 @@ That doesn't always hold on one Wi-Fi: iCloud Private Relay gives each iPad its 
 - The room ticks only while someone is connected; empty rooms stop and unload.
 - **Watchers** (up to 8) get the same state messages but have no spirit and no player slot; the room drops whatever they send. See [Watching the family play](watching).
 - The family's **save** lives in the room's storage. See [Pebbles and the family save](pebbles).
+- The **run** is kept there too. Cloudflare restarts a room within a few minutes of every deploy, with no warning, so the room stores a copy of the run every 5 seconds, whenever the save changes and when the last player leaves (`RoomCore.snapshot`). The new room plays on from it (`resume`) if it is under 30 minutes old and this version can: the same `STATE_VERSION` and feature versions, and a second of trial ticks without an error. Everyone who was playing counts as dropped, so their tokens bring them back as above. The save and the run are written together, so no run is paid twice.
 
 ## Your own spirit moves at once
 
 Waiting for the room would make your own spirit feel laggy. So the client keeps a copy of its own player and steps it with the sim's own movement code every tick. Each state from the room says which of your messages it has applied; the client takes the room's copy and replays only what the room hasn't seen yet. Walking the deck, swivelling the launcher and the avatars outside all feel instant. Everything else stays with the room.
 
 > [!plan] Not yet
-> Sending only what changed instead of the whole state, and keeping a run going when the room unloads.
+> Sending only what changed instead of the whole state.

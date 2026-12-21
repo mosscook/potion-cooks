@@ -1,11 +1,13 @@
 ---
 summary: Step by step through your first run, from making your spirit to reaching town.
 status: live
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## 1. Open the game
 
 On an iPad, open [potioncooks.com/play](/play/) and turn the iPad sideways. If someone else in your home already has the game open, you join their cafe automatically.
+
+Want to try things first? [potioncooks.com](/) opens the [practice lobby](practice-lobby), a daytime cafe where nothing can go wrong. When everyone is ready, stand on its start pad together to begin.
 
 ## 2. Make your spirit
 
@@ -28,13 +30,19 @@ Walking costs Glow, so keep an eye on the Glow bar in the top left.
 
 Spirits that want a drink glow in that drink's colour and come toward the cafe. When you stop walking for a couple of seconds the cafe **opens**: lights come on and spirits line up at the window. Spirits are calmer and more patient while the cafe is open.
 
-## 6. Serve the line
+## 6. Serve the line at the Bar
 
-Leave Steer and enter :counter: **Counter**. You look out through the window at the line. The drink buttons under your left thumb show how many of each you have on the rack. Tap the drink the spirit at the front wants. Quick service earns the biggest tip.
+Leave Steer and enter the :bar: **Bar**, at the window on the side of the cabin. The spirit at the front steps up and its order starts by itself.
 
-## 7. Brew more
+1. **Brew it.** Tap the round spot button to turn to the cauldron and play that drink's little game: stir in time, pour to the line, or pick the ripe bulbs. When it is done you are turned back to the window.
+2. **Garnish it**, if you have something on the pantry shelf along the top. Tap one ingredient that suits how the spirit looks: drowsy, jittery, gloomy or peckish. The little pictures under each ingredient show what it answers. A new cafe's shelf is empty, so skip this until someone has been [foraging](foraging).
+3. **Slide it.** Flick the bottle along the bar so it stops in front of the spirit. Too hard and it flies off the end.
 
-When the rack runs low, enter :brew: **Brew**. Pick a drink and play its little game: stir in time, pour to the line, or pick the ripe bulbs. Each brew costs a little Glow and fills the rack with one to three drinks. See [Brewing](brewing).
+There is no failed drink: every bottle that reaches its spirit pays, and a well brewed one with the right garnish pays more. See [The Bar](bar).
+
+## 7. Fill the rack
+
+The **rack** holds finished drinks for everyone else: the Waiter outside, and later the launcher and the bots. When no order is on, turn to the cauldron at the Bar and tap a drink to brew a batch. Each batch costs a little Glow and fills the rack with one to three drinks. See [Brewing](brewing).
 
 ## 8. Watch for trouble
 

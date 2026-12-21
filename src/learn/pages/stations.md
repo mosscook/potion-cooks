@@ -1,8 +1,8 @@
 ---
-summary: The eight stations inside the cafe, how to work them, and who can share them.
+summary: The seven stations inside the cafe, how to work them, and who can share them.
 status: live
 code: src/content/stations.js, src/sim/sim.js
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## How stations work
 

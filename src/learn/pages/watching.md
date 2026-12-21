@@ -2,7 +2,7 @@
 summary: Follow the family cafe without playing, from the same house or far away: pick who to follow, a gentle camera, inside or out.
 status: live
 code: src/game/watch.js, src/game/kite-out.js, worker/room-core.js, worker/room.js, worker/routes.js, src/game/net.js
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## Watching, not playing
 
@@ -29,7 +29,7 @@ With the kite reeled in, the buttons along the bottom of the screen pick what to
 | --- | --- |
 | ‹ name › | Who to follow: the cafe itself (the beetle), or one of the spirits, by name in their flame's colour. ← → on a keyboard. |
 | Camera | **Follow**: behind and a little above, turning slowly after them. **Above**: high up, looking down. **Orbit**: a slow circle round them. C on a keyboard. |
-| Inside / outside | The cabin or the forest. It goes where the spirit you follow is (outside as an avatar or at Steer, Launch or the Counter; inside in the cabin) until you change it, and again when they move on. ↑ ↓ or V. |
+| Inside / outside | The cabin or the forest. It goes where the spirit you follow is (outside as an avatar or at Steer, Launch or the Bar; inside in the cabin) until you change it, and again when they move on. ↑ ↓ or V. |
 | Tour | Moves on to the next spirit by itself every 25 seconds. T. |
 
 The corner view shows the other side: the cabin while you watch outside, the forest while you watch inside.

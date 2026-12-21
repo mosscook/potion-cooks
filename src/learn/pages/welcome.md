@@ -1,7 +1,7 @@
 ---
 summary: What Potion Cooks is, who it is for, and the one loop everything else hangs on.
 status: live
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## The idea
 
@@ -23,8 +23,8 @@ Everything in the game feeds one loop:
 
 1. **Walk** the cafe along the route. Walking costs Glow.
 2. **Meet** spirits. Each wants a drink, shown by its outline colour.
-3. **Brew** drinks onto the rack, and **forage** ingredients outside to brew more.
-4. **Serve** them at the window, or throw drinks from the launcher.
+3. **Brew** each one's drink at the Bar, and **forage** ingredients outside to garnish it.
+4. **Serve**: slide the bottle down the bar, or throw drinks from the launcher.
 5. **Earn** Glow from tips, and **Growth** toward the cafe's next evolution.
 6. **Survive** the night: swarm waves, feral spirits, and shadow spirits in the brambles.
 
@@ -37,8 +37,7 @@ Inside the cafe there are **stations**, and each player works one at a time:
 | Station | What you do |
 | --- | --- |
 | :steer: Steer | Walk the beetle, or bed it down to rest |
-| :counter: Counter | Serve the line at the window |
-| :brew: Brew | Play a quick mini game to brew a batch |
+| :bar: Bar | Brew to order at the window and slide the bottle to the patron |
 | :launch: Launch | Throw drinks at spirits beyond the window |
 | :map: Map | Plan the route on a chart |
 | :automate: Automate | Switch the stone golem bots on and off |

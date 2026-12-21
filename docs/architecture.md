@@ -420,7 +420,15 @@ iPad <-- { t: 's', S, ev } 10 times a second -------------------------------'
   let go is heard) and commands marked `frozen: true`, runs no steps and leaves `S.tick` and `S.time` alone. The room
   keeps sending state, so every iPad shows the veil; the predictor stands still and snaps to the room's copy.
 
-Not done yet: sending smaller deltas instead of the whole state, and keeping a run when the room is unloaded.
+- **The run outlives the room**: a deploy resets every active Room (Cloudflare defers it by up to 5 minutes, then the object
+  restarts and its memory is gone). `RoomCore.snapshot()` copies the run out (state, who has which TOKEN, dropped players)
+  every `RUN_SAVE_TICKS`, at each start, when the last player leaves, and with every save change; `worker/room.js` stores it
+  under 'run', in the same write as 'save' when both change, so a run's pebbles are never banked and played again. A new Room calls `resume(run)`: refused when older than `RUN_KEEP_MS`, when `STATE_VERSION` or a
+  feature's version differs, or when a second of trial ticks throws; a feature the copy lacks starts fresh. **So bump a
+  feature's `version` when its state's shape changes**, or a run may come back in a shape the new rules don't expect. Players come
+  back through the usual TOKEN and `back` card. The lobby and town visits are not kept (the save has all that matters).
+
+Not done yet: sending smaller deltas instead of the whole state.
 
 ## Tests and the iPad perf budget
 
