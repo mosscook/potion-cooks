@@ -23,6 +23,7 @@ test('bar: the order starts by itself, brew it at the cauldron, garnish from the
     assert.deepEqual(await page.evaluate(() => __game.CONTENT.stations.filter(s => s.hidden).map(s => s.id).sort()), ['brew', 'counter']);
     await page.evaluate(() => { const S = __game.S; S.cafe.glow = S.cafe.max; S.cafe.pantry.fill(0); S.cafe.pantry[3] = 2; __game.enterStation('bar'); });
     await page.waitForFunction(() => __game.me.mode === 'bar' && __game.S.cafe.open, null, { timeout: 15000 });
+    await page.waitForFunction(() => __game.outside.scene.getObjectByName('barStrip').visible, null, { timeout: 15000 });   // the long bar, from the window
     // one patron in line for Ember, sleepy (Moonpetal, jar 3, is bright: it wakes it up) and toasty (Moonpetal is cool)
     const sid = await page.evaluate(() => {
       const S = __game.S, sp = S.spirits.filter(o => !o.decor);
@@ -86,6 +87,8 @@ test('bar: the order starts by itself, brew it at the cauldron, garnish from the
     assert.equal(await page.isVisible('#bSpecial'), false);
     await page.evaluate(() => { __game.S.bar.specials.push({ i: 0, ing: 6, bid: 'b1', q: 3 }); __game.send({ type: 'leave' }); __game.enterStation('launch'); });
     await page.waitForFunction(() => __game.me.mode === 'launch', null, { timeout: 15000 });
+    // from anywhere but the Bar's window the cafe shows only its own small counter: no long bar out there (Moss 2026-12-21)
+    await page.waitForFunction(() => __game.S.cafe.open && !__game.outside.scene.getObjectByName('barStrip').visible, null, { timeout: 15000 });
     await page.waitForSelector('#bSpecial:not([hidden])', { timeout: 15000 });
     await page.click('#bSpecial');
     await page.waitForFunction(() => __game.me.ammo === __game.CONTENT.balance.bar.specialAmmo, null, { timeout: 15000 });

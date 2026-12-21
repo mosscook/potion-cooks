@@ -495,7 +495,7 @@ function updateCameras(dt, B) {
   if (m === 'exit' && me?.av?.kind === 'overseer' && me.av.form !== 'glide') sleepyBtn.sync(me, S); else sleepyBtn.hide();   // the UFO's sleepy brew, an action-form button like the towers (sleepy-drop.js)
   if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
     watchView = watch.frame(dt, S, lastI, W / H);
-    winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true; return;
+    winRig.visible = false; outside.beetle.g.visible = true; return;
   }
   // a low, wide lens close behind the beetle makes the forest loom (Moss, 2026-12-15)
   let off = [0, 3.6, -7.5], look = [0, 2.6, 8], fov = 62;
@@ -510,7 +510,7 @@ function updateCameras(dt, B) {
     if (kout.frame(dt, { me, S, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y } })) {
       camPos.copy(outCam.position); camLook.copy(kout.focus());
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
-      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      winRig.visible = false; outside.beetle.g.visible = true;
       updateDeckCam(m, k); return;
     }
   } else kout.hide();
@@ -520,7 +520,7 @@ function updateCameras(dt, B) {
     if (oout.frame(dt, { me, S, outside, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y }, rise: (jumpBtn.down || keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) })) {
       camPos.copy(outCam.position); camLook.copy(oout.focus());
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
-      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      winRig.visible = false; outside.beetle.g.visible = true;
       updateDeckCam(m, k); return;
     }
   } else oout.hide();
@@ -530,7 +530,7 @@ function updateCameras(dt, B) {
     if (wout.frame(dt, { me, S, I: lastI, outside, move: inputVec(), look: { x: swivel.x + (me.av.mode === 'bow' ? 0 : arrows * 0.7), y: swivel.y }, jumpHeld: jumpBtn.down || keys.has('Space') })) {
       camPos.copy(outCam.position); camLook.copy(wout.focus());
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
-      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      winRig.visible = false; outside.beetle.g.visible = true;
       updateDeckCam(m, k); return;
     }
   } else wout.hide();
@@ -547,7 +547,7 @@ function updateCameras(dt, B) {
       }
       camPos.copy(outCam.position); camLook.copy(chase.focus);
       outCam.aspect = W / H; outCam.updateProjectionMatrix();
-      winRig.visible = false; outside.beetle.g.visible = true; outside.awning.visible = true;
+      winRig.visible = false; outside.beetle.g.visible = true;
       updateDeckCam(m, k); return;
     }
   } else if (chase) chase = null;
@@ -593,7 +593,7 @@ function updateCameras(dt, B) {
   outCam.fov = lerp(outCam.fov, fov, k); outCam.aspect = W / H; outCam.far = m === 'bar' ? BAR_CAM.far : 400; outCam.updateProjectionMatrix();   // the Bar sees only through its window: nothing far off is drawn
   // counter view: hide the beetle and hold the window frame in front of the camera
   const counter = m === 'counter', inside = counter || m === 'bar';   // (the Bar has no window frame: the whole view is out)
-  winRig.visible = counter; outside.beetle.g.visible = !inside; outside.awning.visible = !inside;
+  winRig.visible = counter; outside.beetle.g.visible = !inside;
   if (counter) { winRig.position.copy(outCam.position); winRig.quaternion.copy(outCam.quaternion);
     const hw = Math.tan(THREE.MathUtils.degToRad(outCam.fov / 2)) * W / H; winRig.getObjectByName('frame').scale.set(hw * 0.84 / 0.46, 1, 1); }
   // the roomier cabin (Moss, 2026-12-15): walking the deck, the camera drifts after your spirit so the room
@@ -715,13 +715,13 @@ function render(B) {
   }
   postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
-  if (atCounter) { aimMapCam(B); outside.beetle.g.visible = outside.awning.visible = true; winRig.visible = false; } // the map shows the beetle from outside
+  if (atCounter) { aimMapCam(B); outside.beetle.g.visible = winRig.visible = false; } // the map shows the beetle from outside
   fog('inset');
   if (mini) aimMinimap(B);
   postInset.uniforms.tilt.value = mini ? 0 : 0.5;   // a map reads flat: no tilt-shift blur on it
   if (!barWin) { renderer.setRenderTarget(rtInset); renderer.clear(); renderer.render(iS, iC); }
   if (mini) mapView.endLocal();
-  if (atCounter) { outside.beetle.g.visible = outside.awning.visible = false; winRig.visible = m === 'counter'; }
+  if (atCounter) { outside.beetle.g.visible = false; winRig.visible = m === 'counter'; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && (!oout.active || oout.gliding()) ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
