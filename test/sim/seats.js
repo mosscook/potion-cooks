@@ -17,7 +17,8 @@ const towards = (av, x, z, sp, dt) => { const dx = x - av.x, dz = z - av.z, d = 
 // ---------------------------------------------------------------- the Bar
 // It plays each brew game for a hit most of the time (miss: the chance it fumbles an action), garnishes with the jar
 // that fits the patron best, and slides the bottle to it (slip: the chance it is off by up to err along the bar). In a
-// wave it pours rack refills of what the wave wants and the rack lacks; with nobody in line it batches the rack.
+// wave, between orders, it pours rack refills of what the wave wants and the rack lacks (more than one short); with
+// nobody in line it batches the rack.
 // A person at the Bar holds the cafe still (sim.js stepBeetle), so it steps out onto the deck to let the Navigator walk
 // on: once the line is served and no wave is on (after `idle` seconds), or once the stop has gone on for `stop` seconds
 // (the unified design: stops of 40 to 90 seconds; a line keeps forming while the cafe stands). It steps back in when
@@ -64,6 +65,13 @@ export function barSeat(world, pid, { think = 0.9, miss = 0.15, slip = 0.15, err
       quiet = !o && !b && !line && !S.waves?.active ? quiet + dt : 0; here += dt;
       if (quiet > idle || (here > stop && !S.waves?.active && !b && !(o && o.by === pid && o.q >= 0))) { left = S.beetle.z; return [{ type: 'leave' }]; }
       wait -= dt;
+      const D = world.content.drinks.length, cap = S.cafe.stats?.rack ?? world.content.balance.rack.max;
+      // in a wave, between orders (or before one's game starts), a rack refill of what the wave wants and the rack lacks
+      if (S.waves?.active && wait <= 0 && S.cafe.rack.length < cap && (!b || (o && o.by === pid && b.order != null && b.presses === 0))) {
+        const need = Array(D).fill(0); for (const s of S.spirits) if (alive(s) && s.wave) need[s.want]++;
+        let i = -1, bd = 1; for (let k = 0; k < D; k++) { const d = need[k] - rackCount(S, k); if (d > bd) { bd = d; i = k; } }
+        if (i >= 0) { wait = think; return [{ type: 'drink', i }]; }
+      }
       if (b && b.by === pid) return game(S, b);
       if (wait > 0) return [];
       if (o && o.by === pid && !o.boss) {
@@ -76,14 +84,7 @@ export function barSeat(world, pid, { think = 0.9, miss = 0.15, slip = 0.15, err
         wait = think; return [{ type: 'barSlide', v: +flickFor(world, o.at, to).toFixed(3) }];
       }
       if (o) return [];
-      const D = world.content.drinks.length, cap = S.cafe.stats?.rack ?? world.content.balance.rack.max;
-      if (S.waves?.active) {   // rack refills for the wave: what it wants most that the rack is shortest of
-        const need = Array(D).fill(0); for (const s of S.spirits) if (alive(s) && s.wave) need[s.want]++;
-        let i = -1, bd = 0; for (let k = 0; k < D; k++) { const d = need[k] - rackCount(S, k); if (d > bd) { bd = d; i = k; } }
-        if (i >= 0 && S.cafe.rack.length < cap) { wait = think; return [{ type: 'drink', i }]; }
-        return [];
-      }
-      if (!line && S.cafe.rack.length < 3) {   // a quiet moment: a batch for the rack, of what's wanted round about
+      if (!line && !S.waves?.active && S.cafe.rack.length < 3) {   // a quiet moment: a batch for the rack, of what's wanted round about
         const need = Array(D).fill(0); for (const s of S.spirits) if (alive(s) && s.state === 'crave') need[s.want]++;
         let i = 0; for (let k = 1; k < D; k++) if (need[k] - rackCount(S, k) > need[i] - rackCount(S, i)) i = k;
         wait = think; return [{ type: 'drink', i }];
@@ -111,11 +112,12 @@ export function launcherSeat(world, pid, { every = 1.1 } = {}) {
 }
 
 // ---------------------------------------------------------------- the ground seat: the Waiter
-// Out of the hatch as the Waiter: after the ferals first, then wave spirits, then anyone craving near the cafe; its
-// mace carries the drink its target wants while the rack has one, else white brew. With nobody to serve it heads
-// back to the cafe's side (and follows it down the road).
+// Out of the hatch as the Waiter: after the ferals first, then wave spirits, then anyone craving near the cafe, but
+// (like the Launchor, sim/crew.js) not a craving patron that will walk up to the open window anyway; its mace carries
+// the drink its target wants while the rack has one, else white brew. With nobody to serve it heads back to the
+// cafe's side (and follows it down the road).
 export function waiterSeat(world, pid, { range = 30, every = 0.45 } = {}) {
-  let cd = 0; const A = world.content.avatars?.waiter ?? {}, sp = A.maxSpeed ?? 5;
+  let cd = 0; const A = world.content.avatars?.waiter ?? {}, sp = A.maxSpeed ?? 5, near = world.content.balance.crew?.lob?.skipNear ?? 20;
   return {
     pid,
     step(S, dt) {
@@ -125,7 +127,8 @@ export function waiterSeat(world, pid, { range = 30, every = 0.45 } = {}) {
       let t = null, ts = Infinity;
       for (const s of S.spirits) {
         if (!alive(s) || (s.state !== 'crave' && s.state !== 'feral') || (flying(s) && !(s.sleep > 0))) continue;
-        if (Math.hypot(s.x - B.x, s.z - B.z) > range) continue;
+        const dB = Math.hypot(s.x - B.x, s.z - B.z); if (dB > range) continue;
+        if (S.cafe.open && s.state === 'crave' && !s.wave && s.kind !== 'strider' && !flying(s) && dB < near) continue;   // it will walk up to the window
         const sc = Math.hypot(s.x - av.x, s.z - av.z) - (s.state === 'feral' ? 40 : 0) - (s.wave ? 15 : 0);
         if (sc < ts) { ts = sc; t = s; }
       }

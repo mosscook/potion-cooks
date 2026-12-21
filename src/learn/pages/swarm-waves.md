@@ -2,7 +2,7 @@
 summary: Numbered swarms that hatch from nests along the route and get harder through the night, frenzies, and the bounty for clearing them.
 status: live
 code: src/sim/waves.js, src/content/waves.js, src/sim/frenzy.js, src/content/frenzy.js, src/art/nest.js
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 ## Waves
 
@@ -36,6 +36,8 @@ The HUD shows one dot per wave. A hatched nest is left splayed and grey.
 {{waves}}
 
 A wave's **budget** is spent on spirits by their cost, so the same budget buys more plain spirits or fewer tough ones.
+
+**Every wave has jobs for several seats.** Each kind has a seat that serves it best (see [What each kind links to](patron-kinds#what-each-kind-links-to)), and every wave brings kinds for at least **two** of the launcher, the ground and the air: a Strider for the launcher, a Hopper or Pillbug knight for the Beast or the Waiter, a Duskwing for the UFO or the Kite. If the budget happened to buy only plain spirits and Drifters, one or two of them make way for such a kind (one the cafe can serve: a larva, with no launcher, never gets a Strider). While a wave is on, the [Bar](bar#in-a-wave) pours rack refills with one tap each.
 
 ## The ledger
 

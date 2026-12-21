@@ -76,6 +76,7 @@ const CSS = `
 #bSpecial .n{position:absolute;left:-4px;bottom:-4px;font:600 15px/22px system-ui;min-width:22px;border-radius:11px;background:#000;color:#ffd36b}
 #bBarSpot{position:fixed;right:calc(var(--R) + 136px);bottom:calc(var(--B) + 12px);width:88px;height:88px;color:#ffb36b;border-color:#ffb36b}
 #bBarSpot.brew{color:#c49bff;border-color:#c49bff}
+body.atBar #drinks.pour{left:auto;right:calc(var(--R) + 240px);bottom:calc(var(--B) + 12px)}
 #bBarSpot.call{animation:p 1.1s infinite;box-shadow:0 0 0 3px currentColor,0 0 22px currentColor}
 #bBarSpot .ic{width:58%;height:58%}
 #barTicket{position:fixed;right:calc(var(--R) + 146px);bottom:calc(var(--B) + 122px);width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;

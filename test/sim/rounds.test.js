@@ -128,11 +128,8 @@ test('the Brewor pours rounds too', () => {
 // a wave on (sim/waves.js active), without running the waves feature
 const waveOn = g => { g.S.waves.active = { n: 1, t: 0, a: 0, queue: [], wants: [], made: 0, nest: -1 }; };
 
-test('in a wave a drink tapped at the Bar pours a rack batch at once; the line waits for a tap to step up', () => {
+test('in a wave a drink tapped at the Bar pours a rack batch at once; an order not yet begun steps back for it', () => {
   const g = bar(), { S } = g; waveOn(g);
-  const s = inLine(g, { want: 0, along: 1 });
-  g.run(g.secs(3));
-  assert.equal(S.bar.order, null, 'nobody steps up by itself in a wave');
   S.cafe.rack = []; const glow = S.cafe.glow;
   const out = g.cmd('drink', { i: 2 });
   const br = out.find(e => e.type === 'brewed');
@@ -142,11 +139,29 @@ test('in a wave a drink tapped at the Bar pours a rack batch at once; the line w
   assert.ok(!g.cmd('drink', { i: 1 }).some(e => e.type === 'brewed'), 'one pour at a time');
   g.run(g.secs(P.rackPour.every));
   assert.ok(g.cmd('drink', { i: 1 }).some(e => e.type === 'brewed' && e.pour));
-  // a tap on its bubble still takes its order; one not yet begun steps back for a pour
-  assert.ok(types(g.cmd('barTake', { sid: s.id })).includes('barOrder'));
-  g.run(g.secs(P.rackPour.every));
-  const back = g.cmd('drink', { i: 0 });
+  // the patron who's up still steps up by itself; its order, not yet begun, steps back for a pour (its Glow back)
+  const s = inLine(g, { want: 0, along: 1 });
+  g.run(g.secs(P.next + 0.5));
+  assert.equal(S.bar.order?.sid, s.id, 'the line still steps up in a wave');
+  const before = S.cafe.glow, back = g.cmd('drink', { i: 0 });
   assert.ok(back.some(e => e.type === 'brewed' && e.pour)); assert.equal(S.bar.order, null);
+  assert.ok(Math.abs(S.cafe.glow - (before + P.cost - BR.cost)) < 0.01, 'the order\'s Glow back, the batch\'s paid');
+  // ...and one being brewed doesn't: finish the game first
+  g.run(g.secs(P.next + 0.5)); assert.equal(S.bar.order?.sid, s.id);
+  const b = S.cafe.brew; b.presses = 1;
+  assert.ok(!g.cmd('drink', { i: 0 }).some(e => e.type === 'brewed'), 'no pour mid-game'); assert.equal(S.bar.order?.sid, s.id);
+});
+
+test('in a wave the Servor hands rack drinks out at the window beside a person at the Bar', () => {
+  const g = setup({ over: quiet, progress: ALL_BOTS }), { S } = g;
+  for (const s of S.spirits) if (!s.decor) { s.state = 'wander'; s.need = 100; s.drain = 0; s.z = 9999; }
+  S.cafe.bots.serv = true; g.cmd('enter', { station: 'bar' }); g.run(g.secs(1));
+  inLine(g, { k: 0, want: 0, along: 1 }); const back = inLine(g, { k: 1, want: 1, along: -0.5 });
+  S.cafe.rack = [1, 1];
+  g.run(g.secs(4));
+  assert.ok(!g.events.some(e => e.type === 'served' && e.by === 'serv'), 'out of a wave, a person at the Bar has the line');
+  waveOn(g); g.run(g.secs(4));
+  assert.ok(g.events.some(e => e.type === 'served' && e.by === 'serv' && e.sid === back.id), 'in a wave the Servor helps');
 });
 
 test('out of a wave the drink buttons at the Bar brew a batch with the game, as before', () => {

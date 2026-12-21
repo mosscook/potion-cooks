@@ -24,9 +24,10 @@
 //                 up with the rest of it in line, the order is a round: one brew, one garnish, a bottle for each of them
 //                 (an Inchling takes a whole round for its segments), slid as a tray, the cauldron's worth at most
 //                 (sim/rounds.js; BAR.round). Each bottle tips BAR.round.tip.
-//   Waves         While a swarm wave is on, the patron who's up doesn't step up by itself, and a drink tapped at the Bar
-//                 pours a batch for the rack at once (barPour, BAR.rackPour): the Bar keeps the launcher, the avatars
-//                 and the Servor stocked (the Servor hands rack drinks out at the window beside a person then).
+//   Waves         While a swarm wave is on, a drink tapped at the Bar pours a batch for the rack at once (barPour,
+//                 BAR.rackPour; an order not yet begun steps back for it, as for a batch): the Bar keeps the launcher,
+//                 the avatars and the Servor stocked, and the Servor hands rack drinks out at the window beside a
+//                 person then, while the Bar goes on brewing to order for the patron who's up.
 //
 // The plain drinks stay: the rack is batch brewed (a person at the Bar with nobody's order on, or the Brewor in its
 // kettle), and the Launcher, the Waiter and the Servor hand those out as rack drinks. They fill a patron's want but never
@@ -376,9 +377,9 @@ export function stepBar(S, world, dt, ev, api) {
   stepBrewor(S, world, dt, ev, api);
   if (X.pourT > 0) X.pourT = Math.max(0, X.pourT - dt);
   const o = X.order;
-  if (!o) {   // the next patron in line steps up to a person at the Bar (not during a wave: the Bar pours refills then)
+  if (!o) {   // the next patron in line steps up to a person at the Bar
     X.next = (X.next || 0) + dt;
-    const p = people(S)[0], C = S.cafe, s = p && !C.brew && X.next >= P.next && !waveOn(S) ? api.queue(S)[0] : null;
+    const p = people(S)[0], C = S.cafe, s = p && !C.brew && X.next >= P.next ? api.queue(S)[0] : null;
     if (s && C.glow >= P.cost + world.content.balance.brew.minGlowAfter) take(S, world, p.id, { sid: s.id }, ev, api);
     return;
   }

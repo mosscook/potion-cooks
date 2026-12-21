@@ -1,8 +1,15 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-20
+updated: 2026-12-21
 ---
+## 21 December 2026
+
+- **Groups come as rounds.** A group is now one kind of patron, all wanting the same drink in the same mood. When one of them is up at the Bar with the rest of it in line, one brew and one garnish fill a bottle for each, and they slide down the bar together on a tray (3 bottles from the larva's cauldron, 5 from the beetle's). A dot under the bubble shows how many. An Inchling takes a whole round by itself, filling all its segments at once. See [Rounds for groups](bar#rounds-for-groups).
+- **One-tap pours in a wave.** While a swarm wave is on, a drink button at the Bar pours a batch onto the rack at once, no brewing game, and the Servor hands rack drinks out at the window beside you. See [In a wave](bar#in-a-wave).
+- **Every wave has jobs for several seats.** Each wave now brings kinds for at least two of the launcher, the ground and the air, swapping a plain spirit or two for, say, a Strider or a Hopper. See [How a wave goes](swarm-waves#how-a-wave-goes).
+- **A balance test.** Whole roads now play themselves headless for a family of 1, 2 and 4, to check what each seat earns. See [The balance test](testing#the-balance-test).
+
 ## 20 December 2026
 
 - **Old Wickhorn, a boss for the whole family.** A great candle-antlered stag that comes in three phases, each with several glowing parts to work at once: the UFO or a Kite snuffs its candles, the Beast and Waiter free the roots that hold the cafe and brush out its burrs, the Bar brews its Dew and Dozy poppy special and the launcher lands it, and the Steer dodges its stomps. Its wax moths relight candles unless they are fed, and fed ones drop the poppies you need. It is the first boss on the new boss kit, which can also roll brand-new bosses from a seed. See [Old Wickhorn and the boss kit](bosses#old-wickhorn-and-the-boss-kit).

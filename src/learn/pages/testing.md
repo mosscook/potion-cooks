@@ -2,7 +2,7 @@
 summary: The test suites, what each one checks, and the iPad performance budget.
 status: reference
 code: test/, test/perf-budget.js, .github/workflows/test.yml
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 ## Three suites
 
@@ -15,6 +15,10 @@ updated: 2026-12-20
 `npm run perf` runs just the performance budgets. One browser file: `node --test test/browser/map.test.js`.
 
 GitHub runs all of them on every push to a pull request, with the browser tests split in two halves side by side. A newer push cancels the older run.
+
+## The balance test
+
+`test/sim/balance.test.js` plays whole roads headless, from the glade to the town, for a family of 1, 2 and 4 (the Bar, then the Waiter outside, the Launcher and the UFO), on three seeds each, with the cafe's bots on every seat nobody fills. Each seat is played by a small script in `test/sim/seats.js` that sends the same commands a person would, with a person's pauses and the odd slip. It adds up the Glow each source pays out: the Bar, the launcher and the avatars, the window (the Servor's rack drinks), wave bounties and guests. It checks that every seat a family fills earns, that groups are served as rounds, and that a bottle from the Bar tips at least twice what a launched drink earns. It also prints how each source's share of the road compares with the design's bands; that part is a to-do while the numbers are tuned, so it shows without failing the run. Run `node --test test/sim/balance.test.js` to see the table. The old bosses stay off the road there until they move onto the boss kit.
 
 ## The iPad budget
 
