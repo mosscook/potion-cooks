@@ -9,7 +9,7 @@
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
 //                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, sleepy 32, orb 51, forage 52, caches 53, map 54, sky 55, mines 55.5, foragor 56, tracks 57, bosses 58, traps 59, waiterKit 59.5, beast 61, ferry 62, ufo 63 (no step), waymarks 64, brambles 65,
-//                                      asks 71, bar 72, orders 75, regulars 76, linger 77, grow 90, levels 91, dev 95, pets 96 (no step), purses 96.5, town 97; pause 1 has no step; travel 98 and puddles 58.5 have none either, wisps 55.2)
+//                                      asks 71, bar 72, prep 73, orders 75, regulars 76, linger 77, grow 90, levels 91, dev 95, pets 96 (no step), purses 96.5, town 97; pause 1 has no step; travel 98 and puddles 58.5 have none either, wisps 55.2)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
 //     step(S, world, dt, ev, api) {},  one tick
@@ -40,6 +40,8 @@
 //                                                are taken (the shared pause, sim/pause.js)
 //     brewDone(S, world, b, ev, api)             a brew game b finished; return true if it was yours (made to order
 //                                                at the Bar, b.order: sim/bar.js) and its bottles don't go on the rack
+//     patience(S, world, s)                      x how fast patron s, waiting in line, loses patience this tick (1 = no
+//                                                change; walking beside the moving cafe: sim/prep.js)
 //   }
 //
 // api (from sim.js) is what a feature may call back into: addGlow(S, v, why), leave(S, pid), whiteHit(S, world, s, by, ev),
@@ -71,6 +73,7 @@ export { feature as orders } from './orders.js';
 export { feature as ufo } from './overseer.js';
 export { feature as pause } from './pause.js';
 export { feature as pets } from './pets.js';
+export { feature as prep } from './prep.js';
 export { feature as puddles } from './puddles.js';
 export { feature as purses } from './purses.js';
 export { feature as quests } from './quests.js';

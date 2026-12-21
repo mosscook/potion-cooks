@@ -35,6 +35,7 @@ export * from './pause.js';
 export * from './perches.js';
 export * from './pets.js';
 export * from './pounce.js';
+export * from './prep.js';
 export * from './progress.js';
 export * from './puddles.js';
 export * from './purses.js';
