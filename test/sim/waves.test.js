@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types, withBots } from './helpers.js';
-import { waveBudget, waveQueue, TICK } from '../../src/sim/index.js';
+import { waveBudget, waveQueue, kindSeat, TICK } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
 
 const W = CONTENT.balance.waves;
@@ -24,6 +24,18 @@ test('the budget grows wave by wave, and later waves bring tougher kinds', () =>
   assert.ok(!first.some(k => tough.includes(k)), 'no armoured or flying spirits in wave 1');
   let seen = false; for (let i = 0; i < 20 && !seen; i++) seen = waveQueue(g.S, g.world, W.count).some(k => tough.includes(k));
   assert.ok(seen, 'they turn up in the last waves');
+});
+
+test('every wave gives at least two of the launcher, ground and air seats a target (and no Strider for a larva)', () => {
+  const C = W.seatCheck, seats = (world, q) => new Set(q.map(k => kindSeat(world, k)).filter(se => C.seats.includes(se)));
+  for (const progress of [undefined, { stage: 'larva', evo: [] }]) for (let seed = 1; seed <= 40; seed++) {
+    const g = setup({ seed, progress, over: quiet() }), larva = progress?.stage === 'larva';
+    for (let n = 1; n <= W.count; n++) {
+      const q = waveQueue(g.S, g.world, n);
+      assert.ok(seats(g.world, q).size >= C.n, `seed ${seed} wave ${n}${larva ? ' (larva)' : ''}: ${q.join(',')}`);
+      if (larva) assert.ok(!q.includes('strider'), 'a larva has no launcher to serve a Strider');
+    }
+  }
 });
 
 test('a wave is announced with its side, comes out of its nest already craving, and replaces rush hour', () => {

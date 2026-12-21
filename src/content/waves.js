@@ -17,6 +17,9 @@
 //   a nest farther than this from the cafe holds it (ripe) until the cafe comes this close, or `hold` seconds pass;
 //   poke: the cafe this close to the next nest wakes its wave early (avatars never do) (the warning starts); its spirits come
 //   out at the nest and go straight for the cafe (they don't wait to notice it).
+// seatCheck (the unified design: "waves get every seat a target"): each wave's kinds give at least n of these seats a
+//   target, by their best seat (content/patrons.js seat), swapping a spirit or two for a kind that does if not
+//   (sim/waves.js seatCheck). The Bar keeps the rack full in a wave, so it is not one of them.
 // The sim reads them as balance.waves (merged into BALANCE through content/features.js).
 export const WAVES = {
   on: true, count: 8, first: 90, every: [75, 90], breather: 25, warn: 12, over: 9, dist: 30, spread: 5,
@@ -24,5 +27,6 @@ export const WAVES = {
   bounty: 6, perWave: 3, interest: 0.05, interestMax: 8,
   cost: { spirit: 1, drifter: 1, hopper: 1.5, strider: 2, inchling: 2.5, pillbug: 3, duskwing: 3 },
   sides: ['ahead', 'ahead', 'left', 'right', 'behind'],
+  seatCheck: { n: 2, seats: ['launch', 'ground', 'air'] },
   nests: { count: 12, from: 58, gap: [27, 34], side: [10, 19], r: 3, behind: 12, reach: 46, hold: 45, poke: 5 },
 };
