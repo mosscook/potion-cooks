@@ -8,6 +8,7 @@ updated: 2026-12-21
 - **Groups come as rounds.** A group is now one kind of patron, all wanting the same drink in the same mood. When one of them is up at the Bar with the rest of it in line, one brew and one garnish fill a bottle for each, and they slide down the bar together on a tray (3 bottles from the larva's cauldron, 5 from the beetle's). A dot under the bubble shows how many. An Inchling takes a whole round by itself, filling all its segments at once. See [Rounds for groups](bar#rounds-for-groups).
 - **One-tap pours in a wave.** While a swarm wave is on, a drink button at the Bar pours a batch onto the rack at once, no brewing game, and the Servor hands rack drinks out at the window beside you. See [In a wave](bar#in-a-wave).
 - **Every wave has jobs for several seats.** Each wave now brings kinds for at least two of the launcher, the ground and the air, swapping a plain spirit or two for, say, a Strider or a Hopper. See [How a wave goes](swarm-waves#how-a-wave-goes).
+- **Bigger wave bounties.** Clearing a swarm wave now pays about three times as much: 30 Glow for the first, 10 more for each wave after, plus the savings bonus. See [How a wave goes](swarm-waves#how-a-wave-goes).
 - **A balance test.** Whole roads now play themselves headless for a family of 1, 2 and 4, to check what each seat earns. See [The balance test](testing#the-balance-test).
 
 ## 20 December 2026
