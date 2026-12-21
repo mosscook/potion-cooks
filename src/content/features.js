@@ -3,6 +3,7 @@
 // parallel touch different lines. A new feature adds its file and one line here, and leaves balance.js alone.
 export { ASKS as asks } from './asks.js';
 export { BAR as bar } from './bar.js';
+export { BOSSKIT as bosskit } from './boss-kit.js';
 export { BOSSES as bosses } from './bosses.js';
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';

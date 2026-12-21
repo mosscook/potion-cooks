@@ -24,6 +24,7 @@
 //           spiritPoint(sid, out) }: see world-view.js
 export { client as asks } from './asks.js';
 export { client as bar } from './bar.js';
+export { client as bosskit } from './boss-kit.js';
 export { client as bosses } from './bosses.js';
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
