@@ -1,7 +1,7 @@
 ---
 summary: The Bar puts brewing and serving in one place: the patron who is up gets its order started by itself, you brew it at the cauldron, garnish it from the shelf and slide the bottle.
 status: building
-code: src/sim/bar.js, src/sim/rounds.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/content/bar.js, src/content/prep.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/nook-view.js
+code: src/sim/bar.js, src/sim/rounds.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/sim/calls.js, src/sim/book.js, src/content/bar.js, src/content/prep.js, src/content/calls.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/features/calls.js, src/game/calls.js, src/game/book-ui.js, src/game/nook-view.js
 updated: 2026-12-21
 ---
 ## One station instead of two
@@ -100,6 +100,27 @@ When the cafe walks on, the Bar's **shutters swing shut** over the window and th
 You can also prep at an open Bar while nobody is in line; the next patron waits for the mortar. The **Brewor** works the bench too while nobody is at the Bar, preparing what the road ahead calls for, and now and then it spoils a grind. Step up and it hands you the mortar.
 
 To try it while parked, the ?dev panel's **Shutters shut** switch shuts them and keeps the cafe still.
+
+## Calls across the room
+
+The person at the Bar can't always shout to the person out foraging, so the game passes the message on with little pictures that float up the right side of **every** iPad and fade, like the patrons' ask bubbles. No words, so they work for children who can't read yet.
+
+- **A forage pin.** When a patron in line has a tell that nothing on the shelf (or in a prepared jar) answers, the Bar **pins** a garnish that would: one that also suits the patron's temperature if there is one, and one with a ripe plant nearby if there is one. A few jar bubbles in its colour float up. A boss's special garnish is pinned first. Up to **3** pins at once.
+- **Where to find it.** A pinned garnish's nearest ripe plant (within about **140** of the cafe, on ground the Map has uncovered) gets a jar badge on the Map station's chart, with no lens needed, a pulsing dot on the minimap round an avatar, and a soft column of light in its colour over the plant itself, so foragers see it from afar.
+- **Got it.** Once the garnish reaches the shelf, the pin goes and one bubble with a mint ring says so.
+- **The road ahead.** While the cafe walks with its shutters shut, the tells of patrons waiting ahead and the drinks a coming swarm wave wants float up too, for everyone but the person at the Bar's window, who sees them in its round window already. The same tell is not called again for **30** seconds.
+- **Favours.** A delighted patron's favour shows as a toast on every iPad (see [What each kind links to](patron-kinds#what-each-kind-links-to)).
+
+## The bar book
+
+The gold :book: **book** button beside the spot button at the Bar's window opens the **bar book**. It fills in as the family plays and lasts from run to run in the family's save, all pictures, with a question mark for what is still to find. A gold dot on the button means something new went in, and the new entry floats up as a bubble with a little book on it. Four tabs, each counting what has been found:
+
+- **Tells**: each tell and the garnishes that answer it. A pair goes in when someone at the Bar serves that garnish to a patron with that tell. Thornrose and Starmoth dust fit every tell, so they are not on this page.
+- **Garnishes**: every ingredient that has been on the pantry shelf or in a prepared jar, with its nature (a frost puff: it warms a chilly patron; heat flecks: it cools a toasty one; a star: it suits anyone).
+- **Potions**: every drink the cafe has brewed.
+- **Regulars**: each regular's usual drink once you have met them, and their favourite garnish once someone has served it to them at the Bar.
+
+Tells and favourites count only the family's own serves, not the Brewor's. The practice lobby never writes in the book.
 
 ## Still to try
 

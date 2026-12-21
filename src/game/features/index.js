@@ -28,6 +28,7 @@ export { client as bosskit } from './boss-kit.js';
 export { client as bosses } from './bosses.js';
 export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
+export { client as calls } from './calls.js';
 export { client as crew } from './crew.js';
 export { client as dev } from './dev.js';
 export { client as favours } from './favours.js';

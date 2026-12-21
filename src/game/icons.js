@@ -42,6 +42,7 @@ const P = {
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
   // ---- the practice lobby (game/lobby.js): the Learn guide, the practice switches, the tutorial
   learn: '<path d="M12 6.5C9.5 4.5 6 4 2.5 4.5v14c3.5-.5 7 0 9.5 2 2.5-2 6-2.5 9.5-2v-14C18 4 14.5 4.5 12 6.5z"/><path d="M12 6.5v14"/><path d="M5 8.5c1.6-.2 3.2 0 4.6.6M5 12c1.6-.2 3.2 0 4.6.6M14.4 9.1c1.4-.6 3-.8 4.6-.6" stroke-opacity=".55"/>',
+  book: '<path d="M7 3h11v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M5 17a2 2 0 0 1 2-2h11"/><polygon points="11.5,6 12.7,8.4 15.2,8.6 13.3,10.3 13.9,12.8 11.5,11.4 9.1,12.8 9.7,10.3 7.8,8.6 10.3,8.4" class="f"/>',   // the bar book (game/book-ui.js): a closed book with a star
   practice: '<path d="M3 6.5h18M3 12h18M3 17.5h18" stroke-opacity=".45"/><polygon points="8,4 10.5,6.5 8,9 5.5,6.5" class="f"/><polygon points="15.5,9.5 18,12 15.5,14.5 13,12" class="f"/><polygon points="10,15 12.5,17.5 10,20 7.5,17.5" class="f"/>',
   tutor: '<polygon points="12,2.5 21.5,12 12,21.5 2.5,12"/><path d="M9.6 9.6c.4-1.6 1.6-2.4 3-2.2 1.6.3 2.4 1.8 1.6 3.2-.6 1.1-2.2 1.5-2.2 3.1"/><polygon points="12,15.8 13.2,17 12,18.2 10.8,17" class="f"/>',
   start: '<polygon points="12,3 19.8,7.5 19.8,16.5 12,21 4.2,16.5 4.2,7.5"/><path d="M10 7.5v9M10 7.5l5.5 2.2L10 12" />',

@@ -25,7 +25,7 @@ const node = (world, id) => world.content.evolutions?.find(e => e.id === id) || 
 export function newGrowth() { return { pts: 0, next: null, molt: null, still: 0, found: [] }; }
 export function newProgress(world, save = null) {
   const stage = save?.stage && world.content.stages?.[save.stage] ? save.stage : grownStage(world);
-  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.purses && { purses: { ...save.purses } }), ...(save?.regs && { regs: { ...save.regs } }), ...(save?.town && { town: { ...save.town } }) };
+  return { stage, evo: [...(save?.evo || [])], pebbles: save?.pebbles | 0, got: 0, molts: 0, ...(save?.purses && { purses: { ...save.purses } }), ...(save?.regs && { regs: { ...save.regs } }), ...(save?.town && { town: { ...save.town } }), ...(save?.book && { book: Object.fromEntries(Object.entries(save.book).map(([k, v]) => [k, [...v]])) }) };
 }
 // a new family's first stage (the larva: content/evolutions.js STAGES start), and the full-grown one a run without a
 // save plays (tests and tools: today's Cozy beetle, the highest tier)
