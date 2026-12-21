@@ -40,7 +40,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze', 'brewDone', 'patience'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze', 'brewDone', 'tipScale', 'patience'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 // is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
@@ -327,6 +327,8 @@ const API = { addGlow, leave: (...a) => leave(...a), whiteHit: (...a) => whiteHi
 // a drink went down: tips Glow; content once it has had all its servings, otherwise it wants another
 // (o: more for the served event, e.g. aimed: handed to that patron at the window)
 function makeContent(S, world, s, tip, how, by, ev, o = null) {
+  const k = HOOKS.tipScale.reduce((m, f) => m * (f.tipScale(S, world, s, how, by) ?? 1), 1);   // fussy kinds, best seats (sim/favours.js)
+  if (k !== 1) tip = Math.round(tip * k);
   const want = s.want; addGlow(S, tip, 'tips'); S.cafe.served++;
   const full = servedOne(S, world, s);
   ev.push({ type: 'served', sid: s.id, want, tip, how, by, left: s.left, ...o });

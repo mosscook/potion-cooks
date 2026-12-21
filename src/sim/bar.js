@@ -41,6 +41,8 @@
 //
 // Where the moods come from (the forage link): a patron's mood is picked from the plants that grow round where it
 // first wanted a drink (BAR.local), so the locals crave what grows near them, and a regular's from its usual topping.
+// Where nothing grows near, it is its kind's home garnish's mood (content/patrons.js home: a Drifter is sleepy, a
+// Hopper jittery), so foragers learn each kind's favourite; a plain spirit or a Strider far from plants is in any mood.
 // Its temperature comes from the ground it stood on: chilly by the creek, toasty on the sand, no preference elsewhere.
 //
 //   Bosses       A boss can't come to the bar. Its rumour's ticket shows at the Bar ('barTake' with its bid): brew its
@@ -68,6 +70,7 @@ import { newBrew } from './brew.js';
 import { handsOf } from './levels.js';
 import { addGrowth, addPebbles } from './growth.js';
 import { bossWants } from './bosses.js';
+import { linksOf } from './favours.js';
 import { garnishLeft, useGarnish, prepBusy } from './prep.js';
 
 const BAR = world => world.content.balance.bar;
@@ -105,6 +108,9 @@ export function readPatron(S, world, s) {
   if (mood < 0) {
     const near = (world.plants || []).filter(p => Math.abs(p.x - s.x) < R && Math.abs(p.z - s.z) < R && Math.hypot(p.x - s.x, p.z - s.z) < R && moodOfTrait(world, ING[p.g].trait) >= 0);
     if (near.length) mood = moodOfTrait(world, ING[near[Math.floor(barHash(s.id, s.seed, 1) * near.length)].g].trait);
+  }
+  if (mood < 0) {   // nothing grows near: its kind's home garnish (content/patrons.js home; a fancy one names no mood)
+    const g = ING.find(x => x.id === linksOf(world, s)?.home); if (g) mood = moodOfTrait(world, g.trait);
   }
   if (mood < 0) mood = Math.floor(barHash(s.id, s.seed, 2) * P.moods.length);
   const creek = world.creekBand ? world.creekBand(s.z) : 0, sand = world.sandW ? world.sandW(s.x, s.z) : 0;

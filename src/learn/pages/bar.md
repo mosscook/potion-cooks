@@ -1,7 +1,7 @@
 ---
 summary: The Bar puts brewing and serving in one place: the patron who is up gets its order started by itself, you brew it at the cauldron, garnish it from the shelf and slide the bottle.
 status: building
-code: src/sim/bar.js, src/sim/line.js, src/sim/prep.js, src/content/bar.js, src/content/prep.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/nook-view.js
+code: src/sim/bar.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/content/bar.js, src/content/prep.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/nook-view.js
 updated: 2026-12-21
 ---
 ## One station instead of two
@@ -41,7 +41,7 @@ Nobody tells you what they want. You read it from the patron:
 
 Every mood has both a warm and a cool fix, so one garnish can always answer both. Thornrose and Starmoth dust are so rare that they fix every mood and suit every temperature.
 
-**Locals crave what grows near them.** A patron's mood comes from the plants around where it first wanted a drink, so what grows by the path ahead is what the next patrons will want. That is the forager's hint: pick what grows here. A patron by the creek is chilly; one out on the sand is toasty. A regular always wants the garnish it is known for.
+**Locals crave what grows near them.** A patron's mood comes from the plants around where it first wanted a drink, so what grows by the path ahead is what the next patrons will want. That is the forager's hint: pick what grows here. Where nothing grows nearby, a patron wants its kind's **home garnish**: a Drifter is sleepy for Moonpetal, a Hopper jittery for Dewdrop (see [What each kind links to](patron-kinds#what-each-kind-links-to)). A patron by the creek is chilly; one out on the sand is toasty. A regular always wants its **favourite garnish**, and that garnish **delights** it even without three stars.
 
 ## Stars and tips
 

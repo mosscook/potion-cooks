@@ -1,7 +1,7 @@
 ---
 summary: Serving rack drinks, handing them over, the kinds that take a drink their own way, regulars and their rumours, and guests on the stools.
 status: live
-code: src/sim/orders.js, src/sim/regulars.js, src/sim/linger.js, src/content/serve.js, src/game/counter-ui.js, src/game/features/serve.js
+code: src/sim/orders.js, src/sim/regulars.js, src/sim/linger.js, src/sim/favours.js, src/content/serve.js, src/game/counter-ui.js, src/game/features/serve.js
 updated: 2026-12-20
 ---
 ## Two ways to serve
@@ -35,7 +35,7 @@ Bottles brewed to order that reach the patron who ordered them, one after anothe
 Some patrons have **names**. They come back run after run for **the usual**, and the family's save remembers each one you have served.
 
 - When a regular is coming, everyone hears it. Its bubble shows its name.
-- It always wants the same drink, and its mood always asks for the garnish it is known for.
+- It always wants the same drink, and its mood always asks for its **favourite garnish**. Garnished with it at the Bar, a regular is **delighted**, stars or not, and does its kind's [favour](patron-kinds#what-each-kind-links-to) for the family.
 - Served full, a regular tells a **rumour** about the road ahead: a hollow to rest in, where a plant grows (a garnish someone in line needs and the pantry lacks, if one grows ahead), an energy cache, or a bramble maze. The [Map](map-station) uncovers that spot and shows a speech bubble pin there.
 - Every second visit, a regular leaves a **gift**: Starmoth dust for the pantry, or pebbles if the pantry is full.
 
@@ -43,4 +43,4 @@ Some patrons have **names**. They come back run after run for **the usual**, and
 
 ## Guests on the stools
 
-A patron served full while the cafe is open stays a while on one of the stools out front, and so does every patron delighted at the Bar. Each guest's warm glow trickles a little Glow into the sac, and ferals that come close calm down faster. Guests float away when their time is up or the cafe walks on.
+A patron served full while the cafe is open stays a while on one of the stools out front, and so does every patron delighted at the Bar. A delighted plain spirit stays twice as long: that is its favour. Each guest's warm glow trickles a little Glow into the sac, and ferals that come close calm down faster. Guests float away when their time is up or the cafe walks on.
