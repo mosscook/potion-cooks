@@ -25,8 +25,8 @@ test('prep bench: shutters shut, the road ahead in the round window, grind a gar
       for (const s of S.spirits) if (!s.decor && s.state !== 'wander') { s.state = 'wander'; s.z = 9999; }
       __game.enterStation('bar');
     });
-    await page.waitForFunction(() => __game.me.mode === 'bar' && __game.barUI.spot === 'serve', null, { timeout: 15000 });
-    assert.ok(await page.evaluate(() => __game.barUI.shut) < 0.1, 'the shutters start open');
+    // the cafe stands still, so it opens and the shutters swing (or stay) open
+    await page.waitForFunction(() => __game.me.mode === 'bar' && __game.barUI.spot === 'serve' && __game.S.cafe.open && __game.barUI.shut < 0.05, null, { timeout: 15000 });
     // two sleepy patrons on the road ahead, one of them chilly; the shutters shut
     await page.evaluate(() => {
       const S = __game.S, B = S.beetle, sp = S.spirits.filter(o => !o.decor && !o.wave && o.kind !== 'strider');
