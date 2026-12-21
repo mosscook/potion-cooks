@@ -28,7 +28,7 @@ Little lives ride along too: moss tufts, mushrooms, a fern, a snail on the sac, 
 The beetle has two moods:
 
 - **Walking**: legs going, the window shut. Spirits notice it from farther away and are less patient.
-- **Open**: when it has stood still for a couple of seconds it opens up. Its legs tuck in, an awning rolls out over the window, string lights come on between two lantern posts, an Open sign and three stools come out. See [The Counter and cafe mode](counter).
+- **Open**: when it has stood still for a couple of seconds it opens up. Its legs tuck in, string lights come on between two lantern posts, an Open sign and three stools come out. See [The Counter and cafe mode](counter).
 
 {{model beetle Walking: the pilot spirit rides in the head, the gunner on the launcher, and the Glow sac sloshes with each step.}}
 
