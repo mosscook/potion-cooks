@@ -8,6 +8,7 @@ import { esc } from './md.js';
 import { MODEL_NAMES } from './model-list.js';
 import { PAD_GUIDE } from '../game/gamepad.js';
 import { routeFor } from '../content/roads.js';
+import { tellSvg } from '../game/tells.js';
 
 const C = CONTENT, B = C.balance;
 // a town's content by id ({{shops dewmere}}); Mushroom Hollow by default
@@ -37,6 +38,19 @@ const FX_WORDS = { pack: v => `+${v} pack slot${v === 1 ? '' : 's'}`, rack: v =>
   ferry: () => 'the buddy flies pickings home', ferrySpeed: v => `buddy flies ${pct(v - 1)} faster`, ferryLoad: v => `+${v} a trip`,
   waders: () => 'puddles no longer slow you', wispGlow: v => `+${v} Glow a wisp` };
 const fxWords = fx => Object.entries(fx).map(([k, v]) => FX_WORDS[k] ? FX_WORDS[k](v) : `${k} ${v}`).join(', ');
+
+// the patron links as pictures: a kind's home garnish (with the tell it gives), a seat in its seat colour, a favour
+const ingChip = id => { const g = C.ingredients.find(x => x.id === id); return g ? `<span class="chip" style="--c:${g.css}"><span class="i">${icon(g.id)}</span>${esc(g.name)}</span>` : ''; };
+function homeChip(p) {
+  if (!p.home) return '<span class="muted">none: what grows nearby</span>';
+  const g = C.ingredients.find(x => x.id === p.home), fancy = B.bar.fancy.includes(g?.trait), m = B.bar.moods.find(o => o.traits.includes(g?.trait));
+  return `${ingChip(p.home)} <span class="tell" title="${fancy ? 'any mood' : esc(m?.id || '')}">${tellSvg(fancy ? 'any' : m?.id)}</span>`;
+}
+const seatChip = id => { const S = B.favours?.seats[id]; return S ? `<span class="chip seat" style="--c:${S.css}"><span class="i">${icon(S.icon)}</span>${esc(S.name)}</span>` : ''; };
+const favourChip = id => { const F = B.favours?.list[id], S = F && B.favours.seats[F.seat]; return F ? `<span class="chip" style="--c:${S?.css || 'var(--ink)'}"><span class="i">${icon(F.icon)}</span>${esc(F.name)}</span>` : ''; };
+const COMES = { trickle: 'alone', group: 'in groups', wave: 'in waves' };
+const linkFacts = p => p?.seat ? [['Home garnish', homeChip(p)], ['Best seat', seatChip(p.seat)], ['Favour', favourChip(p.favour)], ['Turns up', p.comes.map(c => COMES[c]).join(', ')],
+  p.fussy > 1 ? ['Fussy', `tips ×${n(p.fussy)}`] : null, p.brood ? ['Brood form', esc(p.brood.name) + 's'] : null].filter(Boolean) : [];
 
 export const BLOCKS = {
   // a live 3D model on its own: {{model id Caption}} (ids in model-list.js)
@@ -72,14 +86,30 @@ export const BLOCKS = {
   },
 
   patrons() {
-    const plain = card('Plain spirit', 'spirit', '#ff8a3d', `<p>The everyday ink spirit. It wants one drink, waits ${B.spirits.patience} s in line, and turns feral if nobody serves it.</p>${facts([['Tier', 'Common'], ['Likes', 'Any drink']])}`, '', 'spirit');
+    const plain = card('Plain spirit', 'spirit', '#ff8a3d', `<p>The everyday ink spirit. It wants one drink, waits ${B.spirits.patience} s in line, and turns feral if nobody serves it.</p>${facts([['Tier', 'Common'], ['Likes', 'Any drink'], ...linkFacts(C.plainPatron)])}`, '', 'spirit');
     return grid([plain, ...C.patrons.map(p => {
       const tastes = Object.entries(p.tastes).sort((a, b) => b[1] - a[1]);
       const fav = tastes[0][0];
       return card(esc(p.name), 'spirit', DRINK[fav]?.css, `<p class="tier ${p.tier}">${TIER[p.tier]}${p.augment ? ' · wears a ' + esc(p.augment) : ''}</p><p>${esc(p.blurb)}</p>
-        ${facts([['Favourite', chip(fav)], ['Refuses', tastes.filter(t => !t[1]).map(t => chip(t[0])).join(' ') || 'nothing'], ['Drinks to fill', p.servings], ['Patience', sec(p.patience)], ['Comes in', p.group[0] === p.group[1] ? 'alone' : `groups of ${p.group[0]} to ${p.group[1]}`]])}
+        ${facts([['Favourite', chip(fav)], ['Refuses', tastes.filter(t => !t[1]).map(t => chip(t[0])).join(' ') || 'nothing'], ['Drinks to fill', p.servings], ['Patience', sec(p.patience)], ['Comes in', p.group[0] === p.group[1] ? 'alone' : `groups of ${p.group[0]} to ${p.group[1]}`], ...linkFacts(p)])}
         <ul>${p.tactics.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`, 'wide', 'patron:' + p.id);
     })]);
+  },
+
+  // the patron links as one table: each kind's home garnish (and the tell it gives), best seat and favour, as
+  // pictures (content/patrons.js, content/favours.js)
+  patronLinks() {
+    const kinds = [C.plainPatron, ...C.patrons.filter(p => p.seat)];
+    return table(['Kind', 'Home garnish', 'Best seat', 'Favour when delighted'], kinds.map(p => [esc(p.name) + (p.fussy > 1 ? ` <small class="muted">fussy: tips ×${n(p.fussy)}</small>` : ''), homeChip(p), seatChip(p.seat), favourChip(p.favour)]), 'links');
+  },
+
+  // the favours (content/favours.js): what each does and the seat it helps
+  favours() {
+    const F = B.favours, kinds = [C.plainPatron, ...C.patrons.filter(p => p.seat)];
+    const words = { stay: L => `stays on its stool ${L.times === 2 ? "twice" : n(L.times) + " times"} as long, trickling Glow`, fog: L => `lights the fog ${L.r} round the cafe on the Map`, fetch: L => `fetches a ripe plant of its home garnish (within ${L.r}) to the pantry`,
+      sweep: L => `clears the nearest set boobytrap within ${L.r} of the cafe, bounty and all`, guard: L => `keeps watch for ${Math.round(L.time / 60)} minutes: the next feral within ${L.r} of the cafe is rolled at, stunned for ${sec(L.stun)} and calmed`,
+      pods: () => 'lifts the fog round the next swarm nest on the Map, pods and all', dust: L => `drops ${L.n} Starmoth dust in the pantry (${L.pebbles} pebbles if it's full)` };
+    return table(['Favour', 'Who does it', 'What it does', 'Helps'], Object.entries(F.list).map(([id, L]) => [favourChip(id), kinds.filter(p => p.favour === id).map(p => esc(p.name)).join(', '), esc(words[id]?.(L) || ''), seatChip(L.seat)]));
   },
 
   ingredients() {
@@ -389,7 +419,7 @@ export const BLOCKS = {
   regulars() {
     const R = B.regulars, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g])), kind = id => C.patrons.find(p => p.id === id)?.name || 'Plain spirit';
     return grid(R.cast.map(c => card(esc(c.name), ING[c.topping]?.id || 'spirit', DRINK[c.usual]?.css, facts([
-      ['Kind', esc(kind(c.kind))], ['The usual', chip(c.usual)], ['Topped with', `<span class="chip" style="--c:${ING[c.topping].css}"><span class="i">${icon(c.topping)}</span>${esc(ING[c.topping].name)}</span>`],
+      ['Kind', esc(kind(c.kind))], ['The usual', chip(c.usual)], ['Favourite garnish', ingChip(c.topping)], ['Favour', favourChip((c.kind === 'spirit' ? C.plainPatron : C.patrons.find(p => p.id === c.kind))?.favour)],
     ]), '', c.kind === 'spirit' ? 'spirit' : 'patron:' + c.kind)));
   },
 
