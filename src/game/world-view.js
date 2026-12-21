@@ -256,13 +256,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     return servor.k;
   }
   const openG = new THREE.Group(); openG.visible = false; scene.add(openG);
-  const awning = new THREE.Group(); openG.add(awning);   // local +x points out of the window, z runs along the flank
-  for (let k = 0; k < 6; k++) {
-    const sl = wire(new THREE.PlaneGeometry(1.9, 0.55), k % 2 ? 0xffc070 : 0xfff1cc, k % 2 ? 0x3a2410 : 0x0a0805); sl.rotation.x = -Math.PI / 2; sl.position.x = 0.95;
-    const w = new THREE.Group(); w.add(sl); w.rotation.z = -0.38; w.position.z = (k - 2.5) * 0.55; awning.add(w);
-  }
-  awning.add(polyline([[1.75, -0.68, -1.65], [1.75, -0.68, 1.65]], 0xffc070));
-  for (const z of [-1.65, 1.65]) awning.add(polyline([[1.75, -0.68, z], [1.75, -2.6, z]], 0x8a7a60));
+  // (no awning of its own: the cafe's window bay has its own small striped one, art/cafe-beetle.js; Moss 2026-12-21: "just the small set")
   const openLamps = [0, 1].map(() => { const lp = new THREE.Group(); lp.add(polyline([[0, 0, 0], [0, 1.9, 0], [0.4, 2.05, 0]], 0x8a7a60));
     lp.add(wire(new THREE.OctahedronGeometry(0.2, 0).translate(0.4, 1.8, 0), 0xffd27a, 0xffa040, { fo: 0.5, add: true }));
     const h = halo(0xffd27a, 2.6, 0.5); h.position.set(0.4, 1.8, 0); lp.add(h); openG.add(lp); return lp; });
@@ -273,11 +267,10 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const signLbl = label('Open', 0xffc070); signLbl.scale.multiplyScalar(0.55); signLbl.position.y = 1.05; sign.add(signLbl);
   const stools = drinks.map(d => { const st = wire(new THREE.CylinderGeometry(0.42, 0.3, 0.7, 6).translate(0, 0.35, 0), d.color, 0x07060a); openG.add(st); return st; });
   const openLane = polyline([[0, 0, 0], [0, 0, 0]], 0xffc070, { o: 0.5 }); openG.add(openLane);
-  let openK = 0, wasOpen = false, awningY = 0;
+  let openK = 0, wasOpen = false;
   function placeCafeDressing(B) {
-    const r = right(B), f = fwd(B), w = beetle.win.getWorldPosition(new THREE.Vector3());
+    const r = right(B), f = fwd(B);
     const at = (along, out) => { const x = B.x + r.x * out + f.x * along, z = B.z + r.z * out + f.z * along; return [x, hgt(x, z), z]; };
-    awning.position.set(w.x + r.x * 0.1, w.y + 0.75, w.z + r.z * 0.1); awning.rotation.y = Math.atan2(-r.z, r.x); awningY = w.y + 0.75 + SETTLE * openK;   // (as if not yet settled)
     openLamps.forEach((lp, k) => { const [x, y, z] = at(k ? -3.2 : 3.2, 6.5); lp.position.set(x, y, z); lp.rotation.y = Math.atan2(r.z, -r.x); });
     const up = new THREE.Vector3(0, 2, 0), p0 = new THREE.Vector3(...at(3.2, 6.5)).add(up), p1 = new THREE.Vector3(...at(-3.2, 6.5)).add(up);
     const lp = lightLine.geometry.attributes.position;
@@ -294,7 +287,6 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     openK = lerp(openK, open ? 1 : 0, ease(open ? 3 : 6, dt));
     const k = openK; openG.visible = k > 0.02;
     if (!openG.visible) return;
-    awning.scale.set(Math.max(0.01, k), 1, 1); awning.position.y = awningY - SETTLE * k;
     openLamps.forEach(lp => lp.scale.setScalar(Math.max(0.01, k)));
     bulbs.forEach((b, i) => { b.material.opacity = k * (0.45 + 0.3 * Math.sin(time * 3 + i * 1.7)); });
     lightLine.material.opacity = k;
@@ -608,5 +600,5 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const c = groundCut.value; if (out == null) { c.set(0, 0, -1e9, 0); return; }
     const rx = -Math.cos(B.h), rz = Math.sin(B.h); c.set(rx, rz, B.x * rx + B.z * rz + out, 1);
   }
-  return { scene, get beetle() { return beetle; }, awning, terrainFill, cutGround, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
+  return { scene, get beetle() { return beetle; }, terrainFill, cutGround, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
 }

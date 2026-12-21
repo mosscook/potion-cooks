@@ -172,10 +172,13 @@ export function makeBarUI({ world, send, camera, outside }) {
   // the garnish's nature (content/ingredients.js): warm, cool, or any
   const NATURE_GLASS = { warm: 0xffc8a0, cool: 0xb8e4ff };
 
-  // ---------------------------------------------------------------- the bar, out in the world (anyone can see it)
+  // ---------------------------------------------------------------- the bar, out in the world
+  // Seen from your own place at the window: from outside, the cafe shows only its own small counter bay and awning
+  // (art/cafe-beetle.js; Moss 2026-12-21: this long bar from outside was a second, bigger counter over the small one), so
+  // the bar, its mark and the bottle on it are drawn only from the room (syncWorld)
   const G = new THREE.Group(); G.name = 'bar'; outside.scene.add(G);
   const L = 2 * P.slide.half + 0.8, A = BAR_AT, R = BAR_ROOM, cOut = -A.out - A.depth / 2;
-  const strip = new THREE.Group(); G.add(strip);
+  const strip = new THREE.Group(); strip.name = 'barStrip'; G.add(strip);
   const top = wire(new THREE.BoxGeometry(A.depth, 0.12, L), WOOD_L, 0x2a1a10); top.position.set(-A.out, A.y - 0.04, 0); strip.add(top);
   const front = wire(new THREE.BoxGeometry(0.1, A.y, L), WOOD_D, 0x140c08); front.position.set(cOut + 0.05, A.y / 2, 0); strip.add(front);
   for (const z of [-L / 2 + 0.2, L / 2 - 0.2]) { const leg = wire(new THREE.BoxGeometry(0.5, A.y, 0.16), WOOD_D, 0x140c08); leg.position.set(-A.out, A.y / 2, z); strip.add(leg); }
@@ -329,7 +332,7 @@ export function makeBarUI({ world, send, camera, outside }) {
     sink += (want - sink) * Math.min(1, dt * 4);
     G.position.set(B.x, B.y - sink, B.z); G.rotation.set(0, B.h, 0);
     syncBench(S, dt, time);
-    strip.visible = shutK < 0.5;   // shut, the bar outside is folded away with them
+    strip.visible = room.visible && shutK < 0.5;   // shut, the bar outside is folded away with them
     const o = S.bar?.order;
     // who's up: the ring at its feet, the mark on the bar in front of it (only while the cafe stands still)
     const up = upNext(S, world);
@@ -339,7 +342,7 @@ export function makeBarUI({ world, send, camera, outside }) {
       mark.visible = true; mark.position.set(-A.out, A.y + 0.025, alongBar(S, up)); mark.material.opacity = 0.55 + 0.25 * Math.sin(time * 5);
     }
     // the bottle
-    const show2 = !!o && o.q >= 0 && shutK < 0.5;
+    const show2 = !!o && o.q >= 0 && shutK < 0.5 && room.visible;
     if (bot) bot.visible = show2;
     if (show2) {
       const n = o.n || 1, b = bottleFor(o.i, n), at = o.sl ? slideAt(world, o.sl, o.sl.t + (I.alpha || 0) / 30) : o.at;
@@ -395,6 +398,7 @@ export function makeBarUI({ world, send, camera, outside }) {
     });
   }
   function smash(at, i) {
+    if (!room.visible) return;   // (the bar it breaks on is drawn only from the room)
     for (let k = 0; k < 8; k++) {
       const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: DRINKS[i]?.color ?? 0xffffff }));
       m.position.set(-A.out, A.y + 0.1, at); G.add(m);

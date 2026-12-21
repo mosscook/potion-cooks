@@ -26,7 +26,7 @@ Walking costs Glow, so keep an eye on the Glow bar in the top left.
 
 ## 5. Open the cafe
 
-Spirits that want a drink glow in that drink's colour and come toward the cafe. When you stop walking for a couple of seconds the cafe **opens**: an awning rolls out, lights come on and spirits line up at the window. Spirits are calmer and more patient while the cafe is open.
+Spirits that want a drink glow in that drink's colour and come toward the cafe. When you stop walking for a couple of seconds the cafe **opens**: lights come on and spirits line up at the window. Spirits are calmer and more patient while the cafe is open.
 
 ## 6. Serve the line
 
