@@ -404,7 +404,9 @@ export const BLOCKS = {
     const fixes = m => ING.filter(g => m.traits.includes(g.trait)).map(garn).join(' ');
     const fancy = ING.filter(g => R.fancy.includes(g.trait));
     const TELL = { sleepy: 'Drowsy rings drift up off it', jittery: 'Quick sparks crackle round it', gloomy: 'A little rain cloud hangs over it', peckish: 'Crumbs fall round its feet' };
-    return table(['Stars', 'Tip', 'How it takes it'], [0, 1, 2, 3].map(k => [k ? '★'.repeat(k) : 'none', `${R.tip.base + k * R.tip.star}`, ['a little sigh', 'a polite nod', 'a happy sway', 'a delighted hop'][k]]).concat([['A rack drink, for comparison', `${T.served}–${T.quick}`, '']])) +
+    const RD = R.round, larva = C.stages?.larva?.cauldron;
+    return table(['Stars', 'Tip', ...(RD ? ['Each bottle of a round'] : []), 'How it takes it'], [0, 1, 2, 3].map(k => [k ? '★'.repeat(k) : 'none', `${R.tip.base + k * R.tip.star}`, ...(RD ? [`${RD.tip.base + k * RD.tip.star}`] : []), ['a little sigh', 'a polite nod', 'a happy sway', 'a delighted hop'][k]])
+      .concat([['A rack drink, for comparison', `${T.served}–${T.quick}`, ...(RD ? [''] : []), '']])) +
       table(['Tell', 'Mood', 'Fix it with'], R.moods.map(m => [TELL[m.id] || '', cap(m.id), fixes(m)])) +
       table(['Nature', 'Garnishes', 'Suits'], [
         ['Warm', ING.filter(g => g.nature === 'warm').map(garn).join(' '), 'a chilly patron (frost puffs off it)'],
@@ -412,7 +414,9 @@ export const BLOCKS = {
         ['Either', fancy.map(garn).join(' '), 'anyone: so rare every mood loves them'],
       ]) +
       facts([['A bottle to order costs', `${R.cost} Glow`], ['Its patron waits at least', `${R.patience} s, and its patience pauses while it brews`], ['Three stars also give', `${R.delight.growth} Growth and ${R.delight.pebbles} pebble`],
-        ['The streak', `+${R.streak.tipPer} more each bottle in a row, up to +${R.streak.max * R.streak.tipPer}; it ends after ${R.streak.window} s without one`], ['The Brewor', `misses ${pct(R.brewor.miss)} of its brewing moves and picks the wrong jar ${pct(R.brewor.wrongJar)} of the time`]]);
+        ['The streak', `+${R.streak.tipPer} more each bottle in a row, up to +${R.streak.max * R.streak.tipPer}; it ends after ${R.streak.window} s without one`], ['The Brewor', `misses ${pct(R.brewor.miss)} of its brewing moves and picks the wrong jar ${pct(R.brewor.wrongJar)} of the time`],
+        ...(RD ? [['A round', `at most ${larva ?? RD.bottles} bottles from the larva's cauldron, ${RD.bottles} from the beetle's; each past the first costs ${RD.extra} Glow more`]] : []),
+        ...(R.rackPour ? [['A pour in a wave', `${B.brew.yields[R.rackPour.hits]} drinks onto the rack for ${B.brew.cost} Glow, one every ${R.rackPour.every} s`]] : [])]);
   },
 
   // the regulars (content/serve.js REGULARS cast)

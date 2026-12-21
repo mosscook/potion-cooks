@@ -33,7 +33,7 @@ export const BALANCE = {
   crowds: {
     notWithin: 45,                                   // no crowds this close to town
     dropBehind: 90,                                  // crowd spirits this far behind the beetle leave
-    group: { first: 35, every: [45, 75], size: [3, 5], ahead: [28, 44], spread: 3.5, need: [30, 44], sameWant: 0.6 },
+    group: { first: 35, every: [45, 75], size: [3, 5], ahead: [28, 44], spread: 3.5, need: [30, 44] },   // a group: one kind, one drink, one mood (sim.js stepCrowds, sim/bar.js)
     rush: { first: 110, every: [140, 200], size: [10, 14], over: 14, linger: 12, ahead: [-8, 48], need: [26, 44] },
   },
   // a rack drink (no garnish, no stars): quick (still patient at the window), served (waited a while), impatient (sipping

@@ -40,11 +40,12 @@ export const BRANCH_CSS = { legs: '#7fe0d0', sac: '#ffcf6b', shell: '#c08aff', k
 // and hides (sim/rest.js) and grows. Metamorphosis in a hollow turns it into the beetle (sim/metamorph.js). The beetle is
 // today's Cozy cafe: its numbers are balance.js's.
 //   steer, glowMax, rack, pantry: as balance.js (beetle.steerSpeed, glow.max, rack.max, forage.pantry)
+//   cauldron: the most bottles a round at the Bar pours (content/bar.js round.bottles: the beetle's 5; the larva's 3)
 //   shellTop: where sipping spirits stand on its back (the beetle's comes from content/beetles.js)
 //   locked: deck stations it doesn't have yet (they open with the stage that has them). Automate is locked at any stage
 //           until the family owns a bot (cafeStats in sim/growth.js).
 //   body: the forest model (game/world-view.js: 'larva' = art/larva.js, else the Cozy beetle)
 export const STAGES = {
-  larva: { name: 'Larva', tier: 1, start: true, steer: 1.5, glowMax: 70, rack: 8, pantry: 12, notice: 0.85, shellTop: 1.55, locked: ['launch'], body: 'larva' },
+  larva: { name: 'Larva', tier: 1, start: true, steer: 1.5, glowMax: 70, rack: 8, pantry: 12, cauldron: 3, notice: 0.85, shellTop: 1.55, locked: ['launch'], body: 'larva' },
   beetle: { name: 'Beetle', tier: 2 },
 };

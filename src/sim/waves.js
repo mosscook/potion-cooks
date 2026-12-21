@@ -105,6 +105,37 @@ export function waveQueue(S, world, n) {
     if (c > b + 0.5) { k = PLAIN; c = W.cost[PLAIN] ?? 1; }
     out.push(k); b -= c;
   }
+  return seatCheck(S, world, out, prog);
+}
+// the seat that serves a kind best (content/patrons.js seat; the plain patron's is the Bar)
+export const kindSeat = (world, k) => (world.patrons[k] || (k === PLAIN ? world.content.plainPatron : null))?.seat ?? null;
+// every wave gives several seats a target (the unified design: "waves check they give at least two best seats a
+// target", balance.waves.seatCheck): if fewer than n of the wave seats (launcher, ground, air) are some kind's best seat,
+// one spirit at a time makes way for a kind whose best seat is missing (the cheapest, unlocked by now if any is, else
+// the soonest to unlock; never one the cafe can't serve, so no Strider for a larva without a launcher). The one making
+// way is the last whose best seat isn't a wave seat (a plain spirit, a Drifter), else the last of a seat that has
+// more than one; a dearer kind in sends a cheap spirit or two home, so the wave keeps to its budget. Pure and the same
+// on every machine: it rolls nothing.
+export function seatCheck(S, world, out, prog) {
+  const W = world.content.balance.waves, C = W.seatCheck; if (!C) return out;
+  const locked = S.cafe?.stats?.locked || [], seat = k => kindSeat(world, k), cost = p => W.cost[p.id] ?? 1, from = p => p.sim.from || 0;
+  const kinds = world.content.patrons.filter(p => p.sim?.weight > 0 && !locked.includes(p.sim.needs) && C.seats.includes(p.seat));
+  const can = C.seats.filter(se => kinds.some(p => p.seat === se)), need = Math.min(C.n, can.length);
+  const best = se => kinds.filter(p => p.seat === se).sort((a, b) => (from(a) > prog) - (from(b) > prog) || from(a) - from(b) || cost(a) - cost(b))[0];
+  const lastIndex = f => { for (let j = out.length - 1; j >= 0; j--) if (f(out[j])) return j; return -1; };
+  for (let tries = 0; tries < need; tries++) {
+    const have = new Set(out.map(seat).filter(se => C.seats.includes(se)));
+    if (have.size >= need) break;
+    const miss = can.filter(se => !have.has(se)), se = miss.find(x => from(best(x)) <= prog) ?? miss[0], k = best(se).id;
+    let j = lastIndex(x => !C.seats.includes(seat(x)));
+    if (j < 0) j = lastIndex(x => out.filter(y => seat(y) === seat(x)).length > 1);
+    let over = (W.cost[k] ?? 1) - (j < 0 ? 0 : W.cost[out[j]] ?? 1);
+    if (j < 0) out.push(k); else out[j] = k;
+    // a dearer kind in: the wave's budget still holds, so spirits that aren't a wave seat's job make up for it
+    for (let d = lastIndex(x => x !== k && !C.seats.includes(seat(x))); over > 0.5 && d >= 0 && out.length > 2; d = lastIndex(x => x !== k && !C.seats.includes(seat(x)))) {
+      over -= W.cost[out[d]] ?? 1; out.splice(d, 1);
+    }
+  }
   return out;
 }
 // where wave spirits gather: `dist` out from the cafe on the wave's side, kept inside the route

@@ -20,6 +20,14 @@
 //                 and it stays on a stool). Anyone else who wanted that drink takes it plain; anyone else spills it.
 //   Streak        Bottles a person slides to the patron who ordered them, one after another, add to each tip
 //                 (BAR.streak; it moved here from the Counter, which is retired).
+//   Rounds        (the unified design's PR 4) A group shares one kind, one drink and one mood, so when one of it steps
+//                 up with the rest of it in line, the order is a round: one brew, one garnish, a bottle for each of them
+//                 (an Inchling takes a whole round for its segments), slid as a tray, the cauldron's worth at most
+//                 (sim/rounds.js; BAR.round). Each bottle tips BAR.round.tip.
+//   Waves         While a swarm wave is on, a drink tapped at the Bar pours a batch for the rack at once (barPour,
+//                 BAR.rackPour; an order not yet begun steps back for it, as for a batch): the Bar keeps the launcher,
+//                 the avatars and the Servor stocked, and the Servor hands rack drinks out at the window beside a
+//                 person then, while the Bar goes on brewing to order for the patron who's up.
 //
 // The plain drinks stay: the rack is batch brewed (a person at the Bar with nobody's order on, or the Brewor in its
 // kettle), and the Launcher, the Waiter and the Servor hand those out as rack drinks. They fill a patron's want but never
@@ -50,20 +58,23 @@
 //                (S.bar.specials, the launcher's load BAR.specialAmmo) for the Launcher to throw (sim/bosses.js).
 //
 //   S.bar        { order: null | { sid (or boss: bid, top), i (drink), by (player id, or 'brew' for the Brewor),
+//                  n (a round's bottles; none: 1), cost (Glow it cost, given back if it is dropped unbrewed),
 //                  q (brew hits, -1 while brewing), g (garnish ingredient index, -1 none), pat (the patience it waits
 //                  with while its drink brews), at (where the bottle rests along the bar),
 //                  sl: null | { from, v, t, T } (sliding), bot: { t, T, hits } (the Brewor's brew, 'brew' only) },
 //                  n (bottles served to order this run), specials: [{ i, ing, bid, q }] (waiting in the launcher),
 //                  streak: { n, t }, next (seconds since the last order ended), bt (the Brewor's think timer), k (its
-//                  dice: a count that, with the tick, picks its misses without touching the game's random numbers) }
+//                  dice: a count that, with the tick, picks its misses without touching the game's random numbers),
+//                  pourT (seconds until the next rack pour in a wave) }
 //   spirit.mood  the mood's id (BAR.moods), spirit.temp: 'warm' | 'cool' | null (the garnish nature it wants)
 //
 // Commands (at the Bar): barTake { sid } | { bid }, barGarnish { k }, barSlide { v }. Batch brewing for the rack is the
 // core's 'drink' at the Bar while no order is on, or while yours hasn't started (it steps back: sim.js drinkAction).
-// Events: barOrder { sid, i, pid }, barBrewed { sid, q, pid }, barDress { g, pid }, barSlide { v, from, d, pid },
+// Events: barOrder { sid, i, pid, n (a round) }, barBrewed { sid, q, pid }, barDress { g, pid }, barSlide { v, from, d, pid },
 //         barStop { at, pid } (stopped in front of nobody), barSmash { at, pid }, barWrong { sid, pid }, barDelight { sid },
-//         barDropped { pid }, streak { n }, streakLost { n }, and the core's served (how 'bar', with stars, brewed,
-//         garnish, nature, g, mood, temp, ing, plain).
+//         barDropped { pid }, streak { n }, streakLost { n }, roundSpare { n, pid } (bottles of a round nobody was there
+//         for), the core's brewed { pour: true } (a rack pour) and served (how 'bar', with stars, brewed, garnish, nature,
+//         g, mood, temp, ing, plain; a round's bottles also round (bottles), k (which one: 0 first)).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { newBrew } from './brew.js';
@@ -72,6 +83,7 @@ import { addGrowth, addPebbles } from './growth.js';
 import { bossWants } from './bosses.js';
 import { kitOrder } from './boss-kit.js';
 import { linksOf } from './favours.js';
+import { partyOf, bottlesOf, inParty, roundExtra } from './rounds.js';
 import { garnishLeft, useGarnish, prepBusy } from './prep.js';
 
 const BAR = world => world.content.balance.bar;
@@ -84,6 +96,9 @@ export const hasBar = world => !!BAR(world) && world.content.stations.some(s => 
 export const barOrder = S => S.bar?.order || null;
 const keyOf = o => o.boss ?? o.sid;
 const people = S => Object.values(S.players).filter(p => p.mode === 'bar');
+const waveOn = S => !!S.waves?.active;   // a swarm wave is on (sim/waves.js): the Bar pours rack refills
+// in a wave the Servor hands rack drinks out at the window beside a person at the Bar, who pours them (sim.js stepBots)
+export const barServorHelps = S => waveOn(S);
 
 // a person at the Bar keeps the cafe still: only while it is open and someone is in line or a bottle is on the way to one
 // (a walking cafe walks on, its shutters shut: sim/prep.js)
@@ -103,6 +118,9 @@ export const moodOfTrait = (world, trait) => BAR(world).moods.findIndex(m => m.t
 // pick a patron's mood and its temperature, from where it stands now (see the top)
 export function readPatron(S, world, s) {
   const P = BAR(world), ING = world.content.ingredients, R = P.local;
+  if (s.grp != null) {   // one of a group: the group's mood and temperature (the first of it to be read picks them)
+    const m = S.spirits.find(q => q !== s && q.grp === s.grp && q.mood); if (m) { s.mood = m.mood; s.temp = m.temp; return; }
+  }
   let mood = -1;
   const reg = s.reg >= 0 ? world.content.balance.regulars?.cast?.[s.reg] : null;
   if (reg?.topping) { const g = ING.find(x => x.id === reg.topping); if (g) mood = moodOfTrait(world, g.trait); }
@@ -166,18 +184,18 @@ export function bossOrder(S, world, bid) {
   const w = bossWants(world, b.kind), i = world.content.drinks.findIndex(d => d.id === w.want), ing = world.content.ingredients.findIndex(g => g.id === w.top);
   return i >= 0 && ing >= 0 ? { bid, kind: b.kind, i, ing } : null;
 }
-function order(S, world, by, i, o, s, ev, api) {
+function order(S, world, by, i, o, s, ev, api, cost = BAR(world).cost) {
   const X = S.bar, C = S.cafe, P = BAR(world), Bw = world.content.balance.brew;
-  api.addGlow(S, -P.cost, 'brew');
+  api.addGlow(S, -cost, 'brew');
   if (by !== BOT) { C.brew = newBrew(S, i, by, Bw, handsOf(S, world, by)); C.brew.order = o.boss ?? o.sid; }
-  X.order = { i, by, q: -1, g: -1, at: P.slide.start, sl: null, pat: 0, ...o };
+  X.order = { i, by, q: -1, g: -1, at: P.slide.start, sl: null, pat: 0, cost, ...o };
   if (by === BOT) X.order.bot = { t: 0, T: P.brewor.brew, hits: 0 };
   X.next = 0;
   if (s) {
     if (s.state === 'impatient') s.state = 'wait';   // it climbs down off the shell to watch
     s.patience = X.order.pat = Math.max(s.patience, P.patience);
   }
-  ev.push({ type: 'barOrder', ...(o.boss ? { boss: o.boss } : { sid: o.sid }), i, pid: by });
+  ev.push({ type: 'barOrder', ...(o.boss ? { boss: o.boss } : { sid: o.sid }), i, pid: by, ...(o.n > 1 && { n: o.n }) });
 }
 // the order hasn't really started (its game untouched): it can still be swapped for another, at no cost
 function swappable(S, world, by) {
@@ -187,7 +205,7 @@ function swappable(S, world, by) {
 function cancel(S, world, api) {
   const o = barOrder(S); if (!o) return;
   if (o.by !== BOT && S.cafe.brew?.order === keyOf(o)) S.cafe.brew = null;
-  api.addGlow(S, BAR(world).cost, 'brew');   // nothing was brewed: the Glow goes back
+  api.addGlow(S, o.cost ?? BAR(world).cost, 'brew');   // nothing was brewed: the Glow goes back
   S.bar.order = null;
 }
 // a person at the Bar taps a drink while their order hasn't started: they want a batch for the rack instead, so the
@@ -197,6 +215,25 @@ function cancel(S, world, api) {
 export function barYield(S, world, pid, i, api) {
   if (!swappable(S, world, pid) || S.bar.order.i === i) return false;
   cancel(S, world, api); S.bar.next = 0; return true;
+}
+// during a swarm wave (BAR.rackPour): a drink tapped at the Bar pours a batch for the rack at once, no game. An order
+// not yet begun steps back for it (free). True if the tap was the pour's (poured, or turned away: rack full, low Glow,
+// too soon after the last one); false lets the core treat it as ever (a brew game going on: finish it first)
+export function barPour(S, world, p, i, ev, api) {
+  const P = BAR(world), RP = P?.rackPour, C = S.cafe, B = world.content.balance;
+  if (!RP || p.mode !== 'bar' || !S.bar || !waveOn(S) || !(i >= 0 && i < world.content.drinks.length)) return false;
+  if (!C.open) return false;   // shutters shut (sim/prep.js): a batch brewed at the cauldron, as ever
+  if (S.bar.order) { if (!swappable(S, world, p.id)) return false; cancel(S, world, api); S.bar.next = 0; }
+  else if (C.brew) return false;
+  if (S.bar.pourT > 0) return true;
+  const cap = C.stats?.rack ?? B.rack.max;
+  if (C.rack.length >= cap) { ev.push({ type: 'rackFull', pid: p.id }); return true; }
+  if (C.glow < B.brew.cost + B.brew.minGlowAfter) { ev.push({ type: 'lowGlow', pid: p.id }); return true; }
+  api.addGlow(S, -B.brew.cost, 'brew');
+  let kept = 0; for (let k = 0, n = B.brew.yields[RP.hits] + (C.stats?.brewExtra || 0); k < n; k++) if (C.rack.length < cap) { C.rack.push(i); kept++; }
+  S.bar.pourT = RP.every;
+  ev.push({ type: 'brewed', i, kept, by: p.id, pour: true });
+  return true;
 }
 // take patron c.sid's order (or brew boss c.bid's special) for `by` (a player id at the Bar, or the Brewor)
 function take(S, world, by, c, ev, api) {
@@ -213,10 +250,12 @@ function take(S, world, by, c, ev, api) {
     order(S, world, by, t.i, { sid: null, boss: c.bid, top: t.ing }, null, ev, api); return;
   }
   if (!S.cafe.open || prepBusy(S, by)) return;   // the shutters are shut (sim/prep.js), or the mortar has your hands
-  const s = api.queue(S).find(q => q.id === c.sid); if (!s) { ev.push({ type: 'nobodyWants', pid: by }); return; }
-  if (C.glow < P.cost + Bw.minGlowAfter) { ev.push({ type: 'lowGlow', pid: by }); return; }
+  const q = api.queue(S), s = q.find(o => o.id === c.sid); if (!s) { ev.push({ type: 'nobodyWants', pid: by }); return; }
+  // one of a group with the rest of it in line (or an Inchling): a round, a bottle for each (sim/rounds.js)
+  const n = bottlesOf(partyOf(S, world, s, s.want, q)), cost = P.cost + roundExtra(world, n);
+  if (C.glow < cost + Bw.minGlowAfter) { ev.push({ type: 'lowGlow', pid: by }); return; }
   if (!s.mood) readPatron(S, world, s);
-  order(S, world, by, s.want, { sid: s.id }, s, ev, api);
+  order(S, world, by, s.want, { sid: s.id, ...(n > 1 && { n }) }, s, ev, api, cost);
 }
 function dress(S, world, by, k, ev) {
   const o = barOrder(S); if (!o || o.by !== by || o.sl) return;
@@ -261,15 +300,23 @@ function arrive(S, world, o, at, ev, api) {
   for (const q of api.queue(S)) { const d = Math.abs(alongBar(S, q) - at); if (d <= best && atTheBar(S, world, q)) { best = d; s = q; } }
   if (!s) { ev.push({ type: 'barStop', at, pid: o.by }); return; }   // waits on the bar for another flick
   X.order = null; X.next = 0;
-  if (s === ordered && s.want === o.i) {   // (one that changed its mind since is just another patron, below)
-    const st = starsFor(world, s, o), stars = starCount(st);
-    if (o.g >= 0) useGarnish(S, o.g);   // a prepared jar's first (sim/prep.js)
+  // the patron who ordered it (one that changed its mind since is just another patron, below), or for a round any of
+  // its party: the bottle, or each bottle on the tray (sim/rounds.js)
+  const n = o.n || 1, mine = !!ordered && ordered.want === o.i && (s === ordered || (n > 1 && inParty(ordered, s, o.i)));
+  if (mine) {
+    const party = partyOf(S, world, ordered, o.i, api.queue(S), n), st = starsFor(world, ordered, o), stars = starCount(st), T = n > 1 ? P.round.tip : P.tip;
+    if (o.g >= 0) useGarnish(S, o.g);   // one garnish for the round, a prepared jar's first (sim/prep.js)
     X.n++;
-    const bonus = person ? streakOn(S, world, ev) : 0;
-    api.serve(S, world, s, P.tip.base + stars * P.tip.star + bonus, 'bar', o.by, ev, { stars, ...st, g: o.g, mood: s.mood, temp: s.temp, ing: o.g >= 0 ? ING[o.g].id : null, ...(bonus && { bonus }) });
+    const bonus = person ? streakOn(S, world, ev) : 0, ing = o.g >= 0 ? ING[o.g].id : null;
+    let k = 0;
+    for (const m of party) for (let j = 0; j < m.n; j++, k++) {
+      api.serve(S, world, m.s, T.base + stars * T.star + (k ? 0 : bonus), 'bar', o.by, ev, { stars, ...st, g: o.g, mood: m.s.mood, temp: m.s.temp, ing,
+        ...(n > 1 && { round: n, k }), ...(!k && bonus && { bonus }) });
+    }
+    if (k < n) ev.push({ type: 'roundSpare', n: n - k, pid: o.by });   // a bottle nobody was there for
     if (stars === 3) {
       if (person) { addGrowth(S, world, P.delight.growth, 'bar', ev); addPebbles(S, P.delight.pebbles, 'bar', ev); }
-      ev.push({ type: 'barDelight', sid: s.id, by: o.by });
+      ev.push({ type: 'barDelight', sid: ordered.id, by: o.by, ...(n > 1 && { round: n }) });
     }
     return;
   }
@@ -359,6 +406,7 @@ export function stepBar(S, world, dt, ev, api) {
   else if (X.streak.n > 0 && ev.some(e => e.type === 'impatient' || e.type === 'driftedOff')) breakStreak(S, ev);
   if (!S.cafe.open) shutOrder(S, world, ev, api);
   stepBrewor(S, world, dt, ev, api);
+  if (X.pourT > 0) X.pourT = Math.max(0, X.pourT - dt);
   const o = X.order;
   if (!o) {   // the next patron in line steps up to a person at the Bar
     X.next = (X.next || 0) + dt;
@@ -384,9 +432,9 @@ export function stepBar(S, world, dt, ev, api) {
       }
     }
   }
-  if (o.q < 0 && o.sid != null) {   // its patience pauses while its drink brews
+  if (o.q < 0 && o.sid != null) {   // its patience pauses while its drink brews (a round's: the whole party's)
     const s = S.spirits.find(q => q.id === o.sid);
-    if (s && inLine(s)) { if (s.state === 'impatient') s.state = 'wait'; s.patience = Math.max(s.patience, o.pat); }
+    if (s && inLine(s)) for (const q of o.n > 1 ? S.spirits.filter(q => inParty(s, q, o.i)) : [s]) { if (q.state === 'impatient') q.state = 'wait'; q.patience = Math.max(q.patience, o.pat); }
   }
   if (o.sl) { o.sl.t += dt; if (o.sl.t >= o.sl.T) arrive(S, world, o, slideAt(world, o.sl, o.sl.T), ev, api); }
 }

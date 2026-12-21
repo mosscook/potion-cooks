@@ -15,7 +15,9 @@
 //                 The order starts by itself; tap another patron before the first move of the brew game to swap.
 //                 Tap the one whose order is yours to go and brew it. Boss tickets wait along the top
 //   the bottle    once brewed it stands at your end of the bar, steaming with a warm garnish or frosted with a cool
-//                 one: drag it and let go to flick it down the bar. A boss's special goes to the launcher (any flick)
+//                 one: drag it and let go to flick it down the bar. A boss's special goes to the launcher (any flick).
+//                 A group's round (sim/rounds.js) is a row of bottles on a tray, slid the same way: a dot under the
+//                 bubble of the one who's up for each bottle it will pour
 //   stars         when it lands: the stars it earned and what the patron wanted, so the tells can be learned
 //
 // Prep on the road (sim/prep.js): while the cafe walks, the shutters swing shut over the window and the counter is a
@@ -31,7 +33,7 @@
 import * as THREE from 'three';
 import { icon, bottle } from './icons.js';
 import { TELL_SVG } from './tells.js';
-import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar, barSpotOf, roadAhead, aheadWants, garnishLeft, preparedLeft, grindRing, prepGame, jarRoom, kitTickets } from '../sim/index.js';
+import { clamp, queue, beetleToWorld, slideAt, garnishFits, bossWants, upNext, alongBar, barSpotOf, roadAhead, aheadWants, garnishLeft, preparedLeft, grindRing, prepGame, jarRoom, kitTickets, partyOf, bottlesOf } from '../sim/index.js';
 import { wire, polyline, halo, makeBottle } from '../art/assets.js';
 import { makePantryPortion } from '../art/plants.js';
 import { playerSpirit, inkStep, SETTLE } from './world-view.js';
@@ -51,6 +53,8 @@ const CSS = `
 #barLayer .bb.busy{opacity:.45}
 #barLayer .bb.back{width:44px;height:44px;opacity:.8}
 #barLayer .bb.back .ic{width:26px;height:26px}
+#barLayer .bb .rd{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);display:flex;gap:4px}
+#barLayer .bb .rd i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 5px var(--c)}
 #barLayer .tk{position:fixed;top:calc(var(--T) + 178px);display:flex;align-items:center;gap:2px;height:56px;padding:0 12px;border-radius:28px;background:rgba(4,6,8,.78);
   border:2px dashed #ffd36b;color:#ffd36b;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #barLayer .tk .ic{width:32px;height:32px}
@@ -69,6 +73,7 @@ const CSS = `
 #barBottle .g,#barTicket .g{position:absolute;right:-6px;top:-6px;width:32px;height:32px;border-radius:50%;background:#000;border:2px solid var(--g);color:var(--g);display:flex;align-items:center;justify-content:center}
 #barBottle .g .ic,#barTicket .g .ic{width:80%;height:80%}
 #barBottle.boss{border-style:dashed}
+#barBottle.tray{border-radius:43px;gap:2px}#barBottle.tray .ic{width:26px;height:46px;flex:none}
 #bSpecial{position:fixed;left:var(--L);bottom:calc(var(--B) + 296px);width:84px;height:84px;color:var(--c);border:3px dashed var(--c)}
 #bSpecial .ic{width:58%;height:58%}
 #bSpecial.sel{border-style:solid;box-shadow:0 0 0 3px var(--c),0 0 18px var(--c)}
@@ -77,6 +82,7 @@ const CSS = `
 #bSpecial .n{position:absolute;left:-4px;bottom:-4px;font:600 15px/22px system-ui;min-width:22px;border-radius:11px;background:#000;color:#ffd36b}
 #bBarSpot{position:fixed;right:calc(var(--R) + 136px);bottom:calc(var(--B) + 12px);width:88px;height:88px;color:#ffb36b;border-color:#ffb36b}
 #bBarSpot.brew{color:#c49bff;border-color:#c49bff}
+body.atBar #drinks.pour{left:auto;right:calc(var(--R) + 240px);bottom:calc(var(--B) + 12px)}
 #bBarSpot.call{animation:p 1.1s infinite;box-shadow:0 0 0 3px currentColor,0 0 22px currentColor}
 #bBarSpot .ic{width:58%;height:58%}
 #barTicket{position:fixed;right:calc(var(--R) + 146px);bottom:calc(var(--B) + 122px);width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -283,14 +289,19 @@ export function makeBarUI({ world, send, camera, outside }) {
   let lookAt = null;   // where your spirit turns to look (along the bar), for a moment
   function act(name, k = 1) { if (!ink) return; if (name === 'jump') ink.e.jump(k); else ink.e.act(name); }
 
-  // the order's bottle on the bar (resting or sliding), its garnish on top, and a puff of steam or frost
-  let bot = null, botKind = -1;
+  // the order's bottle on the bar (resting or sliding), its garnish on top, and a puff of steam or frost; a round's
+  // bottles stand in a row on a tray (sim/rounds.js), the garnish on the middle one
+  let bot = null, botKind = -1, botKey = '';
   const garn = new THREE.Group(); garn.position.y = 0.55;
   const steam = halo(0xffffff, 0.6, 0), frost = halo(0x9fe2ff, 0.6, 0);
   const shards = [];   // a smashed bottle's bits
-  function bottleFor(i) {
-    if (botKind === i) return bot;
-    if (bot) G.remove(bot); botKind = i; bot = new THREE.Group(); const b = makeBottle(DRINKS[i].id); b.scale.setScalar(0.9); bot.add(b, garn, steam, frost);
+  const TRAY_GAP = 0.3;
+  function bottleFor(i, n = 1) {
+    const key = `${i}/${n}`; if (botKey === key) return bot;
+    if (bot) G.remove(bot); botKind = i; botKey = key; bot = new THREE.Group();
+    for (let k = 0; k < n; k++) { const b = makeBottle(DRINKS[i].id); b.scale.setScalar(n > 1 ? 0.72 : 0.9); b.position.z = (k - (n - 1) / 2) * TRAY_GAP; b.rotation.y = k * 0.7; bot.add(b); }
+    if (n > 1) { const tray = wire(new THREE.BoxGeometry(0.34, 0.04, n * TRAY_GAP + 0.08), WOOD_D, 0x140c08); tray.position.y = 0.0; bot.add(tray); }
+    bot.add(garn, steam, frost);
     steam.position.y = frost.position.y = 0.7; G.add(bot); return bot;
   }
   // an ingredient's portion (art/plants.js), centred on its own middle and sized to fit `size`
@@ -331,8 +342,8 @@ export function makeBarUI({ world, send, camera, outside }) {
     const show2 = !!o && o.q >= 0 && shutK < 0.5;
     if (bot) bot.visible = show2;
     if (show2) {
-      const b = bottleFor(o.i), at = o.sl ? slideAt(world, o.sl, o.sl.t + (I.alpha || 0) / 30) : o.at;
-      b.position.set(-A.out, A.y + 0.02, at); b.rotation.y = o.sl ? o.sl.t * 2 : 0;
+      const n = o.n || 1, b = bottleFor(o.i, n), at = o.sl ? slideAt(world, o.sl, o.sl.t + (I.alpha || 0) / 30) : o.at;
+      b.position.set(-A.out, A.y + 0.02, at); b.rotation.y = o.sl ? o.sl.t * (n > 1 ? 0.6 : 2) : 0;   // a tray turns slowly as it goes
       setGarnish(o.g);
       const nat = o.g >= 0 ? ING[o.g].nature : null;   // a warm garnish steams, a cool one frosts the glass
       steam.material.opacity = nat === 'warm' ? 0.5 + 0.2 * Math.sin(time * 5) : 0; frost.material.opacity = nat === 'cool' ? 0.55 : 0;
@@ -498,15 +509,21 @@ export function makeBarUI({ world, send, camera, outside }) {
     const seen = new Set(), o = S.bar?.order, swap = swappable(S), up = upNext(S, world);
     if (at) {
       camera.updateMatrixWorld();
-      for (const s of queue(S)) {
+      const q = queue(S);
+      for (const s of q) {
         const p = outside.spiritPos(S, I, s.id, v3); if (!p) continue;
         p.y += (ICON_Y[s.kind] ?? 1.5) * 0.75 + 0.2 - BAL.avatar.targetH; p.project(camera);
         if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) continue;
         const x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
         let b = bubbles.get(s.id);
         if (!b) { b = { el: layer.appendChild(mk('button', { className: 'bb' })), want: -1, x, y }; b.el.dataset.sid = s.id; bubbles.set(s.id, b); }
-        if (b.want !== s.want) { b.want = s.want; b.el.innerHTML = bottle(DRINKS[s.want]); b.el.style.setProperty('--c', DRINKS[s.want].css); b.el.setAttribute('aria-label', `Take the order: ${DRINKS[s.want].name}`); }
         const isUp = up?.id === s.id;
+        // the one who's up with its group in line (or an Inchling): a round, a dot under its bubble for each bottle
+        const rn = !isUp ? 1 : o?.sid === s.id && !o.boss ? o.n || 1 : bottlesOf(partyOf(S, world, s, s.want, q));
+        if (b.want !== s.want || b.rn !== rn) {
+          b.want = s.want; b.rn = rn; b.el.innerHTML = bottle(DRINKS[s.want]) + (rn > 1 ? `<span class="rd">${'<i></i>'.repeat(rn)}</span>` : ''); b.el.style.setProperty('--c', DRINKS[s.want].css);
+          b.el.setAttribute('aria-label', rn > 1 ? `Take the order: a round of ${rn} ${DRINKS[s.want].name}` : `Take the order: ${DRINKS[s.want].name}`);
+        }
         const cls = 'bb' + (s.state === 'impatient' ? ' sip' : '') + (isUp ? ' up' : '') + (o?.sid === s.id && o.by === me0?.id ? ' mine' : o && !swap ? ' busy' : '') + (!isUp && s.state === 'wait' && S.cafe.open ? ' back' : '');
         if (b.el.className !== cls) b.el.className = cls;
         const pat = world.patrons[s.kind]?.patience ?? BAL.spirits.patience;
@@ -593,8 +610,12 @@ export function makeBarUI({ world, send, camera, outside }) {
     const o = myOrder();
     tok.hidden = !at || !o || o.q < 0 || !!o.sl;
     if (tok.hidden) return;
-    const key = `${o.i}/${o.g}/${o.boss ? 1 : 0}`;
-    if (key !== tokKey) { tokKey = key; tok.innerHTML = bottle(DRINKS[o.i]) + (o.g >= 0 ? `<span class="g" style="--g:${ING[o.g].css}">${icon(ING[o.g].id)}</span>` : ''); tok.style.setProperty('--c', DRINKS[o.i].css); tok.classList.toggle('boss', !!o.boss); tok.setAttribute('aria-label', o.boss ? 'Send the special to the launcher' : 'Flick the bottle down the bar'); }
+    const n = o.n || 1, key = `${o.i}/${o.g}/${o.boss ? 1 : 0}/${n}`;
+    if (key !== tokKey) {   // a round: its bottles in a row, the token as wide as the tray
+      tokKey = key; tok.innerHTML = bottle(DRINKS[o.i]).repeat(n) + (o.g >= 0 ? `<span class="g" style="--g:${ING[o.g].css}">${icon(ING[o.g].id)}</span>` : ''); tok.style.setProperty('--c', DRINKS[o.i].css); tok.classList.toggle('boss', !!o.boss);
+      tok.classList.toggle('tray', n > 1); const w = n > 1 ? 28 * n + 30 : 86; tok.style.width = `${w}px`; tok.style.marginLeft = `${-w / 2}px`;
+      tok.setAttribute('aria-label', o.boss ? 'Send the special to the launcher' : n > 1 ? `Slide the round of ${n} down the bar` : 'Flick the bottle down the bar');
+    }
     // over the bottle on the bar, following the finger while it's held
     const B = I.beetle, p = barPoint(B, o.at).clone().project(camera), q = barPoint(B, o.at + 1).clone().project(camera);
     pxPerUnit = { x: (q.x - p.x) / 2 * W, y: -(q.y - p.y) / 2 * H };
@@ -663,7 +684,7 @@ export function makeBarUI({ world, send, camera, outside }) {
     get pantryOn() { return !shelf.hidden; },
     onEvent(e, me) {
       const mine = e.pid != null && e.pid === me?.id;
-      if (e.type === 'served' && e.how === 'bar' && !e.plain && e.by === me?.id && S0 && lastI) {
+      if (e.type === 'served' && e.how === 'bar' && !e.plain && !e.k && e.by === me?.id && S0 && lastI) {   // (a round: one card, for its first bottle)
         starCard(S0, lastI, e);
         if (e.stars === 3) { act('jump', 1); act('flare'); } else if (e.stars === 2) act('sway'); else if (e.stars === 1) act('bow'); else act('sigh');
       }

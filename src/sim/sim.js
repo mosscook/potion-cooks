@@ -29,7 +29,7 @@ import { stepWalker, inTown, avatarUpgrades } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { levelCfg, handsOf } from './levels.js';
-import { barYield, barHolds } from './bar.js';
+import { barYield, barHolds, barPour, barServorHelps } from './bar.js';
 import { lineSpots } from './line.js';
 import { navigate as crewNavigate, dozing, servorPick, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
@@ -123,11 +123,12 @@ function spawnSpirit(S, world, x, z, decor = false, o = {}) {
     hitCD: 0, stun: 0, fade: 0, t: rand(S) * 10, whiteHits: 0, decor };
   initPatron(S, world, s);
   if (o.crowd) { s.crowd = o.crowd; if (s.need < SP.craveBelow) s.state = 'crave'; }
+  if (o.grp != null) s.grp = o.grp;   // one of a group (stepCrowds)
   S.spirits.push(s); return s;
 }
 
 // ---------------------------------------------------------------- crowds: occasional groups and rush hour swarms
-// A group is a few spirits that turn up together, already craving, most wanting the same drink. Rush hour is a
+// A group is a few spirits of one kind that turn up together, already craving, all wanting the same drink. Rush hour is a
 // swarm that arrives over several seconds. The Navigator bot stops to open the cafe for most groups and every rush.
 function stepCrowds(S, world, dt, ev) {
   const K = world.content.balance.crowds, B = S.beetle, X = S.crowd, half = world.route.halfWidth;
@@ -138,10 +139,13 @@ function stepCrowds(S, world, dt, ev) {
   for (let i = S.spirits.length - 1; i >= 0; i--) { const o = S.spirits[i]; if (o.crowd && o.z < B.z - K.dropBehind) S.spirits.splice(i, 1); }
   if (X.groupT <= 0 && room && !X.rush) {
     const G = K.group; X.groupT = range(S, ...G.every);
-    const kind = pickKind(S, world, routeProgress(S, world)), n = G.size[0] + pick(S, G.size[1] - G.size[0] + 1), want = pickWant(S, world, kind), c = at(range(S, ...G.ahead), range(S, -half * 0.6, half * 0.6));
+    // one kind that comes in groups, one drink (and, read at the Bar, one mood: sim/bar.js), so one round serves them all
+    // (the unified design: a group shares one colour and one tell). grp: the first one's id, on each of them
+    const kind = pickKind(S, world, routeProgress(S, world), 'group'), n = G.size[0] + pick(S, G.size[1] - G.size[0] + 1), want = pickWant(S, world, kind), c = at(range(S, ...G.ahead), range(S, -half * 0.6, half * 0.6));
+    const grp = S.nextId;
     for (let k = 0; k < n; k++) spawnSpirit(S, world, c.x + range(S, -G.spread, G.spread), c.z + range(S, -G.spread, G.spread), false,
-      { crowd: 'group', kind, need: range(S, ...G.need), want: rand(S) < G.sameWant ? want : pickWant(S, world, kind) });
-    ev.push({ type: 'group', n, want, kind });
+      { crowd: 'group', kind, need: range(S, ...G.need), want, grp });
+    ev.push({ type: 'group', n, want, kind, grp });
     navCrowd(S, world, 'group', ev);
   }
   if (!X.rush && X.rushT <= 0 && room && !wavesOn(world)) {   // swarm waves take rush hour's place (sim/waves.js)
@@ -298,6 +302,7 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && (i === world.content.whiteAmmo || i === specialAmmo(world))))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
+  else if (p.mode === 'bar' && barPour(S, world, p, i, ev, API)) return;   // in a wave, one tap pours a rack batch (sim/bar.js)
   else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, i, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
   else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
     const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
@@ -591,8 +596,9 @@ function stepBots(S, world, dt, ev) {
   // A person supersedes the bot at its station (Moss, 2026-12-18): the Navigator, the Servor and the Launchor stop
   // while someone works Steer, the Counter or Launch. Only Brew is shared: the Brewor and a person brew side by side.
   // Servor: the patron closest to giving up first, from the rack (sim/crew.js); never the one whose drink the Bar is
-  // making (the Brewor runs the Bar to order when nobody is there: sim/bar.js)
-  if (awake && C.bots.serv && !workerAt(S, 'counter') && !workerAt(S, 'bar')) {
+  // making (the Brewor runs the Bar to order when nobody is there: sim/bar.js). In a swarm wave it hands rack drinks
+  // out beside a person at the Bar, who keeps the rack poured (sim/bar.js barPour)
+  if (awake && C.bots.serv && !workerAt(S, 'counter') && (!workerAt(S, 'bar') || barServorHelps(S))) {
     C.servT -= dt;
     if (C.servT <= 0) {
       C.servT = serv.every;

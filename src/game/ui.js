@@ -254,16 +254,19 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // at the Bar's cauldron the drinks brew a batch for the rack while no order is on, or while my order hasn't started (it
     // steps back: sim/bar.js barYield); the Brewor's batch in its own pot doesn't stop you
     const bo = S.bar?.order, yieldable = !!bo && bo.by === me.id && bo.q < 0 && !!myBrew && myBrew.presses === 0;
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (barPot && ((!C.brew && !bo) || yieldable));
-    drinksEl.hidden = !showDrinks;
+    // in a swarm wave, at either spot of the Bar, a drink pours a batch for the rack at once (sim/bar.js barPour): the
+    // buttons show what the rack holds of each, to top up what runs low
+    const pour = m === 'bar' && C.open && !!S.waves?.active && !!S.bar && ((!C.brew && !bo) || yieldable);
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (barPot && ((!C.brew && !bo) || yieldable)) || pour;
+    drinksEl.hidden = !showDrinks; drinksEl.classList.toggle('pour', pour);
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
     drinksEl.querySelectorAll('.drink').forEach(b => {
       const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i), ask = !white && S.asks?.find(a => a.i === i);
       b.hidden = white && m !== 'launch';
-      b.querySelector('.n').textContent = brewish ? BREW_COST : white ? '' : n;
+      b.querySelector('.n').textContent = pour ? n : brewish ? BREW_COST : white ? '' : n;
       b.classList.toggle('sel', (m === 'launch' && me.ammo === i) || (yieldable && bo.i === i));   // (at the cauldron: the order's own drink, already on)
-      const ingEl = b.querySelector('.ing'), gk = brewish && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
+      const ingEl = b.querySelector('.ing'), gk = brewish && !pour && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
       if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
       // run out at the Counter or Launcher: still tappable, to ask the brewer for it (dim, with a bell once asked);
       // at Brew, an asked drink pulses and shows which station wants it

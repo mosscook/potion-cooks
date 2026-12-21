@@ -52,7 +52,8 @@ test('an ask clears once the drink is back on the rack, or when it runs out of t
 test('the Brewor brews an asked drink first', () => {
   const g = at('counter'), { S, world } = g;
   S.cafe.rack = []; S.cafe.glow = S.cafe.max;
-  for (const o of S.spirits) o.want = 0;   // everyone nearby wants drink 0
+  for (const o of S.spirits) { o.want = 0; if (!o.decor) o.state = 'wander'; }   // everyone wants drink 0...
+  Object.assign(S.spirits.find(o => !o.decor), { state: 'crave', z: S.beetle.z + 5 });   // ...and one nearby craves it
   assert.notEqual(breworPick(S, world), 2);
   g.cmd('ask', { i: 2 });
   assert.equal(breworPick(S, world), 2, 'the ask wins');
