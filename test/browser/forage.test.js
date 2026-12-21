@@ -33,7 +33,9 @@ test('forage: harvest a ripe Mossbulb, carry it in, see it at the Bar', async ()
     await page.evaluate(() => __game.toHatch());
     await page.click('#bLeave');
     await page.waitForFunction(() => __game.me.mode === 'deck' && __game.S.cafe.pantry.reduce((a, b) => a + b, 0) === 1, null, { timeout: 15000 });
-    // the pantry is the jars on the Bar now (game/bar-ui.js), not a pill in the top bar
+    // the pantry is the jars on the Bar now (game/bar-ui.js), not a pill in the top bar. The HUD catches up with the
+    // sim on its next frame (ui.js reads the mode then), which on a slow runner can come after the check above
+    await page.waitForFunction(() => document.getElementById('pantryBox').hidden, null, { timeout: 5000 }).catch(() => {});
     assert.equal(await page.isVisible('#pantryBox'), false, 'no pantry pill inside the cafe');
     // at the Bar's cauldron the Moss button wears the Mossbulb badge
     await page.evaluate(() => __game.enterStation('bar'));

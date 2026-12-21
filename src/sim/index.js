@@ -14,6 +14,7 @@ export * from './caches.js';
 export * from './climb.js';
 export * from './crew.js';
 export * from './dev.js';
+export * from './favours.js';
 export * from './ferry.js';
 export * from './forage.js';
 export * from './foragor.js';

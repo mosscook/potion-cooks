@@ -30,6 +30,7 @@ export { client as brambles } from './brambles.js';
 export { client as caches } from './caches.js';
 export { client as crew } from './crew.js';
 export { client as dev } from './dev.js';
+export { client as favours } from './favours.js';
 export { client as fen } from './fen.js';
 export { client as ferry } from './ferry.js';
 export { client as forage } from './forage.js';

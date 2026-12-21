@@ -1,8 +1,8 @@
 ---
 summary: Every kind of forest spirit, what it likes, how patient it is, and the tricks it plays.
 status: live
-code: src/content/patrons.js, src/sim/patrons.js, src/art/patrons.js
-updated: 2026-12-16
+code: src/content/patrons.js, src/content/favours.js, src/sim/patrons.js, src/sim/favours.js, src/art/patrons.js
+updated: 2026-12-20
 ---
 ## Kinds and tiers
 
@@ -17,6 +17,27 @@ Tougher kinds start appearing further along the route, and in later swarm waves.
 {{model patrons Left to right: Drifter, Hopper, Strider, Inchling, Pillbug knight, Duskwing rider and Old Hollow, each outlined in its favourite drink's colour.}}
 
 The two biggest bosses, Thornback and the Lantern Matriarch, have their own article: [Bosses](bosses).
+
+## What each kind links to
+
+Every kind ties into the rest of the game in the same few ways:
+
+- a **home garnish**: the mood it is in when no plant grows near where it first wanted a drink, so foragers learn each kind's favourite;
+- a **best seat**: the seat that serves it best. Served from there away from the Bar, it tips a quarter more; at the Bar, its stars are the bonus. Any kind can still take a rack drink or White from the launcher;
+- a **favour**: something it does for the family when it is **delighted**.
+
+{{patronLinks}}
+
+A patron is **delighted** by a three-star bottle at the [Bar](bar), by being **served full from its best seat** away from the Bar, or, for a [regular](serving), by its **favourite garnish**. A delighted patron does its favour once. Each favour helps a different seat, so a good serve reaches the family outside too:
+
+{{favours}}
+
+> [!tip] Lulling a Duskwing
+> A Duskwing rider's best seat is the air. A splash of the UFO's sleepy brew lulls one down to land, and whoever serves it while it dozes, the UFO gets the credit: it tips its full tip and, served full, it drops Starmoth dust in the pantry.
+
+**Fussy kinds tip more.** The Strider and the Pillbug knight are the hard ones to serve, so they tip half as much again, from any seat.
+
+Each kind also has a **brood form**, a small version a boss will bring with it later (the card below names it).
 
 ## Every kind
 
