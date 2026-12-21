@@ -49,6 +49,7 @@ export { client as orb } from './orb.js';
 export { client as pause } from './pause.js';
 export { client as pets } from './pets.js';
 export { client as pounce } from './pounce.js';
+export { client as prep } from './prep.js';
 export { client as puddles } from './puddles.js';
 export { client as quests } from './quests.js';
 export { client as rest } from './rest.js';

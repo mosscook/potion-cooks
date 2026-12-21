@@ -33,6 +33,12 @@
 // stepping up to the Bar takes over at once. Its bottles tip like anyone's but never build a streak or a delight's
 // growth and pebbles. The Servor still hands rack drinks to the rest of the line.
 //
+// The shutters (prep on the road, sim/prep.js): the Bar serves only while the cafe is open. While it walks its shutters
+// are shut: nobody steps up to the bar, no bottle slides, and a bottle brewed for someone but not yet slid goes on the
+// rack instead (an order not yet begun is simply dropped, its Glow back), so the bench is free for prep. A person at the
+// Bar keeps an open cafe open while someone is in line (barHolds), but never stops a walking one. A garnish can come
+// from a prepared jar as well as the pantry shelf (sim/prep.js garnishLeft): prepared first.
+//
 // Where the moods come from (the forage link): a patron's mood is picked from the plants that grow round where it
 // first wanted a drink (BAR.local), so the locals crave what grows near them, and a regular's from its usual topping.
 // Where nothing grows near, it is its kind's home garnish's mood (content/patrons.js home: a Drifter is sleepy, a
@@ -66,6 +72,7 @@ import { addGrowth, addPebbles } from './growth.js';
 import { bossWants } from './bosses.js';
 import { kitOrder } from './boss-kit.js';
 import { linksOf } from './favours.js';
+import { garnishLeft, useGarnish, prepBusy } from './prep.js';
 
 const BAR = world => world.content.balance.bar;
 const BOT = 'brew';   // the Brewor's id as an order's `by`
@@ -78,6 +85,9 @@ export const barOrder = S => S.bar?.order || null;
 const keyOf = o => o.boss ?? o.sid;
 const people = S => Object.values(S.players).filter(p => p.mode === 'bar');
 
+// a person at the Bar keeps the cafe still: only while it is open and someone is in line or a bottle is on the way to one
+// (a walking cafe walks on, its shutters shut: sim/prep.js)
+export const barHolds = (S, world) => !!S.bar && S.cafe.open && ((!!S.bar.order && !S.bar.order.boss) || S.spirits.some(inLine));
 // a number in [0, 1) from a spirit's id and seed and a salt: the same on every machine, and it leaves the game's
 // random sequence alone (picking moods must not shift every seeded test)
 export function barHash(a, b, salt) {
@@ -132,7 +142,7 @@ export function garnishWants(S, world, { missing = false } = {}) {
   for (const s of S.spirits) {
     if (!inLine(s) || !s.mood) continue;
     const fixes = ING.map((g, k) => k).filter(k => !P.fancy.includes(ING[k].trait) && garnishFits(world, s.mood, k));
-    if (missing && fixes.some(k => S.cafe.pantry?.[k] > 0)) continue;
+    if (missing && fixes.some(k => garnishLeft(S, k) > 0)) continue;
     for (const k of fixes) out.set(k, (out.get(k) || 0) + 1);
   }
   return out;
@@ -202,6 +212,7 @@ function take(S, world, by, c, ev, api) {
     if (C.glow < P.cost + Bw.minGlowAfter) { ev.push({ type: 'lowGlow', pid: by }); return; }
     order(S, world, by, t.i, { sid: null, boss: c.bid, top: t.ing }, null, ev, api); return;
   }
+  if (!S.cafe.open || prepBusy(S, by)) return;   // the shutters are shut (sim/prep.js), or the mortar has your hands
   const s = api.queue(S).find(q => q.id === c.sid); if (!s) { ev.push({ type: 'nobodyWants', pid: by }); return; }
   if (C.glow < P.cost + Bw.minGlowAfter) { ev.push({ type: 'lowGlow', pid: by }); return; }
   if (!s.mood) readPatron(S, world, s);
@@ -209,13 +220,14 @@ function take(S, world, by, c, ev, api) {
 }
 function dress(S, world, by, k, ev) {
   const o = barOrder(S); if (!o || o.by !== by || o.sl) return;
-  k = Number.isInteger(k) ? k : -1; if (k >= 0 && !(S.cafe.pantry?.[k] > 0)) return;
+  k = Number.isInteger(k) ? k : -1; if (k >= 0 && !(garnishLeft(S, k) > 0)) return;
   o.g = k === o.g ? -1 : k;
   ev.push({ type: 'barDress', g: o.g, pid: by });
 }
 function slide(S, world, by, v, ev) {
   const o = barOrder(S), P = BAR(world).slide; if (!o || o.by !== by || o.q < 0 || o.sl || !Number.isFinite(v) || !v) return;
   if (o.boss) { special(S, world, o, ev); return; }
+  if (!S.cafe.open) return;   // shutters shut: it waits (sim/prep.js)
   v = Math.max(-P.max, Math.min(P.max, v));
   const end = slideStop(world, o.at, v);
   o.sl = { from: o.at, v, t: 0, T: end.T };
@@ -224,8 +236,8 @@ function slide(S, world, by, v, ev) {
 // a boss's special, garnished with the garnish it wants, goes to the launcher (any flick sends it); without it, it can't
 function special(S, world, o, ev) {
   const X = S.bar;
-  if (o.g !== o.top || !(S.cafe.pantry?.[o.g] > 0)) { ev.push({ type: 'barNeeds', ing: o.top, pid: o.by }); return; }
-  S.cafe.pantry[o.g]--;
+  if (o.g !== o.top || !(garnishLeft(S, o.g) > 0)) { ev.push({ type: 'barNeeds', ing: o.top, pid: o.by }); return; }
+  useGarnish(S, o.g);
   (X.specials ??= []).push({ i: o.i, ing: o.top, bid: o.boss, q: o.q });
   X.order = null; ev.push({ type: 'barSpecial', i: o.i, ing: o.top, bid: o.boss, pid: o.by });
 }
@@ -251,7 +263,7 @@ function arrive(S, world, o, at, ev, api) {
   X.order = null; X.next = 0;
   if (s === ordered && s.want === o.i) {   // (one that changed its mind since is just another patron, below)
     const st = starsFor(world, s, o), stars = starCount(st);
-    if (o.g >= 0 && S.cafe.pantry?.[o.g] > 0) S.cafe.pantry[o.g]--;
+    if (o.g >= 0) useGarnish(S, o.g);   // a prepared jar's first (sim/prep.js)
     X.n++;
     const bonus = person ? streakOn(S, world, ev) : 0;
     api.serve(S, world, s, P.tip.base + stars * P.tip.star + bonus, 'bar', o.by, ev, { stars, ...st, g: o.g, mood: s.mood, temp: s.temp, ing: o.g >= 0 ? ING[o.g].id : null, ...(bonus && { bonus }) });
@@ -269,8 +281,8 @@ function arrive(S, world, o, at, ev, api) {
 // ---------------------------------------------------------------- the Brewor at the Bar (see the top)
 // the jar it picks for patron s: the best fit in the pantry (mood first, then temperature), or now and then a wrong one
 function breworJar(S, world, s) {
-  const P = BAR(world), ING = world.content.ingredients, pan = S.cafe.pantry || [];
-  const have = ING.map((g, k) => k).filter(k => pan[k] > 0);
+  const P = BAR(world), ING = world.content.ingredients;
+  const have = ING.map((g, k) => k).filter(k => garnishLeft(S, k) > 0);
   if (!s) return -1;
   if (dice(S, 11) < P.brewor.wrongJar) {   // a slip of the claw: a jar that doesn't fix the mood, or none
     const wrong = have.filter(k => !garnishFits(world, s.mood, k));
@@ -298,7 +310,7 @@ function stepBrewor(S, world, dt, ev, api) {
       o.g = breworJar(S, world, s); ev.push({ type: 'barDress', g: o.g, pid: BOT });
       return;
     }
-    if ((o.wait -= dt) > 0) return;
+    if ((o.wait -= dt) > 0 || !C.open) return;   // (shutters shut: stepBar puts its bottle on the rack)
     o.wait = W.think;
     // the patron who ordered it, or (gone from the line) anyone else who wants that drink, or nobody: it pours it away
     const s = S.spirits.find(q => q.id === o.sid && inLine(q)) || api.queue(S).find(q => q.want === o.i && atTheBar(S, world, q));
@@ -318,6 +330,23 @@ function stepBrewor(S, world, dt, ev, api) {
   take(S, world, BOT, { sid: s.id }, ev, api);
 }
 
+// the shutters are shut (the cafe walks: sim/prep.js) with an order on for someone at the bar: one not yet begun is
+// dropped (its Glow back); a bottle brewed and waiting goes on the rack as a plain drink (its garnish stays on the
+// shelf), so the bench is free; one still brewing carries on and goes the same way once brewed. A sliding bottle
+// finishes its slide; a boss's special is the launcher's, shutters or not
+function shutOrder(S, world, ev, api) {
+  const o = barOrder(S); if (!o || o.boss || o.sl) return;
+  const person = o.by !== BOT, b = S.cafe.brew;
+  if (o.q < 0) {
+    if (!person || swappable(S, world, o.by)) { cancel(S, world, api); S.bar.next = 0; ev.push({ type: 'barShut', sid: o.sid, pid: o.by }); }
+    return;
+  }
+  const C = S.cafe, room = (C.stats?.rack ?? world.content.balance.rack.max) - C.rack.length;
+  if (room <= 0) return;   // the rack is full: it waits on the bar for the shutters to open
+  C.rack.push(o.i); S.bar.order = null; S.bar.next = 0;
+  if (person && b?.order === keyOf(o)) S.cafe.brew = null;
+  ev.push({ type: 'barRacked', i: o.i, sid: o.sid, pid: o.by });
+}
 export function stepBar(S, world, dt, ev, api) {
   const X = S.bar; if (!X) return;
   X.streak ??= { n: 0, t: 0 };
@@ -328,11 +357,12 @@ export function stepBar(S, world, dt, ev, api) {
   // the streak: a long quiet, or a patron given up on, ends it
   if (X.streak.n > 0 && (X.streak.t += dt) > P.streak.window) breakStreak(S, ev);
   else if (X.streak.n > 0 && ev.some(e => e.type === 'impatient' || e.type === 'driftedOff')) breakStreak(S, ev);
+  if (!S.cafe.open) shutOrder(S, world, ev, api);
   stepBrewor(S, world, dt, ev, api);
   const o = X.order;
   if (!o) {   // the next patron in line steps up to a person at the Bar
     X.next = (X.next || 0) + dt;
-    const p = people(S)[0], C = S.cafe, s = p && !C.brew && X.next >= P.next ? api.queue(S)[0] : null;
+    const p = people(S)[0], C = S.cafe, s = p && !C.brew && C.open && !prepBusy(S, p.id) && X.next >= P.next ? api.queue(S)[0] : null;
     if (s && C.glow >= P.cost + world.content.balance.brew.minGlowAfter) take(S, world, p.id, { sid: s.id }, ev, api);
     return;
   }

@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-20
+updated: 2026-12-21
 ---
+## 21 December 2026
+
+- **Prep on the road.** When the cafe walks on, the Bar's shutters swing shut and it becomes a prep bench. A round window where they meet shows the road ahead: the tells of the patrons waiting along the way, how many are chilly or toasty, and the drinks a coming swarm wave wants (tap one to brew a batch for the rack). Tap an ingredient on the pantry shelf to put it in the mortar, then tap as three rings close in on its rim: a good grind fills a **prepared jar of two serves**, which never wilts and is used before the pantry. Patrons following a walking cafe lose patience at half speed. Standing at the Bar no longer holds the cafe still; an unstarted order is dropped as the shutters shut, and a brewed bottle goes onto the rack. The Brewor preps at the bench too. See [Prep on the road](bar#prep-on-the-road).
+
 ## 20 December 2026
 
 - **Old Wickhorn, a boss for the whole family.** A great candle-antlered stag that comes in three phases, each with several glowing parts to work at once: the UFO or a Kite snuffs its candles, the Beast and Waiter free the roots that hold the cafe and brush out its burrs, the Bar brews its Dew and Dozy poppy special and the launcher lands it, and the Steer dodges its stomps. Its wax moths relight candles unless they are fed, and fed ones drop the poppies you need. It is the first boss on the new boss kit, which can also roll brand-new bosses from a seed. See [Old Wickhorn and the boss kit](bosses#old-wickhorn-and-the-boss-kit).
