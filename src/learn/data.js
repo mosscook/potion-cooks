@@ -129,7 +129,7 @@ export const BLOCKS = {
   glow() {
     const T = B.tips, W = B.launch.white;
     return `<div class="two">` +
-      table([`${ic('grow')} Glow in`, ''], [['Serve at the Counter, quick', `+${T.quick}`], ['Serve at the Counter', `+${T.served}`], ['Serve one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
+      table([`${ic('grow')} Glow in`, ''], [['A bottle brewed to order at the Bar', `+${B.bar.tip.base}, +${B.bar.tip.star} more for each star`], ['A rack drink handed over, quick', `+${T.quick}`], ['A rack drink handed over', `+${T.served}`], ['A rack drink to one sipping on the shell', `+${T.impatient}`], ['A launched drink lands', `+${T.launch}`], ['A launched drink calms a feral', `+${T.launchFeral}`], ['White brew hit', `+${W.tip} when it satisfies`],
         ['Shrub, hive, cracked stone (Waiter)', `+${B.caches.shrub.glow}, +${B.caches.hive.glow}, +${B.caches.crack.glow}`], ['Bramble heart', `+${B.bramble.heart.glow}`], ['Clearing a boobytrap', `+${B.traps.bounty}`], ['Shooting down a floating mine (Waiter)', `+${B.mines.bounty}`], ['Sky treasure puff (UFO)', `+${B.sky.kinds.puff.glow}`], ['A buried stash at the end of a trail', `+${Object.values(B.tracks.kinds).map(k => k.glow).join(', +')} (short, winding, long)`], ['A glowcap', `${B.towers.kinds.glowcap.glow[0]} every ${sec(B.towers.kinds.glowcap.every[0])} while the cafe stands near`], ['Cleared swarm wave', `+${B.waves.bounty + B.waves.perWave}, +${B.waves.bounty + 2 * B.waves.perWave}... plus savings`], ['Resting', `${B.rest.regen}/s to ${pct(B.rest.cap)}; in a hollow ${B.rest.hollowRegen}/s to full`]]) +
       table([`${ic('feral')} Glow out`, ''], [['Walking', `about ${B.beetle.glowPerSec} a second at full speed, more on sand and water`], ['Each bot switched on', `${C.bots[0].glowPerSec} a second`], ['A brew', `${B.brew.cost}`], ['A white brew shot', `${W.glow}`], ['A spirit sipping on the shell', `${B.spirits.impatientSipPerSec} a second (half while open)`],
         ['A feral hit', `${B.spirits.feralHit} (${B.spirits.feralHitOpen} while the cafe is open)`], ['Building a tower', `${Object.values(B.towers.kinds).map(k => k.cost).sort((a, b) => a - b).join(', ')}`], ['A pour into a tower', `${B.towers.pour.glow}`], ['Caught by a shadow spirit', `${B.bramble.sapGlow}`]]) + `</div>` +
@@ -233,7 +233,7 @@ export const BLOCKS = {
   // the bosses (content/bosses.js): where each turns up, what it wants, what it pays
   bosses() {
     const BO = B.bosses, ING = Object.fromEntries(C.ingredients.map(g => [g.id, g])), RT = C.route;
-    const want = kind => { const w = kind === 'thornback' ? BO.thornback.head : kind === 'matriarch' ? { want: BO.matriarch.want, topping: BO.matriarch.topping } : { want: 'moss', topping: B.orders.special.toppings.hollow[0] };
+    const want = kind => { const w = kind === 'thornback' ? BO.thornback.head : kind === 'matriarch' ? { want: BO.matriarch.want, topping: BO.matriarch.topping } : { want: 'moss', topping: BO.hollow.topping };
       return `${chip(w.want)} + <span class="chip" style="--c:${ING[w.topping].css}">${esc(ING[w.topping].name)}</span>`; };
     const what = { thornback: `a ${chip('ember', 'drink')} for each of its ${BO.thornback.segs} segments, then the head:`, hollow: `five drinks, mostly`, matriarch: `${BO.matriarch.servings} of:` };
     const rows = BO.list.map(e => {
@@ -281,13 +281,13 @@ export const BLOCKS = {
   'beast-orb'() {
     const O = C.avatars.beast.orb;
     return facts([['Rolls', `${n(O.dist)} in a straight line, about ${sec(O.dist / O.speed + O.dist * O.ease / O.speed)}, faster than a gallop`], ['Hits', `${O.hits} white brew hits on every spirit in its path, each spirit once`],
-      ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
+      ['Way', 'the way the Beast faces, not where the camera looks'], ['Stops', 'at the end of its roll, or on a rock, a high place wall, a hedge or the end of the leash; press Jump to pop out early'], ['Reload', `${sec(O.reload)} (sooner with Spark)`]]);
   },
-  // the stealth potion pounce (sim/pounce.js)
+  // the potion pounce (sim/pounce.js)
   'beast-pounce'() {
     const P = C.avatars.beast.pounce;
-    return facts([['When', 'only while camouflaged'], ['Distance', `${n(P.minDist)} for a tap, up to ${n(P.maxDist)} when held for ${sec(P.charge)}, or slide your thumb on the button to aim it`],
-      ['Splash', `${P.hits} white brew hits on every spirit within ${n(P.splash)} of where it lands; it breaks cracked stones like a bomb`], ['Afterwards', 'the camouflage ends and starts to recharge']]);
+    return facts([['When', 'any time it is on its feet, camouflaged or not'], ['Distance', `${n(P.minDist)} for a tap, up to ${n(P.maxDist)} when held for ${sec(P.charge)}, or slide your thumb on the button to aim it`],
+      ['Splash', `${P.hits} white brew hits on every spirit within ${n(P.splash)} of where it lands; it breaks cracked stones like a bomb`], ['Lands', 'exactly on the ring as it was when you let go'], ['Camouflaged', 'the burst gives it away: the camouflage ends and starts to recharge']]);
   },
 
   // the Waiter's vine climbing and swimming (sim/climb.js, sim/swim.js; content/climb.js, content/swim.js)
@@ -357,19 +357,32 @@ export const BLOCKS = {
     ]);
   },
 
-  // serving at the Counter (sim/orders.js, sim/linger.js): what each extra pays, and the bell, taster and streak
+  // serving rack drinks (sim/sim.js, sim/orders.js, sim/linger.js): what each pays, and the extras
   serving() {
     const T = B.tips, O = B.orders, L = B.linger;
-    return table(['At the window', 'Tip'], [
-      ['A drink to a patron still patient', `${T.quick}`], ['A drink to a patron that waited a while', `${T.served}`], ['A drink to one sipping on the shell', `${T.impatient}`],
-      ['Its order was taken (a ticket)', `+${O.ticket}`], ['Handed over (dragged onto it)', `+${O.handed}`], ['A Hopper caught mid-hop', `+${O.catch}`],
-      ['Each drink in a row (the streak)', `+${O.streak.tipPer} more each time, up to +${O.streak.max * O.streak.tipPer}`],
-      ['A special request with its topping', `x ${O.special.tip}, plus ${O.special.growth} Growth and ${O.special.pebbles} pebble`],
+    return table(['A rack drink', 'Tip'], [
+      ['To a patron still patient', `${T.quick}`], ['To a patron that waited a while', `${T.served}`], ['To one sipping on the shell', `${T.impatient}`],
+      ['Launched to a craving patron', `${T.launch}`], ['Handed over (dragged onto it)', `+${O.handed}`], ['A Hopper caught mid-hop', `+${O.catch}`],
     ]) + facts([
-      ['Tickets on the rail', O.rail], ['Taking an order', `+${O.patience} s patience`], ['The wrong drink handed over', `−${O.wrongPatience} s patience`],
-      ['The bell', `+${O.bell.patience} s for everyone in line, every ${O.bell.cooldown} s`], ['A taster sip', `${O.taster.glow} Glow, once per patron, patience back to full`],
-      ['Streak', `ends after ${O.streak.window} s without a serve`], ['Guests on the stools', `${L.seats.length}, for ${L.time} s, +${L.glowPerSec} Glow a second each`],
+      ['The wrong drink handed over', `−${O.wrongPatience} s patience`], ['Guests on the stools', `${L.seats.length}, for ${L.time} s, +${L.glowPerSec} Glow a second each`],
     ]);
+  },
+
+  // the Bar (sim/bar.js, content/bar.js): the tip ladder, the moods and their fixes, the garnishes' natures, the streak
+  bar() {
+    const R = B.bar, T = B.tips, ING = C.ingredients.filter(g => g.trait), garn = g => `<span class="chip" style="--c:${g.css}"><span class="i">${icon(g.id)}</span>${esc(g.name)}</span>`;
+    const fixes = m => ING.filter(g => m.traits.includes(g.trait)).map(garn).join(' ');
+    const fancy = ING.filter(g => R.fancy.includes(g.trait));
+    const TELL = { sleepy: 'Drowsy rings drift up off it', jittery: 'Quick sparks crackle round it', gloomy: 'A little rain cloud hangs over it', peckish: 'Crumbs fall round its feet' };
+    return table(['Stars', 'Tip', 'How it takes it'], [0, 1, 2, 3].map(k => [k ? '★'.repeat(k) : 'none', `${R.tip.base + k * R.tip.star}`, ['a little sigh', 'a polite nod', 'a happy sway', 'a delighted hop'][k]]).concat([['A rack drink, for comparison', `${T.served}–${T.quick}`, '']])) +
+      table(['Tell', 'Mood', 'Fix it with'], R.moods.map(m => [TELL[m.id] || '', cap(m.id), fixes(m)])) +
+      table(['Nature', 'Garnishes', 'Suits'], [
+        ['Warm', ING.filter(g => g.nature === 'warm').map(garn).join(' '), 'a chilly patron (frost puffs off it)'],
+        ['Cool', ING.filter(g => g.nature === 'cool').map(garn).join(' '), 'a toasty patron (heat flecks waver off it)'],
+        ['Either', fancy.map(garn).join(' '), 'anyone: so rare every mood loves them'],
+      ]) +
+      facts([['A bottle to order costs', `${R.cost} Glow`], ['Its patron waits at least', `${R.patience} s, and its patience pauses while it brews`], ['Three stars also give', `${R.delight.growth} Growth and ${R.delight.pebbles} pebble`],
+        ['The streak', `+${R.streak.tipPer} more each bottle in a row, up to +${R.streak.max * R.streak.tipPer}; it ends after ${R.streak.window} s without one`], ['The Brewor', `misses ${pct(R.brewor.miss)} of its brewing moves and picks the wrong jar ${pct(R.brewor.wrongJar)} of the time`]]);
   },
 
   // the regulars (content/serve.js REGULARS cast)
@@ -383,8 +396,16 @@ export const BLOCKS = {
   // the town's shops: each item, its levels' prices and what each level adds (content/town.js)
   shops(args) {
     const T = townOf(args);
-    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap),
-      s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+    return grid(T.shops.map(s => card(esc(s.name), s.icon, hex(s.cap), s.items.every(it => it.pet)
+      ? `<p>Little pets to take along, just for company (see <a href="pets">Pets</a>).</p>` + table(['Pet', 'Pebbles'], s.items.map(it => [esc(it.name), String(it.levels[0].price)]))
+      : s.items.map(it => `<p><b>${esc(it.name)}</b>: ${esc(it.what.toLowerCase())}.${it.needs ? ` Needs the ${esc(s.items.find(o => o.id === it.needs)?.name || it.needs)} first.` : ''}</p>` + table(['Level', 'Pebbles', 'Adds'], it.levels.map((l, i) => [String(i + 1), String(l.price), esc(fxWords(l.fx))]))).join(''))));
+  },
+  // the pets at Tansy's pet burrow (content/pets.js): how each gets about and its price
+  pets() {
+    const P = B.pets, GOES = { drift: 'Drifts on the breeze', hover: 'Hovers at your shoulder', hop: 'Hops', glide: 'Glides on a silver line', scurry: 'Scurries, rolls up to hurry', flutter: 'Flutters in loops', orbit: 'Circles your head' };
+    const shop = Object.values(B.towns || { hollow: B.town }).flatMap(t => t.shops || []).find(s => s.items.some(i => i.pet));
+    return grid(P.list.map(d => card(esc(d.name), 'pet', hex(d.color),
+      `<p>${esc(d.what)}.</p>` + facts([['Gets about', esc(GOES[d.move] || 'Walks')], ['Pebbles', String(d.price)], shop && ['Sold at', esc(shop.name)]]), '', 'pet:' + d.id)));
   },
   // the townsfolk: who they are and where to find them
   townsfolk(args) {
@@ -407,7 +428,7 @@ export const BLOCKS = {
 
   keys() {
     return table(['Key', 'Does'], [['[[W]] [[A]] [[S]] [[D]]', 'Move, drive'], ['Arrows, mouse', 'Look'], ['[[E]]', 'Enter a station, harvest'], ['[[Q]]', 'Leave'], ['[[1]] [[2]] [[3]] [[4]] [[5]]', 'Drinks, white brew, bots'], ['[[Space]]', 'Fire, brew, jump'],
-      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[F]] or [[C]] again (hold)', 'Beast, while camouflaged: pounce (let go to leap)'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[T]] [[B]]', 'Counter: take the next order, ring the bell'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
+      ['[[T]] (hold), [[C]], [[R]]', 'Beast: tail swing (the move keys swing it), camouflage, rolling orb'], ['[[F]] (hold), or [[C]] again', 'Beast: pounce, let go to leap ([[C]] again only while camouflaged)'], ['[[J]] [[K]] [[L]] [[Tab]]', 'Waiter: mace, roll, lock, next target'], ['[[F]] (hold)', 'Waiter: bow'], ['[[B]] (hold), arrows', 'Waiter: bomb, arrows aim it'], ['[[U]]', 'UFO: morph into the glider and back'], ['[[Z]] [[X]] [[R]] [[G]]', 'UFO: sprinkler, snare, lure, glowcap'], ['[[C]] [[V]]', 'UFO: pour, salvage'], ['[[Space]] / [[Shift]]', 'UFO glider: climb, dive'], ['[[M]]', 'Sound on or off'], ['[[P]]', 'Pause or carry on, for everyone']]
       .map(([k, v]) => [k.replace(/\[\[([^\]]+)\]\]/g, '<kbd>$1</kbd>'), v]));
   },
 

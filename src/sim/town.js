@@ -1,7 +1,8 @@
 // Mushroom Hollow, the town (Moss 2026-12-16: "a little rpg town with shops and npcs for the players to individually
 // run around in"). Between runs the family can go into town: the game is then in phase 'town', a state of its own
 // made from the family's save (newGame(world, { phase: 'town', progress })). Each player walks their own spirit round
-// the square, talks to the townsfolk and buys upgrades for the cafe with the family's pebbles. Once every player has
+// the square, talks to the townsfolk and buys upgrades for the cafe with their own pebbles (sim/purses.js: the run's
+// pebbles are shared out evenly between the players when it ends). Once every player has
 // boarded the cafe again, it sets off on the next run. Layout, shops and lines: content/town.js (balance.town).
 //
 //   S.town     { npcs: [{ id, x, z, h, i (next route point), wait, hold (seconds left facing a talker), with }],
@@ -15,9 +16,10 @@
 // (sim.js) calls stepWalker in town, so a client predicts its own spirit there as on the deck.
 // Events: talk { pid, npc, line, shop }, bought { pid, item, level, price, shop }, cantAfford { pid, item },
 //         needsFirst { pid, item, needs } (an item that needs another one first: content/town.js needs),
-//         soldOut { pid, item }, boarded { pid, on, all }, setOff (everyone is aboard: start the next run).
+//         soldOut { pid, item }, pet { pid, pet } (a pet bought tags along after its buyer: sim/pets.js), boarded { pid, on, all }, setOff (everyone is aboard: start the next run).
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
+import { spend } from './purses.js';
 
 export const TOWN_PHASE = 'town';
 const T = world => world.content.balance.town;
@@ -34,6 +36,7 @@ export function townSpots(world) {
     const h = faceOf(s), ux = Math.sin(h), uz = Math.cos(h);
     shops[s.id] = { keeper: { x: s.x + ux * (s.r + 1.0), z: s.z + uz * (s.r + 1.0), h }, stall: { x: s.x + ux * (s.r + 2.2), z: s.z + uz * (s.r + 2.2), r: 0.9, h } };
     solid.push([s.x, s.z, s.r], [shops[s.id].stall.x, shops[s.id].stall.z, 0.9]);
+    if (s.pen) solid.push(s.pen);   // the pet shop's pen (content/town.js)
   }
   for (const h of TN.houses) solid.push([h.x, h.z, h.r]);
   for (const c of [TN.well, ...(TN.trees || []), TN.pond]) if (c) solid.push(c);
@@ -164,9 +167,10 @@ function buy(S, world, p, item, ev) {
   const price = nextPrice(world, S.prog, item), need = itemDef(world, item)?.needs;
   if (need && !owned(S.prog, need)) { ev.push({ type: 'needsFirst', pid: p.id, item, needs: need }); return; }   // e.g. the Buddy wings need the Buddy basket
   if (price == null) { ev.push({ type: 'soldOut', pid: p.id, item }); return; }
-  if ((S.prog.pebbles | 0) < price) { ev.push({ type: 'cantAfford', pid: p.id, item, price }); return; }
-  S.prog.pebbles -= price; S.prog.town = { ...S.prog.town, [item]: owned(S.prog, item) + 1 };
+  if (!spend(S, p, price)) { ev.push({ type: 'cantAfford', pid: p.id, item, price }); return; }   // from your own purse (sim/purses.js)
+  S.prog.town = { ...S.prog.town, [item]: owned(S.prog, item) + 1 };
   ev.push({ type: 'bought', pid: p.id, item, level: S.prog.town[item], price, shop: shop.id });
+  if (itemDef(world, item).pet) { p.pet = item; ev.push({ type: 'pet', pid: p.id, pet: item }); }   // a new pet tags along at once (sim/pets.js)
 }
 function board(S, world, p, on, ev) {
   if (!inTown(S) || !S.town || S.town.off || !p.tw) return;
@@ -188,7 +192,7 @@ export const feature = {
   commands: {
     talk: { doc: 'npc: talk to a townsfolk within reach (town only; content/town.js npcs); a shopkeeper also opens its shop', phases: [TOWN_PHASE],
       run: (S, world, p, c, ev) => talk(S, world, p, String(c.npc), ev) },
-    buy: { doc: "item: buy the next level of a shop item (town only, standing at that item's shop; costs the family's pebbles)", phases: [TOWN_PHASE],
+    buy: { doc: "item: buy the next level of a shop item for the family's cafe (town only, standing at that item's shop; paid from your own purse, sim/purses.js)", phases: [TOWN_PHASE],
       run: (S, world, p, c, ev) => buy(S, world, p, String(c.item), ev) },
     board: { doc: 'on: climb into the cafe (true) or step back out (false) (town only); when everyone is aboard it sets off', phases: [TOWN_PHASE],
       run: (S, world, p, c, ev) => board(S, world, p, !!c.on, ev) },

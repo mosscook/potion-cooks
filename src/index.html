@@ -23,40 +23,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#060708">
-<script>
-// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
-(() => {
-  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
-  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
-  const stop = e => { if (!zoomed()) e.preventDefault(); };
-  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
-  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
-    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
-    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
-    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
-    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
-    // cancelled touchend also drops the click that buttons listen for.
-    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
-      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
-    let lastEnd = -1e9;
-    document.addEventListener('touchend', e => {
-      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
-      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
-    }, { passive: false });
-  }
-  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
-  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
-  const unzoom = window.__unzoom = () => {
-    if (!zoomed()) return false;
-    vp.content = base + ',minimum-scale=1';
-    setTimeout(() => { vp.content = base; }, 300);
-    return true;
-  };
-  vv?.addEventListener('resize', unzoom);
-  addEventListener('pageshow', unzoom);
-  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
-})();
-</script>
+<!-- no page zoom on the iPad (Safari ignores user-scalable=no), and the log of how it happened when it does: zoom-guard.js -->
+<script src="./zoom-guard.js"></script>
 <title>Spirit cafe prototype</title>
 <meta name="claude:search" content="A playable 3D browser game prototype about tiny forest night spirits running a walking beetle cafe. Steer the beetle down a moonlit forest corridor, run between stations inside it to brew, serve and launch drinks to craving spirits, and keep the shared Glow meter from running out. Drawn as crisp glowing wireframe on black with a tilt-shift miniature look, made for iPad touch controls.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,7 +40,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:non
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}   /* a game control: the zoom guard takes its touches whole */
 h1,.px,button{font-family:"Pixelify Sans",system-ui,sans-serif}
 .ic{width:100%;height:100%;display:block}.ic .f{fill:currentColor}.ic .t{fill:currentColor;fill-opacity:.16}
 /* round icon buttons: every control in the game is one of these (labels only where an icon can't say it) */
@@ -156,6 +124,7 @@ body.watching #bPause{display:none!important}   /* watchers see the pause but ca
 #cafePin i::before{content:"";position:absolute;left:50%;top:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:8px solid currentColor;border-top:0}
 #cafePin::after{content:"";position:absolute;inset:2px;border-radius:50%;border:2px solid currentColor;background:rgba(6,10,12,.85);z-index:-1}
 #toasts{position:fixed;top:calc(var(--T) + 112px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+body.atBar:not(.barBrew) #toasts{top:calc(var(--T) + 176px)}   /* below the Bar's pantry shelf (game/bar-ui.js) */
 #toasts div{font:600 18px "Pixelify Sans",system-ui;padding:3px 14px;border-radius:10px;background:rgba(0,0,0,.72);border:1px solid currentColor;animation:t 2.2s forwards;white-space:nowrap}
 @keyframes t{0%{opacity:0;transform:translateY(6px)}10%,75%{opacity:1;transform:none}100%{opacity:0}}
 /* ---- sticks: the move stick floats under the left thumb, the look stick under the right (touch anywhere on that half) */
@@ -189,8 +158,9 @@ body[data-av=waiter] #bJump{right:calc(var(--R) + 160px);bottom:calc(var(--B) + 
 #bTail.down{background:color-mix(in srgb,var(--avatar) 24%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo{right:calc(var(--R) + 124px);bottom:var(--B);width:80px;height:80px;--k:1}
 #bOrb{right:calc(var(--R) + 128px);bottom:calc(var(--B) + 100px);width:74px;height:74px;--k:1}   /* above Camo, round the Jump corner */
-/* Pounce: only while camouflaged, to the left of Camo; its ring is the camouflage time left */
-#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;animation:p .9s infinite;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+/* Pounce: any time, to the left of Camo; it pulses while the Beast is camouflaged */
+#bPounce{right:calc(var(--R) + 222px);bottom:calc(var(--B) + 8px);width:88px;height:88px;--k:1;background:color-mix(in srgb,var(--avatar) 14%,rgba(6,10,12,.6))}
+#bPounce.camo{animation:p .9s infinite}
 #bPounce.down,#bPounce.on{animation:none;background:color-mix(in srgb,var(--avatar) 30%,rgba(6,10,12,.6));box-shadow:0 0 18px var(--avatar)}
 #bCamo::before,#bOrb::before,#bPounce::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--avatar) calc(var(--k) * 360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);mask:radial-gradient(circle,transparent 61%,#000 62%);opacity:.7;pointer-events:none}
 #bCamo.wait,#bOrb.wait{opacity:.45}
@@ -279,6 +249,16 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 /* Map: back to following the beetle after a drag, in the right corner */
 #bRecenter{position:fixed;right:var(--R);bottom:var(--B);width:88px;height:88px;color:#7fe0d0;border-color:#7fe0d0}
 #bRecenter .ic{width:52%;height:52%}
+/* the Map station's bag of lenses (game/map-bag.js): bottom left, its lenses in a row beside it */
+#bBag{position:fixed;left:var(--L);bottom:var(--B);color:#e9d8b0;border-color:#8a7a60}
+#bBag.on{border-color:#e9d8b0}
+#bBag.open{background:color-mix(in srgb,#e9d8b0 20%,rgba(6,10,12,.6))}
+#bagCard{position:fixed;left:calc(var(--L) + 84px);bottom:calc(var(--B) + 8px);z-index:6;display:flex;gap:10px;padding:8px;border-radius:40px;background:rgba(5,8,10,.92);border:2px solid var(--line)}
+#bagCard[hidden]{display:none}
+#bagCard .btn{width:56px;height:56px;color:var(--lc);border-color:color-mix(in srgb,var(--lc) 45%,transparent)}
+#bagCard .btn .ic{width:54%;height:54%}
+#bagCard .btn.on{background:var(--lc);color:#06100f;border-color:var(--lc)}
+#bagCard .btn.on .n{color:var(--lc)}
 /* Steer: Rest beds the cafe down (sim/rest.js), above the look stick; lit while it rests */
 #bRest{position:fixed;right:calc(var(--R) + 58px);bottom:calc(var(--B) + 186px);width:88px;height:88px;color:#c49bff;border-color:#c49bff}
 #bRest .ic{width:54%;height:54%}
@@ -358,7 +338,7 @@ body[data-av=overseer] #swivel{right:calc(var(--R) + 190px);bottom:calc(var(--B)
 /* ---- watching (watch.js): a spectator sees the HUD and the views, and a bar to pick who and how to follow; no controls */
 body.watching #bLeave,body.watching:not(.kiting) #stick,body.watching:not(.kiting) #swivel,body.watching #act,body.watching #drinks,body.watching #bFire,body.watching #bJump,body.watching #bStir,
 body.watching #bHarvest,body.watching #bTail,body.watching #bCamo,body.watching #bOrb,body.watching #bPounce,body.watching #bRest,body.watching #bots,body.watching #botBrew,body.watching #dots,body.watching #avPick,body.watching #ovBtns,body.watching #wayBtns,body.watching #overlay,
-body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin{display:none!important}
+body.watching #bKeys,body.watching #keysCard,body.watching #evoCard,body.watching #bRecenter,body.watching #navPin,body.watching #bBag,body.watching #bagCard{display:none!important}
 body.watching #growBox{pointer-events:none}body.watching #mGrow{display:none!important}
 body.watching #hud{left:var(--L)}
 #watchBar{position:fixed;left:50%;bottom:var(--B);transform:translateX(-50%);display:flex;gap:12px;align-items:center;z-index:4}
@@ -480,6 +460,8 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
 <button class="btn" id="bPounce" aria-label="Pounce" hidden data-icon="pounce"></button>
 <button class="btn" id="act" aria-label="Enter" hidden></button>
 <button class="btn" id="bRecenter" aria-label="Back to the cafe" hidden data-icon="center"></button>
+<button class="btn" id="bBag" aria-label="Map lenses" aria-expanded="false" hidden data-icon="pack"></button>
+<div id="bagCard" hidden role="group" aria-label="Map lenses"></div>
 <button class="btn" id="bRest" aria-label="Rest" aria-pressed="false" hidden data-icon="rest"></button>
 <div id="navPin" hidden aria-label="Next marker"><i></i><span data-icon="pin"></span></div>
 <div id="overlay"><div class="card" id="card">
@@ -494,7 +476,7 @@ body.watching .lobbyBtn,body.watching #tutorChip{display:none!important}
   <b>1 to 5</b><span>drinks, white brew, bots</span><b>Space</b><span>fire, brew, jump</span>
   <b>J · K · L · Tab</b><span>mace · roll · lock · next</span><b>F (hold)</b><span>bow</span>
   <b>U</b><span>UFO: morph into the glider · back</span><b>Z X R G</b><span>sprinkler, snare, lure, glowcap</span><b>C · V</b><span>pour · salvage</span><b>Space · Shift</b><span>glider: climb · dive</span><b>1 to 4</b><span>waymarks: pin · star · warning · trail</span><b>M</b><span>sound on · off</span>
-  <b>T (hold) · C · R</b><span>Beast: tail · camouflage · orb</span><b>P</b><span>pause · carry on, for everyone</span>
+  <b>T (hold) · C · R</b><span>Beast: tail · camouflage · orb</span><b>P</b><span>pause · carry on, for everyone</span><b>B</b><span>Map: the bag of lenses</span>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js"}}</script>
 <script type="module" src="./game/main.js"></script>

@@ -62,7 +62,7 @@
 import { CONTENT } from '../src/content/index.js';
 import { contentFor } from '../src/content/places.js';
 import { isRoad } from '../src/content/roads.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext } from '../src/sim/index.js';
+import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext, ownsPet } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -76,6 +76,16 @@ export const AWAY_TICKS = 10 * 60 * TICK_HZ;       // a dropped player's spot is
 export const MAX_WATCHERS = 8;                     // spectators (grandparents following along), on top of the players
 export const WATCHER_COMMANDS = ['avatar', 'look', 'name'];   // what a watcher's kite may send
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
+// a player's `who` (src/sim/purses.js: whose purse is whose, from run to run): a hash of its device's TOKEN, so the
+// state every player gets never carries anyone's TOKEN (which would let one page take over another's spirit)
+export function whoFromToken(t) {
+  if (!tokenOk(t)) return null;
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 't' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
 let sharedWorld = null;
 // a world per road (content/roads.js), made once and shared by every room (the first road's is the default world)
 const worlds = new Map();
@@ -137,8 +147,9 @@ export class RoomCore {
     this.conns.set(conn, pid);
     if (token) { this.tokens.set(conn, token); this.heard.set(conn, this.ticks); }
     const p = addPlayer(this.S, this.world, pid);
+    this.setWho(p, token);
     if (again) {
-      for (const k of ['look', 'name', 'avKind', 'ammo']) if (rec.p[k] !== undefined) p[k] = rec.p[k];
+      for (const k of ['look', 'name', 'avKind', 'ammo', 'pet']) if (rec.p[k] !== undefined) p[k] = rec.p[k];
       if (rec.p.mode === 'deck') { p.ax = rec.p.ax; p.az = rec.p.az; } else this.offers.set(pid, { p: rec.p });
     }
     this.events.push({ type: 'joined', pid, players: this.conns.size, ...(again ? { again: true } : {}) });
@@ -211,6 +222,7 @@ export class RoomCore {
     this.kites.delete(conn); removePlayer(this.S, pid); delete this.acks[pid]; this.moveSeq.delete(pid);
     if (tell) send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S });
   }
+  setWho(p, token) { const w = whoFromToken(token); if (w) p.who = w; else delete p.who; }   // (src/sim/purses.js)
   forget(conn) { this.conns.delete(conn); this.tokens.delete(conn); this.heard.delete(conn); }
   close(conn, code, why) { this.closed.add(conn); try { conn.close?.(code, why); } catch { /* already closed */ } }
   leave(conn) {
@@ -264,12 +276,12 @@ export class RoomCore {
   // a new run for everyone in the room (phase 'town': a visit to the town between runs; 'lobby': the practice lobby, a
   // run in phase 'play' with S.lobby set, src/sim/lobby.js), in the world of road `key` (none: the road it is on)
   start(phase = 'play', key = null) {
-    const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name }]));
+    const keep = Object.fromEntries(Object.values(this.S.players).map(p => [p.id, { look: p.look, name: p.name, pet: p.pet }]));
     const lobby = phase === 'lobby'; if (lobby) phase = 'play';
     this.world = this.worldFor(key);
     this.S = newGame(this.world, { seed: this.seed++, phase, progress: this.save });
     if (lobby) makeLobby(this.S, this.world);
-    for (const pid of this.conns.values()) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; }   // spirits keep their looks and names
+    for (const [conn, pid] of this.conns) { const p = addPlayer(this.S, this.world, pid), k = keep[pid]; if (k?.look) p.look = k.look; if (k?.name) p.name = k.name; if (k?.pet && ownsPet(this.S, this.world, k.pet)) p.pet = k.pet; this.setWho(p, this.tokens.get(conn)); }   // spirits keep their looks, names and pets (and purses: setWho)
     if (phase === 'play') for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     else for (const conn of [...this.kites.keys()]) { this.kites.delete(conn); send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S }); }   // no kites in town: just watch, up again next run
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push(phase === 'town' ? { type: 'roomTown' } : { type: 'roomStart', ...(lobby && { lobby: true }) });

@@ -1,6 +1,8 @@
-// The Bar prototype (game/bar-ui.js, sim/bar.js): a tap on a patron's bubble takes its order, the cauldron in the
-// corner brews it, a tap on a pantry jar on the bar garnishes it, the hot button preps it, a flick slides it down the
-// bar to the patron, and a three-star serve shows the star card. A boss special waits on the launcher's button.
+// The Bar (game/bar-ui.js, sim/bar.js, sim/line.js): the patron who is up gets the big bubble and its order starts by
+// itself; the spot button turns you round to the cauldron, which fills the view and brews it; once brewed you are back
+// at the window, where a tap on the pantry shelf above the bar garnishes it (the portion's trait for the mood, its
+// nature, warm or cool, for the temperature), a flick slides it down the bar to the patron, and a three-star serve shows
+// the star card. A boss special waits on the launcher's button.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, openPage, leaveGlade } from './harness.mjs';
@@ -9,7 +11,7 @@ let browser;
 before(async () => { browser = await openBrowser(); });
 after(() => browser?.close());
 
-test('bar: take an order, brew it, garnish from a jar, serve it hot, slide it to the patron', async () => {
+test('bar: the order starts by itself, brew it at the cauldron, garnish from the shelf, slide it to the patron', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
@@ -21,27 +23,36 @@ test('bar: take an order, brew it, garnish from a jar, serve it hot, slide it to
     assert.deepEqual(await page.evaluate(() => __game.CONTENT.stations.filter(s => s.hidden).map(s => s.id).sort()), ['brew', 'counter']);
     await page.evaluate(() => { const S = __game.S; S.cafe.glow = S.cafe.max; S.cafe.pantry.fill(0); S.cafe.pantry[3] = 2; __game.enterStation('bar'); });
     await page.waitForFunction(() => __game.me.mode === 'bar' && __game.S.cafe.open, null, { timeout: 15000 });
-    // one patron in line for Ember, sleepy (Moonpetal, jar 3, is bright: it wakes it up) and by the creek (hot)
+    // one patron in line for Ember, sleepy (Moonpetal, jar 3, is bright: it wakes it up) and toasty (Moonpetal is cool)
     const sid = await page.evaluate(() => {
       const S = __game.S, sp = S.spirits.filter(o => !o.decor);
       for (const s of sp) if (s.state === 'wait' || s.state === 'impatient') { s.state = 'wander'; s.z = 9999; }
       const s = sp[0];
-      Object.assign(s, { kind: 'spirit', want: 0, left: 1, state: 'wait', since: S.time, patience: 999, need: 50, drain: 0, x: S.beetle.x, z: S.beetle.z, mood: 'sleepy', temp: 'hot' });
+      Object.assign(s, { kind: 'spirit', want: 0, left: 1, state: 'wait', since: S.time, patience: 999, need: 50, drain: 0, x: S.beetle.x, z: S.beetle.z, mood: 'sleepy', temp: 'cool' });
       return s.id;
     });
-    // its bubble, once it has walked to its place and stands still
+    // its bubble, the one that is up, once it has walked to its spot and stands still
     await page.waitForFunction(id => {
-      const el = document.querySelector(`#barLayer .bb[data-sid="${id}"]`); if (!el || el.hidden) return false;
+      const el = document.querySelector(`#barLayer .bb.up[data-sid="${id}"]`); if (!el || el.hidden) return false;
       const r = el.getBoundingClientRect(), prev = window.__lastBb; window.__lastBb = r;
       return prev && Math.hypot(r.x - prev.x, r.y - prev.y) < 1;
     }, sid, { timeout: 15000, polling: 250 });
-    await page.click(`#barLayer .bb[data-sid="${sid}"]`);
+    // its order starts by itself: no tap
     await page.waitForFunction(id => __game.S.bar.order?.sid === id && __game.S.cafe.brew?.order === id, sid, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#barPrep').length), 0, 'no hot or iced buttons');
+    // the window first: the shelf shows the pantry with its counts (an empty slot says 0)
+    assert.equal(await page.evaluate(() => __game.barUI.spot), 'serve');
+    await page.waitForFunction(() => document.querySelectorAll('#pantryShelf .pc')[3]?.textContent === '2' && document.querySelectorAll('#pantryShelf .pc')[0]?.textContent === '0', null, { timeout: 15000 });
+    // the spot button turns you round to the cauldron, which fills the view (no shelf there)
+    await page.click('#bBarSpot');
+    await page.waitForFunction(() => __game.barUI.spot === 'brew' && __game.me.barSpot === 'brew' && document.body.classList.contains('barBrew'), null, { timeout: 15000 });
+    assert.equal(await page.isVisible('#pantryShelf'), false, 'no shelf at the cauldron');
+    assert.equal(await page.isVisible('#barTicket'), true, 'the order ticket at the cauldron');
     // brew it: play its mini game from the sim's side until the Bar hears it's brewed
     for (let t = Date.now(); Date.now() - t < 30000;) {
       const q = await page.evaluate(() => {
         const o = __game.S.bar.order, b = __game.S.cafe.brew; if (o.q >= 0) return o.q;
-        if (b?.type === 1) __game.send({ type: 'brewHold', on: !window.__held }), window.__held = !window.__held;
+        if (b?.game === 'pour') __game.send({ type: 'brewHold', on: !window.__held }), window.__held = !window.__held;
         else if (b) __game.send({ type: 'brewTap' });
         return -1;
       });
@@ -49,14 +60,14 @@ test('bar: take an order, brew it, garnish from a jar, serve it hot, slide it to
       await page.waitForTimeout(150);
     }
     assert.ok(await page.evaluate(() => __game.S.bar.order.q >= 0), 'the brew finished for the order');
-    // garnish: tap the Moonpetal jar on the bar
-    await page.waitForFunction(() => { const p = __game.barUI.jarOnScreen(3); return p.z < 1 && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight; }, null, { timeout: 15000 });
-    const jar = await page.evaluate(() => __game.barUI.jarOnScreen(3));
+    // brewed: you are back at the window by yourself
+    await page.waitForFunction(() => __game.barUI.spot === 'serve' && __game.me.barSpot !== 'brew' && !document.body.classList.contains('barBrew'), null, { timeout: 15000 });
+    // garnish: tap the Moonpetal portion on the shelf
+    await page.waitForSelector('#pantryShelf:not([hidden])', { timeout: 15000 });
+    const jar = await page.evaluate(() => __game.barUI.pantryOnScreen(3));
+    await page.waitForTimeout(100);
     await page.mouse.click(jar.x, jar.y);
     await page.waitForFunction(() => __game.S.bar.order.g === 3, null, { timeout: 15000 });
-    // served hot
-    await page.click('#barPrep [data-hot="1"]');
-    await page.waitForFunction(() => __game.S.bar.order.hot === true, null, { timeout: 15000 });
     assert.equal(await page.isVisible('#barBottle'), true, 'the bottle to flick');
     // flick it just hard enough to stop in front of the patron
     await page.evaluate(id => {
@@ -65,11 +76,12 @@ test('bar: take an order, brew it, garnish from a jar, serve it hot, slide it to
       const u = __game.barUI.pxPerUnit; __game.barUI.flick(v * u.x, v * u.y);
     }, sid);
     await page.waitForFunction(id => __game.S.spirits.find(s => s.id === id)?.state !== 'wait', sid, { timeout: 15000 });
-    // the star card: the garnish (Moonpetal) and the serve (hot) were right; the brew star depends on the taps above
+    // the star card: the garnish (Moonpetal) fixed the mood and its nature (cool) suited it; the brew star depends on the taps above
     await page.waitForSelector('#barLayer .star', { timeout: 15000 });
-    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#barLayer .star .row span.ok')].map(e => e.getAttribute('style')).join()), 'color:#e6dcff,color:#ffa060');
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#barLayer .star .row span.ok')].map(e => e.getAttribute('style')).join()), 'color:#e6dcff,color:#9fe2ff');
     assert.equal(await page.evaluate(() => __game.S.bar.order), null, 'the order is done');
     assert.equal(await page.evaluate(() => __game.S.cafe.pantry[3]), 1, 'the garnish came out of the pantry');
+    await page.waitForFunction(() => document.querySelectorAll('#pantryShelf .pc')[3]?.textContent === '1', null, { timeout: 15000 });
     // a boss special waits on the launcher's special button
     assert.equal(await page.isVisible('#bSpecial'), false);
     await page.evaluate(() => { __game.S.bar.specials.push({ i: 0, ing: 6, bid: 'b1', q: 3 }); __game.send({ type: 'leave' }); __game.enterStation('launch'); });

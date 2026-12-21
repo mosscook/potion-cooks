@@ -40,7 +40,7 @@ If it's left coiled too long, its hungry segments **split off as feral thornling
 
 ## Old Hollow
 
-The walking stump from [Patron kinds](patron-kinds). It wants five drinks, mostly Moss, and its ticket at the Counter lists them all at once, often with a topping. Patrons near it wait longer while it is content. Kept waiting, it **stomps** and the bots stumble. See [Serving](serving) for tickets and toppings.
+The walking stump from [Patron kinds](patron-kinds). It wants five drinks, mostly Moss: brew them to order at the [Bar](bar) or serve them off the rack. Its rumour says it likes Amber sap. Patrons near it wait longer while it is content. Kept waiting, it **stomps** and the bots stumble.
 
 Served full, it now pays a **boss reward** on top of its tips.
 

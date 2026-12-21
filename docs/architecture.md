@@ -59,7 +59,8 @@ its rules, its slice of the state and its glue in its own file and **registers**
   sorted line in `src/game/features/index.js`. `toasts` maps sim event types to toasts (`ui.js` calls them);
   `positions` adds things `main.js` interpolates between ticks; `view(ctx)` makes the feature's part of the forest
   view once and returns `{ sync, onEvent, spiritAt }` (`world-view.js` calls them); `chart({ scene, world, over })`
-  adds marks to the Map chart and the minimap and returns `{ sync(S, time) }` (`map-view.js`). The fields and the ctx are
+  adds marks to the Map chart and the minimap and returns `{ lens, sync(S, time, view), count(S) }` (`map-view.js`;
+  how marks may show is in "Symbols" below). The fields and the ctx are
   documented at the top of `src/game/features/index.js`. Brambles, caches, forage, the map, towers and waves are
   set up this way.
 - `test/sim/features.test.js` checks the registries. Give a feature its own test files
@@ -156,6 +157,23 @@ away with `unmark`. The beetle reaching the first marker removes it (`markReache
 chart in its own scene with a top-down orthographic camera (fog as a small texture the grid fills); the Steer player
 sees only the first marker, as a beacon in the forest (`src/game/nav-marker.js`).
 
+## Symbols
+
+Asked 2026-12-20: "too many icons on the map in general... show them only when you get closer or in special view
+modes". `src/game/symbols.js` holds one rule for every feature's marks, so the clutter doesn't creep back:
+
+- **Map chart**: the route, the cafe, avatars, the family's pins and waymarks, and anything urgent. Everything else
+  belongs to a **lens** (`LENSES`: forage, traps, mines, nests, folk) in the Map's bag (`src/game/map-bag.js`, button
+  `#bBag`, card `#bagCard`, lit lenses kept in `localStorage potionCooks.lenses`). A feature's `chart()` names its
+  `lens` and a `count(S)` for the bag, and in `sync(S, time, view)` asks `chartStyle(view, lens, { alert })` per mark:
+  `'badge'` (its icon: lens on), `'dot'` (plain colour: the minimap, or urgent with the lens off) or `null` (hidden).
+  `chartMark()` makes a mark that can be either.
+- **Minimap** (`view.local`): always dots, never icons.
+- **Forest**: an icon badge over a thing shows only up close: `badgeFade(x, z)` from where I am looking (`setSight`,
+  set by `main.js` each frame: my avatar, else the cafe), between `looks.symbols.near`; the UFO and the Kite are scouts
+  and use `looks.symbols.scout`. Far off, the thing shows by its colour (its model, ring, glow).
+- **Colours, not icons**, say what a mark is for. Boss focus points glow in their seat's colour with no seat icon.
+
 ## Patrons
 
 Patron spirits come in kinds, each with its own movement, tastes and tactics. Plain ink spirits (`kind: 'spirit'`)
@@ -205,8 +223,15 @@ many runs; the family's save keeps what lasts.
   shelves, no Launch or Automate (`stationLocked`; entering them gives a `locked` event). A game made without a save
   plays the full-grown beetle, so tests and tools see balance.js's numbers. The forest view swaps the body by the
   stage's `body` (`art/larva.js` or the Cozy beetle).
-- `src/sim/progress.js`: the save (`{ v, stage, evo, pebbles, runs, won, lost }`), folded back in after each molt and
+- `src/sim/progress.js`: the save (`{ v, stage, evo, pebbles, purses, runs, won, lost }`), folded back in after each molt and
   at the end of a run. Online it lives in the Room Durable Object's storage, solo in localStorage (`game/save-store.js`).
+- `src/sim/purses.js` (feature `purses`): each player's own pebbles. At the end of a run `saveAfter` shares the run's
+  pebbles (plus the pot, `save.pebbles`) evenly between the players in `S.players` (`runShare`, `shareOut`; watchers'
+  kites get none) into `save.purses` by `whoOf(p)`; what doesn't divide waits in the pot. A town visit's first tick
+  shares out the pot too, if it gives everyone there a pebble (`pebblesShared`, a save moment: an old save's family
+  pebbles). `buy` spends from the buyer's purse. `who` is set by the room from the device TOKEN, hashed
+  (`whoFromToken` in `worker/room-core.js`), so a purse follows the iPad and no TOKEN is in the state; without a TOKEN
+  (solo, tests) a player is known by its id.
 - `src/sim/rest.js` (feature `rest`): the Steer player beds the cafe down (`rest { on }`). It holds still and shut
   (the `hold` hook), spirits notice it less (the `notice` hook), and Glow comes back up to part of the sac; in a hollow
   (`balance.rest.hollows`, on the path) faster, all the way, and unseen. The stick wakes it. The client draws the
@@ -234,7 +259,7 @@ in"). Between runs the family can go into town from the end card. The town is a 
   `tw` (their spirit in town). Walking is the ordinary `stick` command: `stepPlayer` calls `stepWalker` in town, so
   online prediction works there as on the deck. Commands `talk`, `buy`, `board` run only in town (a feature command
   may list other phases it runs in: `phases: ['town']`). Everyone aboard gives `setOff`: the client (solo) or the room
-  (online) starts the next run. A purchase is a save moment (`bought`): `saveAfter` keeps the pebbles left and
+  (online) starts the next run. A purchase is a save moment (`bought`), paid from the buyer's own purse: `saveAfter` keeps the purses and
   `save.town` (levels by item id); `cafeStats` adds every owned level's `fx` (`upgradeFx`), so a run started from
   that save has the bigger pack (`packSize`), shelf, pantry, sac or cheaper walk.
 - `src/art/town.js`: the houses, stalls (goods out on the counter), square, well, lamps, trees, pond, garden, fence
@@ -245,6 +270,24 @@ in"). Between runs the family can go into town from the end card. The town is a 
   button (talk, shop, board), talk bubbles and the shop card. `main.js` draws the town instead of the forest and
   cabin while `S.phase === 'town'`.
 - Online, `{ t: 'town' }` from the end card takes the room into town (`roomTown`); `setOff` starts the next run.
+
+### Pets
+
+Cosmetic pets (Moss 2026-12-20: "little cosmetic pet/familiars for pebbles"). They change no number in the game.
+
+- `src/content/pets.js` (`balance.pets`): the pets (id, name, line, price, how it moves, colour) and how they keep up.
+  `content/town.js` turns the list into the items of Tansy's pet burrow (`pet: true`, one level, empty `fx`), so buying
+  one is the ordinary `buy` and the family's save keeps it in `save.town` like any upgrade. The shop's `pen` is a
+  little paddock beside the stall (a solid circle in `townSpots`) where every pet waits.
+- `src/sim/pets.js` (feature `pets`): each player's `p.pet` (or none) and the `pet` command (`{ type: 'pet', pet }`,
+  null puts it away), which takes any pet the family owns, in every phase, even paused. Buying a pet also takes it
+  along. The room keeps `pet` with look and name across runs and rejoins (`worker/room-core.js`).
+- `src/art/pets.js`: the paper-look models (`makePet(id)` with `set({ speed, hurry, sit })`), `PET_K` their size beside a
+  spirit, `MOVES` each kind's height and pace. `src/game/pets.js`: `makePetPack`, the follow logic every view shares
+  (behind its owner on the go, beside them as the camera sees it when they stop, pops back if left far behind) and the
+  device's remembered pick (`potion-cooks.pet`, sent on joining). Town (`town-view.js`, also the pen), the cabin
+  (`deck-view.js`) and outside after the Waiter or Beast (`game/features/pets.js`) each run a pack.
+  `src/game/pet-portraits.js` renders the shop card's pictures.
 
 ## Roads and towns
 
@@ -401,7 +444,7 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   in dev mode (localStorage `potionCooks.dev`) until the panel's "Dev mode off" (or `?dev=0`). The menu then has a
   dashed wrench that opens the dev panel (` on a keyboard). The panel is a registry: `CORE` in dev.js (the cafe as a
   whole: all bots, Glow, rack, pantry, Growth, next life stage, pebbles, reset to larva, skip ahead, send spirits home;
-  and the page's tools: sim speed when playing alone, frame stats, dev mode off) plus each client feature's `dev` list
+  and the page's tools: sim speed when playing alone, frame stats, the Zoom log, dev mode off) plus each client feature's `dev` list
   (`game/features/<f>.js`: bosses, waves, map, levels, ferry), grouped Cafe / Run / Spirits / Page. A control is an
   action (optionally `confirm`: two taps), a toggle or a cycle; `keep` ones are remembered on the device and sent again
   into every run that differs (so they work online too: the room takes dev commands from anyone). Sim side, each dev
@@ -409,6 +452,15 @@ Not done yet: sending smaller deltas instead of the whole state, and keeping a r
   for the tester's toast (`game/features/dev.js`). Forced stations never go into the family's save. Reset to larva
   (`devReset`) and Next life stage (`devStage`, sent as `metamorphosed`) do write the save, even from the practice
   lobby (`saveMoment(ev, lobby)`). Pebbles, town upgrades and regulars stay through a reset.
+- Page zoom (`src/zoom-guard.js`, a plain script in every page's head, before the styles): iPad Safari ignores
+  `user-scalable=no`, and its double-tap zoom on a `width=device-width` page is not governed by `touch-action`, so the
+  guard cancels the touch events that would become a zoom (every touch on a `touch-action: none` control, a second
+  finger, a second tap within 700 ms) and dispatches the click a cancelled tap lost. Only where `GestureEvent` exists
+  (Safari); elsewhere it just keeps its log. The header comment has the WebKit reasoning. When the page is zoomed
+  anyway it stands aside, sets `html.page-zoomed` (touch-action becomes `pinch-zoom`, so it can be pinched out), and
+  saves the last touches in localStorage `potionCooks.zoomLog` (five at most). `window.__zoom.text()` prints them on any
+  page; in the game `game/zoom-log.js` shows them in a card, from a menu button that appears once a zoom was saved and
+  from the Dev panel's Zoom log. New pages need the same `<script src="./zoom-guard.js">` line (the build copies it).
 
 ## Artifacts
 

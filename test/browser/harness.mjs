@@ -44,6 +44,10 @@ export async function openUrl(browser, url, { width = 1180, height = 820, init, 
   const page = await ctx.newPage(), errors = [];
   if (stage) await page.addInitScript(([st, ev]) => { if (!localStorage.getItem('potion-cooks.save')) localStorage.setItem('potion-cooks.save', JSON.stringify({ v: 3, stage: st, evo: ev })); }, [stage, evo]);
   if (init) await page.addInitScript(init); // runs before the page's own scripts
+  // PRETEND_SAFARI=1 runs the pages with the zoom guard's cancelling on (src/zoom-guard.js keys on GestureEvent, which only
+  // Safari has): it does not make Chromium behave like Safari, but it shows every touch test still passing when the guard
+  // cancels touches and clicks the taps by hand
+  if (process.env.PRETEND_SAFARI) await page.addInitScript(() => { window.GestureEvent = class extends UIEvent {}; });
   // CPU_THROTTLE=4 npm run test:browser runs the pages as if on a 4x slower CPU (to reproduce slow CI runners)
   if (+process.env.CPU_THROTTLE > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE }); }
   page.on('pageerror', e => errors.push(String(e)));

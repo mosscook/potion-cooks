@@ -126,6 +126,7 @@ test('the family save: runs start from it, a molt or the end of a run folds back
   steps(room, 1);
   assert.equal(room.S.phase, 'won');
   assert.equal(saved.length, 1);
-  assert.equal(saved[0].pebbles, 20 + 9 + Math.floor(room.S.cafe.glow / 10)); assert.equal(saved[0].won, 1);
+  // the family's 20 and the run's, all into the one player's purse (src/sim/purses.js)
+  assert.deepEqual(saved[0].purses, { p1: 20 + 9 + Math.floor(room.S.cafe.glow / 10) }); assert.equal(saved[0].pebbles, 0); assert.equal(saved[0].won, 1);
   assert.deepEqual(room.save, saved[0]);
 });

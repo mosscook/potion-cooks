@@ -24,7 +24,7 @@ export const SECTIONS = [
     ['steer', 'Steer and rest', 'steer'],
     ['bar', 'The Bar (prototype)', 'bar'],
     ['counter', 'The Counter and cafe mode', 'counter'],
-    ['serving', 'Serving: orders, regulars, the streak', 'ticket'],
+    ['serving', 'Serving: the rack, regulars, guests', 'served'],
     ['brewing', 'Brewing', 'brew'],
     ['launch', 'Launch', 'launch'],
     ['map-station', 'The Map', 'map'],
@@ -40,6 +40,7 @@ export const SECTIONS = [
   { id: 'forest', title: 'The forest', icon: 'mushroom', blurb: 'The route, what grows on it, and what hides in it.', pages: [
     ['the-route', 'The route to Mushroom Hollow', 'mushroom'],
     ['town', 'Mushroom Hollow, the town', 'talk'],
+    ['pets', 'Pets', 'pet'],
     ['roads', 'Roads and towns: the Mistfen and Dewmere', 'map'],
     ['foraging', 'Foraging and ingredients', 'pack'],
     ['high-places', 'High places', 'legs'],

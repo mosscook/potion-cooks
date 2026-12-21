@@ -9,8 +9,10 @@ export const DECK_STATIONS = [
   // keeps them for the bots (the Servor at the window, the Brewor at its kettle) and for older saves and tests.
   { id: 'bar', name: 'Bar', x: -4.6, z: 0, color: 0xffb36b },
   { id: 'counter', name: 'Counter', x: -4.6, z: 0, color: 0xffc070, hidden: true },
-  { id: 'brew', name: 'Brew', x: 4.0, z: -1.4, color: 0xc49bff, hidden: true },
-  { id: 'automate', name: 'Automate', x: -3.4, z: -5.0, color: 0x9fb4ff },
+  // the cauldron stands just right of the counter (Moss 2026-12-20: "swap brew with automate station to be to the right of
+  // the counter"): the Bar's brew spot, a step from the window (sim/bar.js barSpot)
+  { id: 'brew', name: 'Brew', x: -3.3, z: -3.4, color: 0xc49bff, hidden: true },
+  { id: 'automate', name: 'Automate', x: 3.6, z: -2.4, color: 0x9fb4ff },
   // the hatch: step out as your avatar (the Beast) and roam outside; Leave brings you back in. Any number of players.
   { id: 'exit', name: 'Exit', x: 3.6, z: -5.6, color: 0x9fb4ff, multi: true },
   // the plan table in the middle of the room: the map of the route, fogged where nobody has been, and the markers

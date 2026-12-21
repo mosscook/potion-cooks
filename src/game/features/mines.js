@@ -1,10 +1,9 @@
 // Floating mines (sim/mines.js) in the client: the thistle mines drifting high over the route (their cores throb
 // faster as one creeps toward an Overseer), the burst when one goes off or an arrow pops it, their marks on the Map and
 // the minimap once spotted, and their toasts.
-import * as THREE from 'three';
 import { makeMine, MINE_LOOK } from '../../art/mines.js';
-import { halo } from '../../art/assets.js';
 import { badgeTexture } from './traps.js';
+import { chartMark, chartStyle } from '../symbols.js';
 import { minesOf, minePos, TICK } from '../../sim/index.js';
 
 const css = hex => '#' + hex.toString(16).padStart(6, '0');
@@ -41,19 +40,18 @@ export const client = {
     }
     return { sync, onEvent };
   },
-  // marks on the Map station's chart and the local minimap (map-view.js): each spotted mine still floating
+  // marks on the Map station's chart and the local minimap (map-view.js), for each spotted mine still floating: behind
+  // the bag's Mines lens on the chart (its badge), a dot on the minimap (game/symbols.js)
   chart({ scene, world, over }) {
     const L = minesOf(world); if (!L.length) return { sync() {} };
-    const marks = L.map(m => {
-      const g = new THREE.Group();
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture('mine', MINE_LOOK.core), transparent: true, depthWrite: false }));
-      s.scale.setScalar(3.6); g.add(s); g.add(halo(MINE_LOOK.core, 5.5, 0.3));
-      g.position.set(m.x, 3, m.z); g.visible = false; scene.add(over(g)); return g;
-    });
+    const marks = L.map(() => chartMark({ scene, over, lens: 'mines', color: MINE_LOOK.core, tex: badgeTexture('mine', MINE_LOOK.core), size: 3.6 }));
+    const live = (T, k) => !!T[k]?.s && !!T[k].a;
     return {
-      sync(S) {
+      lens: 'mines',
+      count: S => S.mines ? L.filter((m, k) => live(S.mines, k)).length : 0,
+      sync(S, time, view) {
         const T = S.mines; if (!T) return;
-        L.forEach((m, k) => { const g = marks[k]; g.visible = !!T[k].s && !!T[k].a; if (g.visible) g.position.set(m.x + T[k].dx, 3, m.z + T[k].dz); });
+        L.forEach((m, k) => marks[k].set(live(T, k) ? chartStyle(view, 'mines') : null, m.x + T[k].dx, m.z + T[k].dz));
       },
     };
   },

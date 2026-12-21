@@ -1,6 +1,7 @@
-// The Beast's stealth potion pounce (Moss, 2026-12-19): only while camouflaged, press Pounce to crouch with a white
-// brew bottle in its mouth, hold to aim farther (or slide the thumb), let go to leap in an arc; the bottle bursts where
-// it lands, white-brew hits for every spirit in the splash, and the burst ends the camouflage.
+// The Beast's potion pounce (Moss, 2026-12-19; any time since 2026-12-20, not only camouflaged): press Pounce to crouch
+// with a white brew bottle in its mouth, hold to aim farther (or slide the thumb), let go to leap in an arc that lands
+// exactly on the aimed spot; the bottle bursts there, white-brew hits for every spirit in the splash, and a burst while
+// camouflaged ends the camouflage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, types, plainSpirit } from './helpers.js';
@@ -13,22 +14,66 @@ function run(a, n, input = {}, targets = null) { const ev = []; for (let i = 0; 
 // press n of Pounce, held (or not), aimed yaw
 const press = (n, held = true, o = {}) => ({ pounce: held, pounceN: n, pounceYaw: 0, ...o });
 
-test('only a camouflaged Beast on its feet can pounce; a press while it cannot is spent', () => {
+test('a Beast on its feet can pounce any time, camouflaged or not; a press while it cannot is spent', () => {
   const a = newAvatar('beast');
   run(a, 1, press(0, false));   // the first count it sees is where it starts
-  assert.ok(!canPounce(a, B));
-  run(a, steps(0.5), press(1));
-  assert.ok(!a.pounce, 'not camouflaged: no crouch');
-  a.camo = 5;
-  run(a, steps(0.2), press(1));
-  assert.ok(!a.pounce, 'the old press does not count once it is camouflaged');
-  const ev = run(a, 1, press(2));
-  assert.deepEqual(types(ev), ['crouch']);
+  assert.ok(canPounce(a, B), 'not camouflaged, and still it can');
+  let ev = run(a, 1, press(1));
+  assert.deepEqual(types(ev), ['crouch'], 'not camouflaged: it crouches all the same');
   assert.ok(a.pounce?.ph === 'crouch');
+  run(a, steps(1.5), press(1, false));
+  assert.ok(!a.pounce, 'leapt and landed');
+  // in the air it can't: that press is spent, not kept for the landing
+  a.ground = false; a.vy = 3; a.y = 1;
+  assert.ok(!canPounce(a, B));
+  run(a, 1, press(2));
+  assert.ok(!a.pounce, 'no crouch in the air');
+  run(a, steps(1), press(2));
+  assert.ok(a.ground && !a.pounce, 'the old press does not count once it lands');
+  // camouflaged it can too
+  a.camo = 5;
+  ev = run(a, 1, press(3));
+  assert.deepEqual(types(ev), ['crouch']);
   // the first count an avatar sees is never a press (a fresh Beast and a client that already pressed a few times)
-  const b = newAvatar('beast'); b.camo = 5;
+  const b = newAvatar('beast');
   run(b, 1, press(7));
   assert.ok(!b.pounce);
+});
+
+test('let go, it lands exactly on the ring as it was while held: a turned view or a stale yaw on the let-go does not move it', () => {
+  // a thumb-aimed pounce: the let-go command carries the view's forward (an old client) or the last aim (this one)
+  for (const releaseYaw of [Math.PI, null, Math.PI / 2]) {
+    const a = newAvatar('beast'); run(a, 1, press(0, false));
+    run(a, steps(0.5), press(1, true, { pounceYaw: Math.PI / 2, pounceDist: 0.6 }));
+    const ring = pounceSpot(a, B);
+    run(a, 1, press(1, false, { pounceYaw: releaseYaw, pounceDist: releaseYaw === null ? undefined : 0.6 }));
+    assert.equal(a.pounce?.ph, 'leap');
+    let n = 0; while (a.pounce && n++ < steps(2)) run(a, 1, {});
+    assert.ok(Math.hypot(a.x - ring.x, a.z - ring.z) < 0.02, `landed on the ring (${a.x.toFixed(3)}, ${a.z.toFixed(3)}) vs (${ring.x.toFixed(3)}, ${ring.z.toFixed(3)}), let-go yaw ${releaseYaw}`);
+  }
+  // a hold that charged by time: the let-go's range (the client's ring) wins over the room's extra charge
+  const a = newAvatar('beast'); run(a, 1, press(0, false));
+  run(a, steps(0.6), press(1));
+  assert.ok(a.pounce.k > 0.5);
+  run(a, 1, press(1, false, { pounceDist: 0.4 }));
+  assert.equal(a.pounce.k, 0.4);
+  assert.ok(Math.abs(Math.hypot(a.pounce.tx - a.x, a.pounce.tz - a.z) - pounceDist(P, 0.4)) < 0.02, 'leaps the range the ring showed');
+});
+
+test('it comes down on the spot on sloping ground too, downhill or up', () => {
+  for (const slope of [-0.35, 0.25]) {
+    const ground = (x, z) => slope * z;
+    const a = newAvatar('beast'); a.y = 0; run(a, 1, press(0, false));
+    const go = (n, i) => stepBeast(a, B, i, AVATAR_DT, ground);
+    for (let i = 0; i < steps(0.7); i++) go(i, press(1, true, { pounceYaw: 0, pounceDist: 1 }));
+    const ring = pounceSpot(a, B), ev = [];
+    ev.push(...go(0, press(1, false, { pounceYaw: 0, pounceDist: 1 })));
+    let n = 0; while (a.pounce && n++ < steps(2)) ev.push(...go(0, {}));
+    const boom = ev.find(e => e.type === 'boom');
+    assert.ok(boom, 'burst');
+    assert.ok(Math.hypot(boom.x - ring.x, boom.z - ring.z) < 0.02, `slope ${slope}: burst at (${boom.x}, ${boom.z}), ring (${ring.x.toFixed(2)}, ${ring.z.toFixed(2)})`);
+    assert.ok(Math.abs(a.y - ground(a.x, a.z)) < 1e-6, 'on the ground');
+  }
 });
 
 test('crouched it is rooted, and holding aims it farther; a tap still pounces the shortest way', () => {
@@ -104,10 +149,14 @@ test('in the game: the burst lands white hits on a patron, ends the camouflage, 
   assert.ok(s.whiteHits >= P.hits || s.state === 'content', `the patron took ${s.whiteHits} white hits`);
   assert.ok(ev.some(e => e.type === 'camoOff' && e.pid === 'p1'), 'the burst gives it away');
   assert.ok(!(p.av.camo > 0) && p.av.camoCD > 0, 'recharging');
-  // not camouflaged any more: a press does nothing
-  assert.ok(!types(g.cmd('avatar', press(2))).includes('av'));
-  g.run(g.secs(0.5));
-  assert.ok(!p.av.pounce);
+  // not camouflaged any more: it still pounces (Moss, 2026-12-20), and the recharge goes on
+  g.run(g.secs(0.3));
+  const ev2 = [...g.cmd('avatar', press(2))];
+  assert.ok(ev2.some(e => e.type === 'av' && e.act === 'crouch'), 'crouches out of camouflage');
+  ev2.push(...g.cmd('avatar', press(2, false)));
+  for (let i = 0; i < g.secs(1.5); i++) ev2.push(...g.run(1));
+  assert.ok(ev2.some(e => e.type === 'av' && e.act === 'boom' && e.by === 'pounce'), 'and bursts');
+  assert.ok(!p.av.pounce && p.av.camoCD > 0, 'the camouflage recharge carries on');
 });
 
 test('a pounce bursting by a cracked stone breaks it open, as a bomb does', () => {

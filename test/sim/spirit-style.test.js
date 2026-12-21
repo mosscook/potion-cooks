@@ -6,6 +6,8 @@ import { STYLE_DEFAULT, STYLE_FIELDS, HAIR_IDS, ACC_IDS, MOVES, NAME_MAX, cleanN
 import { HAIR_IDS as ART_HAIR, HAIR_STYLES, HAIR_DEFAULTS, addHair } from '../../src/art/hair.js';
 import { ACC_IDS as ART_ACC, ACCESSORIES, accessoryStrand } from '../../src/art/accessories.js';
 import { setup } from './helpers.js';
+import * as THREE from 'three';
+import { legColor } from '../../src/art/clay-spirit.js';
 
 test('the style code knows every hair cut the art draws (for old codes), and every wire accessory, in the same order', () => {
   assert.deepEqual(HAIR_IDS, ART_HAIR); assert.deepEqual(ACC_IDS, ART_ACC);
@@ -20,6 +22,18 @@ test('hair cuts and the pogo stick are retired: every style is cleaned to no hai
   const KEYS = Object.keys(STYLE_FIELDS), full = encodeStyle({ ...STYLE_DEFAULT, color: 0x5cc8ff });
   const before = decodeStyle(full.slice(0, full.length - (KEYS.length - KEYS.indexOf('acc')) - 4));
   assert.equal(before.acc, 'none'); assert.equal(before.wire, -1); assert.equal(before.color, 0x5cc8ff);
+  // codes from before the two-colour fill and leg colours: the tips burn warm and the legs match the flame
+  const older = decodeStyle(full.slice(0, full.length - 10));
+  assert.equal(older.color2, -1); assert.equal(older.legColor, -1); assert.equal(older.color, 0x5cc8ff);
+  const both = { ...STYLE_DEFAULT, color2: 0xffe066, legColor: 0xff7ad9 };
+  assert.deepEqual(decodeStyle(encodeStyle(both)), cleanStyle(both));
+});
+
+test('legs take their own colour, or a shade of the flame', () => {
+  const pal = { outer: new THREE.Color(0x5cc8ff) };
+  assert.equal(legColor({ legColor: 0xff7ad9 }, pal).getHex(), 0xff7ad9);
+  assert.equal(legColor({ legColor: -1 }, pal).getHex(), new THREE.Color(0x5cc8ff).multiplyScalar(0.8).getHex());
+  assert.equal(legColor({}, pal).getHex(), legColor({ legColor: -1 }, pal).getHex());
 });
 
 test('every wire accessory is one strand of wire, round the head', () => {

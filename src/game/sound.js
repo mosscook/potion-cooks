@@ -15,7 +15,7 @@ import { voiceOf, say as sayRecipe } from './spirit-voice.js';
 // big moments: they cut through, turning everything else (and the music) down for a moment
 const BIG = { feral: 0.7, frenzy: 1, boss: 1.2, waveWarn: 0.9, wave: 0.8, rush: 0.8, feralHit: 0.45, bossWon: 1, waveCleared: 0.8, won: 1.2, lost: 1.2, molted: 1, metamorphosed: 1, stomp: 0.5 };
 // a spirit speaks up in its own voice (spirit-voice.js) when it does these: ask = a rising hello / question
-const SPEAKS = { joined: { words: 3, ask: true }, marked: { words: 2, ask: true }, bell: { words: 2 }, askBrew: { words: 2, ask: true }, pause: { words: 2 }, boarded: { words: 3, ask: true } };
+const SPEAKS = { joined: { words: 3, ask: true }, marked: { words: 2, ask: true }, askBrew: { words: 2, ask: true }, pause: { words: 2 }, boarded: { words: 3, ask: true } };
 // big moments that get a musical sting over the run music (song.stings)
 const STINGS = { boss: 'boss', bossWon: 'cleared', waveCleared: 'cleared', won: 'won' };
 
@@ -31,7 +31,6 @@ ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/over
 ROUTE.pounce ??= 'lob';   // the Beast leaps in its pounce (sim/pounce.js; the burst is a 'boom')
 ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
 ROUTE.wisp ??= 'cache'; ROUTE.wade ??= 'splash'; ROUTE.road ??= 'mode';   // the Mistfen's wisps and puddles, a road picked in town (sim/wisps.js, sim/puddles.js, sim/travel.js) till the bank has their own
-ROUTE.askBrew ??= 'bell';   // the Counter or Launcher asks the brewer for a drink (sim/asks.js), till the bank has a sound of its own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
 const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them

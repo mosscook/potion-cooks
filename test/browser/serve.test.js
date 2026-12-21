@@ -1,6 +1,6 @@
-// Serving at the Counter in the prototype (game/counter-ui.js): an order bubble over each patron in line, a tap on
-// it takes the order (the ticket shows on the strip at the Counter and at Brew), a bottle dragged onto a patron is
-// handed to it, a plain tap on a drink button still serves, and the bell rings.
+// Serving rack drinks at the old Counter (game/counter-ui.js): a bubble over each patron in line with the drink it
+// wants, a bottle dragged onto a patron is handed to it, and a plain tap on a drink button still serves. (The ticket
+// rail, the bell and the taster sip are retired.)
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, openPage, leaveGlade } from './harness.mjs';
@@ -18,7 +18,7 @@ const lineUp = page => page.evaluate(() => {
   return sp.slice(0, 3).map(s => s.id);
 });
 
-test('counter: take an order, hand a bottle over, ring the bell', async () => {
+test('counter: a bubble over each patron, hand a bottle over, tap to serve', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
@@ -26,6 +26,9 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     await page.waitForFunction(() => __game.S.phase === 'play', null, { timeout: 5000 });
     await page.evaluate(() => { const C = __game.CONTENT.balance; C.crowds.group.first = C.crowds.rush.first = 1e9; __game.S.crowd.groupT = __game.S.crowd.rushT = 1e9; __game.S.regulars.t = 1e9; });
     await leaveGlade(page);   // no patron comes into the Lantern Glade round the start
+    // the old Counter's fan of patrons, not the Bar's line (sim/line.js puts the next ones behind the one who's up, where
+    // their bubbles can overlap from the Counter's view), and no Brewor taking their orders
+    await page.evaluate(() => { __game.CONTENT.balance.bar.line = null; __game.S.cafe.bots.brew = false; });
     await page.evaluate(() => __game.enterStation('counter'));
     await page.waitForFunction(() => __game.me.mode === 'counter' && __game.S.cafe.open, null, { timeout: 15000 });
     const ids = await lineUp(page);
@@ -39,12 +42,7 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
       const still = prev && b.every((o, k) => Math.hypot(o.x - prev[k].x, o.y - prev[k].y) < 1);
       return apart && still;
     }, ids, { timeout: 15000, polling: 250 });
-    assert.equal(await page.isVisible('#bBell'), true, 'the bell at the Counter');
-    // a tap on the first patron's bubble takes its order
-    const b0 = (await page.evaluate(() => __game.counterUI.bubbles)).find(b => b.sid === ids[0]);
-    await page.mouse.click(b0.x, b0.y - 30);
-    await page.waitForFunction(id => __game.S.orders.rail.some(t => t.sid === id), ids[0], { timeout: 15000 });
-    await page.waitForFunction(() => !document.getElementById('rail').hidden && document.querySelectorAll('#rail .tk').length === 1, null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#bBell, #rail').length), 0, 'no bell, no ticket rail');
     // drag drink 1 onto the second patron: handed over
     // (the patrons are still walking into line on a slow runner, so follow the bubble until it lights as the target)
     const spotOf = id => page.evaluate(id => __game.counterUI.spots.find(p => p.sid === id), id);
@@ -67,14 +65,8 @@ test('counter: take an order, hand a bottle over, ring the bell', async () => {
     // a plain tap on a button serves the first who wants it, as before
     await page.click('#drinks .drink[data-i="2"]');
     await page.waitForFunction(id => __game.S.spirits.find(s => s.id === id)?.state !== 'wait', ids[2], { timeout: 15000 });
-    // the bell
-    await page.click('#bBell');
-    await page.waitForFunction(() => __game.S.orders.bellT > 0, null, { timeout: 15000 });
-    // Brew shows the strip too (the Brewer can't see the line)
     await page.evaluate(() => { __game.send({ type: 'leave' }); __game.enterStation('brew'); });
     await page.waitForFunction(() => __game.me.mode === 'brew', null, { timeout: 15000 });
-    await page.waitForFunction(() => !document.getElementById('rail').hidden, null, { timeout: 15000 });
-    assert.equal(await page.isVisible('#bBell'), false, 'the bell is the Counter\'s');
     assert.equal(await page.evaluate(() => __game.counterUI.bubbles.length), 0, 'no bubbles away from the window');
     assert.deepEqual(errors, []);
   } finally { await close(); }

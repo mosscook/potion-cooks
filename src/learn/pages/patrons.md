@@ -16,7 +16,7 @@ Every patron follows the same path. Where it ends up depends on you.
 
 1. **Wandering.** It drifts about. As the cafe comes near, it starts getting **hungry**.
 2. **Craving.** Hungry enough, it heads for the cafe once it notices it (from 50 away, or 75 while the cafe is open).
-3. **Waiting.** At the window it joins the **line**, which fans out in front of the counter. It waits patiently for a while.
+3. **Waiting.** At the window it joins the **line**: the patron who is up stands at the bar, the others wait in loose rows behind. It waits patiently for a while, and if the cafe walks on it follows in a snaking line. See [Who is up](bar#who-is-up).
 4. Then one of these:
    - **Served**: it gets its drink, tips the cafe, and floats away **content**. Some kinds want several drinks first.
    - **Impatient**: its patience runs out. It climbs onto the cafe's shell and **sips Glow** until it is full, then leaves with no tip. Serve it to get it off.
@@ -36,7 +36,7 @@ Calm ferals faster from a distance: a launched drink it wants (+5 Glow tip), or 
 | Do | Because |
 | --- | --- |
 | Open the cafe for a crowd | Spirits get hungry half as fast and wait much longer while it's open |
-| Serve quickly | A quick serve tips 16; a late one 12; one on the shell only 5 |
+| Serve quickly | A quick rack drink tips 16; a late one 12; one on the shell only 5. A bottle brewed to order at the [Bar](bar) tips 12 to 33 |
 | Keep the rack stocked with what's coming | A line you can't serve turns impatient |
 | Launch at the ones the window can't reach | Striders and flying Duskwings never queue |
 | Calm ferals early | Each bite is 5 Glow |

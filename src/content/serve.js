@@ -1,33 +1,11 @@
-// Serving at the Counter (Moss, 2026-12-16: "the counter/server experience is a bit lackluster... make it better and
-// more significant", then "Let's do them all!"). Four parts, all first guesses:
-//
-//   ORDERS (sim/orders.js): the Counter worker taps a patron in line to take its order, and a ticket clips onto the
-//   rail by the cauldron, where the Brewer sees it. Some orders are special requests: a drink topped with an
-//   ingredient from the pantry (foraged by the Beast), or the Old Hollow's long order. Handing a bottle to a patron
-//   (drag it onto them) is the proper way to serve; each kind takes it its own way. Serving the right drinks in a row
-//   builds a streak; the bell calms the whole line; a taster sip buys one patron time.
-//     rail: tickets at once · patience: seconds a patron's patience goes up when its order is taken · ticket: extra
-//     tip for serving a ticketed patron · handed: extra tip for handing it over (drag) instead of a button · catch:
-//     extra tip for handing a Hopper its drink mid-hop · wrongPatience: patience lost when handed the wrong drink
-//     special: chance an order is a special request, by patron kind (spirit = the plain patron); tip: x the tip when
-//       it comes with its topping; growth, pebbles: extra on top; toppings: what each kind likes on top (ingredient ids)
-//     streak: window (seconds a streak waits for the next serve), tipPer (extra tip per step), max (steps that count)
-//     bell: cooldown, patience (seconds added to everyone waiting; patrons sipping on the shell climb back down)
-//     taster: glow (cost), once per patron; patience back to full
-//     shy: a Pillbug in line curls up now and then (chance a second, seconds): curled, it won't take a drink
+// Serving at the window (sim/orders.js; Moss, 2026-12-16): handing a drink to a chosen patron, and each kind's own way of
+// taking it. The Counter's ticket rail, special requests, bell and taster retired with the unified design (Moss
+// 2026-12-20: the Bar takes the orders and reads the patrons; its streak is content/bar.js streak).
+//   handed: extra tip for handing a drink to a chosen patron instead of the first in line · catch: extra tip for
+//   handing a Hopper its drink mid-hop · wrongPatience: patience lost when handed the wrong drink
+//   shy: a Pillbug in line curls up now and then (chance a second, seconds): curled, it won't take a drink
 export const ORDERS = {
-  rail: 6, patience: 8, ticket: 4, handed: 2, catch: 4, wrongPatience: 4,
-  special: {
-    chance: { spirit: 0.15, drifter: 0.3, hopper: 0.3, inchling: 0.35, pillbug: 0.45, duskwing: 0.45, hollow: 1 },
-    tip: 2, growth: 2, pebbles: 1,
-    toppings: {
-      spirit: ['emberberry', 'dewdrop', 'mossbulb'], drifter: ['moonpetal'], hopper: ['puffcap'], inchling: ['ambersap'],
-      pillbug: ['mossbulb', 'ambersap'], duskwing: ['moonpetal', 'starmoth'], hollow: ['ambersap', 'thornrose'], strider: ['thornrose'],
-    },
-  },
-  streak: { window: 22, tipPer: 1, max: 8 },
-  bell: { cooldown: 35, patience: 10 },
-  taster: { glow: 1 },
+  handed: 2, catch: 4, wrongPatience: 4,
   shy: { chance: 0.06, curl: 1.8 },
 };
 

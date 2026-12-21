@@ -10,6 +10,7 @@ import { makeLarvaCafe } from '../art/larva.js';
 import { makePatron } from '../art/patrons.js';
 import { lerp, ease, townSpots, npcDef } from '../sim/index.js';
 import { playerSpirit, inkSpirit, inkStep } from './world-view.js';
+import { makePetPack } from './pets.js';
 
 // sizes in town units: players' spirits, townsfolk rigs (patron kinds), the parked cafe
 export const TOWN_LOOK = { spirit: 1.0, folk: 1.1, plain: 0.85, cafe: 1.4, cam: { up: 13, back: 8.5, ahead: 1.2, fov: 40 }, fog: [18, 52] };
@@ -55,6 +56,19 @@ export function makeTownView(world, { looks }) {
     folk.set(n.id, f); return f;
   }
 
+  // ---- pets: each player's tags along after their spirit (game/pets.js); the pet shop's critters play in its pen
+  const solid = spots.solid, PF = world.content.balance.pets?.follow;
+  const bump = (p, r) => { for (const [x, z, rr] of solid) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = rr + r; if (d < m && d > 1e-4) { p.x = x + dx / d * m; p.z = z + dz / d * m; } } };
+  const pets = makePetPack(scene, { scale: L.spirit, bump, follow: PF });
+  const penShop = TN.shops.find(s => s.pen), penPets = makePetPack(scene, { scale: L.spirit, follow: PF });
+  const penList = penShop ? (world.content.balance.pets?.list || []).map((d, i) => ({ key: 'pen:' + d.id, pet: d.id, x: penShop.pen[0], z: penShop.pen[1], h: 0, show: true, exact: true, i })) : [];
+  function penSpots(t) {   // each critter ambles between spots in the pen, a new one every few seconds
+    const [px, pz, pr] = penShop.pen;
+    for (const e of penList) { const n = Math.floor(t / (3 + e.i * 0.7) + e.i * 0.37), a = n * 2.39996 + e.i * 1.7, r = pr * 0.62 * (0.35 + ((n * 7 + e.i * 3) % 5) / 6.5);
+      e.x = px + Math.sin(a) * r; e.z = pz + Math.cos(a) * r; }
+    return penList;
+  }
+
   let focus = new THREE.Vector3(G.spawn[0], 0, G.spawn[1]), camInit = false;
   function sync(S, me, dt, t, aspect) {
     if (!S.town) return;
@@ -73,6 +87,10 @@ export function makeTownView(world, { looks }) {
       if (w.g.visible) inkStep(w.ink, w.g.position.x, w.g.position.z, dt, t, p.tw.h, cam);
     }
     for (const [pid, w] of walkers) if (!S.players[pid]) { scene.remove(w.g); walkers.delete(pid); }
+    const petList = [];
+    for (const p of Object.values(S.players)) { const w = walkers.get(p.id); if (w && p.pet) petList.push({ key: p.id, pet: p.pet, x: w.g.position.x, z: w.g.position.z, h: p.tw.h, show: !p.tw.board && w.k > 0.5 }); }
+    pets.sync(petList, dt, t, cam);
+    if (penShop) penPets.sync(penSpots(t), dt, t);
     // townsfolk: placed where the sim has them, facing the way they go (or whoever they are talking to)
     for (const n of S.town.npcs) {
       const f = folkFor(n), def = npcDef(world, n.id);
@@ -96,5 +114,5 @@ export function makeTownView(world, { looks }) {
   function npcHead(id, out) { const f = folk.get(id); if (!f || f.px === undefined) return null; return out.set(f.px, headY[npcDef(world, id).kind] ?? 1.5, f.pz); }
   // name tags (main.js): the players' spirits walking about -> [{ pid, e }]
   function nameSpots(S, out = []) { for (const [pid, w] of walkers) if (w.g.visible && w.k > 0.5) out.push({ pid, e: w.ink.e }); return out; }
-  return { scene, cam, sync, npcHead, nameSpots, look: L, reset() { camInit = false; } };
+  return { scene, cam, sync, npcHead, nameSpots, look: L, pets, penPets, reset() { camInit = false; } };
 }

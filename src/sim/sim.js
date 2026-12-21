@@ -12,7 +12,7 @@
 import { clamp, lerp, angDiff, ease } from './math.js';
 import { isStyleCode, cleanName } from '../content/spirit-style.js';
 import { rand, range, pick } from './rng.js';
-import { newBrew, stirTap, pourHold, pickSpore, brewTick } from './brew.js';
+import { newBrew, stirTap, pourHold, pickSpore, brewTick, gameOf } from './brew.js';
 import { newAvatar, stepAvatar, AVATAR_DT } from './avatar.js';
 import { stepBeast } from './beast.js';
 import { unroll } from './orb.js';
@@ -29,7 +29,9 @@ import { stepWalker, inTown, avatarUpgrades } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { levelCfg, handsOf } from './levels.js';
-import { navigate as crewNavigate, dozing, servorPick, servorOrder, breworPick, breworIngredient, launchorPick } from './crew.js';
+import { barYield } from './bar.js';
+import { lineSpots } from './line.js';
+import { navigate as crewNavigate, dozing, servorPick, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
 
 export const TICK_HZ = 30, TICK = 1 / TICK_HZ;
@@ -236,11 +238,11 @@ function applyCommand(S, world, c, ev) {
     case 'drink': drinkAction(S, world, p, c.i | 0, ev, Number.isInteger(c.sid) ? c.sid : null); break;
     case 'fire': fire(S, world, p, +c.x, +c.z, ev); break;
     case 'brewTap': { const b = S.cafe.brew; if (!brewing(p) || !b) break;
-      if (b.type === 0) brewEvent(S, world, stirTap(S, b, world.content.balance.brew), ev);
-      else if (b.type === 2) brewEvent(S, world, pickSpore(b), ev);
+      if (gameOf(b) === 'stir') brewEvent(S, world, stirTap(S, b, world.content.balance.brew), ev);
+      else if (gameOf(b) === 'pick') brewEvent(S, world, pickSpore(b), ev);
       break; }
-    case 'brewHold': { const b = S.cafe.brew; if (!brewing(p) || !b || b.type !== 1) break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
-    case 'pickSpore': { const b = S.cafe.brew; if (!brewing(p) || !b || b.type !== 2) break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
+    case 'brewHold': { const b = S.cafe.brew; if (!brewing(p) || !b || gameOf(b) !== 'pour') break; brewEvent(S, world, pourHold(S, b, world.content.balance.brew, !!c.on), ev); break; }
+    case 'pickSpore': { const b = S.cafe.brew; if (!brewing(p) || !b || gameOf(b) !== 'pick') break; brewEvent(S, world, pickSpore(b, c.k | 0), ev); break; }
     case 'avatar': applyMove(p, c); break;
     case 'avatarTap': { if (p.mode !== 'exit' || !p.av || !TAP_ACTS.includes(c.act)) break;
       p.avTaps ??= []; if (p.avTaps.length < 8) p.avTaps.push({ act: c.act, dir: Math.sign(+c.dir || 0), id: c.id ?? null }); break; }
@@ -296,7 +298,7 @@ function drinkAction(S, world, p, i, ev, sid = null) {
   if (i < 0 || (i > 2 && p.mode !== 'automate' && !(p.mode === 'launch' && (i === world.content.whiteAmmo || i === specialAmmo(world))))) return;
   if (p.mode === 'counter') serveAtCounter(S, world, i, p.id, ev, sid);
   else if (p.mode === 'launch') p.ammo = i;
-  else if (p.mode === 'brew' || (p.mode === 'bar' && !S.bar?.order)) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on (sim/bar.js)
+  else if (p.mode === 'brew' || (p.mode === 'bar' && (!S.bar?.order || barYield(S, world, p.id, i, API)))) startBrew(S, world, p, i, ev);   // at the Bar, a batch for the rack while nobody's order is on, or yours hasn't started (sim/bar.js)
   else if (p.mode === 'automate') {   // a bot the cafe doesn't have yet (its evolution, content/bots.js evo) stays off
     const bot = world.content.bots[i]; if (!bot || (!S.cafe.bots[bot.id] && !hasBot(S, bot))) return;
     S.cafe.bots[bot.id] = !S.cafe.bots[bot.id]; ev.push({ type: 'bot', bot: bot.id, on: S.cafe.bots[bot.id] });
@@ -479,6 +481,7 @@ function stepSpirits(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, SP = world.content.balance.spirits, live = isLive(S), open = C.open;
   const r = right(B), f = fwd(B), cpx = B.x + r.x * 2.9, cpz = B.z + r.z * 2.9, half = world.route.halfWidth;
   const q = queue(S), waiting = q.filter(o => o.state === 'wait').length; let qi = 0, ii = 0; C.ferals = 0; C.cling = 0;
+  const spots = lineSpots(S, world, q);   // the line along the bar, or snaking after the walking cafe (sim/line.js); null: the fan below
   // a content Old Hollow calms the patrons around it
   const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
@@ -520,6 +523,7 @@ function stepSpirits(S, world, dt, ev) {
         const k = qi; qi += K?.queueSlots || 1;   // an inchling takes up more of the line
         const side = k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5 : 0; // the queue fans out in front of the window
         tx = cpx + r.x * (k * 0.9) + f.x * side; tz = cpz + r.z * (k * 0.9) + f.z * side; sp = 7;
+        const at = spots?.get(s.id); if (at) [tx, tz] = at;
         if (s.patience <= 0) {
           if (s.kind === 'drifter') { s.state = 'leave'; s.fade = 0; ev.push({ type: 'driftedOff', sid: s.id }); }
           else { s.state = 'impatient'; ev.push({ type: 'impatient', sid: s.id, want: s.want }); if (s.kind === 'hollow') stomp(S, world, s, ev, false); }
@@ -580,18 +584,18 @@ function stepBots(S, world, dt, ev) {
   const awake = live && !dozing(S, world);   // bedded down, the bots doze (sim/crew.js)
   // A person supersedes the bot at its station (Moss, 2026-12-18): the Navigator, the Servor and the Launchor stop
   // while someone works Steer, the Counter or Launch. Only Brew is shared: the Brewor and a person brew side by side.
-  // Servor: the patron closest to giving up first; writes tickets (sim/crew.js)
+  // Servor: the patron closest to giving up first, from the rack (sim/crew.js); never the one whose drink the Bar is
+  // making (the Brewor runs the Bar to order when nobody is there: sim/bar.js)
   if (awake && C.bots.serv && !workerAt(S, 'counter') && !workerAt(S, 'bar')) {
     C.servT -= dt;
     if (C.servT <= 0) {
       C.servT = serv.every;
-      const line = queue(S), s = (!world.content.balance.counter.onlyWhenOpen || C.open) && servorPick(S, world, line.filter(q => C.rack.includes(q.want) && willTake(S, world, q)));
+      const mine = S.bar?.order?.sid, line = queue(S), s = (!world.content.balance.counter.onlyWhenOpen || C.open) && servorPick(S, world, line.filter(q => q.id !== mine && C.rack.includes(q.want) && willTake(S, world, q)));
       if (s) serveAtCounter(S, world, s.want, 'serv', ev, s.id);
-      else servorOrder(S, world, line, ev);
     }
   }
-  // Brewor: brews 2 of what the rail, the line and the spirits nearby want most when the rack runs low (sim/crew.js),
-  // in its own pot, whether or not a person is brewing too
+  // Brewor: brews 2 of what the line and the spirits nearby want most when the rack runs low (sim/crew.js), in its own
+  // kettle, whether or not a person is brewing too (and, with nobody at the Bar, it also brews to order there: sim/bar.js)
   const best = awake && C.bots.brew && !C.botBrew && C.rack.length < Math.min(brew.rackBelow, stats(S, world).rack) && C.glow > BAL.brew.cost + brew.glowReserve ? breworPick(S, world) : -1;
   if (best >= 0) {
     addGlow(S, -BAL.brew.cost, 'brew'); C.botBrew = { type: best, t: 0, T: brew.time };

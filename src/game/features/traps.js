@@ -1,10 +1,11 @@
 // Boobytraps (sim/traps.js) in the client: the traps once someone has spotted them, a floating badge over each with
-// the icon of the avatar that clears it, the burrs that stick to a caught Overseer, their marks on the Map and the
-// minimap, and their toasts. A trap nobody has spotted yet is not drawn at all: that is the point of spotting.
+// the icon of the avatar that clears it (up close only, game/symbols.js), the burrs that stick to a caught Overseer,
+// their marks on the Map and the minimap, and their toasts. A trap nobody has spotted yet is not drawn at all: that is
+// the point of spotting.
 import * as THREE from 'three';
 import { makeTrap, makeBurrs, TRAP_LOOK } from '../../art/traps.js';
-import { halo } from '../../art/assets.js';
 import { icon } from '../icons.js';
+import { chartMark, chartStyle, badgeFade } from '../symbols.js';
 import { trapsOf, trapHolder } from '../../sim/index.js';
 
 const BADGE = 0.075;   // the badge's size on screen (a share of the view's height), the same near and far
@@ -42,7 +43,7 @@ export const client = {
     const views = L.map(t => {
       const m = makeTrap(t, TK.kinds[t.kind]); m.root.position.set(t.x, t.y, t.z); m.root.visible = false; scene.add(m.root);
       const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(TK.kinds[t.kind].clearedBy, TRAP_LOOK[t.kind].color), transparent: true, depthWrite: false, sizeAttenuation: false }));
-      badge.scale.setScalar(BADGE); badge.renderOrder = 3; badge.visible = false; scene.add(badge);
+      badge.scale.setScalar(BADGE); badge.renderOrder = 3; badge.visible = false; badge.name = 'trapBadge'; scene.add(badge);
       return { m, badge, flash: 0, st: { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null } };
     });
     const OV = world.content.avatars.overseer, LIFT = 2.35 * (OV?.scale ?? 1);   // the envelope's middle above the carriage (art/overseer.js)
@@ -53,7 +54,10 @@ export const client = {
       L.forEach((t, k) => {
         const V = views[k], s = T[k], near = Math.abs(t.z - B.z) < 75 && Math.abs(t.x - B.x) < 75;
         const holder = trapHolder(S, k), seen = !!s?.s || !!holder;
-        V.m.root.visible = near && seen; V.badge.visible = near && seen && s.t >= 0;
+        // the clearer's badge only up close (or for the scouts, or while it holds someone: game/symbols.js)
+        const fade = holder ? 1 : badgeFade(t.x, t.z);
+        V.m.root.visible = near && seen; V.badge.visible = near && seen && s.t >= 0 && fade > 0.01;
+        V.badge.material.opacity = fade;
         if (!V.m.root.visible) return;
         const st = V.st; st.armed = s.t === 0; st.gone = s.t < 0; st.w = s.w; st.rearm = s.t > 0 ? 1 - s.t / TK.rearm : 1;
         const hv = holder && avatarView(holder.id); st.held = hv ? { x: hv.x, y: hv.y, z: hv.z } : null;
@@ -88,19 +92,22 @@ export const client = {
     }
     return { sync, onEvent };
   },
-  // marks on the Map station's chart and the local minimap (map-view.js): the clearer's badge over each spotted trap
+  // marks on the Map station's chart and the local minimap (map-view.js), for each spotted trap still set: behind the
+  // bag's Traps lens on the chart (the clearer's badge), a dot in the trap's colour on the minimap; one holding someone
+  // shows on the chart anyway, pulsing (game/symbols.js)
   chart({ scene, world, over }) {
     const L = trapsOf(world), TK = world.content.balance.traps; if (!L.length || !TK) return { sync() {} };
-    const marks = L.map(t => {
-      const g = new THREE.Group();
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(TK.kinds[t.kind].clearedBy, TRAP_LOOK[t.kind].color), transparent: true, depthWrite: false }));
-      s.scale.setScalar(4); g.add(s); g.add(halo(TRAP_LOOK[t.kind].color, 6, 0.3));
-      g.position.set(t.x, 3, t.z); g.visible = false; scene.add(over(g)); return { g, s };
-    });
+    const marks = L.map(t => chartMark({ scene, over, lens: 'traps', color: TRAP_LOOK[t.kind].color, tex: badgeTexture(TK.kinds[t.kind].clearedBy, TRAP_LOOK[t.kind].color) }));
+    const live = (T, k) => !!T[k]?.s && T[k].t >= 0;
     return {
-      sync(S, time) {
+      lens: 'traps',
+      count: S => S.traps ? L.filter((t, k) => live(S.traps, k)).length : 0,
+      sync(S, time, view) {
         const T = S.traps; if (!T) return;
-        L.forEach((t, k) => { const m = marks[k], held = !!trapHolder(S, k); m.g.visible = !!T[k].s && T[k].t >= 0; m.s.scale.setScalar(4 * (held ? 1 + 0.2 * Math.sin(time * 8) : 1)); });
+        L.forEach((t, k) => {
+          const held = !!trapHolder(S, k), style = live(T, k) ? chartStyle(view, 'traps', { alert: held }) : null;
+          marks[k].set(style, t.x, t.z, held ? 1 + 0.2 * Math.sin(time * 8) : 1);
+        });
       },
     };
   },

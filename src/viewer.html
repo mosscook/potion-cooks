@@ -15,40 +15,8 @@
 <meta name="application-name" content="Potion Cooks">
 <meta name="msapplication-TileColor" content="#060708">
 <meta name="msapplication-config" content="/browserconfig.xml">
-<script>
-// iPad Safari ignores user-scalable=no, so block page zoom by hand. Pointer events (sticks, camera pinch) still run.
-(() => {
-  const vv = window.visualViewport, zoomed = () => !!vv && vv.scale > 1.01;
-  // if the page does end up zoomed, let a pinch take it back out (Safari won't go below 1)
-  const stop = e => { if (!zoomed()) e.preventDefault(); };
-  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
-  if (window.GestureEvent) {   // Safari only: Chromium honours touch-action, and cancelling there drops the second pointer
-    // two thumbs on two different controls (stick + look stick) can still pinch the page: cancel multi-touch moves
-    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
-    // Safari still double-tap zooms on touch-action: none controls (sticks, Waiter buttons; Moss 2026-12-16), though
-    // manipulation stops it elsewhere. Cancel the second tap's touchend there, and click for it ourselves, since a
-    // cancelled touchend also drops the click that buttons listen for.
-    const noTouch = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement)
-      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true; return false; };
-    let lastEnd = -1e9;
-    document.addEventListener('touchend', e => {
-      const now = e.timeStamp, second = now - lastEnd < 450; lastEnd = now;
-      if (second && e.changedTouches.length === 1 && noTouch(e.target)) { e.preventDefault(); e.target.click?.(); }
-    }, { passive: false });
-  }
-  // Safari keeps a zoom across reloads; try to snap it back to 1 by re-applying the viewport.
-  const vp = document.querySelector('meta[name=viewport]'), base = vp.content;
-  const unzoom = window.__unzoom = () => {
-    if (!zoomed()) return false;
-    vp.content = base + ',minimum-scale=1';
-    setTimeout(() => { vp.content = base; }, 300);
-    return true;
-  };
-  vv?.addEventListener('resize', unzoom);
-  addEventListener('pageshow', unzoom);
-  document.addEventListener('touchend', e => { if (!e.touches.length) unzoom(); });
-})();
-</script>
+<!-- no page zoom on the iPad (Safari ignores user-scalable=no), and the log of how it happened when it does: zoom-guard.js -->
+<script src="./zoom-guard.js"></script>
 <title>Spirit cafe asset viewer</title>
 <meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and UFO avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -227,6 +195,7 @@ import { makeSkyTreasure } from './art/sky.js';
 import { makeMine, makeSleepyBottle, makeSplashRing } from './art/mines.js';
 import { makePrintField, makeStash } from './art/tracks.js';
 import { makeTrinket, makeCamp, makeWish } from './art/quests.js';
+import { makePet, MOVES as PET_MOVES, PET_K } from './art/pets.js';
 import { makePlant, PLANT_IDS } from './art/plants.js';
 import { addFern } from './art/ferns.js';
 import { addPerchBody } from './art/perches.js';
@@ -321,6 +290,12 @@ function cafeLineup() {
 function row(items, gap) {
   const g = new THREE.Group(); const n = items.length;
   items.forEach((m, i) => { m.position.x = (i - (n - 1) / 2) * gap; g.add(m); });
+  g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
+}
+// a long lineup in rows, front to back, like a class photo (the spirits' base looks and accessories)
+function grid(items, gap, cols) {
+  const g = new THREE.Group(), rows = Math.ceil(items.length / cols);
+  items.forEach((m, i) => { const r = Math.floor(i / cols), n = Math.min(cols, items.length - r * cols); m.position.set((i % cols - (n - 1) / 2) * gap, 0, (r - (rows - 1) / 2) * -gap * 1.2); g.add(m); });
   g.userData.tick = (t, dt) => items.forEach(m => m.userData.tick && m.userData.tick(t, dt)); return g;
 }
 function beetleModel(style) {
@@ -720,6 +695,17 @@ function folkModel(id) {
   const e = makeInkSpirit({ ...INK_DEFAULTS, ...LOOKS.patrons.ink, color: n.color ?? 0x9ff5e6, seed: seed % 97 }), w = wrap(e.root); w.scale.setScalar(LOOKS.patrons.scale * 1.6);
   w.userData.tick = (t, dt) => { e.drive(0, 0); e.tick(t, dt, cam); }; return w;
 }
+// ---- pets (art/pets.js, content/pets.js): the critters sold at Tansy's pet burrow, at their size beside a spirit
+// (PET_K x a spirit's size, as in the game), standing by, ambling along or hurrying to catch up
+const PET_GOES = { hover: 'hovers at your shoulder', drift: 'drifts along, turning slowly', glide: 'slides along the ground', hop: 'hops after you', scurry: 'scurries after you, and rolls up into a ball to catch up', flutter: 'loops about on soft wings', orbit: 'circles your head' };
+V.pet = CB.pets?.list?.[0]?.id; V.petGo = 0;
+const PET_VARIANTS = (CB.pets?.list || []).map(d => ({ id: d.id, name: d.name, desc: `${d.name}: ${d.what}. It ${PET_GOES[d.move] || 'follows you'}. ${d.price} pebbles at Tansy's pet burrow in Mushroom Hollow; once the family has it, any of its spirits can take it along. Just for company: a pet changes nothing else.` }));
+function petModel(id) {
+  const pet = makePet(id), g = wrap(pet.root); g.scale.setScalar(LOOKS.patrons.scale * PET_K); let last = 0;
+  g.userData.tick = t => { const dt = Math.min(0.1, Math.max(0, t - last)); last = t; const pace = PET_MOVES[pet.move].pace;
+    pet.set({ speed: [0, pace, pace * 2.4][V.petGo], hurry: V.petGo === 2, sit: !V.petGo }, t, dt); };
+  return g;
+}
 // ---- Dewmere (the same art/town.js, content/dewmere.js), the town at the end of the Mistfen
 function dewmereModel() { const t = makeTown(DEWMERE, townSpots({ content: { ...CONTENT, balance: { ...CB, town: DEWMERE } } })), g = wrap(t.root); g.userData.tick = tt => t.tick(tt); return g; }
 // ---- the Mistfen's bits (art/fen.js): a reed bed, lily pads, a puddle, wisps and a town's signpost
@@ -861,7 +847,7 @@ const ASSETS = [
   { id: 'forms', group: 'Spirits', name: 'Base looks', fn: "makeInkSpirit({ form })", zoom: 0.62, ref: false,
     desc: 'The player spirit\'s base looks: a few clear parts (balls and sharp-tipped petals) outlined exactly and joined with hard corners, so the silhouette holds still while the edge crackles.',
     variants: FORM_VARIANTS, vkey: 'form',
-    build() { liveInks = []; if (V.lineup) return row(FORM_IDS.map((id, i) => inkModel({ ...PLAYER_INK, form: id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, form: V.form }); },
+    build() { liveInks = []; if (V.lineup) return grid(FORM_IDS.map((id, i) => inkModel({ ...PLAYER_INK, form: id, seed: 3 + i })), 1.9, 7); return inkModel({ ...PLAYER_INK, form: V.form }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump())), button('Flare', () => liveInks.forEach(e => e.act('flare')))] },
   { id: 'hair', group: 'Spirits', name: 'Hair cuts', fn: "makeInkSpirit({ hair })", zoom: 0.62, ref: false,
     desc: 'Hair cuts for ink spirits: extra flame parts on the crown that join the body\'s outline in one silhouette and stream behind as it runs.',
@@ -871,7 +857,7 @@ const ASSETS = [
   { id: 'acc', group: 'Spirits', name: 'Wire accessories', fn: "makeInkSpirit({ acc })", zoom: 0.62, ref: false,
     desc: 'Wire accessories for the player spirit: each one a single strand of wire (a crown, a halo, a hat, a bow, wings...) that bends with the flame as it moves.',
     variants: ACC_VARIANTS, vkey: 'acc',
-    build() { liveInks = []; if (V.lineup) return row(ACC_VARIANTS.map((v, i) => inkModel({ ...PLAYER_INK, acc: v.id, seed: 3 + i })), 1.9); return inkModel({ ...PLAYER_INK, acc: V.acc }); },
+    build() { liveInks = []; if (V.lineup) return grid(ACC_VARIANTS.map((v, i) => inkModel({ ...PLAYER_INK, acc: v.id, seed: 3 + i })), 1.9, 8); return inkModel({ ...PLAYER_INK, acc: V.acc }); },
     ctl: () => [liveChips('Move', ['Stand', 'Walk', 'Run', 'Dash'], 'imove', [0, 0.45, 1.1, 2]), button('Jump', () => liveInks.forEach(e => e.jump()))] },
   { id: 'shadow', group: 'Spirits', name: 'Shadow spirit', fn: 'makeShadowSpirit(seed, k)', zoom: 0.8,
     desc: 'The shadow spirits that sleep under the bramble mazes and rise when an avatar steps in.', variants: SHADOW_VARIANTS, vkey: 'smood',
@@ -956,6 +942,11 @@ const ASSETS = [
   { id: 'folk', group: 'Town', name: 'Townsfolk', fn: 'makePatron(kind) · makeInkSpirit()', zoom: 0.75,
     desc: 'The people of Mushroom Hollow: shopkeepers and folk out and about, each a patron rig or a plain spirit.', variants: FOLK_VARIANTS, vkey: 'folk',
     build() { livePatrons = []; return V.lineup ? row(FOLK_VARIANTS.map(v => folkModel(v.id)), 3.4) : folkModel(V.folk); } },
+  { id: 'pets', group: 'Town', name: 'Pets', fn: 'makePet(id)', zoom: 0.55, minFit: 0.4,
+    desc: 'Little critters sold at Tansy\'s pet burrow in Mushroom Hollow, for pebbles. Each spirit can take one of the family\'s pets along: it tags after them round town, about the cafe and out in the forest. Just for company.',
+    variants: PET_VARIANTS, vkey: 'pet',
+    build() { return V.lineup ? row(PET_VARIANTS.map(v => petModel(v.id)), 0.75) : petModel(V.pet); },
+    ctl: () => [button(['Sitting', 'Ambling', 'Hurrying'][V.petGo], () => { V.petGo = (V.petGo + 1) % 3; rebuild(); })] },
   { id: 'rock', group: 'Forest', name: 'Rock', fn: 'makeRock(radius, seed)', desc: 'A jittered 20-face boulder. At ladybug scale a pebble is a boulder; radius 2 to 7 in the corridor.',
     build() { const g = makeRock(V.rock, V.rseed); g.position.y = V.rock * 0.2; return g; },
     ctl: () => [slider('Size', 'rock', 0.4, 7, 0.1), button('New shape', () => { V.rseed = Math.random() * 100; rebuild(); })] },

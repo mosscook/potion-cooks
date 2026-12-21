@@ -32,7 +32,7 @@ Small icons with a number at the top left tell you what needs attention:
 ## Station by station
 
 - **Steer**: left stick walks the beetle, right stick looks around. :rest: Rest beds the cafe down.
-- **Counter** and **Brew**: tap a drink. While brewing, the corner button stirs or pours, with your three tries above it.
+- **Bar**: at the window the stick leans you to peer round the sides, a tap on the pantry shelf garnishes and a flick slides the bottle; the spot button turns you to the cauldron and back. At the cauldron tap a drink; while brewing, the corner button stirs or pours, with your three tries above it. See [The Bar](bar).
 - **Launch**: looking is aiming. Turn to swivel, tilt to set the range, and press :fire: Fire (hold to keep throwing) or tap the view.
 - **Map**: drag the chart, tap visited ground to place a marker, tap a marker (or the UFO's star, warning or trail) to remove it.
 - **Automate**: one toggle per bot.

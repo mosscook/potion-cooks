@@ -23,6 +23,8 @@
 //                      An avatar that forages (the Beast, the Waiter's sling) picks one up by walking over it.
 //     head             the head wants this drink with this ingredient on top: a launched one landing on the head
 //                      takes the ingredient from the pantry
+//   hollow     Old Hollow (a walking stump, run by the core: patrons.js): topping, the garnish its rumour asks for
+//              (it was the Counter's special request for it, retired with the ticket rail)
 //   matriarch (a huge moth carrying a lantern hive, circled by Duskwing riders):
 //     ahead, alt, speed       where she comes from, how high she flies, how fast
 //     circle, siphon          radius she circles the cafe at and Glow a second she drinks from its lights, by
@@ -54,6 +56,7 @@ export const BOSSES = {
     sprigs: { n: 2, r: [9, 12], life: 70 },
     head: { want: 'ember', topping: 'thornrose' },
   },
+  hollow: { topping: 'ambersap' },
   matriarch: {
     ahead: 42, alt: 7, speed: 4,
     circle: [9, 14, 22], siphon: [0.7, 0.3, 0], turn: 0.3,

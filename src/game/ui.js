@@ -4,7 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, stationLocked, hasBot, packSize } from '../sim/index.js';
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, runShare, whoOf, myPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
 import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button is lit while it lays one
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
@@ -68,7 +68,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
   const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', taster: 'taster', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
@@ -231,8 +231,9 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     const homeIn = m === 'exit' && nearHatch(S, world, me);   // outside, you climb back in only at the hatch (its halo: features/hatch.js)
     $('bLeave').disabled = m === 'exit' && !homeIn;
     $('bLeave').classList.toggle('home', homeIn);   // ...and there Leave lights up, big and glowing, as the way in
-    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town'));
-    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'bar' || m === 'kite'));
+    const barWin = m === 'bar' && me.barSpot !== 'brew', barPot = m === 'bar' && !barWin;   // the Bar's two spots: its window, its cauldron (game/bar-ui.js)
+    $('stick').classList.toggle('off', !(m === 'deck' || m === 'steer' || m === 'exit' || m === 'kite' || m === 'town' || barWin));   // at the Bar's window it leans you to peek
+    $('swivel').classList.toggle('off', !(m === 'launch' || m === 'steer' || m === 'exit' || m === 'counter' || m === 'kite'));
     // Enter, on the deck: the icon of the station you stand at, in its colour
     const act = $('act'), np = m === 'deck' ? nearPad(world, me) : null;
     const atExit = np?.id === 'exit';   // the Exit pad shows the avatars to step out as instead of Enter
@@ -249,8 +250,11 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     restOn = resting;
     // drinks: serve (Counter), brew a batch (Brew) or load the launcher (Launch)
     const myBrew = C.brew && C.brew.by === me.id ? C.brew : null;
-    const brewish = m === 'brew' || m === 'bar';   // the cauldron's games: at Brew, and at the Bar (sim/bar.js)
-    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (m === 'bar' && !C.brew && !S.bar?.order)   // at the Bar the drinks brew a batch for the rack while no order is on;   // the Brewor's batch in its own pot doesn't stop you;
+    const brewish = m === 'brew' || barPot;   // the cauldron's games: at Brew, and at the Bar's cauldron (sim/bar.js)
+    // at the Bar's cauldron the drinks brew a batch for the rack while no order is on, or while my order hasn't started (it
+    // steps back: sim/bar.js barYield); the Brewor's batch in its own pot doesn't stop you
+    const bo = S.bar?.order, yieldable = !!bo && bo.by === me.id && bo.q < 0 && !!myBrew && myBrew.presses === 0;
+    const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (barPot && ((!C.brew && !bo) || yieldable));
     drinksEl.hidden = !showDrinks;
     const shut = BAL.counter.onlyWhenOpen && !C.open;
     let k = 0;
@@ -258,7 +262,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       const i = +b.dataset.i, white = i === WHITE_I, n = white ? Infinity : rackCount(S, i), ask = !white && S.asks?.find(a => a.i === i);
       b.hidden = white && m !== 'launch';
       b.querySelector('.n').textContent = brewish ? BREW_COST : white ? '' : n;
-      b.classList.toggle('sel', m === 'launch' && me.ammo === i);
+      b.classList.toggle('sel', (m === 'launch' && me.ammo === i) || (yieldable && bo.i === i));   // (at the cauldron: the order's own drink, already on)
       const ingEl = b.querySelector('.ing'), gk = brewish && !white ? matchingIngredient(S, world, i) : -1, ik = gk >= 0 ? ING[gk].id : '';
       if (ingEl.dataset.k !== ik) { ingEl.innerHTML = ik ? icon(ik) : ''; ingEl.dataset.k = ik; if (ik) ingEl.style.setProperty('--ic', ING[gk].css); }
       // run out at the Counter or Launcher: still tappable, to ask the brewer for it (dim, with a bell once asked);
@@ -278,7 +282,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     // Brew: the game's button (stir, or hold to pour; the moss bulbs are tapped in the view), its tries, or Brewor at work
     const stir = $('bStir'), showStir = brewish && myBrew && myBrew.type !== 2;
     stir.hidden = !showStir;
-    if (showStir) { const key = myBrew.type === 1 ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
+    if (showStir) { const key = gameOf(myBrew) === 'pour' ? 'pour' : 'stir'; if (key !== lastStir) { stir.innerHTML = icon(key); stir.setAttribute('aria-label', key === 'pour' ? 'Hold to pour' : 'Stir'); stir.style.color = stir.style.borderColor = DRINKS[myBrew.type].css; lastStir = key; } }
     const dots = $('dots'); dots.hidden = !(brewish && myBrew);
     if (myBrew) { const col = DRINKS[myBrew.type].css;
       dots.innerHTML = [0, 1, 2].map(j => `<span style="border-color:${col};${j < myBrew.presses ? `background:${j < myBrew.hits ? col : '#3a3f44'}` : ''}"></span>`).join(''); }
@@ -311,12 +315,12 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (evoOpen) drawEvo(P, play ? G : null, ready, mo);
     else lastEvo = '';
     $('evoCard').hidden = !evoOpen;
-    // the title card: the family's pebbles and evolutions so far
-    const sKey = m === 'title' && P ? P.pebbles + '/' + P.evo.join(',') : '';
+    // the title card: your pebbles (sim/purses.js) and the family's evolutions so far
+    const sKey = m === 'title' && P ? myPebbles(P, me) + '/' + P.evo.join(',') : '';
     if (sKey !== lastSave) {
       const sl = $('saveLine');   // only on the title card (the end card replaces it)
       if (sl) sl.hidden = !sKey;
-      if (sKey && sl) sl.innerHTML = `<span aria-label="Pebbles">${icon('pebble')}${P.pebbles}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
+      if (sKey && sl) sl.innerHTML = `<span aria-label="Your pebbles">${icon('pebble')}${myPebbles(P, me)}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
       lastSave = sKey;
     }
     // Exit: the avatar picker on the pad (the last pick lit), Jump outside (for the UFO only as the glider: it climbs)
@@ -366,14 +370,21 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     if (m !== 'title') $('keysCard').hidden = true;
   }
 
-  function showEnd(S, won) {
+  function showEnd(S, won, me = null) {
     const C = S.cafe, mins = Math.floor(S.time / 60), secs = String(Math.floor(S.time % 60)).padStart(2, '0');
     const stat = (ic, v, label, color = '') => `<div aria-label="${label}" style="color:${color}">${icon(ic)}<span style="color:var(--ink)">${v}</span></div>`;
     $('card').innerHTML = won
       ? `<h1>${icon('mushroom', 'big')}</h1><div class="stats">${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('glow', Math.ceil(C.glow), 'Glow left', '#ffcf6b')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`
       : `<h1 style="color:#c08aff">${icon('glow', 'big')}</h1><div class="stats">${stat('beetle', Math.round(clamp(routeProgress(S, world), 0, 1) * 100) + '%', 'Of the way', '#7fe0d0')}${stat('served', C.served, 'Spirits served', '#ffc070')}${stat('clock', `${mins}:${secs}`, 'Trip time', GREY)}</div>`;
-    // what lasts: pebbles banked from this run, and the molts it made
-    if (S.prog) $('card').insertAdjacentHTML('beforeend', `<div class="stats">${stat('pebble', `+${runPebbles(S, world, won)}<small>${S.prog.pebbles + runPebbles(S, world, won)}</small>`, 'Pebbles', '#d9c9a8')}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
+    // what lasts: the run's pebbles shared out evenly between its spirits (sim/purses.js; the save does the same:
+    // sim/progress.js runShare): with others, your share and the whole lot split n ways; alone, the run's and your new
+    // purse; and the molts it made
+    if (S.prog) {
+      const sh = runShare(S.prog, S, world, won), mine = me && Object.hasOwn(sh.purses, whoOf(me)) ? sh.purses[whoOf(me)] : null;
+      const peb = sh.n > 1 ? stat('pebble', `+${sh.each}<small>${sh.each * sh.n + sh.left} ÷ ${sh.n}</small>`, `Pebbles: ${sh.each} each for ${sh.n} spirits`, '#d9c9a8')
+        : stat('pebble', `+${runPebbles(S, world, won)}<small>${mine ?? sh.each}</small>`, 'Pebbles', '#d9c9a8');
+      $('card').insertAdjacentHTML('beforeend', `<div class="stats">${peb}${S.prog.molts ? stat('grow', '+' + S.prog.molts, 'Molts', '#b6f08c') : ''}</div>`);
+    }
     // into town (sim/town.js): the main button after a win, beside Play again after a loss
     const town = onTown ? `<button class="btn${won ? ' go' : ''}" id="bTown" aria-label="Into town">${icon('mushroom')}</button>` : '';
     $('card').insertAdjacentHTML('beforeend', `<div class="gorow">${won ? town : ''}<button class="btn${won && onTown ? '' : ' go'}" id="bAgain" aria-label="Play again">${icon('replay')}</button>${won ? '' : town}${onSpirit ? `<button class="btn" id="bSpiritEnd" aria-label="My spirit">${icon('spirit')}</button>` : ''}<button class="btn" id="bEvoEnd" aria-label="Evolutions" hidden>${icon('grow')}</button></div>`);

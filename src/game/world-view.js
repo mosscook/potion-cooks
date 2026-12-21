@@ -46,6 +46,10 @@ export function inkStep(m, x, z, dt, t, face, cam) {
 }
 function inkFade(m, op) { for (const mt of m.mats) { mt.transparent = true; mt.opacity = op; } }
 
+// how far the cafe settles down while it is open, its legs tucked under it (Moss 2026-12-20: at the Bar "I still can't
+// see the patrons, only the tip of their heads. We could have the whole beetle settle lower down"): the Bar's counter
+// and its view from the window settle with it (game/bar-ui.js, main.js), so the patrons stand taller over the bar
+export const SETTLE = 0.5;
 export function makeWorldView(world, { drinks, white, feral, looks }) {
   const shotColor = i => (drinks[i] || white).color;   // coloured drinks, or the launcher's white brew
   const { hgt, sandW, creekBand, route } = world;
@@ -56,6 +60,9 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
 
   // ---------------------------------------------------------------- terrain
   let terrainFill;
+  // the ground can be cut away on one side of a line (x, z: its normal, w: where; the ground with dot(xz, n) < w is
+  // not drawn): from the Bar's window, the ground under the settled counter, which would poke up through it on a slope
+  const groundCut = { value: new THREE.Vector4(0, 0, -1e9, 0) };
   // the ground: 2-unit cells from z -35 to the end of the route, in strips CHUNK long so the ones out of view are
   // skipped (the route grew to 535 with the Fernwood, Moss 2026-12-19). Strips share their edge rows, so no seams.
   const Z0 = -35, CHUNK = 80, gx = 56, chunks = [];
@@ -72,31 +79,31 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     chunks.push({ geo, gz });
   }
   {
-    const V = `uniform float uBend; attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD;
-      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
-    const fillF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
-      void main(){ float m = moon(vW.xz, time);
+    const V = `uniform float uBend; uniform vec4 uCut; attribute float sand; attribute float wet; varying vec3 vW; varying float vS, vWet, vD, vCut;
+      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vCut = dot(w.xz, uCut.xy) - uCut.z; vS = sand; vWet = wet; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
+    const fillF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD, vCut; ${GL_NOISE}
+      void main(){ if (vCut < 0.0) discard; float m = moon(vW.xz, time);
         vec3 c = vec3(0.012,0.016,0.022) + m * vec3(0.03,0.045,0.06);
         c = mix(c, vec3(0.05,0.04,0.024) * (0.7 + m), vS * 0.85);
         gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear + 2.0, fogFar, vD)), 1.0); }`;
-    const lineF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE}
-      void main(){ float m = moon(vW.xz, time);
+    const lineF = `uniform float time, fogNear, fogFar; varying vec3 vW; varying float vS, vWet, vD, vCut; ${GL_NOISE}
+      void main(){ if (vCut < 0.0) discard; float m = moon(vW.xz, time);
         vec3 c = mix(vec3(0.05,0.075,0.1), vec3(0.5,0.62,0.7), m);
         c = mix(c, vec3(0.42,0.34,0.2) * (0.55 + m), vS);
         c = mix(c, vec3(0.1,0.22,0.35) * (0.6 + m), vWet * 0.8);
         gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear, fogFar, vD)), 1.0); }`;
     // paper: the floor is flat sheets (moss, sand, the creek's wet band), with moonlit patches as lighter paper and no grid
-    const paperF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD; ${GL_NOISE} ${GL_PAPER}
-      void main(){ float m = step(0.5, moon(vW.xz, time));
+    const paperF = `uniform float time; varying vec3 vW; varying float vS, vWet, vD, vCut; ${GL_NOISE} ${GL_PAPER}
+      void main(){ if (vCut < 0.0) discard; float m = step(0.5, moon(vW.xz, time));
         float pat = step(0.55, vnoise(vW.xz * 0.11)) * 0.5 + step(0.6, vnoise(vW.xz * 0.37 + 9.0)) * 0.5;
         vec3 c = mix(${glv(PALETTE.moss[0])}, ${glv(PALETTE.moss[1])}, pat);
         c = mix(c, ${glv(PALETTE.sand)}, step(0.5, vS));
         c = mix(c, ${glv(PALETTE.wet)}, step(0.5, vWet) * 0.8);
         c *= 0.86 + 0.24 * m;
         gl_FragColor = vec4(paperHaze(c * mix(uShade, vec3(1.0), 0.8), vD), 1.0); }`;
-    const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: paperUniforms() })
-      : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    const lineMat = PAPER.on ? null : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar } });
+    const fillMat = PAPER.on ? new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: paperF, uniforms: { ...paperUniforms(), uCut: groundCut } })
+      : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: fillF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uCut: groundCut }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const lineMat = PAPER.on ? null : new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: lineF, uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, uCut: groundCut } });
     terrainFill = new THREE.Group(); terrainFill.name = 'terrain'; scene.add(terrainFill);
     for (const { geo, gz } of chunks) {
       geo.computeBoundingBox(); const zr = [geo.boundingBox.min.z, geo.boundingBox.max.z];
@@ -266,17 +273,17 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   const signLbl = label('Open', 0xffc070); signLbl.scale.multiplyScalar(0.55); signLbl.position.y = 1.05; sign.add(signLbl);
   const stools = drinks.map(d => { const st = wire(new THREE.CylinderGeometry(0.42, 0.3, 0.7, 6).translate(0, 0.35, 0), d.color, 0x07060a); openG.add(st); return st; });
   const openLane = polyline([[0, 0, 0], [0, 0, 0]], 0xffc070, { o: 0.5 }); openG.add(openLane);
-  let openK = 0, wasOpen = false;
+  let openK = 0, wasOpen = false, awningY = 0;
   function placeCafeDressing(B) {
     const r = right(B), f = fwd(B), w = beetle.win.getWorldPosition(new THREE.Vector3());
     const at = (along, out) => { const x = B.x + r.x * out + f.x * along, z = B.z + r.z * out + f.z * along; return [x, hgt(x, z), z]; };
-    awning.position.set(w.x + r.x * 0.1, w.y + 0.75, w.z + r.z * 0.1); awning.rotation.y = Math.atan2(-r.z, r.x);
+    awning.position.set(w.x + r.x * 0.1, w.y + 0.75, w.z + r.z * 0.1); awning.rotation.y = Math.atan2(-r.z, r.x); awningY = w.y + 0.75 + SETTLE * openK;   // (as if not yet settled)
     openLamps.forEach((lp, k) => { const [x, y, z] = at(k ? -3.2 : 3.2, 6.5); lp.position.set(x, y, z); lp.rotation.y = Math.atan2(r.z, -r.x); });
     const up = new THREE.Vector3(0, 2, 0), p0 = new THREE.Vector3(...at(3.2, 6.5)).add(up), p1 = new THREE.Vector3(...at(-3.2, 6.5)).add(up);
     const lp = lightLine.geometry.attributes.position;
     for (let k = 0; k <= 10; k++) { const u = k / 10, q = p0.clone().lerp(p1, u); q.y -= Math.sin(u * Math.PI) * 0.6; lp.setXYZ(k, q.x, q.y, q.z); if (k && k < 10) { bulbs[k - 1].position.copy(q); bulbs[k - 1].position.y -= 0.12; } }
     lp.needsUpdate = true;
-    { const [x, y, z] = at(4.6, 4.2); sign.position.set(x, y, z); sign.rotation.y = B.h + 0.5; }
+    { const [x, y, z] = at(5.6, 5.4); sign.position.set(x, y, z); sign.rotation.y = B.h + 0.5; }   // (back from the bar, clear of the line: sim/line.js)
     stools.forEach((st, k) => { const [x, y, z] = at(-4.4 + k * 0.3, 3.8 + k * 1.3); st.position.set(x, y, z); });
     const a0 = at(0, 3.2), a1 = at(0, 12), pa = openLane.geometry.attributes.position;
     pa.setXYZ(0, a0[0], a0[1] + 0.15, a0[2]); pa.setXYZ(1, a1[0], a1[1] + 0.15, a1[2]); pa.needsUpdate = true;
@@ -287,7 +294,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     openK = lerp(openK, open ? 1 : 0, ease(open ? 3 : 6, dt));
     const k = openK; openG.visible = k > 0.02;
     if (!openG.visible) return;
-    awning.scale.set(Math.max(0.01, k), 1, 1);
+    awning.scale.set(Math.max(0.01, k), 1, 1); awning.position.y = awningY - SETTLE * k;
     openLamps.forEach(lp => lp.scale.setScalar(Math.max(0.01, k)));
     bulbs.forEach((b, i) => { b.material.opacity = k * (0.45 + 0.3 * Math.sin(time * 3 + i * 1.7)); });
     lightLine.material.opacity = k;
@@ -492,7 +499,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       for (const P of farParts) P.o.visible = Math.min(Math.abs(cz - clamp(cz, P.z0, P.z1)), Math.abs(B.z - clamp(B.z, P.z0, P.z1))) < far; }
     useBody(world.content.stages?.[S.prog?.stage]?.body || 'beetle');
     cafeVisuals(S.cafe.open, B, dt, time);
-    beetle.g.position.set(B.x, B.y - 0.12 * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;
+    beetle.g.position.set(B.x, B.y - SETTLE * openK, B.z); beetle.g.rotation.y = B.h; beetle.body.rotation.x = B.pitch;
     const cozy = !!beetle.setPilot, players = Object.values(S.players);
     beetle.updateLegs(B.phase, clamp(Math.abs(S.beetle.speed) / 2, 0, 1), 0, cozy ? openK : openK * 0.5);
     if (cozy) {
@@ -547,6 +554,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     }
     mp.needsUpdate = true;
   }
+  // how a patron's flame takes a bottle served to order at the Bar, by its stars (the unified design: four reactions a
+  // child can read): a little sigh, a polite nod, a happy sway, a delighted hop
+  const BAR_REACT = ['sigh', 'nod', 'sway', 'hop'];
+  function react(v, r) {
+    if (r === 'hop') { if (v.patron) v.patron.act('hop'); else { v.e.act('flare'); v.e.jump(1.1); } return; }
+    (v.patron || v.e).act(r === 'nod' ? 'bow' : r);
+  }
   // effects for sim events
   function onEvent(e) {
     if (e.type === 'av') {   // a Waiter's own moments (swings, shots, hits, jumps), for its art and the white bursts
@@ -561,6 +575,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
     const v = e.sid !== undefined ? views.get(e.sid) : null;
     if (e.type === 'whiteHit' && v) (v.patron || v.e).act('flare');
     if (e.type === 'splash') { const r = polyline(circlePts(1, 40), shotColor(e.i), { loop: true, o: 1 }); r.position.set(e.x, e.y + 0.2, e.z); scene.add(r); splashes.push({ m: r, t: 0 }); }
+    else if (e.type === 'served' && v && e.how === 'bar' && !e.plain) react(v, BAR_REACT[e.stars] || 'nod');
     else if (e.type === 'served' && v) { if (v.patron) v.patron.act('flare'); else { v.e.act('flare'); v.e.jump(0.8); } }
     else if (e.type === 'feral' && v) (v.patron || v.e).act('startle');
     else if ((e.type === 'snatched' || e.type === 'refused') && v?.patron) v.patron.act('flare');
@@ -587,5 +602,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   }
   // how far you see before everything fades into black: the scene fog plus the custom line shaders (U.fogNear/Far)
   const setFog = (near, far) => { scene.fog.near = near; scene.fog.far = far; U.fogNear.value = near; U.fogFar.value = far; };
-  return { scene, get beetle() { return beetle; }, awning, terrainFill, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
+  // cut the ground away on the cafe's side of a line `out` from its middle, toward the window (beetle-local: the ground
+  // nearer than `out` is not drawn), or put it all back (out null)
+  function cutGround(B, out) {
+    const c = groundCut.value; if (out == null) { c.set(0, 0, -1e9, 0); return; }
+    const rx = -Math.cos(B.h), rz = Math.sin(B.h); c.set(rx, rz, B.x * rx + B.z * rz + out, 1);
+  }
+  return { scene, get beetle() { return beetle; }, awning, terrainFill, cutGround, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
 }

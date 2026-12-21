@@ -564,7 +564,8 @@ export function makePatron(kind = 'drifter', opts = {}) {
     place(x, z, vx, vz, o = {}) { S.ext = true; S.pos.x = x; S.pos.z = z; S.vel.set(vx, vz); S.face = o.face; S.o = o; },
     // recolour for the drink it wants now (kept through moods)
     setColor(hex) { for (const r of spirits) { r.base.color = hex; if (S.mood !== 'feral') r.e.set({ color: hex }); } },
-    act(name = 'move') { if (name === 'move') rig.act && rig.act(); else spirits.forEach(r => r.e.act(name)); },
+    // 'move': the kind's own move (a pounce, a roll...); 'hop': its flames leap up, flaring; else each flame's act
+    act(name = 'move') { if (name === 'move') rig.act && rig.act(); else if (name === 'hop') spirits.forEach(r => { r.e.jump(1); r.e.act('flare'); }); else spirits.forEach(r => r.e.act(name)); },
     setMood(m) {
       S.mood = m;
       for (const r of spirits) { const b = r.base, calm = Object.fromEntries(calmKeys.map(k => [k, b[k]]));

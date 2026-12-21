@@ -9,7 +9,10 @@
 //                                                                        // with someone else's pid never get here
 //     positions(S, put) { put('h', shadow); },     // things to interpolate between ticks: put(kind letter, { id, x, y, z })
 //                                                 // (main.js); views read them back with I.pos(kind, obj)
-//     chart({ scene, world, over }) { return { sync(S, time) }; },   // marks on the Map chart and minimap (map-view.js)
+//     chart({ scene, world, over }) { return { lens, sync(S, time, view), count(S) }; },   // marks on the Map chart and
+//                                                 // minimap (map-view.js). No icons unless asked: see game/symbols.js
+//                                                 // (lens = the bag's layer they belong to; view = { local, lens(id) };
+//                                                 // count = how many the lens would show)
 //     dev: [control, ...],                         // its tools in the ?dev panel (game/dev.js has the control shape)
 //     view(ctx) { return { sync, onEvent, spiritAt }; },   // its part of the forest view (world-view.js), made once:
 //       sync(S, I, dt, time, cam)                  every frame (I.beetle = the interpolated beetle)
@@ -43,6 +46,7 @@ export { client as metamorph } from './metamorph.js';
 export { client as mines } from './mines.js';
 export { client as orb } from './orb.js';
 export { client as pause } from './pause.js';
+export { client as pets } from './pets.js';
 export { client as pounce } from './pounce.js';
 export { client as puddles } from './puddles.js';
 export { client as quests } from './quests.js';
