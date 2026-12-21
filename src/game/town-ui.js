@@ -49,6 +49,7 @@ body.watching #townUI{display:none}
 #shopCard .buy.take.on{color:var(--teal);border-color:var(--teal);background:color-mix(in srgb,var(--teal) 22%,transparent)}
 #roadPill{color:#ffcf6b;border-color:#ffcf6b;pointer-events:auto;cursor:pointer;gap:6px;font:600 17px "Pixelify Sans",system-ui;white-space:nowrap}
 #roadPill .ic{width:22px;height:22px}
+#roadPill>span{width:auto;height:auto}   /* the town's name: not the 24 px icon box every .pill>span gets (index.html), which let it spill under the evolution button */
 #roadsCard{--c:#ffcf6b}
 #roadsCard .go.on{color:var(--teal);border-color:var(--teal)}
 `;

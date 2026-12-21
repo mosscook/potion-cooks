@@ -24,6 +24,10 @@ test('into town after a win: talk, shop, buy, board and set off', async () => {
     await page.waitForFunction(() => __game.S.prog.purses?.p1 >= 40 && document.querySelector('#pebbleN').textContent === String(__game.S.prog.purses.p1), null, { timeout: 15000 });
     const mine = await page.evaluate(() => __game.S.prog.purses.p1);
     assert.ok(await page.$eval('#hud', e => e.hidden), 'the run HUD is put away');
+    // the road pill up top holds the next town's whole name, clear of the evolution button beside it
+    await page.waitForFunction(() => !document.querySelector('#roadPill').hidden && document.querySelector('#roadPill span')?.textContent, null, { timeout: 15000 });
+    const pill = await page.evaluate(() => { const p = document.querySelector('#roadPill'), t = p.querySelector('span'); return { text: t.scrollWidth, box: t.clientWidth, pill: p.scrollWidth - p.clientWidth, right: p.getBoundingClientRect().right, evo: document.querySelector('#bTownEvo').getBoundingClientRect().left }; });
+    assert.ok(pill.text <= pill.box + 1 && pill.pill <= 1 && pill.right <= pill.evo, `road pill ${JSON.stringify(pill)}`);
     // the evolution tree is there to look over between runs too
     await page.click('#bTownEvo');
     await page.waitForSelector('#evoCard:not([hidden]) [data-evo="stride"]', { timeout: 15000 });
