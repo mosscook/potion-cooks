@@ -1,8 +1,12 @@
 ---
 summary: What changed in the game, newest first, with links to each change.
 status: reference
-updated: 2026-12-20
+updated: 2026-12-21
 ---
+## 21 December 2026
+
+- **Prep on the road.** When the cafe walks on, the Bar's shutters swing shut and it becomes a prep bench. A round window where they meet shows the road ahead: the tells of the patrons waiting along the way, how many are chilly or toasty, and the drinks a coming swarm wave wants (tap one to brew a batch for the rack). Tap an ingredient on the pantry shelf to put it in the mortar, then tap as three rings close in on its rim: a good grind fills a **prepared jar of two serves**, which never wilts and is used before the pantry. Patrons following a walking cafe lose patience at half speed. Standing at the Bar no longer holds the cafe still; an unstarted order is dropped as the shutters shut, and a brewed bottle goes onto the rack. The Brewor preps at the bench too. See [Prep on the road](bar#prep-on-the-road).
+
 ## 20 December 2026
 
 - **The Bar, rebuilt round a big window.** Most of the Bar's view is now an open window onto the patrons and the forest, with the bar running across it for sliding and a few cozy things on the counter below. Your own spirit stands on the bar and joins in. The cauldron moved just right of the window: tap the round **spot button** (Y on a controller) to turn to it, and it fills the screen like the old Brew nook; once the drink is brewed you are turned back by yourself. The pantry is a **shelf along the top** now, with a little portion of each ingredient and how many you have; drag it to scroll and tap one to garnish. The patron who is **up** has a big bubble, a glowing ring at its feet and a mark on the bar, and it stands at a different spot each time, so every slide needs its own aim; the others wait in rows behind. When the cafe walks on, the line follows it in a snake. At the window the stick only leans you to peer round the sides. The bot dock moved to the left wall. While open, the cafe settles lower so the patrons stand tall over the bar, and only the patron who is up stands at it, so a short slide no longer lands with the next in line. Under each pantry item, small marks show which patron tells it answers. In the Dew pour game the dew's surface has its own ring: gold, green between the rings, red when over. See [The Bar](bar).

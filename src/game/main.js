@@ -275,7 +275,7 @@ function inputVec() {
 let sentStick = { x: 0, y: 0 };
 function sendStick() { const v = inputVec(); if (me.mode === 'launch') v.x = clamp(v.x + swivel.x, -1, 1); if (Math.abs(v.x - sentStick.x) > 0.01 || Math.abs(v.y - sentStick.y) > 0.01) { sentStick = v; send({ type: 'stick', x: v.x, y: v.y }); } }
 const holdOff = () => send({ type: 'brewHold', on: false });
-const brewPress = () => { const b = S.cafe.brew; if (b && gameOf(b) === 'pour') send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };
+const brewPress = () => { if (barUI.press()) return; const b = S.cafe.brew; if (b && gameOf(b) === 'pour') send({ type: 'brewHold', on: true }); else send({ type: 'brewTap' }); };   // (at the Bar's window, grinding: the mortar, game/bar-ui.js)
 addEventListener('keydown', e => {
   if (maker) return;   // typing in the spirit maker (its paste box)
   if (e.repeat) return; keys.add(e.code);
