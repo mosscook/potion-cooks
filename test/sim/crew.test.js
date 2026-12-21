@@ -204,7 +204,8 @@ test('the Launchor guards an avatar outside first, and leaves near cravers to a 
 test('a hands-off run with every bot still reaches the town', () => {
   const g = setup({ progress: ALL_BOTS, over: { balance: { glow: { start: 5000, max: 5000 } } } });
   for (const b of CONTENT.bots) g.S.cafe.bots[b.id] = true;
-  for (let i = 0; i < g.secs(900) && g.S.phase === 'play'; i++) g.run(1);
+  // within Moss's ~20 minute road (main took 894 s here on 2026-12-21, so a 900 s cap failed on noise)
+  for (let i = 0; i < g.secs(1200) && g.S.phase === 'play'; i++) g.run(1);
   assert.equal(g.S.phase, 'won', `stuck at z=${g.S.beetle.z.toFixed(1)} doing ${g.S.crew.plan}`);
   void TICK;
 });

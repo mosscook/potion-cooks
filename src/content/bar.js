@@ -42,6 +42,17 @@
 //                   rows the rest stand in, out of the bottle's way), near (only patrons nearer the cafe than this
 //                   take a bottle), snake (while the cafe walks faster than `moving`: the first keeps `lead` along
 //                   beside it, each next one follows the one ahead at `gap`)
+//   round           a group's round (the unified design's PR 4, "Groups and waves"): the patron who steps up belongs to a
+//                   group (content/balance.js crowds.group: one kind, one drink, one mood), so one brew and one garnish
+//                   fill a bottle for each of the group in line, slid down the bar as a tray. bottles: the most one brew
+//                   pours (the beetle's cauldron; the larva's is content/evolutions.js STAGES cauldron), extra (Glow each
+//                   bottle past the first costs), tip (per bottle: base, and star for each star; a round is a quicker
+//                   serve, so a bottle tips less than one brewed to order), kinds (patrons that need several drinks and
+//                   take a whole round themselves: one round fills all of an Inchling's segments)
+//   rackPour        during a swarm wave the Bar keeps the rack full (the design: "the Bar pours rack refills with one tap
+//                   each"): a drink tapped at the Bar pours a batch for the rack at once, no brew game, as if brewed with
+//                   `hits` (balance.brew.yields), at most one every `every` seconds (an order not yet begun steps back
+//                   for it). The Servor hands rack drinks out at the window beside a person at the Bar while a wave is on
 //   brewor          the Brewor at the Bar (Moss 2026-12-20: "the Brewor bot should do everything, including brewing to
 //                   order, so it can be used for testing and development, with some margin of error and failure built
 //                   in"). With nobody at the Bar and the cafe open it serves the line to order: think (seconds before
@@ -68,6 +79,8 @@ export const BAR = {
   local: 24,
   temp: { creek: 0.15, sand: 0.3 },
   streak: { window: 22, tipPer: 1, max: 8 },
+  round: { bottles: 5, extra: 1, tip: { base: 8, star: 4 }, kinds: ['inchling'] },
+  rackPour: { hits: 2, every: 0.6 },
   brewor: { think: 1.2, brew: 4.5, miss: 0.25, wrongJar: 0.2, slip: 0.2, err: 0.9, reserve: 10 },
   // bosses (Moss 2026-12-20): a boss's special (Thornback's head, the Lantern Matriarch) is brewed at the Bar from its
   // rumour's ticket, garnished with the garnish it wants, and goes to the launcher instead of down the bar: specialAmmo is its

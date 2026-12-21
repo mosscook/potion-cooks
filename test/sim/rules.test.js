@@ -327,13 +327,15 @@ test('Exit: pick the Waiter, no swapping outside, and energize a spirit with the
   assert.ok(s2.whiteHits > before || s2.state === 'content', 'an arrow energizes the far spirit');
 });
 
-test('groups turn up together, already craving, mostly wanting one drink', () => {
-  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1, sameWant: 1 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } } });
+test('groups turn up together, already craving: one kind that comes in groups, one drink, one group', () => {
+  const g = setup({ over: { balance: { glow: { start: 5000, max: 5000 }, crowds: { group: { first: 1 }, rush: { first: 9999 } }, waves: { first: 9999 }, frenzy: { on: false } } } });
   const ev = g.run(g.secs(1.2)).find(e => e.type === 'group');
   assert.ok(ev, 'a group arrived');
   const grp = g.S.spirits.filter(o => o.crowd === 'group');
   assert.equal(grp.length, ev.n); assert.ok(ev.n >= 3 && ev.n <= 5);
-  assert.ok(grp.every(o => o.state === 'crave' && o.want === ev.want && o.z > g.S.beetle.z));
+  assert.ok(grp.every(o => o.state === 'crave' && o.want === ev.want && o.kind === ev.kind && o.grp === ev.grp && o.z > g.S.beetle.z));
+  const comes = ev.kind === 'spirit' ? g.content.plainPatron.comes : g.content.patrons.find(p => p.id === ev.kind).comes;
+  assert.ok(comes.includes('group'), `${ev.kind} comes in groups`);
 });
 
 test('rush hour brings a swarm over several seconds, then thins out', () => {

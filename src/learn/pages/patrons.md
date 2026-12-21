@@ -45,7 +45,7 @@ Calm ferals faster from a distance: a launched drink it wants (+5 Glow tip), or 
 
 Spirits also arrive together:
 
-- **Groups** of 3 to 5 turn up every minute or so, mostly wanting the same drink.
+- **Groups** of 3 to 5 turn up every minute or so: one kind that comes in groups (plain spirits, Drifters, Hoppers, Pillbug knights), all wanting the same drink in the same mood, so the [Bar](bar#rounds-for-groups) serves them with one round.
 - **Swarm waves** are big, announced crowds that get harder through the night. See [Swarm waves](swarm-waves).
 - **Old Hollow**, a boss, arrives once, past the halfway point.
 

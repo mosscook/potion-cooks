@@ -51,10 +51,11 @@ export const evoChoices = (world, prog) => (world.content.evolutions || []).filt
 
 // the cafe's numbers: balance.js, then the stage's own, then each evolution's fx (x for rates, + for sizes), then the
 // town upgrades the family bought (sim/town.js upgradeFx; the same rule; pack: the avatars' pack slots)
-const TIMES = ['steer', 'walk', 'terrain', 'hit', 'notice', 'bots'], PLUS = ['glowMax', 'rack', 'pantry', 'brewExtra', 'pack'];
+const TIMES = ['steer', 'walk', 'terrain', 'hit', 'notice', 'bots'], PLUS = ['glowMax', 'rack', 'pantry', 'brewExtra', 'pack', 'cauldron'];
 export function cafeStats(world, prog) {
   const B = world.content.balance, st = world.content.stages?.[prog?.stage] || {};
-  const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1, pack: B.forage?.pack ?? 4 };
+  const out = { steer: B.beetle.steerSpeed, glowMax: B.glow.max, rack: B.rack.max, pantry: B.forage?.pantry ?? 24, walk: 1, terrain: 1, hit: 1, notice: 1, brewExtra: 0, bots: 1, pack: B.forage?.pack ?? 4,
+    cauldron: B.bar?.round?.bottles ?? 5 };   // the most bottles one brew at the Bar pours as a round (content/bar.js round)
   for (const k of [...TIMES, ...PLUS]) if (typeof st[k] === 'number') out[k] = st[k];
   out.locked = [...(st.locked || [])]; if (typeof st.shellTop === 'number') out.shellTop = st.shellTop;
   // every bot is an upgrade: the Automate station stays shut until the family owns one (a tester can force it: sim/dev.js)

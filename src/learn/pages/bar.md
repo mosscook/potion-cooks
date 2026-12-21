@@ -1,7 +1,7 @@
 ---
 summary: The Bar puts brewing and serving in one place: the patron who is up gets its order started by itself, you brew it at the cauldron, garnish it from the shelf and slide the bottle.
 status: building
-code: src/sim/bar.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/sim/calls.js, src/sim/book.js, src/content/bar.js, src/content/prep.js, src/content/calls.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/features/calls.js, src/game/calls.js, src/game/book-ui.js, src/game/nook-view.js
+code: src/sim/bar.js, src/sim/rounds.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/sim/calls.js, src/sim/book.js, src/content/bar.js, src/content/prep.js, src/content/calls.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/features/calls.js, src/game/calls.js, src/game/book-ui.js, src/game/nook-view.js
 updated: 2026-12-21
 ---
 ## One station instead of two
@@ -53,17 +53,29 @@ At three stars the patron is **delighted**: the cafe also gets growth and a pebb
 
 A bottle that stops in front of somebody else who wants the same drink is taken plain (no stars). One that reaches a patron who wants something else is turned down, and both patrons lose a little patience.
 
+## Rounds for groups
+
+A **group** turns up as one kind of patron, all wanting the same drink and all in the same mood, with one tell between them. So when one of a group is up with the rest of it in line, its order is a **round**: one brew and one garnish fill a bottle for each of them, and the bottles go down the bar together on a **tray**. A dot under the bubble of the patron who is up shows how many bottles the round will pour. Slide the tray to that patron and the whole group is served; one of them who wandered off before it landed is skipped, and its bottle goes to waste.
+
+An **Inchling** takes a whole round by itself: one round fills all of its segments at once.
+
+The cauldron limits a round: the larva's pours **3** bottles, the beetle's **5**. Each bottle past the first costs a little more Glow to brew, and each bottle tips a little less than one brewed to order (a round is the quicker serve), but the round as a whole pays well for one brew. The streak counts a round once, and a three-star round is one delight.
+
+## In a wave
+
+While a [swarm wave](swarm-waves) is on, the Bar keeps the rack full: tap a drink button (at either spot) and a batch **pours** onto the rack at once, with no brewing game. The buttons show how many of each drink the rack holds, so you can top up whatever runs low. An order you haven't started yet steps back for a pour. The **Servor** hands rack drinks out at the window beside you while the wave is on, and the launcher and the avatars take theirs from the same rack.
+
 ## The streak
 
 Bottles that reach the patron who ordered them, one after another, build a **streak**: each one adds a little to the tip, and a lantern lights outside for each. A bottle to the wrong patron or off the end of the bar, a patron left to go impatient or drift off, or a long quiet ends it.
 
 ## Everyone else serves from the rack
 
-The launcher, the Waiter and the Servor still serve drinks off the rack, with smaller tips and no stars. They keep the swarms and the far-off patrons happy while the Bar makes the drinks that pay best.
+The launcher, the Waiter and the Servor still serve drinks off the rack, with smaller tips and no stars. They keep the swarms and the far-off patrons happy while the Bar makes the drinks that pay best: a bottle from the Bar tips about three times what a launched drink earns (see [How the balance is checked](testing#the-balance-test)).
 
 ## The Brewor at the Bar
 
-With nobody at the Bar and the cafe open, the **Brewor** bot runs it: it takes the front patron's order, brews it, picks the garnish that fits best and slides the bottle. It makes mistakes on purpose, so it is good for trying things out but not as good as a person: it misses some brewing moves, now and then picks the wrong garnish, and sometimes slides a little off. Step up to the Bar and it hands over at once. Its bottles never build a streak or give a delight's growth and pebbles.
+With nobody at the Bar and the cafe open, the **Brewor** bot runs it: it takes the front patron's order (a group's round too), brews it, picks the garnish that fits best and slides the bottle. It makes mistakes on purpose, so it is good for trying things out but not as good as a person: it misses some brewing moves, now and then picks the wrong garnish, and sometimes slides a little off. Step up to the Bar and it hands over at once. Its bottles never build a streak or give a delight's growth and pebbles.
 
 ## Boss specials
 
