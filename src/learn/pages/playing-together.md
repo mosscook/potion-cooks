@@ -2,11 +2,11 @@
 summary: How a family shares one cafe across several iPads, and what happens when someone joins or leaves.
 status: live
 code: worker/routes.js, worker/room.js, worker/room-core.js, src/game/net.js, src/game/invite.js, src/game/back-card.js, src/sim/pause.js, src/game/pause.js
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 ## One cafe per home
 
-Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi usually lands in the **same cafe**. There are no accounts or codes to type. Up to **eight** players can share a cafe. There are five stations that take one spirit each, so with more than five, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
+Open [potioncooks.com/play](/play/) on each iPad. Every device on the same home Wi-Fi usually lands in the **same cafe**. There are no accounts or codes to type. Up to **eight** players can share a cafe. There are four stations that take one spirit each (Steer, Launch, the Bar and Automate), so with more than four, the others go out into the forest as avatars, fly the Kite, or plan at the Map.
 
 Each player is their own spirit, with their own look and name. Other players' names float over their spirits.
 
@@ -21,7 +21,7 @@ Each iPad **remembers** the family cafe once it has played there with someone el
 ## Sharing the stations
 
 - Only **one player** can work a station at a time. If Steer is taken, pick something else.
-- **Exit** and **Map** are the exceptions: any number of players can be outside, or planning at the chart, at once.
+- **Exit**, **Map** and **Kite** are the exceptions: any number of players can be outside, planning at the chart or flying a kite at once.
 - Players who are not at a station walk around the cabin deck.
 
 When a player leaves the game, their station simply becomes free. Nothing takes over for them, so switch on a bot if you need one. See [Bots](bots).
@@ -34,6 +34,12 @@ If an iPad drops out mid-run (it went to sleep, lost the Wi-Fi, or the game was 
 - **The ship** (the beetle): stay on the deck. From outside, your pack is unloaded into the pantry, as if you had come in through the hatch.
 
 The cafe keeps your spot for **ten minutes** of play, and only for the run you were in. A spirit whose iPad goes quiet for half a minute is taken out of the cafe, so nobody is left stuck at a station.
+
+## When the game is updated
+
+When a new version of the game goes out, the cafe has to restart. The run goes on: every iPad says *Reconnecting…* for a moment, the cafe is back where it was a few seconds before, and the same card asks each player whether to go back to their spot. The same goes for a run everyone has left: come back within **half an hour** and it is still there.
+
+Now and then an update changes the rules of a night too much for the old run to go on. Then you land where the cafe is parked and set off again; everything in the family's save is kept.
 
 ## Starting and ending runs
 
@@ -58,7 +64,7 @@ Grandparents in another house? Everyone can open the same named room by adding `
 Would they rather just watch? Tap the **eye** button by the sound button and send them the link. See [Watching the family play](watching).
 
 > [!tip] Talk to each other
-> The game is designed so that one person can't see everything. The steerer sees the road ahead, the planner sees the map, the person outside sees what is ripe, and the person at the counter sees the line. Say what you see.
+> The game is designed so that one person can't see everything. The steerer sees the road ahead, the planner sees the map, the person outside sees what is ripe, and the person at the Bar sees the line. Say what you see.
 
 > [!build] How it works
 > Each cafe is a small server room on Cloudflare that runs the same game rules the iPads do. See [Online play](online-play).

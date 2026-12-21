@@ -2,7 +2,7 @@
 summary: Walking the cafe along the route, what slows it, what it costs, and how to rest and hide.
 status: live
 code: src/sim/sim.js, src/sim/rest.js, src/content/balance.js, src/content/rest.js
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## Walking the beetle
 
@@ -17,7 +17,7 @@ The route track at the top of the screen shows the beetle's progress toward :mus
 
 ## Stopping opens the cafe
 
-Stand still for **2.5 seconds** and the cafe opens for service. Patrons queue at the window, and everyone is calmer while it is open. Pushing the stick again closes it and walks on. See [The Counter and cafe mode](counter).
+Stand still for **2.5 seconds** and the cafe opens for service. Patrons queue at the window, and everyone is calmer while it is open. Pushing the stick again closes it and walks on. See [Cafe mode](counter#cafe-mode).
 
 ## Following markers
 

@@ -1,15 +1,15 @@
 ---
 summary: The words Potion Cooks uses, in one place.
 status: reference
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 | Word | Means |
 | --- | --- |
 | **Avatar** | A suit your spirit wears outside the cafe: the [Beast](beast), the [Waiter](waiter) or the [UFO](overseer) |
 | **Bot** | A stone golem that works a station nobody is working. See [Bots](bots) |
 | **Bounty** | Glow paid for clearing a swarm wave |
-| **Brew nook** | The kitchen view at the Brew station |
-| **Cafe mode**, **open** | The cafe standing still and serving: calmer spirits, softer bites. See [The Counter](counter) |
+| **Bar** | The station at the window where drinks are brewed to order and slid to the patron. See [The Bar](bar) |
+| **Cafe mode**, **open** | The cafe standing still and serving: calmer spirits, softer bites. See [Cafe mode](counter#cafe-mode) |
 | **Content** | A spirit that has had all its drinks and floats away happy |
 | **Crave** | A hungry spirit heading for the cafe |
 | **Evolution** | A lasting upgrade picked when the cafe molts. See [Growth](growth) |

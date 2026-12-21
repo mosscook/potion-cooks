@@ -1,8 +1,9 @@
 // The Room Durable Object: one per room code (potioncooks.com/play/?room=CODE). It holds the players'
 // WebSockets and runs RoomCore at 30 Hz while anyone is connected; when the last player leaves it stops
-// ticking, and Cloudflare can unload it. The game is kept while it stays loaded, so a player who drops
-// and reconnects quickly comes back to the same run. The family's save (sim/progress.js) is kept in the object's
-// storage under 'save': read before the first player joins, written whenever a run changes it.
+// ticking, and Cloudflare can unload it. The family's save (sim/progress.js) is kept in the object's storage under
+// 'save': read before the first player joins, written whenever a run changes it. The run on the road is kept beside it
+// under 'run' (room-core.js snapshot), a copy every few seconds, because Cloudflare restarts this object whenever the
+// game is updated: the new one plays on from the copy, and the pages reconnect to it by themselves.
 // Each socket carries the page's TOKEN (?me= on the WebSocket URL) as its attachment, so a page that reconnects takes
 // its own spirit back instead of leaving a copy behind, and one that dropped mid-run can return to its spot or the
 // ship (worker/room-core.js join and comeBack).
@@ -22,19 +23,24 @@ const TICK_MS = TICK * 1000;
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.core = new RoomCore({ onSave: save => { this.ctx.storage.put('save', save).catch(() => {}); } });
+    this.core = new RoomCore({
+      // (both in one write; a delete right after a put goes in with it, as nothing is awaited in between)
+      onSave: (save, run) => { if (run) this.ctx.storage.put({ save, run }).catch(() => {}); else { this.ctx.storage.put('save', save).catch(() => {}); this.ctx.storage.delete('run').catch(() => {}); } },
+      onRun: run => { (run ? this.ctx.storage.put('run', run) : this.ctx.storage.delete('run')).catch(() => {}); },
+    });
     this.watchKey = null; this.joinKey = null;
     ctx.blockConcurrencyWhile(async () => {
       try { this.core.useSave(await ctx.storage.get('save')); } catch { /* a fresh save */ }
+      try { const run = await ctx.storage.get('run'); if (run && !this.core.resume(run)) await ctx.storage.delete('run'); } catch { /* no run to go back to */ }
       for (const k of ['watchKey', 'joinKey']) {
         try { this[k] = await ctx.storage.get(k); } catch { /* made below */ }
         if (!watchKeyOk(this[k])) { this[k] = newWatchKey(); ctx.storage.put(k, this[k]).catch(() => {}); }
       }
+      // sockets that outlived an unload rejoin (as watchers, or as players: by their TOKEN, back in the run)
+      for (const ws of ctx.getWebSockets()) this.admit(ws);
+      this.run();
     });
     this.timer = null; this.last = 0; this.acc = 0;
-    // sockets that outlived an unload rejoin as new players (or watchers)
-    for (const ws of ctx.getWebSockets()) this.admit(ws);
-    this.run();
   }
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });

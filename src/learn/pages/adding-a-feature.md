@@ -21,7 +21,7 @@ Several people and agents build features at the same time. To keep their changes
 
 ## Rules of thumb
 
-- **Don't bump `STATE_VERSION`** for a feature. Its own `feature.version` is kept in the state.
+- **Don't bump `STATE_VERSION`** for a feature. Its own `feature.version` is kept in the state: bump that when the shape of its state changes, so a run saved before the update is dropped instead of played on with state the new rules don't expect (see [Online play](online-play)).
 - **Don't add sections to `balance.js`.** Put numbers in the feature's own content file.
 - **Reach the core through `api`** (`addGlow`, `leave`, `whiteHit`, `spawn`...), never by importing `sim.js`.
 - **Need a new hook?** Add it to the hook list in `sim.js` and `src/sim/features.js`, and say so in the pull request.

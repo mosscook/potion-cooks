@@ -2,13 +2,13 @@
 summary: The stone golem bots that work stations nobody is working, how the cafe earns each one, and what they cost.
 status: live
 code: src/content/bots.js, src/sim/sim.js, src/sim/crew.js, src/content/crew.js, src/sim/growth.js, src/sim/foragor.js, src/art/golems.js, src/art/foragor.js
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 ## Stone golems
 
 Bots are little **stone golems**: rough stones stacked into bodies, each with a glowing rune in its job's colour. They work the stations nobody else is working. Switch them on and off at the :automate: Automate station, one toggle per bot.
 
-**A person comes first.** When someone works Steer, the Counter or Launch, that station's bot steps back from its spot and waits, doing nothing, until they leave. **Brew is the one station you share**: the Brewor keeps brewing in its own kettle while you brew in the cauldron.
+**A person comes first.** When someone works Steer, the Bar or Launch, that station's bot steps back and waits until they leave. The **Brewor** hands the Bar's orders over to you too, but keeps filling the rack from its own little kettle while you brew in the cauldron.
 
 Every bot costs Glow **every second it is on** (the Foragor costs Glow per trip instead), so switch them off when a person takes over.
 
@@ -39,14 +39,14 @@ A tall standing stone with a compass disc and a floating lantern stone. It walks
 A toast says what it's doing when its plan changes. It leaves all of this to a person at Steer.
 
 ### Servor
-Squat, with a tabletop slab and a tray of cups. It serves the window from the rack, one drink every 1.6 seconds, while the cafe is open, always to the patron **closest to giving up** first (the ones sipping on the shell before anyone). With a person at the Counter it steps back and leaves the whole window to them: no serving, not even a patron about to give up. It leaves alone the patron whose bottle is being brewed to order at the [Bar](bar).
+Squat, with a tabletop slab and a tray of cups. It serves the window from the rack, one drink every 1.6 seconds, while the cafe is open, always to the patron **closest to giving up** first (the ones sipping on the shell before anyone). With a person at the Bar it steps back and leaves the whole window to them: no serving, not even a patron about to give up. Only while a [swarm wave](swarm-waves) is on does it hand out rack drinks beside you. It leaves alone the patron whose bottle is being brewed to order at the [Bar](bar).
 
 ### Brewor
 A boulder with a glowing belly and a ladle arm. When the rack drops below 8 it brews 2 of what's wanted most: drinks the line wants first, then spirits craving nearby. It keeps a reserve of Glow back, and under 25% Glow it only brews a drink someone in line is waiting for. It leaves an ingredient on the shelf when a patron in line needs it as a garnish.
 
 **At the Bar.** With nobody at the [Bar](bar) and the cafe open, the Brewor also brews to order: it takes the patron at the front, brews its drink, picks the jar that fits best and slides the bottle down the bar. It isn't perfect on purpose: it misses some of its brewing moves, now and then picks the wrong jar, and sometimes slides a bottle a little off. A person stepping up to the Bar takes over at once. Its bottles tip like anyone's but never start a streak or a delight's growth and pebbles.
 
-It shares the Brew station with you. It brews in its own little kettle beside the cauldron, so a person at Brew and the Brewor can each have a batch on at the same time, and it counts your batch as on its way and brews something else. Its progress shows as a ring above the drink buttons.
+It shares the cauldron's corner with you. It brews in its own little kettle beside the cauldron, so a person at the Bar and the Brewor can each have a batch on at the same time, and it counts your batch as on its way and brews something else. Its progress shows as a ring above the drink buttons.
 
 ### Launchor
 Low and braced, with one long throwing arm and a sling cup. It lobs drinks at craving and feral spirits **6 to 28** away and leads moving targets. **Ferals near an avatar outside or near a tower come first**, then other ferals. With the cafe open and someone (or the Servor) at the window, it leaves craving patrons nearer than 20 to walk up to the window and keeps its drinks for the far ones, striders and ferals. With nothing on the rack for a feral, it lobs **white brew** while the sac is over 40%. It keeps one of a drink back if someone at the window wants it. It leaves the launcher to a person at Launch.

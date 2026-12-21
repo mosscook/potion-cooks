@@ -2,7 +2,7 @@
 summary: What a run is, how you win or lose one, and what carries over to the next.
 status: live
 code: src/sim/sim.js, src/sim/progress.js
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## A night on the route
 
@@ -40,4 +40,4 @@ Online, anyone can start a run from the title or the end card, and it starts for
 The family's **save** keeps what lasts between runs: the cafe's life stage, its evolutions, each player's pebbles, the upgrades bought in [town](town), and how many runs it has won and lost. Glow, the rack, the pantry and towers start fresh each run. See [Pebbles and the family save](pebbles).
 
 > [!plan] Later
-> Today there is one route and one town. The plan adds more maps, more towns between them, and camps of spirits whose wants you scout ahead. See the [Roadmap](roadmap).
+> There are [two roads and three towns](roads). The plan adds more of both, and camps of spirits whose wants you scout ahead. See the [Roadmap](roadmap).

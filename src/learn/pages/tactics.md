@@ -1,12 +1,12 @@
 ---
 summary: Practical tips for each part of a run, from the first steps to the last wave.
 status: live
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## Early in the night
 
 - **Don't rush off.** Spirits near the start are easy tips. Stop, open, serve, then walk.
-- **Brew before you need to.** A rack full of what's coming beats a quick brew mid-line.
+- **Fill the rack before you need to.** A rack full of what's coming beats a quick brew mid-line.
 - **Send a scout.** A Beast ahead clears the fog and spots ripe patches and hollows.
 - **Pick ingredients early.** Emberberries close after about two thirds of the night.
 
@@ -18,7 +18,7 @@ updated: 2026-12-16
 
 ## At the window
 
-- **Serve the front first.** Quick serves tip 16, late ones 12.
+- **Read the patron who is up.** A bottle brewed to order at the [Bar](bar) tips more for each star, and the garnish is where the stars are.
 - **Serve sippers.** A spirit on the shell drains Glow every second until it's full or served.
 - **Watch for Hoppers.** They jump to the front of the line. Have Ember ready.
 - **Old Hollow** wants five drinks, mostly Moss. Brew Moss before it arrives.

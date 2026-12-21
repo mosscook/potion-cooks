@@ -2,7 +2,7 @@
 summary: The walking cafe: what each part of the beetle does, and the cabin inside it.
 status: live
 code: src/art/cafe-beetle.js, src/art/cabin.js, src/art/larva.js, src/content/beetles.js
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 ## A cafe with legs
 
@@ -38,8 +38,7 @@ Inside is a cosy round cabin about seven wide and ten long, with a little alcove
 
 - **Steer** cockpit in the head dome: viewport, console, compass, cushion.
 - **Launch** column with a ladder, hopper and periscope.
-- **Counter** at the serving window, with a register, cups and a menu board.
-- **Bar** cauldron just right of the window, with a stove, jar shelves, drying herbs and the bottle rack.
+- **Bar** at the serving window, with a register, cups and a menu board, and its cauldron just to the right, with a stove, jar shelves, drying herbs and the bottle rack.
 - **Automate** bot dock on the left wall, with charging bays and a workbench.
 - **Map** plan table on the rug in the middle.
 - **Exit** hatch with the avatar suits on stands.

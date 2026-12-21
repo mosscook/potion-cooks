@@ -205,40 +205,42 @@ export function makeLantern() {
   g.add(polyline([[0, 2.2, 0], [0, 0, 0]], 0x6a5a48));
   return g;
 }
-// grass: push one blade's line segments into arrays A = { pos, aT, aP, aH }; rand() returns 0..1
+// grass: push one blade's line segments into arrays A = { pos, aT, aP, aH, aB (its foot, x and z) }; rand() returns 0..1
 export function pushBlade(A, x, y0, z, height, w, rand = Math.random) {
   const a = rand() * 6.28, wx = Math.cos(a), wz = Math.sin(a), ph = rand() * 6.28, segs = 2;
   if (PAPER.on) {   // paper: a solid tapered blade (two quads and a tip), wider than the line blade it replaces
-    const v = (t, side) => { const ww = w * 1.6 * (1 - t * 0.85) * side * 0.5; A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height); };
+    const v = (t, side) => { const ww = w * 1.6 * (1 - t * 0.85) * side * 0.5; A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height); A.aB?.push(x, z); };
     v(0, -1); v(0, 1); v(0.5, 1); v(0, -1); v(0.5, 1); v(0.5, -1); v(0.5, -1); v(0.5, 1); v(1, 0);
     return;
   }
   for (const side of [-1, 1]) for (let k = 0; k < segs; k++) for (const q of [k, k + 1]) {
     const t = q / segs, ww = w * (1 - t) * side * 0.5;
-    A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height);
+    A.pos.push(x + wx * ww, y0 + t * height, z + wz * ww); A.aT.push(t); A.aP.push(ph); A.aH.push(height); A.aB?.push(x, z);
   }
 }
-export function makeGrass(A) {
+// gap: a shared uniform { value: Vector4 (x, z of the cafe, and the unit way out of its window) }: blades whose foot is
+// between the Bar's window and GAP.deep out are not drawn, so none stands in front of the patrons (all zero: every blade)
+const GAP = { deep: 10, wide: 3 };   // wide: half the clear strip at the cafe; it opens out with the view from the window
+export function makeGrass(A, gap = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(A.aT, 1));
   g.setAttribute('aP', new THREE.Float32BufferAttribute(A.aP, 1)); g.setAttribute('aH', new THREE.Float32BufferAttribute(A.aH, 1));
-  const GRASS_V = `attribute float aT, aP, aH; uniform float time, uBend; varying float vD, vT; varying vec3 vW;
+  if (gap) g.setAttribute('aB', new THREE.Float32BufferAttribute(A.aB, 2));
+  const GRASS_V = `attribute float aT, aP, aH; ${gap ? 'attribute vec2 aB; uniform vec4 uGap;' : ''} uniform float time, uBend; varying float vD, vT; varying vec3 vW;
       void main(){ vec3 p = position; float b = aT * aT * aH;
         p.x += (cos(aP) * 0.2 + sin(time * 1.1 + aP * 3.0 + p.z * 0.05) * 0.05) * b; p.z += sin(aP) * 0.2 * b;
-        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`;
+        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv;
+        ${gap ? `vec2 d = aB - uGap.xy; float o = dot(d, uGap.zw); if (o > 0.0 && o < ${GAP.deep.toFixed(1)} && abs(dot(d, vec2(uGap.w, -uGap.z))) < ${GAP.wide.toFixed(1)} + o) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);` : ''} }`;
   if (PAPER.on) {
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: paperUniforms(), side: THREE.DoubleSide, vertexShader: GRASS_V,
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...paperUniforms(), ...(gap && { uGap: gap }) }, side: THREE.DoubleSide, vertexShader: GRASS_V,
       fragmentShader: `uniform float time; varying float vD, vT; varying vec3 vW; ${GL_NOISE} ${GL_PAPER}
         void main(){ float m = step(0.5, moon(vW.xz, time)); vec3 c = mix(${glv(PALETTE.grass[0])}, ${glv(PALETTE.grass[1])}, step(0.45, vT));
           c = mix(c, ${glv(PALETTE.grass[2])}, step(0.86, vT) * 0.7) * (0.82 + 0.3 * m);
           gl_FragColor = vec4(paperHaze(c, vD), 1.0); }` }));
     m.frustumCulled = false; return m;
   }
-  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar },
-    vertexShader: `attribute float aT, aP, aH; uniform float time, uBend; varying float vD, vT; varying vec3 vW;
-      void main(){ vec3 p = position; float b = aT * aT * aH;
-        p.x += (cos(aP) * 0.2 + sin(time * 1.1 + aP * 3.0 + p.z * 0.05) * 0.05) * b; p.z += sin(aP) * 0.2 * b;
-        vec4 w = modelMatrix * vec4(p,1.0); vW = w.xyz; vT = aT; vec4 mv = viewMatrix * w; vD = -mv.z; mv.y -= uBend * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`,
+  const grass = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { time: U.time, fogNear: U.fogNear, fogFar: U.fogFar, ...(gap && { uGap: gap }) },
+    vertexShader: GRASS_V,
     fragmentShader: `uniform float time, fogNear, fogFar; varying float vD, vT; varying vec3 vW; ${GL_NOISE}
       void main(){ float m = moon(vW.xz, time); vec3 c = mix(vec3(0.06,0.11,0.08), vec3(0.32,0.46,0.36), m) * (0.55 + 0.7 * vT);
         gl_FragColor = vec4(c * (1.0 - smoothstep(fogNear,fogFar,vD)), 1.0); }` }));

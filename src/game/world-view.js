@@ -62,7 +62,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   let terrainFill;
   // the ground can be cut away on one side of a line (x, z: its normal, w: where; the ground with dot(xz, n) < w is
   // not drawn): from the Bar's window, the ground under the settled counter, which would poke up through it on a slope
-  const groundCut = { value: new THREE.Vector4(0, 0, -1e9, 0) };
+  const groundCut = { value: new THREE.Vector4(0, 0, -1e9, 0) }, grassGap = { value: new THREE.Vector4() };
   // the ground: 2-unit cells from z -35 to the end of the route, in strips CHUNK long so the ones out of view are
   // skipped (the route grew to 535 with the Fernwood, Moss 2026-12-19). Strips share their edge rows, so no seams.
   const Z0 = -35, CHUNK = 80, gx = 56, chunks = [];
@@ -148,8 +148,8 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // so the strips out of view are skipped)
   const F = world.FLOOR ?? 24;
   {
-    const parts = new Map(), part = z => { const k = Math.floor((z - Z0) / CHUNK); if (!parts.has(k)) parts.set(k, { pos: [], aT: [], aP: [], aH: [] }); return parts.get(k); };
-    const solid = world.colliders, junk = { pos: [], aT: [], aP: [], aH: [] }, thicket = (x, z) => (world.brambles || []).some(b => inPatch(b, x, z, 1));
+    const parts = new Map(), part = z => { const k = Math.floor((z - Z0) / CHUNK); if (!parts.has(k)) parts.set(k, { pos: [], aT: [], aP: [], aH: [], aB: [] }); return parts.get(k); };
+    const solid = world.colliders, junk = { pos: [], aT: [], aP: [], aH: [], aB: [] }, thicket = (x, z) => (world.brambles || []).some(b => inPatch(b, x, z, 1));
     const blade = (A, x, z, height, w) => pushBlade(thicket(x, z) ? junk : A, x, hgt(x, z), z, height, w, rnd);   // none in the thickets (same draws either way)
     const clumps = Math.round(110 * (route.length + 20) / 460 * (F + 9) / 33);
     for (let c = 0; c < clumps; c++) {
@@ -159,7 +159,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       const n = 4 + Math.floor(R(0, 9)), A = part(cz);
       for (let i = 0; i < n; i++) blade(A, cx + R(-2.6, 2.6), cz + R(-2.6, 2.6), R(4, 13), R(0.35, 0.7));
     }
-    for (const [k, A] of parts) if (A.pos.length) { const m = makeGrass(A); m.name = 'grass'; scene.add(m); farCull(m, Z0 + k * CHUNK - 4, Z0 + (k + 1) * CHUNK + 4); }
+    for (const [k, A] of parts) if (A.pos.length) { const m = makeGrass(A, grassGap); m.name = 'grass'; scene.add(m); farCull(m, Z0 + k * CHUNK - 4, Z0 + (k + 1) * CHUNK + 4); }
   }
   // fern beds (route.ferns, habitat 'fern'): a ring of tall arching ferns round each bed's middle, one batch a bed
   for (const [i, f] of (route.ferns || []).entries()) {
@@ -595,10 +595,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   // how far you see before everything fades into black: the scene fog plus the custom line shaders (U.fogNear/Far)
   const setFog = (near, far) => { scene.fog.near = near; scene.fog.far = far; U.fogNear.value = near; U.fogFar.value = far; };
   // cut the ground away on the cafe's side of a line `out` from its middle, toward the window (beetle-local: the ground
-  // nearer than `out` is not drawn), or put it all back (out null)
+  // nearer than `out` is not drawn), or put it all back (out null). The tall grass between the window and the patrons goes
+  // with it (makeGrass, gap): one clump there could hide half the line, and in the practice lobby it always did
   function cutGround(B, out) {
-    const c = groundCut.value; if (out == null) { c.set(0, 0, -1e9, 0); return; }
-    const rx = -Math.cos(B.h), rz = Math.sin(B.h); c.set(rx, rz, B.x * rx + B.z * rz + out, 1);
+    const c = groundCut.value; if (out == null) { c.set(0, 0, -1e9, 0); grassGap.value.set(0, 0, 0, 0); return; }
+    const rx = -Math.cos(B.h), rz = Math.sin(B.h); c.set(rx, rz, B.x * rx + B.z * rz + out, 1); grassGap.value.set(B.x, B.z, rx, rz);
   }
   return { scene, get beetle() { return beetle; }, terrainFill, cutGround, setFog, sync, onEvent, aimAt, avatarView, avatarArt, spiritPos, nameSpots, get openK() { return openK; }, patronStats: PSTAT };
 }

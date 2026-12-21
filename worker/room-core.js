@@ -59,10 +59,17 @@
 //
 // The family's save (sim/progress.js) lives with the room: every run starts from it, and when the run changes it
 // (a molt, a win, a loss) the room folds the run back in and hands the new save to onSave (worker/room.js stores it).
+//
+// The run itself outlives the room too: Cloudflare restarts a room when the game is updated (and now and then on its
+// own), with no warning. So a run on the road is copied out (snapshot) every RUN_SAVE_TICKS, and a new room picks it up
+// (resume) if the copy is under RUN_KEEP_MS old. onRun(run) hands the copy over to be stored, null when there is nothing
+// to come back to (the run ended, the lobby, a town visit). A new save comes with its run, onSave(save, run), to be
+// stored in one write: a save with a run's pebbles in it must never sit beside a copy of that run from before they were
+// banked.
 import { CONTENT } from '../src/content/index.js';
 import { contentFor } from '../src/content/places.js';
 import { isRoad } from '../src/content/roads.js';
-import { makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext, ownsPet } from '../src/sim/index.js';
+import { STATE_VERSION, makeWorld, newGame, addPlayer, removePlayer, sendHome, stationOf, workerAt, newKite, kiteAnchor, tick, TICK_HZ, COMMANDS, MOVE_COMMANDS, cleanSave, saveAfter, saveMoment, newProgress, applyStats, makeLobby, whereNext, ownsPet } from '../src/sim/index.js';
 
 export const MAX_PLAYERS = 8;                      // family on separate iPads: 5 at first, 8 from 2026-12-16 (the state
                                                    // is the same size for everyone; the iPad's drawing is the limit)
@@ -73,8 +80,11 @@ export const SILENT_TICKS = 30 * TICK_HZ;          // ...or is dropped after 30 
                                                    // (iPad asleep, Wi-Fi change) no longer leaves its spirit behind
 export const AWAY_TICKS = 10 * 60 * TICK_HZ;       // a dropped player's spot is kept for 10 minutes of play, so they can
                                                    // come back to it or to the ship
+export const RUN_SAVE_TICKS = 5 * TICK_HZ;         // the run is copied out this often: at most this much is played again
+export const RUN_KEEP_MS = 30 * 60 * 1000;         // a copy older than this is a run the family has walked away from
 export const MAX_WATCHERS = 8;                     // spectators (grandparents following along), on top of the players
 export const WATCHER_COMMANDS = ['avatar', 'look', 'name'];   // what a watcher's kite may send
+const RUN_VERSION = 1;                             // the shape of snapshot()
 export const tokenOk = t => typeof t === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(t);
 // a player's `who` (src/sim/purses.js: whose purse is whose, from run to run): a hash of its device's TOKEN, so the
 // state every player gets never carries anyone's TOKEN (which would let one page take over another's spirit)
@@ -92,9 +102,10 @@ const worlds = new Map();
 export function worldFor(key) { let w = worlds.get(key); if (!w) { w = makeWorld(contentFor(key)); worlds.set(key, w); } return w; }
 
 export class RoomCore {
-  constructor({ seed = (Math.random() * 2 ** 31) | 0, world = (sharedWorld ??= makeWorld(CONTENT)), save = null, onSave = null } = {}) {
+  constructor({ seed = (Math.random() * 2 ** 31) | 0, world = (sharedWorld ??= makeWorld(CONTENT)), save = null, onSave = null, onRun = null, now = Date.now } = {}) {
     this.world = world; this.seed = seed;
-    this.save = cleanSave(save, world); this.onSave = onSave;
+    this.save = cleanSave(save, world); this.onSave = onSave; this.onRun = onRun; this.now = now;
+    this.resumed = false;       // this run came from a copy (resume): if it can't be played on, the room starts afresh
     this.S = newGame(world, { seed: this.seed++, phase: 'title', progress: this.save });
     this.conns = new Map();     // connection -> pid
     this.cmds = []; this.events = []; this.ticks = 0;
@@ -114,6 +125,38 @@ export class RoomCore {
   useSave(raw) {
     this.save = cleanSave(raw, this.world);
     if (this.S.phase !== 'play' || this.S.lobby) { this.S.prog = newProgress(this.world, this.save); applyStats(this.S, this.world); }   // (the lobby practises with the family's own cafe)
+  }
+  // the run as it stands, to play on from in another room (plain data, a copy); null when no run is on the road
+  snapshot() {
+    if (this.S.phase !== 'play' || this.S.lobby) return null;
+    return structuredClone({ v: RUN_VERSION, at: this.now(), S: this.S, ticks: this.ticks,
+      tokens: Object.fromEntries([...this.tokens].filter(([c]) => this.conns.has(c)).map(([c, t]) => [this.conns.get(c), t])),
+      away: [...this.away].filter(([, r]) => r.run === this.run).map(([token, r]) => ({ token, pid: r.pid, p: r.p, at: r.at })) });
+  }
+  storeSave() { try { this.onSave?.(this.save, this.snapshot()); } catch { /* storage hiccup: kept in memory */ } }
+  storeRun() { try { this.onRun?.(this.snapshot()); } catch { /* the same */ } }
+  // play on from a copy of a run (the room is new, nobody is in it yet; call useSave first). Everyone who was playing has
+  // dropped, as far as this room knows, so each page that reconnects gets its spirit back by its TOKEN (join) and picks
+  // its spot or the ship. False, and the room as it was: no copy, an old one, or one this version of the game can't play.
+  resume(run) {
+    if (!run || typeof run !== 'object' || this.conns.size) return false;
+    const age = this.now() - run.at, S = run.S, was = { world: this.world, S: this.S };
+    if (run.v !== RUN_VERSION || !(age < RUN_KEEP_MS) || S?.v !== STATE_VERSION || S.phase !== 'play' || S.lobby || !isRoad(S.route)) return false;
+    try {
+      const world = this.worldFor(S.route), fresh = newGame(world, { progress: this.save }), next = structuredClone(S);
+      // the update may have brought a feature (it starts now) or changed what one keeps (then the copy is no use)
+      for (const [id, v] of Object.entries(fresh.fv)) { if (next.fv[id] === undefined) { next[id] = fresh[id]; next.fv[id] = v; } else if (next.fv[id] !== v) return false; }
+      const trial = structuredClone(next); for (let i = 0; i < TICK_HZ; i++) tick(trial, world, []);   // does it play at all?
+      this.world = world; this.S = next; this.ticks = run.ticks;
+      const away = new Map((run.away || []).map(r => [r.token, { pid: r.pid, p: r.p, at: r.at, run: this.run }]));
+      for (const [pid, p] of Object.entries(next.players)) {
+        const token = run.tokens?.[pid];
+        if (tokenOk(token) && !p.watcher) away.set(token, { pid, p: structuredClone(p), at: run.ticks, run: this.run });
+        removePlayer(next, pid);   // (a watcher's kite too: it goes up again when the watcher is back)
+      }
+      this.away = away; this.resumed = true;
+      return true;
+    } catch { Object.assign(this, was); return false; }
   }
   pidOf(conn) { return this.conns.get(conn) || null; }
 
@@ -239,6 +282,7 @@ export class RoomCore {
     removePlayer(this.S, pid);   // their station is simply left empty (Moss, 2026-12-15)
     delete this.acks[pid]; this.moveSeq.delete(pid);
     this.events.push({ type: 'left', pid, station, players: this.conns.size });
+    if (!this.conns.size) this.storeRun();   // the last one out: the room may be unloaded any time now
   }
   message(conn, raw) {
     if (this.watchers.has(conn)) { this.heard.set(conn, this.ticks); this.watcherSays(conn, raw); return; }
@@ -270,7 +314,7 @@ export class RoomCore {
   goto(m) {
     if (typeof m.road === 'string' && isRoad(m.road)) { this.start('play', m.road); return; }
     if (typeof m.place !== 'string' || !Object.hasOwn(CONTENT.balance.towns || {}, m.place)) return;
-    this.save = { ...this.save, at: m.place }; try { this.onSave?.(this.save); } catch { /* kept in memory */ }
+    this.save = { ...this.save, at: m.place }; this.storeSave();
     this.go('open');
   }
   // a new run for everyone in the room (phase 'town': a visit to the town between runs; 'lobby': the practice lobby, a
@@ -285,21 +329,27 @@ export class RoomCore {
     if (phase === 'play') for (const pid of this.kites.values()) this.raiseKite(pid, keep[pid]);   // watchers' kites go straight back up
     else for (const conn of [...this.kites.keys()]) { this.kites.delete(conn); send(conn, { t: 'hello', pid: null, watch: true, max: MAX_PLAYERS, hz: TICK_HZ / SEND_EVERY, S: this.S }); }   // no kites in town: just watch, up again next run
     this.cmds = []; this.acks = {}; this.moveSeq.clear(); this.events.push(phase === 'town' ? { type: 'roomTown' } : { type: 'roomStart', ...(lobby && { lobby: true }) });
-    this.run++; this.away.clear(); this.offers.clear();
+    this.run++; this.away.clear(); this.offers.clear(); this.resumed = false;
+    this.storeRun();   // the last run's copy goes, this one's comes
     this.broadcast();
   }
   // one 30 Hz tick; every SEND_EVERY ticks everyone gets the state
   step() {
     const before = this.S.tick;
-    const ev = tick(this.S, this.world, this.cmds.splice(0));
+    let ev;
+    try { ev = tick(this.S, this.world, this.cmds.splice(0)); } catch (e) {
+      if (!this.resumed) throw e;
+      this.go('open'); return;   // a run from before an update that this version stumbles over: on to the next one, not stuck
+    }
     for (const [pid, n] of this.moveSeq) this.acks[pid] = { n, tick: before };
     this.moveSeq.clear();
     if (ev.length) {
       this.events.push(...ev);
       const why = saveMoment(ev, !!this.S.lobby);   // practice in the lobby never changes the family's save (a tester's reset does)
-      if (why) { this.save = saveAfter(this.save, this.S, why, this.world); try { this.onSave?.(this.save); } catch { /* storage hiccup: kept in memory */ } }
+      if (why) { this.save = saveAfter(this.save, this.S, why, this.world); this.storeSave(); }
     }
     if (++this.ticks % SEND_EVERY === 0) this.broadcast();
+    if (this.ticks % RUN_SAVE_TICKS === 0 && this.S.phase === 'play' && !this.S.lobby) this.storeRun();
     if (this.ticks % TICK_HZ === 0) for (const [conn, at] of this.heard) if (this.ticks - at > SILENT_TICKS) { this.leave(conn); this.close(conn, 4002, 'silent'); }
     const off = ev.find(e => e.type === 'setOff' || e.type === 'lobbyGo'); if (off) this.go(off.type);   // everyone boarded the cafe in town (down the road picked at the signpost), or stood on the lobby's start pad: off on the run
   }
