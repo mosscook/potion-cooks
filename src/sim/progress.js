@@ -3,7 +3,8 @@
 //
 //   { v, stage, evo: [evolution ids], pebbles (the family's pot: not shared out yet), purses: { who: pebbles } (each
 //     player's own, sim/purses.js), runs, won, lost, regs: { regular's name: times served full },
-//     town: { shop item id: levels bought } (sim/town.js), at: the town the cafe is parked in (content/towns.js; none =
+//     town: { shop item id: levels bought } (sim/town.js), book: the bar book's pages (sim/book.js),
+//     at: the town the cafe is parked in (content/towns.js; none =
 //     the first town, the Lantern Glade): where the family's game opens, and where the next road sets off from
 //     (sim/travel.js); a won run moves it to the town at the road's end }
 //
@@ -16,6 +17,7 @@
 import { startStage } from './growth.js';
 import { itemDef } from './town.js';
 import { shareOut, sharers, trimPurses, WHO_RE } from './purses.js';
+import { cleanBook } from './book.js';
 
 // 2: a new family starts as the larva (version 1 saves, from before the larva, start over as one and keep the rest)
 // 3: every cafe starts over (Moss, 2026-12-18: "reset the cafe level and growth"): saves from before come back as the
@@ -38,6 +40,7 @@ export function cleanSave(raw, world) {
   // each player's purse (sim/purses.js), by who
   if (raw.purses && typeof raw.purses === 'object') { const ps = {}; for (const [k, v] of Object.entries(raw.purses)) { const n = Math.floor(+v); if (WHO_RE.test(k) && Number.isFinite(n) && n > 0) ps[k] = Math.min(n, 1e9); } if (Object.keys(ps).length) s.purses = trimPurses(ps); }
   if (raw.town && typeof raw.town === 'object') for (const [k, v] of Object.entries(raw.town)) { const it = itemDef(world, k), n = Math.floor(+v); if (it && Number.isFinite(n) && n > 0) (s.town ??= {})[k] = Math.min(n, it.levels.length); }
+  const book = cleanBook(raw.book, world); if (book) s.book = book;   // the bar book (sim/book.js)
   if (typeof raw.at === 'string' && Object.hasOwn(world.content.balance.towns || {}, raw.at)) s.at = raw.at;   // (an unknown town: back to the first)
   return s;
 }
@@ -48,6 +51,7 @@ export function cleanSave(raw, world) {
 export function saveAfter(save, S, why, world) {
   const out = { ...save, stage: S.prog.stage, evo: [...S.prog.evo] };
   if (S.prog.regs && Object.keys(S.prog.regs).length) out.regs = { ...S.prog.regs };   // the regulars served (sim/regulars.js)
+  if (S.prog.book) out.book = Object.fromEntries(Object.entries(S.prog.book).map(([k, v]) => [k, [...v]]));   // the bar book (sim/book.js)
   if (why === 'bought' || why === 'pebblesShared' || why === 'purse') {   // in town: spent (sim/town.js), shared out or given (sim/purses.js)
     out.pebbles = Math.max(0, S.prog.pebbles | 0); setPurses(out, S.prog.purses);
     if (why === 'bought') out.town = { ...S.prog.town };

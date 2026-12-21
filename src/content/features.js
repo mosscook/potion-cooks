@@ -7,6 +7,7 @@ export { BOSSKIT as bosskit } from './boss-kit.js';
 export { BOSSES as bosses } from './bosses.js';
 export { BRAMBLE as bramble } from './brambles.js';
 export { CACHES as caches } from './caches.js';
+export { CALLS as calls } from './calls.js';
 export { CLIMB as climb } from './climb.js';
 export { CREW as crew } from './crew.js';
 export { FAVOURS as favours } from './favours.js';
