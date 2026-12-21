@@ -14,7 +14,7 @@
 //
 //   S.prog.book   { fix: [], ing: [], drink: [], fav: [] } (pages appear as they get their first entry)
 //
-// Events: bookNew { page, id }. The save takes the book at its usual moments (a molt, the end of a run: sim/progress.js
+// Events: bookNew { page, id } (not in a run's first second, when the starting shelf and rack go in quietly). The save takes the book at its usual moments (a molt, the end of a run: sim/progress.js
 // saveAfter), as it does the regulars.
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
@@ -47,10 +47,12 @@ export function cleanBook(raw, world) {
   return Object.keys(out).length ? out : null;
 }
 
+// the run's first second writes its starting shelf and rack in quietly (no flurry of pictures as a run begins)
+const QUIET = 1;
 function add(S, page, id, ev) {
   const B = (S.prog.book ??= {}), list = (B[page] ??= []);
   if (list.includes(id)) return;
-  list.push(id); ev.push({ type: 'bookNew', page, id });
+  list.push(id); if (S.time >= QUIET) ev.push({ type: 'bookNew', page, id });
 }
 
 export function stepBook(S, world, dt, ev) {

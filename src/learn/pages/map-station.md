@@ -1,8 +1,8 @@
 ---
 summary: The chart of the route, the fog of places nobody has been, and the markers that guide the steerer.
 status: live
-code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js, src/sim/waymarks.js, src/game/symbols.js, src/game/map-bag.js
-updated: 2026-12-20
+code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js, src/sim/waymarks.js, src/game/symbols.js, src/game/map-bag.js, src/sim/calls.js, src/game/features/calls.js
+updated: 2026-12-21
 ---
 ## The chart
 
@@ -42,7 +42,7 @@ The :pack: **bag** in the bottom left corner holds the chart's extra layers, cal
 
 Tap a lens to show its layer and tap it again to hide it. You can have several lit at once, and the bag remembers them on your device. The bag's rim lights up while any lens is on. Tap anywhere else to put the bag away. With a keyboard, **B** opens and shuts it. With a controller, **Y** opens it, the D-pad moves along the lenses, **A** turns one on or off and **B** shuts it.
 
-Some things show even with their lens off, because they need doing now. A nest whose wave is ripe or about to hatch shows as its ring, and a trap that is holding someone shows as a pulsing dot.
+Some things show even with their lens off, because they need doing now. A nest whose wave is ripe or about to hatch shows as its ring, a trap that is holding someone shows as a pulsing dot, and a garnish the Bar has **pinned** shows as a jar badge in its colour on its nearest ripe plant (see [Calls across the room](bar#calls-across-the-room)).
 
 > [!note] Why a bag
 > With everything on at once the chart filled up with icons. Now it shows the route, and you open the bag when you want to look for something.

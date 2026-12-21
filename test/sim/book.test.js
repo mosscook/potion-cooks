@@ -8,11 +8,15 @@ import { stepBook, bookCount, fixIds, cleanBook, inBook, saveAfter, cleanSave, n
 
 const ING = id => CONTENT.ingredients.findIndex(g => g.id === id);
 const quiet = { balance: { crowds: { group: { first: 1e9 }, rush: { first: 1e9 } }, waves: { first: 1e9, on: false }, frenzy: { on: false }, regulars: { first: 1e9 } } };
-const fresh = () => { const g = setup({ over: quiet }); g.S.cafe.pantry.fill(0); g.S.cafe.rack.length = 0; return g; };
+const fresh = () => { const g = setup({ over: quiet }); g.S.cafe.pantry.fill(0); g.S.cafe.rack.length = 0; g.S.time = 2; return g; };   // past the run's quiet first second
 
 test('the shelf and the rack fill in the garnish and potion pages, once each', () => {
   const g = fresh(), { S } = g;
   g.run(1); assert.ok(!S.prog.book?.ing?.length);
+  // a run's starting shelf goes in quietly (time < 1 s)
+  { const q = setup({ over: quiet }); q.S.cafe.rack.push(2); q.S.cafe.pantry[ING('dewdrop')] = 2; const ev0 = q.run(3);
+    assert.ok(inBook(q.S.prog.book, 'drink', CONTENT.drinks[2].id) && inBook(q.S.prog.book, 'ing', 'dewdrop'), 'written');
+    assert.equal(ev0.filter(e => e.type === 'bookNew').length, 0, 'quietly'); }
   S.cafe.pantry[ING('moonpetal')] = 1; S.cafe.rack.push(1);
   const ev = g.run(2);
   assert.deepEqual(ev.filter(e => e.type === 'bookNew').map(e => [e.page, e.id]), [['ing', 'moonpetal'], ['drink', CONTENT.drinks[1].id]]);

@@ -29,6 +29,8 @@ import { makeLightPools } from './light-pools.js';
 import { makeCounterUI } from './counter-ui.js';
 import { makeBarUI, BAR_CAM } from './bar-ui.js';
 import { makeAskAlerts } from './ask-alerts.js';
+import { makeCalls } from './calls.js';
+import { makeBookUI } from './book-ui.js';
 import { makeTownView } from './town-view.js';
 import { makeTownUI } from './town-ui.js';
 import { BEAST_DEFAULTS } from '../art/beast.js';
@@ -156,6 +158,8 @@ const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLigh
 const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks });   // empty drinks asked for: bubbles float up at Brew (ask-alerts.js)
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
 const barUI = makeBarUI({ world, send, camera: outCam, outside });   // the Bar: brew to order, the pantry jars, the bottle to flick down the bar (sim/bar.js)
+const calls = makeCalls({ content: CONTENT });   // calls across the room: picture bubbles for forage pins, the road ahead, the bar book (calls.js)
+const bookUI = makeBookUI({ world });   // the bar book at the Bar's window (book-ui.js, sim/book.js)
 const sound = makeSound();   // procedural sound effects for sim events (audio/sfx.js, content/sounds.js)
 const SOUND_BTNS = ['bSound', 'bTownSound'];   // the run's top bar and the town's (game/town-ui.js)
 const showSound = () => { for (const id of SOUND_BTNS) { $(id).classList.toggle('muted', sound.muted); $(id).setAttribute('aria-pressed', String(!sound.muted)); } };
@@ -435,7 +439,7 @@ function onEvents(evs) {
   let setOff = null;
   for (const e of evs) {
     changed = true;
-    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); barUI.onEvent(e, me); townUI.onEvent(e, me); askAlerts.onEvent(e, me);
+    ui.onEvent(e, me); outside.onEvent(e); nook.onEvent(e, e.pid === PID); barUI.onEvent(e, me); townUI.onEvent(e, me); askAlerts.onEvent(e, me); calls.onEvent(e, me, me?.mode === 'bar' && barUI.spot === 'serve'); bookUI.onEvent(e);
     if ((e.type === 'setOff' || e.type === 'lobbyGo') && !net) setOff = e.type;   // everyone boarded in town (down the road picked at the signpost), or stood on the lobby's start pad: the run (online the room starts it)
     lobbyHud.tutorial.onEvent(e, PID);   // the tutorial's steps tick off (game/tutorial.js)
     if (e.type === 'pet' && e.pid === PID && PID) { myPet = e.pet || null; keepPet(myPet); }   // bought, picked or put away (sim/pets.js): this device remembers it
@@ -871,6 +875,7 @@ function frame(now) {
   counterUI.frame(S, me, I, maker ? 'maker' : m, W, H, dt);
   barUI.frame(S, me, { ...I, alpha }, maker ? 'maker' : m, W, H, dt);
   askAlerts.frame(S, me, maker ? 'maker' : m, W, H, dt);
+  bookUI.frame(S, !maker && m === 'bar' && barUI.spot === 'serve');
   perfFrame(dt, n, t1 - t0, performance.now() - t1);
   requestAnimationFrame(frame);
 }
@@ -951,7 +956,7 @@ window.__game = {
   get steerView() { return { yaw: steerYaw, pitch: steerPitch }; },
   get lookView() { return { steerYaw, steerPitch, launchPitch, counterYaw, counterPitch, stick: { x: swivel.x, y: swivel.y } }; },
   get watch() { return watch; }, get share() { return share; }, get watching() { return !!WATCH; }, lobby: lobbyHud, get lobbyPage() { return LOBBY_PAGE; },
-  sound, send, stepTicks, goto: gotoPlace, get worldKey() { return WORLD_KEY; }, gamepad, pause, levels, counterUI, barUI, askAlerts, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
+  sound, send, stepTicks, goto: gotoPlace, get worldKey() { return WORLD_KEY; }, gamepad, pause, levels, counterUI, barUI, askAlerts, calls, bookUI, startGame, goTown, townView, townUI, get pid() { return PID; }, get roomCopyOfMe() { return roomMe; }, get maker() { return maker; }, get nameTags() { return [...tags].filter(([, t]) => !t.el.hidden).map(([pid, t]) => ({ pid, name: t.name, x: t.x, y: t.y })); }, get myLook() { return myLook; }, get myName() { return myName; }, get online() { return net ? { room: ROOM, status: netStatus, token: net.token, family: net.family } : null; }, get invite() { return invite; },
   kiteAnchor: () => kiteAnchor(S, world),
   // the declutter rules (game/symbols.js): the Map's bag, its lenses, what a chart shows per lens, who is looking
   symbols: { bag: mapBag, lenses, shown: chartShown, get sight() { return getSight(); } },
