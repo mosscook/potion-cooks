@@ -2,7 +2,7 @@
 summary: How the whole family's actions fill one XP bar, level every spirit up together, and let each player pick their own stats.
 status: live
 code: src/sim/levels.js, src/content/levels.js, src/game/levels-ui.js, src/game/features/levels.js
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 ## One bar, everyone levels up
 
@@ -22,9 +22,9 @@ Tap it to open your level card. Each stat has a row with its points so far and a
 
 - **Swift** makes your avatar faster outside: the Beast, the Waiter and the UFO.
 - **Pockets** lets your Beast or Waiter carry more ingredients before heading back to the hatch.
-- **Keen** lets a scouting Beast clear more fog on the map, and lets the Waiter lock on from farther away.
+- **Keen** lets a scouting Beast clear more fog on the map, lets the Waiter lock on from farther away, and lets the Bar's road-ahead window see further down the road.
 - **Spark** refills the Waiter's white brew tank faster and recharges the Beast's camouflage and rolling orb sooner.
-- **Hands** makes you quicker at the stations: the launcher reloads sooner, and the brewing games give you wider windows.
+- **Hands** makes you quicker at the stations: the launcher reloads sooner, and the brewing games and the mortar give you wider windows.
 - **Swim** teaches your Waiter a fast front crawl in the creek's deep water, in place of a slow dog paddle. More points swim faster. See [Swimming](waiter#swimming).
 
 > [!tip] Split the jobs

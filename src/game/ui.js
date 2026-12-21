@@ -256,7 +256,7 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
     const bo = S.bar?.order, yieldable = !!bo && bo.by === me.id && bo.q < 0 && !!myBrew && myBrew.presses === 0;
     // in a swarm wave, at either spot of the Bar, a drink pours a batch for the rack at once (sim/bar.js barPour): the
     // buttons show what the rack holds of each, to top up what runs low
-    const pour = m === 'bar' && !!S.waves?.active && !!S.bar && ((!C.brew && !bo) || yieldable);
+    const pour = m === 'bar' && C.open && !!S.waves?.active && !!S.bar && ((!C.brew && !bo) || yieldable);
     const showDrinks = m === 'counter' || m === 'launch' || (m === 'brew' && !C.brew) || (barPot && ((!C.brew && !bo) || yieldable)) || pour;
     drinksEl.hidden = !showDrinks; drinksEl.classList.toggle('pour', pour);
     const shut = BAL.counter.onlyWhenOpen && !C.open;

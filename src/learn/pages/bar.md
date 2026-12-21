@@ -1,7 +1,7 @@
 ---
 summary: The Bar puts brewing and serving in one place: the patron who is up gets its order started by itself, you brew it at the cauldron, garnish it from the shelf and slide the bottle.
 status: building
-code: src/sim/bar.js, src/sim/rounds.js, src/sim/line.js, src/sim/favours.js, src/content/bar.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/nook-view.js
+code: src/sim/bar.js, src/sim/rounds.js, src/sim/line.js, src/sim/favours.js, src/sim/prep.js, src/content/bar.js, src/content/prep.js, src/content/ingredients.js, src/content/brew-games.js, src/game/bar-ui.js, src/game/features/bar.js, src/game/features/prep.js, src/game/nook-view.js
 updated: 2026-12-21
 ---
 ## One station instead of two
@@ -86,6 +86,20 @@ When a boss wants a special drink (Thornback's head, the Lantern Matriarch), its
 The pantry is a shelf along the top of the screen at the Bar's window: one little portion of each ingredient (a sprig of Emberberries, a dewdrop on its blade, a curl of fiddlehead, a poppy head and so on), each with a badge saying how many the cafe holds. An ingredient you have none of is dimmed and shows 0. Drag the shelf sideways to scroll it (it keeps gliding a little when you let go); the arrows at its ends show there is more. The garnish on the bottle has a gold box round it. The pantry pill in the top bar only shows for avatars out in the forest.
 
 Under each ingredient, small and quiet, are the **tells it answers**, drawn the way they look round a patron: drowsy rings, a spark, a little rain cloud or crumbs for the mood it fixes, then a frost puff (it warms a chilly patron) or heat flecks (it cools a toasty one). Thornrose and Starmoth dust show a star: they fix every mood and suit any temperature.
+
+## Prep on the road
+
+When the cafe walks on, the Bar's **shutters swing shut** over the window and the Bar becomes a **prep bench**. Standing at the Bar no longer keeps the cafe parked: whoever steers decides where to stop. An open cafe still stays open while someone is in line or an order is on.
+
+- **Shutting up.** An order you have not started brewing is dropped and its Glow comes back. A bottle already brewed goes onto the rack, so the launcher and the Waiter can still hand it out.
+- **The road ahead.** Where the shutters meet there is a round window. It shows the tells of the patrons waiting along the road ahead (drowsy rings, a spark, a rain cloud, crumbs, each with how many), how many are chilly or toasty, and, when a swarm wave is ready to come, the drinks its pods will want. [Keen](levels) lets you see further. Tap a pod's drink to turn to the cauldron and brew a batch of it for the rack.
+- **Prepare a garnish.** Tap an ingredient on the pantry shelf and it goes into the **mortar** on the counter. Three rings close in on the mortar's rim one after another: tap the view (or press Space or A) as each one meets the rim. Grind at least one in time and the portion fills a **prepared jar of two serves**. Miss all three and you get the portion back to try again. Ingredients that the patrons ahead would want are underlined on the shelf.
+- **Prepared jars.** They stand at the front of the bar, and a gold jar badge on the shelf shows how many serves each holds. A garnish comes from its jar first, then from the pantry. Nothing wilts: a jar keeps all run long. There is room for four different jars.
+- **Patience while walking.** Patrons following a walking cafe lose patience at **half speed**, so prepping on the move doesn't cost them.
+
+You can also prep at an open Bar while nobody is in line; the next patron waits for the mortar. The **Brewor** works the bench too while nobody is at the Bar, preparing what the road ahead calls for, and now and then it spoils a grind. Step up and it hands you the mortar.
+
+To try it while parked, the ?dev panel's **Shutters shut** switch shuts them and keeps the cafe still.
 
 ## Still to try
 

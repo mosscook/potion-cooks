@@ -29,7 +29,7 @@ import { stepWalker, inTown, avatarUpgrades } from './town.js';
 import * as FEATURE_LIST from './features.js';
 import { newProgress, cafeStats, molting, stationLocked, hasBot } from './growth.js';
 import { levelCfg, handsOf } from './levels.js';
-import { barYield, barPour, barServorHelps } from './bar.js';
+import { barYield, barHolds, barPour, barServorHelps } from './bar.js';
 import { lineSpots } from './line.js';
 import { navigate as crewNavigate, dozing, servorPick, breworPick, breworIngredient, launchorPick } from './crew.js';
 import { patronOf, pickKind, pickWant, initPatron, patienceOf, refusesWhite, flying, moveSpeed, patronTick, servedOne } from './patrons.js';
@@ -40,7 +40,7 @@ export const STATE_VERSION = 9;   // 2: crowds (groups and rush hour); 3: patron
 
 // feature modules (sim/features.js), in tick order, and the ones that use each hook (hooks run in the same order)
 const FEATURES = Object.values(FEATURE_LIST).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze', 'brewDone', 'tipScale'];
+const HOOK_NAMES = ['beetleMoved', 'avatarMoved', 'airMoved', 'avatarStepped', 'targets', 'hit', 'leftOutside', 'hold', 'notice', 'canServe', 'serveBonus', 'landed', 'freeze', 'brewDone', 'tipScale', 'patience'];
 const HOOKS = Object.fromEntries(HOOK_NAMES.map(h => [h, FEATURES.filter(f => f[h])]));
 const FEATURE_COMMANDS = Object.fromEntries(FEATURES.flatMap(f => Object.entries(f.commands || {})));
 // is the whole game held still (the shared pause, sim/pause.js)? Then a tick takes only movement input and the
@@ -418,7 +418,9 @@ function fire(S, world, p, x, z, ev) {
 function stepBeetle(S, world, dt, ev) {
   const B = S.beetle, C = S.cafe, BAL = world.content.balance, nav = world.bot.nav, live = isLive(S);
   let target = 0, turn = 0;
-  const steerer = live && workerAt(S, 'steer'), counter = live && (workerAt(S, 'counter') || workerAt(S, 'bar'));   // (the Bar holds it still too: sim/bar.js)
+  // a person at the Counter holds the cafe still; at the Bar, only an open cafe with someone to serve (sim/bar.js barHolds): a
+  // walking cafe walks on with its shutters shut, the Bar a prep bench (sim/prep.js), and the Steer (or Navigator) picks the stops
+  const steerer = live && workerAt(S, 'steer'), server = live && (workerAt(S, 'counter') || workerAt(S, 'bar')), counter = live && (workerAt(S, 'counter') || (workerAt(S, 'bar') && barHolds(S, world)));
   const st = stats(S, world);
   const hold = live && HOOKS.hold.reduce((h, f) => h || f.hold(S, world), false);   // a feature holds it still: 'hide' also shuts the cafe (resting)
   if (live && molting(S)) { /* shedding its skin: it can't walk until the molt is done (sim/growth.js) */ }
@@ -442,7 +444,7 @@ function stepBeetle(S, world, dt, ev) {
   const still = live && target === 0 && Math.abs(turn) < 0.05 && Math.abs(B.speed) < 0.2;
   C.stillT = still ? C.stillT + dt : 0;
   if (hold === 'hide') C.stillT = 0;
-  if (!C.open && C.stillT > (counter ? BAL.cafe.openAfterAtCounter : BAL.cafe.openAfter)) { C.open = true; ev.push({ type: 'cafeOpen', by: C.navOpen ? 'nav' : null }); }
+  if (!C.open && C.stillT > (server ? BAL.cafe.openAfterAtCounter : BAL.cafe.openAfter)) { C.open = true; ev.push({ type: 'cafeOpen', by: C.navOpen ? 'nav' : null }); }
   else if (C.open && (Math.abs(target) > 0.1 || Math.abs(turn) > 0.1 || hold === 'hide')) { C.open = false; ev.push({ type: 'cafeClosed' }); }
   const sand = world.sandW(B.x, B.z), water = world.onLog(B.x, B.z) ? 0 : world.creekBand(B.z);
   const slow = (1 - (sand * BAL.beetle.sandSlow + water * BAL.beetle.waterSlow) * st.terrain) * (1 - Math.min(0.7, C.cling));   // feral inchlings clinging to the legs
@@ -526,7 +528,9 @@ function stepSpirits(S, world, dt, ev) {
         }
         break; }
       case 'wait': {
-        s.need = Math.max(1, s.need - s.drain * 0.3 * dt); s.patience -= dt * (open ? SP.openPatience : 1) * calmK;
+        s.need = Math.max(1, s.need - s.drain * 0.3 * dt);
+        const patK = HOOKS.patience.reduce((m, f) => m * (f.patience(S, world, s) ?? 1), 1);   // walking beside the moving cafe (sim/prep.js)
+        s.patience -= dt * (open ? SP.openPatience : 1) * calmK * patK;
         const k = qi; qi += K?.queueSlots || 1;   // an inchling takes up more of the line
         const side = k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5 : 0; // the queue fans out in front of the window
         tx = cpx + r.x * (k * 0.9) + f.x * side; tz = cpz + r.z * (k * 0.9) + f.z * side; sp = 7;

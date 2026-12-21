@@ -10,6 +10,7 @@ updated: 2026-12-21
 - **Every wave has jobs for several seats.** Each wave now brings kinds for at least two of the launcher, the ground and the air, swapping a plain spirit or two for, say, a Strider or a Hopper. See [How a wave goes](swarm-waves#how-a-wave-goes).
 - **Bigger wave bounties.** Clearing a swarm wave now pays about three times as much: 30 Glow for the first, 10 more for each wave after, plus the savings bonus. See [How a wave goes](swarm-waves#how-a-wave-goes).
 - **A balance test.** Whole roads now play themselves headless for a family of 1, 2 and 4, to check what each seat earns. See [The balance test](testing#the-balance-test).
+- **Prep on the road.** When the cafe walks on, the Bar's shutters swing shut and it becomes a prep bench. A round window where they meet shows the road ahead: the tells of the patrons waiting along the way, how many are chilly or toasty, and the drinks a coming swarm wave wants (tap one to brew a batch for the rack). Tap an ingredient on the pantry shelf to put it in the mortar, then tap as three rings close in on its rim: a good grind fills a **prepared jar of two serves**, which never wilts and is used before the pantry. Patrons following a walking cafe lose patience at half speed. Standing at the Bar no longer holds the cafe still; an unstarted order is dropped as the shutters shut, and a brewed bottle goes onto the rack. The Brewor preps at the bench too. See [Prep on the road](bar#prep-on-the-road).
 
 ## 20 December 2026
 

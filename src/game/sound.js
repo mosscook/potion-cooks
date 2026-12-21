@@ -29,6 +29,7 @@ for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
 ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
 ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/overseer.js), the same till it has its own
 ROUTE.pounce ??= 'lob';   // the Beast leaps in its pounce (sim/pounce.js; the burst is a 'boom')
+ROUTE.prepDone ??= 'brewed';   // a prepared jar (sim/prep.js), as a batch brewed till it has its own
 ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
 ROUTE.wisp ??= 'cache'; ROUTE.wade ??= 'splash'; ROUTE.road ??= 'mode';   // the Mistfen's wisps and puddles, a road picked in town (sim/wisps.js, sim/puddles.js, sim/travel.js) till the bank has their own
 // avatar moments the world hears from anyone (a hit lands on a patron); the rest only the player hears
@@ -104,6 +105,8 @@ export function makeSound({ bank = SOUNDS } = {}) {
       return play(ROUTE[e.act], { vol, pitch: e.act === 'hit' && e.power >= 1.4 ? -3 : 0 });
     }
     if (e.type === 'brewStep') { if (mine) play(e.good ? 'brewStep' : 'nope', e.good ? { pitch: (e.presses || 1) * 2 - 2 } : {}); return; }
+    if (e.type === 'prepStep') { if (mine) play(e.good ? 'brewStep' : 'nope', e.good ? { pitch: (e.presses || 1) * 2 + 1 } : {}); return; }   // the mortar's grind (sim/prep.js)
+    if (e.type === 'prepDone' && !e.ok) return;   // (spoiled: the last ring's 'nope' said it)
     if (STINGS[e.type]) music.sting(STINGS[e.type]);
     const id = ROUTE[e.type]; if (!id) return;
     if ((e.pid || e.by) && !mine && PERSONAL.has(id)) return;   // someone else's own business
