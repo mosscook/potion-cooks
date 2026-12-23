@@ -16,7 +16,7 @@
 //             special from the Bar, or from the pantry with no Bar) or plain
 //     soothe  UFO sleepy brew splashes within reach.soothe
 //   hidden    true: it can't be worked until it is spotted (an air seat within spot.air, a camouflaged Beast within
-//             spot.camo, or a waymark within spot.mark)
+//             spot.camo, or a beacon within spot.mark)
 //   seat      who it is meant for (its quick key): 'air', 'ground' or 'inside'. Every phase must give each seat a job
 //             (the framework's first rule; sim/boss-kit.js seatsOf checks it, and the tests check every boss)
 //

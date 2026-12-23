@@ -154,7 +154,7 @@ export const shadowAwake = sh => sh.st !== 'hidden' && sh.st !== 'rise' && sh.st
 export function stepBrambles(S, world, dt, ev, hooks) {
   const K = world.content.balance.bramble; if (!K || !world.brambles?.length) return;
   S.brambles ??= newBrambles(world);
-  const out = Object.values(S.players).filter(p => p.mode === 'exit' && p.av && p.av.kind !== 'overseer');   // the Overseer's balloon floats high over the hedges
+  const out = Object.values(S.players).filter(p => p.mode === 'exit' && p.av && p.av.kind !== 'overseer' && !p.av.lift);   // the Bird, and whoever it carries, is up over the hedges
   world.brambles.forEach((b, i) => {
     const P = S.brambles[i], inside = out.filter(p => p.av && inPatch(b, p.av.x, p.av.z));
     // the heart: grows back, and gives its Glow to the first avatar that reaches it

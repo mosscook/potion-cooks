@@ -21,7 +21,8 @@ import { perchWalls, tryScramble, stepScramble } from './perches.js';
 import { climbBefore } from './climb.js';
 import { swimBefore } from './swim.js';
 import { packCfg, matchingIngredient } from './forage.js';
-import { newOverseer, stepOverseer, overseerLeash, isGliding } from './overseer.js';
+import { rideClaws } from './claw.js';
+import { newBird, stepBird, stepPerched, perchSpot, birdCfg } from './bird.js';
 import { newKite, stepKite, kiteAnchor } from './kite.js';
 import { feralTower, hitTower } from './towers.js';
 import { wavesOn } from './waves.js';
@@ -58,7 +59,7 @@ export const COMMANDS = {
   brewTap: 'Stir, or pick the oldest ripe-ish bulb',
   brewHold: 'on: press or release the dew leaf',
   pickSpore: 'k: pick moss bulb k',
-  avatar: 'x, z (world-space wish, length 0..1), jump (held); Beast also tail (held) with tx, tz (the tail swing wish, world space), pounce (held), pounceN (count of Pounce presses), pounceYaw, pounceDist (0..1, while aimed by a thumb slide; sim/pounce.js); Waiter also bow, bomb, squeeze (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
+  avatar: 'x, z (world-space wish, length 0..1), jump (held); the Bird also y (climb or dive, -1..1), twirlN (count of Twirl presses; sim/bird.js); Beast also tail (held) with tx, tz (the tail swing wish, world space), pounce (held), pounceN (count of Pounce presses), pounceYaw, pounceDist (0..1, while aimed by a thumb slide; sim/pounce.js); Waiter also bow, bomb, squeeze (held), aimYaw, aimPitch, bombYaw + bombDist (0..1, while the bomb is aimed): drive your avatar while out through the Exit hatch, or your kite at the Kite station',
   avatarTap: "act: 'jump' | 'roll' | 'attack' | 'lock' | 'cycle' (dir -1 / 1) | 'bomb' (a press of Bomb) | 'shot' (a quick Bow press while locked on); lock with id locks that spirit: a quick press, never lost between sends",
   avatarKind: "kind: 'beast' | 'waiter' | 'overseer': the avatar you step out as next time (ignored while outside: you pick at the hatch and keep it until you are back in)",
   look: 'code: your spirit style code from the spirit maker (content/spirit-style.js); everyone draws your spirit with it',
@@ -70,7 +71,7 @@ export const COMMANDS = {
 const AVATAR_MAKERS = {
   beast: (S, at) => newAvatar('beast', at),
   waiter: (S, at) => newWaiter({ ...at, seed: 1 + pick(S, 1e6) }),
-  overseer: (S, at) => newOverseer(at),
+  overseer: (S, at) => newBird(at),   // the Bird (its id is older than its name)
 };
 const TAP_ACTS = ['jump', 'roll', 'attack', 'lock', 'cycle', 'bomb', 'shot'];
 
@@ -495,8 +496,8 @@ function stepSpirits(S, world, dt, ev) {
   const HO = world.patrons.hollow?.sim, hollows = HO ? S.spirits.filter(o => o.kind === 'hollow' && (o.state === 'wait' || o.state === 'crave')) : [];
   for (const s of [...S.spirits]) {
     const ox = s.x, oz = s.z; s.t += dt; s.hitCD -= dt; s.stun = Math.max(0, s.stun - dt);
-    // dozing (an Overseer's sleepy brew, sim/sleepy.js counts it down): stays put, wants and patience wait, no bites
-    if (s.sleep > 0 && s.state !== 'content' && s.state !== 'leave' && s.state !== 'decor') { if (s.state === 'feral') C.ferals++; s.wvx = 0; s.wvz = 0; continue; }
+    // dozing (the Bird's sleepy brew, sim/sleepy.js counts it down) or under a net (sim/towers.js): stays put, wants and patience wait, no bites
+    if ((s.sleep > 0 || s.net) && s.state !== 'content' && s.state !== 'leave' && s.state !== 'decor') { if (s.state === 'feral') C.ferals++; s.wvx = 0; s.wvz = 0; continue; }
     const dB = Math.hypot(s.x - B.x, s.z - B.z), active = live && Math.abs(s.z - B.z) < SP.activeAhead, K = patronOf(world, s)?.sim;
     patronTick(S, world, s, dt, open, dB);
     let calmK = 1; for (const h of hollows) if (h !== s && Math.hypot(h.x - s.x, h.z - s.z) < HO.calmRadius) { calmK = HO.calmPatience; break; }
@@ -548,7 +549,7 @@ function stepSpirits(S, world, dt, ev) {
       case 'feral': {
         C.ferals++;
         // a tower nearer than the cafe gets chewed first (sim/towers.js)
-        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase, world) : null;
+        const tw = live && S.towers.length ? feralTower(S, s, dB, SP.feralChase) : null;
         if (tw) {
           if (!s.stun) { tx = tw.x; tz = tw.z; sp = SP.feralSpeed; }
           if (Math.hypot(s.x - tw.x, s.z - tw.z) < SP.feralReachTower && s.hitCD <= 0) {
@@ -571,7 +572,7 @@ function stepSpirits(S, world, dt, ev) {
         }
         break; }
     }
-    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state) * (s.snared || 1) * (s.boost || 1), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
+    if (sp) { const mvs = moveSpeed(world, s, sp, dt, s.state) * (s.boost || 1), dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), mv = Math.min(d, mvs * dt); if (d > 0.01) { s.x += dx / d * mv; s.z += dz / d * mv; } }
     s.x = clamp(s.x, -half + 2, half - 2);
     if (dt > 0) { s.wvx = (s.x - ox) / dt; s.wvz = (s.z - oz) / dt; }
     if (s.state !== 'content') s.y = lerp(s.y, ty, ease(8, dt));
@@ -718,6 +719,7 @@ export function applyMove(p, c) {
   else if (c.type === 'avatar' && (p.mode === 'exit' || p.mode === 'kite')) {
     let x = +c.x || 0, z = +c.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.avIn = { x, z, y: clamp(finite(c.y), -1, 1), jump: !!c.jump, bow: !!c.bow, bomb: !!c.bomb, squeeze: !!c.squeeze, aimYaw: finite(c.aimYaw), aimPitch: clamp(finite(c.aimPitch), -1.2, 1.2) };
+    if (c.twirlN != null) p.avIn.twirlN = Math.trunc(finite(c.twirlN));   // the Bird's twirl presses (sim/bird.js)
     // the Waiter's bomb aim while the Bomb button is dragged: a world yaw and a share of the throw range
     if (c.bombDist != null && Number.isFinite(+c.bombDist)) { p.avIn.bombYaw = finite(c.bombYaw); p.avIn.bombDist = clamp(+c.bombDist, 0, 1); }
     if (c.pounceN != null) { p.avIn.pounce = !!c.pounce; p.avIn.pounceN = Math.trunc(finite(c.pounceN)); p.avIn.pounceYaw = c.pounceYaw == null ? null : finite(c.pounceYaw); if (c.pounceDist != null && Number.isFinite(+c.pounceDist)) p.avIn.pounceDist = clamp(+c.pounceDist, 0, 1); }   // the Beast's pounce (sim/pounce.js)
@@ -730,9 +732,10 @@ export function applyMove(p, c) {
 // around the cafe so nobody gets lost in the forest.
 function stepOutside(S, world, p, dt, ev, predict = false) {
   if (p.av.kind === 'overseer') {   // (its hooks too: it sweeps up sky treasures, sim/sky.js)
-    stepOverseerOut(S, world, p, dt); if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);
+    stepBirdOut(S, world, p, dt); if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);
     return;
   }
+  if (p.av.lift) { rideClaws(S, world, p, ev, predict); return; }   // up in the Bird's claws (sim/claw.js)
   const waiter = p.av.kind === 'waiter', A = world.content.balance.avatar, B = S.beetle;
   const PC = world.content.balance.perch, perches = world.perches || [], av = p.av;
   // the ground, or the top of a perch the avatar is up on (sim/perches.js)
@@ -767,19 +770,15 @@ function stepOutside(S, world, p, dt, ev, predict = false) {
   }
   if (!predict) for (const f of HOOKS.avatarStepped) f.avatarStepped(S, world, p, ev, API);   // e.g. back at the hatch, the pack empties
 }
-// the UFO (Overseer) floats over everything (no rocks, no perch walls); as a glider on the walkers' leash, as a UFO on its own
-// shorter one round the cafe (sim/overseer.js)
-function stepOverseerOut(S, world, p, dt) {
-  const av = p.av, cfg = levelCfg(S, world, p, world.content.avatars.overseer), B = S.beetle, h = p.avIn || {};
+// the Bird flies over everything (no rocks, no perch walls) on the walkers' leash, or sits on the cafe's perch post (sim/bird.js)
+function stepBirdOut(S, world, p, dt) {
+  const av = p.av, cfg = birdCfg(S, world, p, levelCfg(S, world, p, world.content.avatars.overseer)), B = S.beetle, h = p.avIn || {};
   for (let n = Math.max(1, Math.round(dt / AVATAR_DT)), i = 0; i < n; i++) {
-    stepOverseer(av, cfg, h, dt / n, world.hgt);
+    if (av.perch) { stepPerched(av, cfg, h, dt / n, perchSpot(S, world)); continue; }
+    stepBird(av, cfg, h, dt / n, world.hgt);
     for (const f of HOOKS.airMoved) f.airMoved(S, world, av, API);   // e.g. a burrshot's burrs hold it down (sim/traps.js)
-    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz), L = overseerLeash(av, cfg);
+    const dx = av.x - B.x, dz = av.z - B.z, d = Math.hypot(dx, dz), L = cfg.leash;
     if (d > L) { av.x = B.x + dx / d * L; av.z = B.z + dz / d * L; const vn = (av.vx * dx + av.vz * dz) / d; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; } }
-    else if (!isGliding(av) && d > cfg.leash) {   // a UFO morphed far out drifts back in on its own, gently (no snap)
-      const pull = Math.min(d - cfg.leash, (cfg.glide?.pull ?? 6) * dt / n), vn = (av.vx * dx + av.vz * dz) / d;
-      av.x -= dx / d * pull; av.z -= dz / d * pull; if (vn > 0) { av.vx -= vn * dx / d; av.vz -= vn * dz / d; }
-    }
     keepInBounds(world, av);
   }
 }

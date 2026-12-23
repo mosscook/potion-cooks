@@ -159,7 +159,7 @@ export function stepWaves(S, world, dt, ev, hooks) {
       const s = hooks.spawn(S, world, c.x + range(S, -sp, sp), c.z + range(S, -sp, sp), { crowd: 'wave', kind, need, want: A.wants?.[i] });
       s.wave = A.n; if (nest) s.hunt = 1;   // out of a nest: straight for the cafe, however far
     }
-    const left = A.made < A.queue.length || S.spirits.some(s => s.wave === A.n && alive(s));
+    const left = A.made < A.queue.length || S.spirits.some(s => s.wave === A.n && alive(s) && !s.net);   // (whoever the Bird's net holds is dealt with)
     if (!left) {   // cleared: the bounty, a savings bonus on what you kept, and the tally since the last clear
       const bounty = W.bounty + W.perWave * A.n, savings = Math.min(W.interestMax, Math.floor(S.cafe.glow * W.interest));
       hooks.addGlow(S, bounty, 'bounty'); hooks.addGlow(S, savings, 'savings');

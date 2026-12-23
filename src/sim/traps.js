@@ -3,7 +3,7 @@
 // the three of them (numbers and the full list in content/traps.js, balance.traps):
 //
 //   tangleroot  roots in the leaf litter that grab a Beast's paws         the Waiter chops it (mace, arrow or bomb)
-//   tripsilk    a glowing thread at shin height that trips the Waiter     the Overseer hovers over it and winds it up
+//   tripsilk    a glowing thread at shin height that trips the Waiter     the Bird winds it up with its claw
 //               (jump it and it misses; the low Beast runs underneath)
 //   burrshot    a pod that fires burrs straight up at the Overseer        the Beast smashes it with a tail swing
 //               (it swells first: drift off in time and it misses)
@@ -130,7 +130,7 @@ export function clearTrap(S, world, k, p, ev, api) {
   return true;
 }
 
-// one tick: spotting, catching, letting go, the Overseer winding up tripsilk, burrshot swelling and settling
+// one tick: spotting, catching, letting go, burrshot swelling and settling (the Bird's claw works a trap: sim/claw.js)
 export function stepTraps(S, world, dt, ev, api) {
   const L = trapsOf(world), T = S.traps; if (!L.length || !T) return;
   const C = K(world), busy = new Set();
@@ -142,7 +142,7 @@ export function stepTraps(S, world, dt, ev, api) {
       const st = T[k]; if (st.s || st.t < 0 || C.kinds[L[k].kind].catches === kind) continue;
       if (Math.abs(L[k].x - av.x) < R && Math.abs(L[k].z - av.z) < R && Math.hypot(L[k].x - av.x, L[k].z - av.z) < R) { st.s = 1; ev.push({ type: 'trapSpot', k, kind: L[k].kind, by: p.id }); }
     }
-    if (p.mode !== 'exit') continue;
+    if (p.mode !== 'exit' || av.lift) continue;   // (up in the Bird's claws, nothing on the ground reaches it)
     // held: count down, then wriggle free
     if (av.trap) {
       if (!trapLive(S, av.trap.k)) { delete av.trap; continue; }
@@ -154,12 +154,6 @@ export function stepTraps(S, world, dt, ev, api) {
       const c = L[k], st = T[k], KC = C.kinds[c.kind];
       if (st.t < 0) continue;
       if (Math.abs(c.x - av.x) > 6 || Math.abs(c.z - av.z) > 6) continue;
-      // the Overseer winds up a spotted tripsilk by hovering over it
-      if (av.kind === 'overseer' && c.kind === 'tripsilk' && st.s && Math.hypot(c.x - av.x, c.z - av.z) < KC.reach) {
-        busy.add(k); st.w = Math.min(1, st.w + dt / KC.wind);
-        if (st.w >= 1) clearTrap(S, world, k, p, ev, api);
-        continue;
-      }
       if (KC.catches !== av.kind || st.t > 0 || trapHolder(S, k)) continue;
       if (c.kind === 'tangleroot') { if (Math.hypot(c.x - av.x, c.z - av.z) < KC.r) { catchIn(S, world, p, k, ev, api); break; } continue; }
       if (c.kind === 'tripsilk') {
@@ -167,18 +161,23 @@ export function stepTraps(S, world, dt, ev, api) {
         if (low && segDist(av.x, av.z, c.ax, c.az, c.bx, c.bz) < KC.r) { catchIn(S, world, p, k, ev, api); break; }
         continue;
       }
-      if (c.kind === 'burrshot' && Math.hypot(c.x - av.x, c.z - av.z) < KC.r) {
+      if (c.kind === 'burrshot' && Math.hypot(c.x - av.x, c.z - av.z) < KC.r && av.y - c.y < KC.high && !av.perch) {
         busy.add(k); if (st.w === 0) ev.push({ type: 'trapSwell', k });
         st.w = Math.min(1, st.w + dt / KC.aim);
         if (st.w >= 1) { catchIn(S, world, p, k, ev, api); break; }
       }
     }
   }
+  for (const p of Object.values(S.players)) if (p.av?.claw?.what === 'trap') busy.add(p.av.claw.id);   // (in a claw's grip: sim/claw.js)
   for (let k = 0; k < L.length; k++) {
     const st = T[k]; if (st.t < 0) continue;
     if (st.t > 0) st.t = Math.max(0, st.t - dt);
     if (!busy.has(k) && st.w > 0) st.w = Math.max(0, st.w - dt * (L[k].kind === 'burrshot' ? 2 : 0.5));   // a swell settles; a half-wound thread slowly slips back
   }
+}
+// everything within r of (x, z) is spotted, whoever it is laid for (a beacon or a scout looks: sim/towers.js)
+export function spotNear(S, world, x, z, r, by, ev) {
+  trapsOf(world).forEach((c, k) => { const st = S.traps?.[k]; if (!st || st.s || st.t < 0 || Math.hypot(c.x - x, c.z - z) > r) return; st.s = 1; ev.push({ type: 'trapSpot', k, kind: c.kind, by }); });
 }
 // spotted, live traps near an avatar as hit targets ('tr' + index, never lockable): the ones it could clear, and the
 // ones laid for someone else (a hit on those only clanks). Its own kind's it never sees.

@@ -15,8 +15,9 @@ export const CREW = {
     hideBelow: 0.5,                         // a swarm warning with the sac under this: it hides in a hollow
     hideReach: 18,                          // ...but only one this close (with a swarm coming or on, it never walks far to rest)
     hollowAhead: 45, hollowBehind: 12,      // how far ahead (and back) along the route it goes for a hollow
-    // waiting for the family: an avatar out farther than this from the hatch, or the Overseer out at all, holds it
-    waitFar: 9, waitMax: 60,               // ...for at most waitMax seconds, then it moves on (and says so)
+    // waiting for the family: an avatar out farther than this from the hatch holds it
+    // (a Bird flies back fast: only one birdFar x as far out does)
+    waitFar: 9, birdFar: 4, waitMax: 60,               // ...for at most waitMax seconds, then it moves on (and says so)
     // forage stops: with the Foragor, when the pantry holds fewer than forageBelow (or a patron in line needs a garnish
     // the shelf lacks: sim/bar.js garnishWants), scouted ripe ground plants in reach make it stop until they are picked
     forageBelow: 6,

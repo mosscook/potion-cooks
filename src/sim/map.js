@@ -3,7 +3,8 @@
 //
 //   S.map.seen    one number per row of the fog grid (rows run along the route, z), one bit per column (x): 1 = visited.
 //                 Cells are balance.map.cell wide; the grid covers x in [-halfWidth - 2, halfWidth + 2] and z in [0, length].
-//                 The beetle uncovers a small circle around itself as it walks; a Beast out scouting uncovers a big one.
+//                 The beetle uncovers a small circle around itself as it walks; a Beast out scouting uncovers a big one, a Bird a middling one.
+//                 The Bird's scout and beacon uncover more (sim/towers.js).
 //   S.map.marks   navigation markers, in the order they were set: [{ x, z }]. Only the first one is shown to the Steer
 //                 player; when the beetle reaches it, it goes and the next one shows.
 //
@@ -11,6 +12,7 @@
 // The whole grid is a few hundred small numbers, so it travels with the rest of the state.
 import { clamp } from './math.js';
 import { statBonus } from './levels.js';
+import { birds } from './bird.js';
 
 const DEFAULTS = { cell: 3, beetleSight: 9, beastSight: 16, marks: 6, reach: 6, near: 2.5 };
 export const mapCfg = world => ({ ...DEFAULTS, ...(world.content.balance.map || {}) });
@@ -66,6 +68,7 @@ export function stepMap(S, world, ev = []) {
   const M = mapCfg(world), B = S.beetle;
   reveal(S, world, B.x, B.z, M.beetleSight);
   for (const p of Object.values(S.players)) if (p.mode === 'exit' && p.av?.kind === 'beast') reveal(S, world, p.av.x, p.av.z, M.beastSight * (1 + statBonus(S, world, p.id, 'keen')));   // Keen sees farther (sim/levels.js)
+  for (const p of birds(S)) reveal(S, world, p.av.x, p.av.z, world.content.avatars.overseer.sight * (1 + statBonus(S, world, p.id, 'keen')));   // the Bird sees a little way round it (its scout and beacon see farther)
   const m = S.map.marks[0];
   if (m && Math.hypot(m.x - B.x, m.z - B.z) < M.reach) { S.map.marks.shift(); ev.push({ type: 'markReached', x: m.x, z: m.z, left: S.map.marks.length }); }
 }

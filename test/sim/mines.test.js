@@ -1,4 +1,4 @@
-// Floating mines (Moss, 2026-12-18): mines the Overseer must avoid, that the Waiter can shoot down.
+// Floating mines (Moss, 2026-12-18): mines the Bird (the Overseer then) must avoid, that the Waiter can shoot down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
@@ -27,13 +27,13 @@ test('mines float high over the route, the same on every machine, some guarding 
   assert.equal(L.filter(m => m.guard).length, MN.guard);
   for (const m of L) {
     const p = minePos(a.world, m, null, 3.3);
-    assert.ok(p.y - a.world.hgt(p.x, p.z) > MN.height[0] - 0.3, 'up where the Overseer floats');
+    assert.ok(p.y - a.world.hgt(p.x, p.z) > MN.height[0] - 0.3, 'up where the Bird flies');
     assert.ok(Math.abs(m.x) < a.world.route.halfWidth);
   }
   assert.deepEqual(a.S.mines, L.map(() => ({ a: 1, s: 0, dx: 0, dz: 0 })));
 });
 
-test('the Overseer gliding into a mine sets it off: Glow lost, sent reeling, then it steers again', () => {
+test('the Bird flying into a mine sets it off: Glow lost, sent reeling, then it steers again', () => {
   const g = setup({ over: quiet }), p = near(g, 'overseer', 0, 0.4);
   const glow0 = g.S.cafe.glow, ev = g.run(2).filter(e => e.type === 'mineBoom');
   assert.equal(ev.length, 1); assert.equal(ev[0].who, 'p1');
@@ -53,7 +53,7 @@ test('the Overseer gliding into a mine sets it off: Glow lost, sent reeling, the
   assert.equal(g.run(g.secs(1)).filter(e => e.type === 'mineBoom').length, 0, 'once');
 });
 
-test('a mine creeps toward a hovering Overseer, slower than it glides, and back to its spot when it leaves', () => {
+test('a mine creeps toward a hovering Bird, slower than it flies, and back to its spot when it leaves', () => {
   const g = setup({ over: quiet }), p = near(g, 'overseer', 0, 6);
   g.run(g.secs(1));
   const st = g.S.mines[0];
@@ -85,7 +85,7 @@ test('only the Waiter can reach a mine: an arrow pops it for a bounty; the Beast
   assert.ok(q);
 });
 
-test('anyone out there spots mines; the Overseer from farther up high', () => {
+test('anyone out there spots mines; the Bird from farther up high', () => {
   const g = setup({ over: quiet }); near(g, 'beast', 2, MN.spot - 1);
   g.run(2);
   assert.equal(g.S.mines[2].s, 1);

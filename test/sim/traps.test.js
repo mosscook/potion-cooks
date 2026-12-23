@@ -115,30 +115,27 @@ test('tripsilk trips a Waiter that walks into it, but not one that jumps it, and
   assert.ok(Math.abs(p.av.brew - (1 - KC.spill)) < 0.01, 'the tank spills');
 });
 
-test('the Overseer winds up a spotted tripsilk by hovering over it, and frees the Waiter it holds', () => {
-  const g = setup({ over: quiet, players: ['p1', 'p2'] }), k = first(g, 'tripsilk'), c = trapsOf(g.world)[k], KC = TP.kinds.tripsilk;
+test('the Bird’s claw winds up a spotted tripsilk, and frees the Waiter it holds; pulled away too soon, it slips back', () => {
+  const g = setup({ over: quiet, players: ['p1', 'p2'] }), k = first(g, 'tripsilk'), c = trapsOf(g.world)[k], CL = CONTENT.balance.claw;
   const w = outAt(g, 'p1', 'waiter', c.x, c.z);
   g.run(2); assert.equal(w.av.trap?.k, k);
-  const o = outAt(g, 'p2', 'overseer', c.x + 0.5, c.z);
-  let ev = g.run(g.secs(KC.wind * 0.5));
+  const o = outAt(g, 'p2', 'overseer', c.x + 0.5, c.z); o.av.y = c.y + 5;
+  g.cmd('claw', {}, 'p2'); g.run(g.secs(o.av.claw.T + CL.grip * 0.5));
   assert.ok(g.S.traps[k].w > 0.3 && g.S.traps[k].w < 1, 'winding');
-  ev = g.run(g.secs(KC.wind * 0.6 + 0.2));
-  const e = types(ev, 'trapCleared')[0];
-  assert.ok(e && e.by === 'p2' && e.freed === 'p1');
-  assert.ok(!w.av.trap);
-  // a half-wound thread slips back when the Overseer drifts off
-  const k2 = trapsOf(g.world).findIndex((t, i) => t.kind === 'tripsilk' && i !== k);
-  g.S.traps[k2].s = 1; Object.assign(o.av, { x: trapsOf(g.world)[k2].x, z: trapsOf(g.world)[k2].z }); g.S.beetle.x = o.av.x + 8; g.S.beetle.z = o.av.z;
-  g.run(g.secs(KC.wind * 0.5)); const half = g.S.traps[k2].w;
-  o.av.x += 12; g.run(g.secs(1));
-  assert.ok(g.S.traps[k2].w < half, 'slips back');
+  const ev = g.run(g.secs(CL.grip * 0.6 + 0.1)), e = types(ev, 'trapCleared')[0];
+  assert.ok(e && e.by === 'p2' && e.freed === 'p1'); assert.ok(!w.av.trap);
+  const k2 = trapsOf(g.world).findIndex((t, i) => t.kind === 'tripsilk' && i !== k), t2 = trapsOf(g.world)[k2];
+  g.run(g.secs(2)); g.S.traps[k2].s = 1; g.S.beetle.x = t2.x + 8; g.S.beetle.z = t2.z; Object.assign(o.av, { x: t2.x, z: t2.z, y: t2.y + 5, vx: 0, vz: 0 });
+  g.cmd('claw', {}, 'p2'); g.run(g.secs(o.av.claw.T + CL.grip * 0.6)); assert.ok(g.S.traps[k2].w > 0.3);
+  o.av.x += 12; g.run(g.secs(1)); assert.ok(g.S.traps[k2].w < 0.3, 'slips back'); assert.equal(g.S.traps[k2].t, 0);
 });
 
-test('a burrshot swells under the Overseer, fires if it stays, and drags it down; drift off in time and it misses', () => {
+test('a burrshot swells under the Bird, fires if it stays, and drags it down; fly off in time, or high over it, and it misses', () => {
   const g = setup({ over: quiet }), k = first(g, 'burrshot'), c = trapsOf(g.world)[k], KC = TP.kinds.burrshot;
   const o = outAt(g, 'p1', 'overseer', c.x + KC.r + 3, c.z);
   g.run(g.secs(2));
-  assert.equal(g.S.traps[k].s, 0, 'the Overseer never spots the burrshot laid for it');
+  assert.equal(g.S.traps[k].s, 0, 'the Bird never spots the burrshot laid for it');
+  o.av.y = c.y + KC.high + 1; Object.assign(o.av, { x: c.x, z: c.z }); g.run(g.secs(1.2)); assert.equal(g.S.traps[k].w, 0, 'high over it: out of reach'); o.av.y = c.y + 6;
   // over it, then away before it fires
   Object.assign(o.av, { x: c.x, z: c.z }); let ev = g.run(g.secs(KC.aim * 0.5));
   assert.equal(types(ev, 'trapSwell').length, 1); assert.ok(g.S.traps[k].w > 0.3);

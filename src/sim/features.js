@@ -8,7 +8,7 @@
 //     version: 1,                      bump when its state's shape changes (newGame records it in S.fv[id])
 //     order: 54,                       where its step runs in the tick, among the core steps (STEPS in sim.js:
 //                                      crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70)
-//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, sleepy 32, orb 51, forage 52, caches 53, map 54, sky 55, mines 55.5, foragor 56, tracks 57, bosses 58, bosskit 58.2, traps 59, waiterKit 59.5, beast 61, ferry 62, ufo 63 (no step), waymarks 64, brambles 65,
+//                                      (glade 9, waves 15, frenzy 16, crew 17, rest 18, metamorph 19, towers 25, lobby 31, sleepy 32, orb 51, forage 52, caches 53, map 54, sky 55, mines 55.5, foragor 56, tracks 57, bosses 58, bosskit 58.2, traps 59, waiterKit 59.5, beast 61, ferry 62, bird 63 (no step), claw 64, brambles 65,
 //                                      asks 71, bar 72, prep 73, orders 75, regulars 76, linger 77, favours 78, calls 79, grow 90, levels 91, book 94, dev 95, pets 96 (no step), purses 96.5, town 97; pause 1 has no step; travel 98 and puddles 58.5 have none either, wisps 55.2)
 //     live: true,                      step only while a run is on (default: every tick, even on the title card)
 //     init(world, S) { return ... },   its starting state, S[id]; may also add fields elsewhere (forage: S.cafe.pantry)
@@ -20,7 +20,7 @@
 //     hooks into the core's steps (all optional):
 //     beetleMoved(S, world, B, api)              after rocks push the walking beetle
 //     avatarMoved(S, world, av, api)             each avatar sub-step, after rocks (walls, fences)
-//     airMoved(S, world, av, api)                each Overseer sub-step (it floats over walls, so avatarMoved skips it)
+//     airMoved(S, world, av, api)                each Bird sub-step (it flies over walls, so avatarMoved skips it)
 //     avatarStepped(S, world, p, ev, api)        after a player's avatar has stepped this tick (not when predicting)
 //     targets(S, world, av, R, A, out)           push { id, x, y, z, r, h, nolock } the Waiter can lock on to and hit
 //     hit(S, world, e, p, ev, api)               a Waiter hit on e.id: return true if it was one of yours, or 'silent'
@@ -53,12 +53,14 @@
 export { feature as asks } from './asks.js';
 export { feature as bar } from './bar.js';
 export { feature as beast } from './beast.js';
+export { feature as bird } from './bird.js';
 export { feature as book } from './book.js';
 export { feature as bosskit } from './boss-kit.js';
 export { feature as bosses } from './bosses.js';
 export { feature as brambles } from './brambles.js';
 export { feature as caches } from './caches.js';
 export { feature as calls } from './calls.js';
+export { feature as claw } from './claw.js';
 export { feature as crew } from './crew.js';
 export { feature as dev } from './dev.js';
 export { feature as favours } from './favours.js';
@@ -76,7 +78,6 @@ export { feature as metamorph } from './metamorph.js';
 export { feature as mines } from './mines.js';
 export { feature as orb } from './orb.js';
 export { feature as orders } from './orders.js';
-export { feature as ufo } from './overseer.js';
 export { feature as pause } from './pause.js';
 export { feature as pets } from './pets.js';
 export { feature as prep } from './prep.js';
@@ -94,5 +95,4 @@ export { feature as traps } from './traps.js';
 export { feature as travel } from './travel.js';
 export { feature as waiterKit } from './waiter-kit.js';
 export { feature as waves } from './waves.js';
-export { feature as waymarks } from './waymarks.js';
 export { feature as wisps } from './wisps.js';
