@@ -1,7 +1,7 @@
-// Floating mines (sim/mines.js) and the Overseer's sleepy brew (sim/sleepy.js), in the paper look.
+// Floating mines (sim/mines.js) and the Bird's sleepy brew (sim/sleepy.js), in the paper look.
 //
 //   makeMine()      a thistle mine: a dark spiky seed head with an ember-red core, held up by a crown of thistle down,
-//                   a dull red halo under it so it reads from the Overseer's height against the black.
+//                   a dull red halo under it so it reads from the Bird's height against the black.
 //                   Returns { root, set(time, dt, { alert }), burst(), done }: alert 0..1 (creeping toward an
 //                   Overseer: the core throbs faster and brighter); burst() plays it popping (then done)
 //   makeSleepyBottle()   a small white brew bottle with a pale blue stopper (it tumbles as it falls)
@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 
 export function makeMine() {
   const L = MINE_LOOK, root = new THREE.Group(); root.name = 'mine';
-  const size = new THREE.Group(); size.scale.setScalar(1.5); root.add(size);   // big enough to read from the Overseer's height
+  const size = new THREE.Group(); size.scale.setScalar(1.5); root.add(size);   // big enough to read from the Bird's height
   const spin = new THREE.Group(); size.add(spin);
   // the seed head: a squat ball with spikes all round, and a glowing core peeking out of a split in its side
   const body = clay(c => {
@@ -75,7 +75,7 @@ export function makeSplashRing(r) {
   const root = new THREE.Group();
   const ring = polyline(circlePts(1, 40, 0.06), MINE_LOOK.sleepy, { loop: true }); root.add(ring);
   const inner = polyline(circlePts(0.7, 30, 0.05), mix(MINE_LOOK.sleepy, MINE_LOOK.stopper, 0.5), { loop: true }); root.add(inner);
-  const glow = halo(MINE_LOOK.sleepy, r * 2.2, 0.45); glow.position.y = 0.2; root.add(glow);
+  const glow = halo(MINE_LOOK.sleepy, 1, 0.45); glow.position.y = 0.2; root.add(glow);
   for (const o of [ring, inner]) { o.material.transparent = true; }
   let t = 0;
   return {
@@ -83,10 +83,10 @@ export function makeSplashRing(r) {
     update(dt) {
       t += dt; const u = Math.min(1, t / 0.9), s = r * (0.25 + 0.75 * (1 - (1 - u) ** 3));
       ring.scale.set(s, 1, s); inner.scale.set(s * 0.8, 1, s * 0.8);
-      ring.material.opacity = inner.material.opacity = 1 - u; glow.material.opacity = 0.45 * (1 - u);
+      glow.scale.setScalar(r * 2.2); ring.material.opacity = inner.material.opacity = 1 - u; glow.material.opacity = 0.45 * (1 - u);
       return u < 1;
     },
-    restart() { t = 0; },
+    restart(size = r) { t = 0; r = size; },
   };
 }
 

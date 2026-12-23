@@ -133,6 +133,17 @@ export class ClayBuf {
   tri(a, b, c) { this.v(a[0], a[1], a[2]); this.v(b[0], b[1], b[2]); this.v(c[0], c[1], c[2]); return this; }
   quad(a, b, c, d) { this.tri(a, b, c); return this.tri(a, c, d); }
 
+  // move everything added since vertex `from` (buf.n before you added it) by a Matrix4: build a part where it is easy,
+  // then put it in place. Its colours stay as they were painted; sticks keep their middle lines
+  moved(from, m) {
+    const e = m.elements, P = this.P, X = this.X;
+    for (let i = from * 3; i < this.n * 3; i += 3) {
+      let x = P[i], y = P[i + 1], z = P[i + 2]; P[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      x = X[i]; y = X[i + 1]; z = X[i + 2]; if (x || y || z) { X[i] = e[0] * x + e[4] * y + e[8] * z; X[i + 1] = e[1] * x + e[5] * y + e[9] * z; X[i + 2] = e[2] * x + e[6] * y + e[10] * z; }
+    }
+    return this;
+  }
+
   // ---- lofts: open(sides), then ring() after ring(); each ring joins the one before with a band of facets
   open(sides = 6) { this.S = Math.min(16, Math.max(3, sides | 0)); this.has = false; return this; }
   // a ring round centre c in the plane of unit vectors u and v, radii ru (along u) and rv (along v); 0 = a point
@@ -153,6 +164,8 @@ export class ClayBuf {
     }
     this.ra = cur; this.rb = prev; this.ca = cc; this.cb = pc; this.has = true; this.pole = pole; return this;
   }
+  // one [r, g, b] for what follows (cheaper than flat() inside a loop: no colour to parse), times k
+  rgb(c, k = 1, glow = this.g0) { const a = this.c0, b = this.c1; a[0] = b[0] = c[0] * k; a[1] = b[1] = c[1] * k; a[2] = b[2] = c[2] * k; this.g0 = this.g1 = glow; return this; }
   // unit vectors across direction d (dx, dy, dz need not be unit), into _u and _v; ref: which way "up" the ring starts
   frame(dx, dy, dz, rx = 0, ry = 0, rz = 1) {
     _d.set(dx, dy, dz); if (_d.lengthSq() < 1e-12) _d.set(0, 1, 0); _d.normalize();
