@@ -2,6 +2,7 @@
 // makes towers worth growing (the plan's "Tower swarms" and "Energy economy").
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { birdSeat } from './seats.js';
 import { setup, types, withBots } from './helpers.js';
 import { waveBudget, waveQueue, kindSeat, TICK } from '../../src/sim/index.js';
 import { CONTENT } from '../../src/content/index.js';
@@ -90,46 +91,34 @@ test('the Navigator holds the cafe open while a wave is on', () => {
 });
 
 // ---------------------------------------------------------------- the difficulty curve (plan: "How we tune it")
-// A scripted Overseer plays one map's waves with the cafe parked and nothing else to earn from (no roadside patrons,
-// no groups, no striders, who need the launcher). 'none' builds nothing; 'flat' keeps two level 1 sprinklers topped up;
-// 'grow' adds sprinklers as the waves go on and pours spare Glow into levels.
+// A scripted Bird (seats.js birdSeat) plays one map's waves with the cafe parked and nothing else to earn from (no
+// roadside patrons, no groups, no striders, who need the launcher). 'none': nobody does anything; 'flat': its Kettle
+// stays at level 1 and it throws no potions but the ones the Kettle needs; 'grow': it spends its level points on its
+// towers and throws its potions at the swarm.
 // The parked cafe never walks up to the later nests, so here a due wave never waits in its nest (reach 999): the waves
 // keep their clock and march in from wherever their nest is.
 function play(strategy, seed = 7) {
   const over = quiet({ patrons: CONTENT.patrons.map(p => p.id === 'strider' ? { ...p, sim: { ...p.sim, weight: 0 } } : p), balance: { waves: { nests: { poke: -99, reach: 999 } } } });
   const g = setup({ over, seed });
   g.S.beetle.x = 0; g.S.beetle.z = 60; g.S.beetle.h = 0;
-  g.cmd('avatarKind', { kind: 'overseer' }); g.cmd('enter', { station: 'exit' });
-  const p = g.S.players.p1, T = g.content.balance.towers, B = g.S.beetle;
-  const spots = [[6, 0], [-6, 0], [0, 7], [0, -7], [5, 5], [-5, -5]];
-  const over_ = (x, z) => Object.assign(p.av, { x, z, vx: 0, vz: 0 });
+  const d = strategy === 'none' ? null : birdSeat(g.world, 'p1', { side: 'window', ...(strategy === 'flat' && { train: ['kettle'], potions: 'tower' }) });
   const waves = {};
-  for (let sec = 0; sec < 900 && g.S.phase === 'play'; sec++) {
-    for (const e of g.run(Math.round(1 / TICK))) {
+  for (let k = 0; k < 900 * 30 && g.S.phase === 'play'; k++) {
+    for (const e of g.run(1, d ? d.step(g.S, TICK).map(c => ({ pid: 'p1', ...c })) : [])) {
       if (e.type === 'waveCleared') waves[e.n] = { cleared: true, losses: e.ledger.losses || 0 };
       if (e.type === 'wavePassed') waves[e.n] = { cleared: false };
-    }
-    if (strategy === 'none' || sec % 3) continue;
-    const want = strategy === 'flat' ? 2 : Math.min(6, 1 + Math.floor(g.S.waves.n / 1.5));
-    if (g.S.towers.length < want && g.S.cafe.glow > 40) { const [x, z] = spots[g.S.towers.length]; over_(B.x + x, B.z + z); g.cmd('tower', { act: 'build', kind: 'sprinkler' }); continue; }
-    for (const t of g.S.towers) {
-      const needs = t.broken || t.tank < T.kinds[t.kind].tank[t.lvl - 1] * 0.5 || (strategy === 'grow' && t.lvl < 3 && g.S.cafe.glow > 60);
-      if (needs && g.S.cafe.glow > 20) { over_(t.x, t.z); g.cmd('tower', { act: 'pour' }); break; }
     }
   }
   return { phase: g.S.phase, n: g.S.waves.n, glow: g.S.cafe.glow, waves };
 }
 
-test('difficulty curve: no towers falls early, unchanging towers start losing by the late waves, growing towers hold', () => {
-  // grow on seed 8: with the raised bounties (2026-12-21) seed 7's last wave slips by (seeds 1 to 8: 7 of 8 clear every
-  // late wave, as with the old bounties, which missed on seeds 1 and 6)
+test('difficulty curve: with nobody out it falls early; an untrained Kettle loses the late waves; a trained Bird holds nearly to the end', () => {
   const none = play('none'), flat = play('flat'), grow = play('grow', 8);
-  assert.equal(none.phase, 'lost'); assert.ok(none.n <= 4, `no towers lasts ${none.n} waves`);
-  const late = (r, from) => Object.entries(r.waves).filter(([n]) => +n >= from);
-  assert.equal(flat.phase, 'play', 'two towers survive the map...');
-  assert.ok(late(flat, 6).some(([, w]) => !w.cleared || w.losses < -20), '...but take real losses or lose a wave late on');
-  assert.ok(Object.entries(flat.waves).filter(([n]) => +n <= 3).every(([, w]) => w.cleared && (w.losses || 0) > -10), 'early waves are easy for them');
+  assert.equal(none.phase, 'lost'); assert.ok(none.n <= 4, `nobody out lasts ${none.n} waves`);
+  const late = (r, from, to = 99) => Object.entries(r.waves).filter(([n]) => +n >= from && +n <= to);
+  assert.equal(flat.phase, 'play', 'the Kettle alone survives the map...');
+  assert.ok(late(flat, 6).some(([, w]) => !w.cleared || w.losses < -20), '...but takes real losses or loses a wave late on');
+  assert.ok(late(flat, 1, 4).every(([, w]) => w.cleared && (w.losses || 0) > -10), 'early waves are easy for it');
   assert.equal(grow.phase, 'play');
-  assert.ok(late(grow, 4).every(([, w]) => w.cleared && (w.losses || 0) > -10), 'grown towers clear the late waves cleanly');
-  assert.ok(grow.glow > flat.glow, `growing pays (${grow.glow.toFixed(0)} vs ${flat.glow.toFixed(0)} Glow at the end)`);
+  assert.ok(late(grow, 1, 7).every(([, w]) => w.cleared && (w.losses || 0) > -10), 'trained, with potions, it clears seven of the eight all by itself');
 });

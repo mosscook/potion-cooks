@@ -36,6 +36,7 @@ import { addGrowth, addPebbles, stationLocked } from './growth.js';
 import { pantryCount, newPantry } from './forage.js';
 import { hasBar } from './bar.js';
 import { camouflaged } from './beast.js';
+import { towerUp } from './towers.js';
 import { sprout } from './bosses.js';
 import { rollBoss, seatsOf } from './boss-gen.js';
 
@@ -145,7 +146,7 @@ const isOpen = (world, b, k) => { const P = phaseOf(world, b); return !P || b.f[
 // a key's amount for this family (seconds, hits, shots), scaled by the people in the room when it came
 const keyN = (world, b, v) => Math.max(0.5, v * scaleFor(world, b.np));
 
-// air seats (the UFO, a Kite flyer) and ground avatars (the Beast, the Waiter) out there now
+// air seats (the Bird, a Kite flyer) and ground avatars (the Beast, the Waiter) out there now
 function presences(S) {
   const air = [], ground = [];
   for (const p of Object.values(S.players)) {
@@ -158,12 +159,12 @@ function presences(S) {
 const at = {};
 function stepVerbs(S, world, b, dt, ev) {
   const P = phaseOf(world, b), KK = K(world), { air, ground } = presences(S);
-  const marks = S.waymarks?.spots || [], splashes = ev.filter(e => e.type === 'sleepySplash');
+  const marks = (S.towers || []).filter(t => t.kind === 'beacon' && towerUp(t)), splashes = ev.filter(e => e.type === 'sleepySplash');
   P.foci.forEach((fd, k) => {
     const f = b.f[k]; if (isOpen(world, b, k)) return;
     const F = focusOf(world, fd); focusAt(world, b, k, at);
     const near = (o, r) => Math.hypot(o.x - at.x, o.z - at.z) <= r;
-    if (!f.seen) {   // a hidden one: an air seat close by, a camouflaged Beast closer, or a waymark on it shows it
+    if (!f.seen) {   // a hidden one: an air seat close by, a camouflaged Beast closer, or a beacon beside it shows it
       const by = air.find(o => near(o.av, KK.spot.air))?.p.id ?? ground.find(o => o.av.kind === 'beast' && camouflaged(o.av) && near(o.av, KK.spot.camo))?.p.id
         ?? (marks.some(m => near(m, KK.spot.mark)) ? 'mark' : null);
       if (by == null) return;

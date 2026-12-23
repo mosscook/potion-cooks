@@ -2,7 +2,7 @@
 summary: The Beast avatar: its gaits, leaps and scrambles, the tail swing, camouflage, the potion pounce, the rolling orb, scouting the fog, and carrying ingredients home.
 status: live
 code: src/sim/avatar.js, src/sim/beast.js, src/sim/pounce.js, src/sim/orb.js, src/art/beast.js, src/art/cargo-pack.js, src/game/avatar-play.js, src/game/beast-out.js, src/game/features/orb.js, src/game/features/pounce.js
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## A small, sturdy fox
 
@@ -76,4 +76,4 @@ Shadow spirits in the bramble mazes **hear** fast movement. The Beast at a run i
 
 ## Traps
 
-The Beast never sees a **Tangleroot** coming: a Waiter has to spot it and chop it, or free you from it. In return, the Beast's tail swing is the only thing that smashes a **Burrshot**, the trap laid for the UFO. See [Boobytraps](traps).
+The Beast never sees a **Tangleroot** coming: a Waiter has to spot it and chop it, or free you from it. In return, the Beast's tail swing is the only thing that smashes a **Burrshot**, the trap laid for the Bird. See [Boobytraps](traps).

@@ -10,17 +10,16 @@
 //                        nearly full; with no hollow in reach and very low, it beds down where it is
 //              hide      a swarm is on its way (or on) and the cafe is weak: it hides in a hollow close by until the
 //                        swarm has passed (with none close by, it stays and opens up for the swarm as before)
-//              wait      a family avatar is out far from the hatch (or the Overseer is out at all): it waits for them,
+//              wait      a family avatar is out far from the hatch (a Bird, much farther): it waits for them,
 //                        for up to a minute, then says it is moving on
 //              forage    with the Foragor, when the pantry runs low or a patron in line needs a garnish the shelf lacks, and
 //                        scouted ripe plants are in its reach: it stops (on the path beside them) and waits while the
 //                        Foragor picks them
-//              mark      a marker set at the Map station (or a pin the Overseer dropped): it walks to it (round
-//                        rocks), then on to the next; with no markers, along the Overseer's oldest trail, point by
-//                        point (sim/waymarks.js)
+//              mark      a marker set at the Map station : it walks to it (round rocks), then on to the
+//                        next; with no markers, to the nearest of the Bird's beacons it hasn't reached (sim/towers.js)
 //              path      otherwise, the safe path as before (and its stops to open the cafe for lines and crowds)
 //            A goal it gets no closer to for a while is put aside for a few seconds (it goes back to the path); a
-//            marker (or trail point) it fails to reach twice is taken off the map.
+//            marker it fails to reach twice is taken off the map, a beacon passed by.
 //            It leaves all of this to a person at Steer.
 // Servor     Serves the patron who is closest to giving up first (the ones sipping on the shell before anyone) from the
 //            rack. It leaves the whole window to a person at the Counter or the Bar (Moss, 2026-12-18: a person
@@ -61,7 +60,8 @@ import { inPatch } from './brambles.js';
 import { garnishWants } from './bar.js';
 import { refusesWhite, flying } from './patrons.js';
 import { asked } from './asks.js';
-import { trailGoal, dropTrailPoint } from './waymarks.js';
+import { beaconGoal } from './towers.js';
+import { birds } from './bird.js';
 
 const CW = world => world.content.balance.crew;
 const AK = world => world.content.balance.asks?.brewor || 0;   // how much more the Brewor wants an asked drink
@@ -94,10 +94,10 @@ function hollowNear(S, world, ahead, behind) {
   });
   return best;
 }
-// family avatars outside that the Navigator should wait for (far from the hatch, or the Overseer out at all)
+// family avatars outside that the Navigator should wait for (far from the hatch; a Bird catches up fast, so only from farther)
 function strays(S, world, api, far) {
   const A = world.content.balance.avatar, h = api.beetleToWorld(S.beetle, ...A.out);
-  return Object.values(S.players).filter(p => p.mode === 'exit' && p.av && (p.av.kind === 'overseer' || Math.hypot(p.av.x - h.x, p.av.z - h.z) > far));
+  return Object.values(S.players).filter(p => p.mode === 'exit' && p.av && Math.hypot(p.av.x - h.x, p.av.z - h.z) > far * (p.av.kind === 'overseer' ? CW(world).nav.birdFar : 1));
 }
 // a stop spot on the path from which the Foragor can reach a scouted ripe plant ahead, or null
 function forageSpot(S, world) {
@@ -138,7 +138,8 @@ function decide(S, world, api, ev) {
   }
   // waiting for the family out in the forest (it lets go once they are back near the hatch)
   const out = strays(S, world, api, X.plan === 'wait' ? N.waitFar * 0.6 : N.waitFar);
-  if (!out.length) { X.waitT = 0; X.told = false; }
+  // (with a Bird out watching over them, it waits a minute in all, not a minute each time)
+  if (!out.length) { if (!birds(S).length) { X.waitT = 0; X.told = false; } }
   else if (X.waitT < N.waitMax) return { plan: 'wait', goal: null };
   else if (!X.told) { X.told = true; ev.push({ type: 'crewMovingOn' }); }
   // forage stops
@@ -153,8 +154,8 @@ function decide(S, world, api, ev) {
   }
   const m = S.map?.marks?.[0];
   if (m && !skip('mark')) return { plan: 'mark', goal: { x: m.x, z: m.z, kind: 'mark' } };
-  const tr = trailGoal(S);   // then the Overseer's oldest trail, point by point (sim/waymarks.js)
-  if (tr && !skip('trail')) return { plan: 'mark', goal: { x: tr.x, z: tr.z, kind: 'trail' } };
+  const bc = beaconGoal(S);   // then the nearest beacon of the Bird's it hasn't reached (sim/towers.js)
+  if (bc && !skip('beacon') && X.passed !== bc.id) return { plan: 'mark', goal: { x: bc.x, z: bc.z, kind: 'beacon', id: bc.id } };
   return { plan: 'path', goal: null };
 }
 
@@ -197,7 +198,7 @@ export function stepCrew(S, world, dt, ev, api) {
     X.fails = (X.fails || 0) + 1; X.skip[g.kind] = N.detour; X.goal = null; X.think = 0;
     const drop = g.kind === 'mark' && X.fails >= N.markTries && S.map?.marks.length;   // a marker it can't reach: given up
     if (drop) { S.map.marks.shift(); X.fails = 0; }
-    else if (g.kind === 'trail' && X.fails >= N.markTries) { dropTrailPoint(S); X.fails = 0; }   // the same for a trail point
+    else if (g.kind === 'beacon' && X.fails >= N.markTries) { X.passed = g.id; X.fails = 0; }   // a beacon it can't reach: passed by
     ev.push({ type: 'crewStuck', kind: g.kind, ...(drop && { dropped: true }) });
   }
 }

@@ -66,7 +66,7 @@ export function moveSpeed(world, s, sp, dt, state) {
 export function patronTick(S, world, s, dt, open, dB) {
   const K = simOf(world, s); if (!K) return;
   if (s.kind === 'pillbug' && s.curl > 0) s.curl = Math.max(0, s.curl - dt);
-  if (s.kind === 'duskwing') {   // flies unless the cafe is open and it is lining up or close by and craving, or the UFO's
+  if (s.kind === 'duskwing') {   // flies unless the cafe is open and it is lining up or close by and craving, or the Bird's
     // sleepy brew lulled it down (sim/sleepy.js): then anyone can serve it, and the air seat gets the credit (sim/favours.js)
     const land = open && (s.state === 'wait' || s.state === 'impatient' || (s.state === 'crave' && dB < 12)) || s.state === 'decor' || s.sleep > 0;
     s.alt = clamp(s.alt + (land ? -dt : dt) * 0.8, 0, 1);

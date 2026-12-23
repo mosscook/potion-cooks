@@ -173,21 +173,25 @@ export const AVATARS = {
     // tank each, one squirt every `rate` s. height: where the jet leaves (body units, times scale).
     squeezer: { range: 3.4, speed: 10, gravity: 9, pitch: 0.12, rate: 0.26, cost: 0.03, hitPad: 0.25, height: 0.55, life: 1 },
   },
-  // The UFO (tower defense; the Overseer until Moss renamed it 2026-12-18, id 'overseer'). Two forms that morph into
-  // each other (sim/overseer.js, art/overseer.js), `morph` seconds from one to the other:
-  //   tower  a cloud UFO, the form it steps out as: floats at `altitude` over the ground and glides in 2D, slow to
-  //          start and slow to stop; a single-line pincher claw lowers from it to place, repair, upgrade and salvage
-  //          towers. rise = how fast it settles to its height; leash = how far from the cafe it works (closer than the
-  //          walkers); a UFO morphed out past it drifts back in at glide.pull.
-  //   glide  a glider-bird-blimp for travel: flies anywhere and up and down. speed, accel, drag, turn: times the UFO's
-  //          (so the Swift level stat speeds both); climb = top climb/dive speed; floor / ceiling = lowest / highest
-  //          it flies over the ground (the vertical limit); leash = the walkers' leash.
-  // It floats out of every spirit's reach in both forms, with no jump and no attacks.
+  // The Bird (sim/bird.js, art/bird.js; the Overseer, then the UFO, until Moss made it an owl on 2026-12-23; its id is
+  // still 'overseer'): the family's defender and scout. It flies any way it is pushed, out of most things' reach, drops
+  // potions (content/sleepy.js) and towers (content/towers.js), and works the ground with its claw.
+  //   maxSpeed; accel / drag: how fast it picks up speed / glides to a hover; turn: radians a second it swings round
+  //   climb: up and down speed as a share of maxSpeed; dive: how much faster it goes heading straight down (and slower up)
+  //   floor / ceiling: lowest / highest it flies over the ground; leash: how far from the cafe it may roam (the walkers')
+  //   loaded: x its speed with the claw down or someone in its claws; carryFloor: how much higher it then keeps
+  //   twirl: the dash: time (seconds), cooldown (seconds from press to press), boost (x its speed), kick (how sharply it
+  //     gets there), steer (how far the stick bends it on the way)
+  //   perch: at: the perch post on the cafe, by its body (beetle-local x, y up, z ahead); reach: how close the Perch
+  //     button shows
+  //   sight: the fog it clears on the Map as it flies (the Beast sees farther: balance.map.beastSight)
   overseer: {
-    name: 'UFO',
-    desc: 'A little cloud UFO that morphs into a glider-bird-blimp: glide anywhere to travel and scout, then morph back to drop and tend towers with its pincher claw.',
-    maxSpeed: 7.5, accel: 2.6, drag: 1.6, turn: 3.2, altitude: 6.5, rise: 1.6, bob: 0.18, leash: 50, scale: 1,
-    morph: 1.1,
-    glide: { speed: 1.6, accel: 0.8, drag: 0.5, turn: 0.75, climb: 5, floor: 2.2, ceiling: 26, leash: 90, pull: 6 },
+    name: 'Bird',
+    desc: 'An owl with your spirit for a head. Fly anywhere, drop potions on patrons below, scout the road ahead and plant seed towers that guard the family.',
+    maxSpeed: 11, accel: 2.4, drag: 1.1, turn: 3, climb: 0.62, dive: 0.22, floor: 1.3, ceiling: 26, leash: 90, scale: 1,
+    loaded: 0.55, carryFloor: 1.6,
+    twirl: { time: 0.85, cooldown: 4, boost: 2, kick: 9, steer: 2.2 },
+    perch: { at: { beetle: [0, 2.75, -1.45], larva: [0, 2.2, -1.2] }, reach: 5.5 },
+    sight: 9,
   },
 };

@@ -18,7 +18,7 @@
 <!-- no page zoom on the iPad (Safari ignores user-scalable=no), and the log of how it happened when it does: zoom-guard.js -->
 <script src="./zoom-guard.js"></script>
 <title>Spirit cafe asset viewer</title>
-<meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and UFO avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
+<meta name="claude:search" content="A 3D model viewer for Potion Cooks, a family game about forest night spirits running a walking beetle cafe: every low-poly wireframe asset the game draws. Ink spirits and their hair cuts, shadow spirits, patrons and bosses, the Beast, Waiter and Bird avatars, the cafe beetle with its larva and cocoon stages, Glow sac and cabin, crew bots and the Foragor, towers, ingredient plants, perches, rest hollows, bramble mazes and the logo. Find an asset, flip through its variants, line them up, spin and zoom; play the Beast and Waiter with on-screen sticks. Glowing wireframe on black with a tilt-shift miniature look, made for iPad and phones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -190,8 +190,8 @@ import { makeLarvaCafe } from './art/larva.js';
 import { makeGlowSac } from './art/glow-sac.js';
 import { makeForagor } from './art/foragor.js';
 import { makeCargoPack } from './art/cargo-pack.js';
-import { makeOverseer } from './art/overseer.js';
-import { makeTower, makeMists } from './art/towers.js';
+import { makeBird } from './art/bird.js';
+import { makeTower, makeSeeds, makeMists } from './art/towers.js';
 import { makeSkyTreasure } from './art/sky.js';
 import { makeMine, makeSleepyBottle, makeSplashRing } from './art/mines.js';
 import { makePrintField, makeStash } from './art/tracks.js';
@@ -209,7 +209,7 @@ import { STYLE_DEFAULT, styleInk } from './content/spirit-style.js';
 import { makeBrambles, rayToWall } from './sim/brambles.js';
 import { newAvatar } from './sim/avatar.js';
 import { addVines } from './sim/climb.js';
-import { newOverseer } from './sim/overseer.js';
+import { newBird } from './sim/bird.js';
 import { CONTENT } from './content/index.js';
 import { icon } from './game/icons.js';
 import { tellSvg } from './game/tells.js';
@@ -537,18 +537,27 @@ function packModel() {
   return g;
 }
 
-// ---- the UFO (art/overseer.js; once the Overseer): the tower avatar, morphing into its travel glider and back
-V.ovDrift = true; V.ovGlide = false; let ovArt = null;
-function overseerModel() {
-  const art = makeOverseer({}, AVATARS.overseer), s = newOverseer({ x: 0, y: 0, z: 0 }); art.setRing?.(0x9ff5e6); ovArt = art;
-  let a = 0; s.morph = V.ovGlide ? 0 : 1; const g = wrap(art.root), MT = AVATARS.overseer.morph || 1;
+// ---- the Bird (art/bird.js): an owl your spirit rides as the head of, circling on the spot so its wings and its streamer show
+V.birdDo = 'fly'; V.birdLite = false; V.birdSeeds = true;
+function birdModel() {
+  const cfg = AVATARS.overseer, art = makeBird({}, cfg, { lite: V.birdLite }), s = newBird({ x: 0, y: 0, z: 0 }), g = wrap(art.root), seeds = makeSeeds({});
+  if (V.birdSeeds) g.add(seeds.root);
+  const list = TOWER_VARIANTS.map(v => ({ kind: v.id, st: 'ready', lvl: 1 })), R = 1.5;
+  let a = 0, spin = 0;
+  g.userData.fit = art.root.children[0];
   g.userData.tick = (t, dt) => {
-    s.morph = Math.max(0, Math.min(1, s.morph + (V.ovGlide ? -1 : 1) * dt / MT));
-    const R = 1.6, w = V.ovGlide ? 0.6 : 0.35;
-    if (V.ovDrift) { a += dt * w; s.x = Math.cos(a) * R; s.z = Math.sin(a) * R; s.vx = -Math.sin(a) * R * w * 4; s.vz = Math.cos(a) * R * w * 4; s.heading = Math.atan2(s.vx, s.vz); s.speed = R * w * 4; s.yawRate = w; }
-    else { s.vx = s.vz = s.speed = s.yawRate = 0; }
-    s.vy = V.ovGlide ? Math.cos(t * 0.8) * 1.2 : 0;
-    s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, cam, 0);
+    // round a small circle on the spot, at the air speed of what it is doing, so it leans and the tail streams behind it
+    const V0 = { fly: 6, hover: 0, climb: 4.5, dive: 7, twirl: 6, perch: 0, claw: 0 }[V.birdDo], w = V0 ? 0.7 : 0;
+    a += dt * w; s.x = Math.cos(a) * R * (w ? 1 : 0); s.z = Math.sin(a) * R * (w ? 1 : 0);
+    if (w) s.heading = Math.atan2(-Math.sin(a), Math.cos(a));
+    s.vx = Math.sin(s.heading) * V0; s.vz = Math.cos(s.heading) * V0; s.vy = V.birdDo === 'climb' ? 4 : V.birdDo === 'dive' ? -5 : 0; s.speed = V0; s.yawRate = -w;
+    s.y = 0.9 + (V.birdDo === 'perch' ? 0 : Math.sin(t * 0.9) * 0.1);
+    if (V.birdDo === 'perch') s.perch = 2; else delete s.perch;
+    if (V.birdDo === 'twirl' && (spin -= dt) <= 0) { spin = 2.4; s.twirl = { t: cfg.twirl.time, x: 0, y: 0, z: 1 }; }
+    if (s.twirl && (s.twirl.t -= dt) <= 0) delete s.twirl;
+    s.claw = V.birdDo === 'claw' ? { what: 'tower', id: 0, st: (t % 3) < 1.5 ? 'down' : 'up', t: t % 1.5, T: 1.5 } : null; if (!s.claw) delete s.claw;
+    art.update(s, dt, t, cam, 0);
+    seeds.update(list, art.body, { x: s.vx, y: s.vy, z: s.vz }, dt, t);
   };
   return g;
 }
@@ -557,38 +566,39 @@ function overseerModel() {
 const forageModel = () => { const f = makeForagor(1), g = wrap(f.g);
   g.userData.tick = (t, dt) => { const w = V.gwork, k = t % 4; f.set({ walking: w && k < 2.6 ? 1 : 0, picking: w && k > 2.8 && k < 3.6, carry: w && k > 3.2 ? '#ff6a4d' : null }, t, dt); }; return g; };
 
-// ---- towers the Overseer drops (art/towers.js)
-V.tkind = 'sprinkler'; V.tlvl = 1; V.tbroken = false; V.ttank = 1; V.tpaid = 0.4;
+// ---- the Bird's four towers and their winged seeds (art/towers.js)
+V.tkind = 'kettle'; V.tlvl = 1; V.tbroken = false; V.ttank = 1; V.tform = 'open';
 const TOWER_VARIANTS = [
-  { id: 'sprinkler', name: 'Sprinkler', desc: 'A small stone golem with a spout on its head that turns to the spirit it mists, and a glass tank of white brew on its back that empties as it works. The ring shows its reach.' },
-  { id: 'snare', name: 'Snare', desc: 'A spittlebug squatting in its foam: a lumpy patch of bubbles that slows the spirits wading through it.' },
-  { id: 'lure', name: 'Lure', desc: 'A glowworm lantern hanging from a bent stalk, the decoy: ferals inside the dotted ring of its pull come to chew it instead of the cafe, and calm down a little with every bite.' },
-  { id: 'glowcap', name: 'Glowcap', desc: 'A clump of mushrooms with gold spots: a bead of Glow swells under the big cap and pops up into the cafe\'s sac when it ripens, while the cafe stands near. The arc fills with the Glow it has ripened.' },
+  { id: 'kettle', name: 'Kettle', desc: 'A soothing kettle: it turns its spout to the patrons round it and squirts them with white brew. The brew in its glass belly sinks as it works.' },
+  { id: 'net', name: 'Net', desc: 'A net woven like a snowflake, hung on low posts: whoever walks in under it stays, until it is picked up.' },
+  { id: 'beacon', name: 'Beacon', desc: 'A lamp with a beam of light that everyone outside can see, in the colour of the player who dropped it. It clears the fog round it.' },
+  { id: 'scout', name: 'Scout', desc: 'A lamp on wings that never lands: it floats on ahead of the cafe for a while and uncovers the Map as it goes.' },
 ];
 let towerFX = null;
 function towerModel(kind) {
-  const K = CB.towers.kinds[kind], at = a => Array.isArray(a) ? a[Math.min(a.length, V.tlvl) - 1] : a, tw = makeTower(kind), g = wrap(tw.root), mists = makeMists(g);
-  const st = { id: 1, kind, lvl: V.tlvl, hp: at(K.hp), tank: at(K.tank) * V.ttank, cd: 0, broken: V.tbroken, spent: 10, earned: 10 * V.tpaid };
-  g.userData.fit = kind === 'snare' ? tw.root : tw.root.children[0];
+  const TW = CB.towers, K = TW.kinds[kind], at = a => Array.isArray(a) ? a[Math.min(a.length, V.tlvl) - 1] : a, tw = makeTower(kind), g = wrap(tw.root), mists = makeMists(g);
+  const st = { id: 1, kind, lvl: V.tlvl, x: 0, y: 0, z: 0, h: 0, hp: at(K.hp), tank: at(K.tank) * V.ttank, fall: 0, open: 0, broken: V.tbroken, left: 9 }, y0 = kind === 'scout' ? 1 : 0;
+  g.userData.fit = tw.root.children[0];
   g.userData.tick = (t, dt) => {
-    if (kind === 'glowcap' && !st.broken) { st.cd -= dt; if (st.cd <= 0) { st.cd = at(K.every); tw.ripe(); } }   // ripens on a loop
-    tw.update(st, dt, t, { range: at(K.range), radius: at(K.radius), tank: at(K.tank), pull: at(K.pull), every: at(K.every) }); mists.step(dt); };
-  towerFX = { mist() { if (kind !== 'sprinkler' || st.broken || !st.tank) return; const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    // as a seed spinning down, or opening on a loop
+    if (V.tform === 'seed') { st.fall = 1; st.open = 0; } else if (V.tform === 'opening') { const u = t % 3; st.fall = u < 0.6 ? 0.6 - u : 0; st.open = Math.max(0, TW.open - Math.max(0, u - 0.6)); } else st.fall = st.open = 0;
+    tw.update(st, dt, t, { radius: at(K.radius) || 0, tank: at(K.tank) || 0, open: TW.open }, st.fall ? 0.4 + st.fall : y0); mists.step(dt); };
+  towerFX = { mist() { if (kind !== 'kettle' || st.broken || !st.tank) return; const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
     tw.aim(x, z); setTimeout(() => mists.add({ x: 0, y: 1.5, z: 0 }, [{ x, y: 0.4, z }]), 250); } };
   return g;
 }
 
 V.malert = 0;   // floating mines (art/mines.js): how hard its core throbs
-// ---- sky treasures the Overseer catches (art/sky.js)
+// ---- sky treasures the Bird catches (art/sky.js)
 V.skind = 'puff';
 const SKY_VARIANTS = [
   { id: 'puff', name: 'Glow puff', desc: 'A dandelion puff: a dome of fine seed hairs over a stem, carrying a bead of Glow for the cafe.' },
   { id: 'pebble', name: 'Pebble seed', desc: 'A winged maple seed spinning slowly on the breeze, a pebble for the family save where its seed should be.' },
-  ...['sprinkler', 'snare', 'lure', 'glowcap'].map(k => ({ id: 'seed:' + k, name: `${k[0].toUpperCase() + k.slice(1)} seed`, desc: `A ${k} seed sprouting inside a soap bubble: catch it for a free level 1 ${k} in the kit.` })),
+  { id: 'bottle', name: 'Bottle of brew', desc: 'A small bottle of white brew in a soap bubble: it fills the Bird\'s bottles right up.' },
 ];
 let skyFX = null;
 function skyModel(id) {
-  const [kind, tower] = id.split(':'), m = makeSkyTreasure(kind, tower), g = wrap(m.root); skyFX = m;
+  const m = makeSkyTreasure(id), g = wrap(m.root); skyFX = m;
   g.userData.tick = (t, dt) => m.update(t, dt); return g;
 }
 
@@ -761,9 +771,9 @@ const ASSETS = [
   { id: 'waiter', group: 'Avatars', name: 'Waiter', fn: 'makeWaiter(opts) · stepWaiter(state, cfg, input, dt, world)', panel: 'waiter', play: true, ref: false,
     desc: 'A tall stick frame with a white brew tank on its back. Your spirit rides on top; its mind eye floats beside you and hovers over the spirit you lock on to. Mace up close, hold Bow for first-person archery, double jump and roll dash.',
     build() { startPlay('waiter'); return new THREE.Group(); } },
-  { id: 'overseer', group: 'Avatars', name: 'UFO', fn: 'makeOverseer(opts, cfg)', zoom: 0.9,
-    desc: 'A little cloud UFO your spirit sits in, that morphs into a glider for travel: the saucer stretches into a plump blimp of a bird, the rim\'s cloud puffs slide round into white feathered wings, a tail and a beak, and the spirit rides on its back. As the UFO a single-line pincher claw on a cable lowers to place, refill or pluck up towers; the ring below marks where it reaches.',
-    build: () => overseerModel(), ctl: () => [button('Morph', () => { V.ovGlide = !V.ovGlide; }), toggle('Drift', 'ovDrift'), button('Lower the claw', () => ovArt?.reach())] },
+  { id: 'overseer', group: 'Avatars', name: 'Bird', fn: 'makeBird(opts, cfg, { lite })', zoom: 0.9,
+    desc: 'An owl of a few big paper panels, that your spirit rides as the head of. Four feather panels a wing beat from the shoulder and trail through to the tips; they fold on the way up, glide when it cruises, and tread slowly when it hovers, body up and face forward. One long streamer of a tail feather trails and curls behind. Its claw comes down on a cord. Light is the simpler model the other players see. The four winged seeds round it are its towers.',
+    build: () => birdModel(), ctl: () => [chips('Doing', ['Fly', 'Hover', 'Climb', 'Dive', 'Twirl', 'Perch', 'Claw'], 'birdDo', ['fly', 'hover', 'climb', 'dive', 'twirl', 'perch', 'claw']), toggle('Light', 'birdLite'), toggle('Seeds', 'birdSeeds')] },
   { id: 'pack', group: 'Avatars', name: 'Beast cargo pack', fn: 'makeCargoPack(h, slots)', zoom: 0.55, minFit: 0.5,
     desc: 'A saddle blanket strapped under the Beast\'s belly, a basket on each flank and a bedroll across the top, with one glowing bundle per ingredient it carries, filling left, right, left, right. It sits on the Beast\'s saddle point, so it rides the back as the Beast moves. Shown at game size.',
     build: () => packModel(), ctl: () => [chips('Carrying', ['0', '1', '2', '3', '4'], 'packN')] },
@@ -836,7 +846,7 @@ const ASSETS = [
       liveChips('Mood', ['Craving', 'Content', 'Feral'], 'pmood', ['crave', 'content', 'feral'], m => livePatrons.forEach(p => p.setMood(m))),
       button('Signature move', () => livePatrons.forEach(p => p.act('move'))), button('Startle', () => livePatrons.forEach(p => p.act('startle')))] },
   { id: 'kitboss', group: 'Patrons', name: 'Boss kit bosses', fn: 'makeKitBoss(def, BOSSKIT)', zoom: 0.8,
-    desc: 'Bosses built on the boss kit: a body plan with glowing focus points in the colour of the seat that opens them (lilac for the UFO or Kite, orange for the Beast or Waiter, pink for the Bar and launcher). Old Wickhorn is hand-made; the others are rolled by the generator from a seed.',
+    desc: 'Bosses built on the boss kit: a body plan with glowing focus points in the colour of the seat that opens them (lilac for the Bird or Kite, orange for the Beast or Waiter, pink for the Bar and launcher). Old Wickhorn is hand-made; the others are rolled by the generator from a seed.',
     variants: KIT_VARIANTS, vkey: 'kboss',
     build() { if (V.lineup) return row(KIT_VARIANTS.map(v => kitBossModel(v.id)), 4.2); return kitBossModel(V.kboss); },
     ctl: () => [liveChips('Phase', ['1', '2', '3'], 'kphase', [0, 1, 2]), liveChips('Move', ['Stand', 'Walk'], 'kwalk', [0, 1])] },
@@ -878,18 +888,18 @@ const ASSETS = [
         liveChips('Look', ['Your defaults', 'Mixed shapes'], 'hlook', ['moss', 'mixed'], () => rebuild()),
         button('Panic wave', () => liveHorde && liveHorde.panic()), button('Calm all', () => { if (liveHorde) liveHorde.calm(); V.hfrenzy = 0; buildControls(); })]; } },
   { id: 'tower', group: 'Towers', name: 'Towers', fn: 'makeTower(kind) · makeMists()', zoom: 0.9,
-    desc: 'Towers the UFO drops. Diamond pips at the foot show the level; the arc round the base fills as the tower earns back its Glow and turns gold once paid for. Broken, it slumps and goes grey.',
+    desc: 'The Bird\'s four towers. Each flies round the Bird as a winged seed, spins down like a maple key when it lets go, and opens where it lands. Stone body, woven fibre blades, glowing runes: one rune a level. Broken, it slumps and goes dark.',
     variants: TOWER_VARIANTS, vkey: 'tkind',
     build() { return V.lineup ? row(TOWER_VARIANTS.map(v => towerModel(v.id)), 7) : towerModel(V.tkind); },
-    ctl: () => [chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), ...(V.tkind === 'sprinkler' || V.lineup ? [slider('Brew left', 'ttank', 0, 1, 0.05)] : []), slider('Paid back', 'tpaid', 0, 1.2, 0.05), ...(V.tkind === 'sprinkler' || V.lineup ? [button('Mist a spirit', () => towerFX?.mist())] : [])] },
-  { id: 'sky', group: 'Towers', name: 'Sky treasures', fn: 'makeSkyTreasure(kind, tower)', zoom: 0.9,
-    desc: 'Treasures drifting high over the route that only the UFO can catch, by flying through them.', variants: SKY_VARIANTS, vkey: 'skind',
+    ctl: () => [chips('Form', ['Open', 'Seed', 'Opening'], 'tform', ['open', 'seed', 'opening']), chips('Level', ['1', '2', '3'], 'tlvl', [1, 2, 3]), toggle('Broken', 'tbroken'), ...(V.tkind === 'kettle' || V.lineup ? [slider('Brew left', 'ttank', 0, 1, 0.05), button('Squirt a patron', () => towerFX?.mist())] : [])] },
+  { id: 'sky', group: 'Towers', name: 'Sky treasures', fn: 'makeSkyTreasure(kind)', zoom: 0.9,
+    desc: 'Treasures drifting high over the route that only the Bird can catch, by flying through them.', variants: SKY_VARIANTS, vkey: 'skind',
     build() { return V.lineup ? row(SKY_VARIANTS.map(v => skyModel(v.id)), 2) : skyModel(V.skind); },
     ctl: () => [button('Catch', () => { skyFX?.caught(); setTimeout(() => rebuild(), 900); })] },
   { id: 'mines', group: 'Towers', name: 'Floating mines · sleepy brew', fn: 'makeMine() · makeSleepyBottle() · makeSplashRing(r)', zoom: 0.8, minFit: 0.5,
-    desc: 'A thistle mine drifting at the Overseer\'s height on its crown of down: glide into one and it bursts, sending the Overseer reeling. Its core throbs faster as it creeps toward an Overseer; only the Waiter\'s arrows reach it. Beside it, the Overseer\'s sleepy white brew: dropped from the carriage, it splashes and every patron in the ring dozes off.',
+    desc: 'A thistle mine drifting high up on its crown of down: fly into one and it bursts, sending the Bird reeling. Its core throbs faster as it creeps toward a Bird; only the Waiter\'s arrows reach it. Beside it, the Bird\'s potion: it splashes and every patron in the ring dozes off.',
     build() {
-      const g = new THREE.Group(), mine = makeMine(), bottle = makeSleepyBottle(), ring = makeSplashRing(BALANCE.sleepy?.radius ?? 3.2);
+      const g = new THREE.Group(), mine = makeMine(), bottle = makeSleepyBottle(), ring = makeSplashRing(BALANCE.sleepy?.radius[0] ?? 2.6);
       mine.root.position.set(-1.1, 1.2, 0); bottle.position.set(1.2, 1.4, 0); ring.root.position.set(1.2, 0, 0); ring.root.visible = false;
       g.add(mine.root, bottle, ring.root); V.minesG = { mine, bottle, ring, fall: -1 };
       let last = 0;
@@ -968,7 +978,7 @@ const ASSETS = [
     },
     ctl: () => [button('Whack the shrub', () => V.energyG?.userData.hit(0)), button('Shoot the hive', () => V.energyG?.userData.hit(1)), button('Bomb the crack', () => V.energyG?.userData.hit(2))] },
   { id: 'traps', group: 'Forest', name: 'Boobytraps', fn: 'makeTrap(t, kind) · makeBurrs()',
-    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the UFO hovers over it to wind it up), a Burrshot fires burrs up at the UFO (the Beast smashes it with its tail). The badge over each shows who clears it.',
+    desc: 'One trap laid for each avatar, cleared only by another: a Tangleroot grabs the Beast (the Waiter chops it), Tripsilk trips the Waiter (the Bird pulls it up with its claw), a Burrshot fires burrs up at the Bird (the Beast smashes it with its tail). The badge over each shows who clears it.',
     build() {
       const TK = BALANCE.traps, g = new THREE.Group(), hl = TK.kinds.tripsilk.len / 2;
       const list = [{ kind: 'tangleroot', x: -2.8, y: 0, z: 0, rot: 0.3 }, { kind: 'tripsilk', x: 0, y: 0, z: 0, rot: 0.2, ax: -Math.sin(0.2) * hl, az: -Math.cos(0.2) * hl, bx: Math.sin(0.2) * hl, bz: Math.cos(0.2) * hl }, { kind: 'burrshot', x: 2.8, y: 0, z: 0, rot: 0 }];

@@ -21,7 +21,7 @@
 //              (sim/bar.js readPatron), so foragers learn each kind's favourite. A fancy one (Thornrose) fixes any mood
 //              but names none, so a Strider far from plants is in any mood. null: local plants only
 //   comes      how it turns up: 'trickle' (alone), 'group', 'wave' (sets its service mode; groups and waves use it later)
-//   seat       its best seat: 'bar', 'launch', 'ground' (the Beast or the Waiter) or 'air' (the UFO or the Kite). Served
+//   seat       its best seat: 'bar', 'launch', 'ground' (the Beast or the Waiter) or 'air' (the Bird or the Kite). Served
 //              from there it tips its full tip (content/favours.js seatTip) and, served full, is delighted. Every kind
 //              can still take a rack drink or White from the launcher, so nobody is ever stuck
 //   favour     what it does for the family when delighted (content/favours.js; sim/favours.js)

@@ -1,7 +1,7 @@
 // Fewer symbols (game/symbols.js; asked 2026-12-20: "too many icons on the map ... show them only when you get closer
 // or in special view modes"): the Map station's chart keeps traps, mines, travellers and plants in its bag until a lens
 // is on, the minimap round an avatar shows them as plain dots, and in the forest an icon badge shows only up close,
-// except for the scouts (the UFO).
+// except for the scouts (the Bird).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, openPage, leaveGlade } from './harness.mjs';
@@ -111,12 +111,12 @@ async function standBy(page, d) {
     const k = L.findIndex((t, i) => L.every((u, j) => j === i || Math.hypot(u.x - t.x, u.z - t.z) > 30));
     const t = L[k], x = t.x, z = t.z - d;
     B.x = t.x + (t.x > 0 ? -9 : 9); B.z = t.z - 6; B.y = g.world.hgt(B.x, B.z);
-    Object.assign(a, { x, z, vx: 0, vz: 0, speed: 0 }); a.y = g.world.hgt(x, z);
+    Object.assign(a, { x, z, vx: 0, vz: 0, speed: 0 }); a.y = g.world.hgt(x, z) + (a.kind === 'overseer' ? 5 : 0);
     return k;
   }, d);
 }
 
-test('forest: a trap badge shows only up close, and to the UFO from far off', async () => {
+test('forest: a trap badge shows only up close, and to the Bird from far off', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html');
   try {
     await start(page);
@@ -130,7 +130,7 @@ test('forest: a trap badge shows only up close, and to the UFO from far off', as
     await standBy(page, near.near[1] + 4);
     await page.waitForFunction(() => { let n = 0; __game.outside.scene.traverse(o => { if (o.name === 'trapBadge' && o.visible && o.material.opacity > 0.05) n++; }); return n === 0; }, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => __game.symbols.sight.scout), false);
-    // the UFO, a scout, sees it from there
+    // the Bird, a scout, sees it from there
     await page.evaluate(() => { __game.toHatch(); __game.send({ type: 'leave' }); });
     await page.waitForFunction(() => __game.me.mode !== 'exit', null, { timeout: 10000 });
     await page.evaluate(() => __game.send({ type: 'enter', station: 'exit', kind: 'overseer' }));

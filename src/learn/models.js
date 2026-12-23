@@ -23,9 +23,9 @@ import { makeBatch } from '../art/batch.js';
 import { makeBeast, BEAST_DEFAULTS } from '../art/beast.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
 import { makeWaiter, WAITER_DEFAULTS } from '../art/waiter.js';
-import { makeOverseer } from '../art/overseer.js';
+import { makeBird } from '../art/bird.js';
 import { makeKite } from '../art/kite.js';
-import { makeTower } from '../art/towers.js';
+import { makeTower, makeSeeds } from '../art/towers.js';
 import { makeSkyTreasure } from '../art/sky.js';
 import { makeMine, makeSleepyBottle } from '../art/mines.js';
 import { makePrintField, makeStash } from '../art/tracks.js';
@@ -38,7 +38,7 @@ import { makeStartPad, makeWardrobe } from '../art/lobby.js';
 import { makeLogo } from '../art/logo.js';
 import { newAvatar } from '../sim/avatar.js';
 import { newWaiter } from '../sim/waiter.js';
-import { newOverseer } from '../sim/overseer.js';
+import { newBird } from '../sim/bird.js';
 import { newKite } from '../sim/kite.js';
 import { CONTENT } from '../content/index.js';
 import { MODEL_NAMES, BIG_BOSSES } from './model-list.js';
@@ -135,31 +135,33 @@ function waiter(ctx) {
   const cfg = C.avatars.waiter, art = makeWaiter({ ...WAITER_DEFAULTS, ...(LOOKS.waiter || {}) }, cfg), s = newWaiter({ x: 0, z: 0 });
   return { obj: group(art.root, art.fairy), view: { zoom: 1 }, tick(t, dt) { art.update(s, dt, t, ctx.cam, [], {}); } };
 }
-// the UFO, morphing into its travel glider and back every few seconds
+// the Bird, circling with its four seeds round it, then hovering for a while
 function overseer(ctx) {
-  const cfg = C.avatars.overseer, art = makeOverseer({}, cfg), s = newOverseer({ x: 0, y: 0, z: 0 });
-  art.setRing?.(0x9ff5e6);
-  return { obj: group(art.root), view: { zoom: 1 }, tick(t, dt) {
-    const k = (t % 8) / 8; s.morph = k < 0.4 ? 1 : k < 0.5 ? 1 - (k - 0.4) * 10 : k < 0.9 ? 0 : (k - 0.9) * 10;
-    s.y = 0.4 + Math.sin(t * 0.9) * 0.15; art.update(s, dt, t, ctx.cam, 0); } };
+  const cfg = C.avatars.overseer, art = makeBird({}, cfg), s = newBird({ x: 0, y: 0, z: 0 }), seeds = makeSeeds({}), list = Object.keys(B.towers.kinds).map(kind => ({ kind, st: 'ready', lvl: 1 }));
+  let a = 0, v = 0;
+  return { obj: group(art.root, seeds.root), fit: art.root.children[0], view: { zoom: 0.9 }, tick(t, dt) {
+    v += ((t % 12 < 8 ? 6 : 0) - v) * Math.min(1, dt * 1.5); const w = v * 0.11; a += dt * w;
+    s.x = Math.cos(a) * 1.2; s.z = Math.sin(a) * 1.2; s.heading = Math.atan2(-Math.sin(a), Math.cos(a)); s.vx = Math.sin(s.heading) * v; s.vz = Math.cos(s.heading) * v; s.speed = v; s.yawRate = -w;
+    s.y = 0.9 + Math.sin(t * 0.9) * 0.12; art.update(s, dt, t, ctx.cam, 0); seeds.update(list, art.body, { x: s.vx, y: 0, z: s.vz }, dt, t); } };
 }
 function kite(ctx) {
   const art = makeKite({}), s = newKite({ x: 0, y: 1.6, z: 0 }), anchor = { x: 0.6, y: -1.2, z: 3.2 };
   s.taut = 0.7;
   return { obj: group(art.root), fit: art.root.children[0], view: { zoom: 1 }, tick(t, dt) { s.y = 1.6 + Math.sin(t * 1.1) * 0.1; s.vx = Math.sin(t * 0.5) * 2; art.update(s, dt, t, ctx.cam, anchor); } };
 }
+// a tower, spinning down as its seed and opening every few seconds
 function tower(kind) {
-  const K = B.towers.kinds[kind], at = a => Array.isArray(a) ? a[0] : a, tw = makeTower(kind);
-  const st = { id: 1, kind, lvl: 1, hp: at(K.hp), tank: at(K.tank), cd: 0, broken: false, spent: 10, earned: 4 };
-  return { obj: tw.root, fit: kind === 'snare' ? tw.root : tw.root.children[0], view: { zoom: 1 }, tick(t, dt) {
-    if (kind === 'glowcap') { st.cd -= dt; if (st.cd <= 0) { st.cd = at(K.every); tw.ripe(); } }   // ripens on a loop
-    tw.update(st, dt, t, { range: 0, radius: at(K.radius), tank: at(K.tank), pull: at(K.pull), every: at(K.every) }); } };
+  const K = B.towers.kinds[kind], at = a => Array.isArray(a) ? a[0] : a, tw = makeTower(kind), O = B.towers.open, y0 = kind === 'scout' ? 1 : 0;
+  const st = { id: 1, kind, lvl: 1, x: 0, y: 0, z: 0, h: 0, hp: at(K.hp), tank: at(K.tank), fall: 0, open: 0, broken: false, left: 9 };
+  return { obj: tw.root, fit: tw.root.children[0], view: { zoom: 1 }, tick(t, dt) {
+    const u = (t + 6) % 9; st.fall = u < 1 ? 1 - u : 0; st.open = Math.max(0, O - Math.max(0, u - 1));
+    tw.update(st, dt, t, { radius: at(K.radius) || 0, tank: at(K.tank) || 0, open: O }, st.fall ? st.fall * 1.4 : y0); } };
 }
-// the three sky treasures the Overseer sweeps up, in a row
+// the three sky treasures the Bird sweeps up, in a row
 function sky() {
-  return { ...row([['puff'], ['pebble'], ['seed', 'lure']].map(([k, tw]) => { const m = makeSkyTreasure(k, tw); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
+  return { ...row(['puff', 'pebble', 'bottle'].map(k => { const m = makeSkyTreasure(k); return { obj: m.root, tick: (t, dt) => m.update(t, dt) }; }), 1.8), view: { theta: 0.15, phi: 1.3 } };
 }
-// a floating thistle mine and the Overseer's sleepy brew bottle, side by side (art/mines.js)
+// a floating thistle mine and the Bird's potion bottle, side by side (art/mines.js)
 function mines() {
   const m = makeMine(), b = makeSleepyBottle();
   return { ...row([{ obj: m.root, tick: (t, dt) => m.set(t, dt, { alert: 0.4 }) }, { obj: b, tick: t => { b.rotation.y = t * 0.6; } }], 1.6), view: { theta: 0.15, phi: 1.25 } };
@@ -234,10 +236,7 @@ export const MODELS = {
   ...Object.fromEntries(C.bots.map(b => ['golem:' + b.id, () => golem(b.id)])),
   ...Object.fromEntries(C.ingredients.filter(g => g.habitat !== 'gift').map(g => ['plant:' + g.id, () => plant(g.id)])),
   caches, traps, beast, waiter, overseer, kite,
-  'tower:sprinkler': () => tower('sprinkler'),
-  'tower:snare': () => tower('snare'),
-  'tower:lure': () => tower('lure'),
-  'tower:glowcap': () => tower('glowcap'),
+  ...Object.fromEntries(Object.keys(B.towers.kinds).map(k => ['tower:' + k, () => tower(k)])),
   pets: () => ({ ...row(B.pets.list.map(d => pet(d.id)), 1.05), spin: false, view: { theta: 0.15, phi: 1.2, zoom: 0.9 } }),
   ...Object.fromEntries(B.pets.list.map(d => ['pet:' + d.id, () => pet(d.id)])),
   sky, mines, tracks, trinkets, traveller, shadow, 'bramble-heart': brambleHeart, glade, nest, lobby, logo,

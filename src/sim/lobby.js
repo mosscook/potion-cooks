@@ -134,5 +134,5 @@ export const feature = {
   },
   beetleMoved(S, world, B) { if (S.lobby) { const o = spot(world); keepIn(B, o.x, o.z, K(world).leash); } },     // a few steps from its spot
   avatarMoved(S, world, av) { if (S.lobby) { const G = middle(world); keepIn(av, G.x, G.z, K(world).roam); } },   // round the glade
-  avatarStepped(S, world, p) { if (S.lobby && p.av?.kind === 'overseer') { const G = middle(world); keepIn(p.av, G.x, G.z, K(world).roam); } },   // (the Overseer has no avatarMoved)
+  avatarStepped(S, world, p) { if (S.lobby && p.av?.kind === 'overseer') { const G = middle(world); keepIn(p.av, G.x, G.z, K(world).roam); } },   // (the Bird has no avatarMoved)
 };

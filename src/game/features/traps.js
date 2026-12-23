@@ -1,5 +1,5 @@
 // Boobytraps (sim/traps.js) in the client: the traps once someone has spotted them, a floating badge over each with
-// the icon of the avatar that clears it (up close only, game/symbols.js), the burrs that stick to a caught Overseer,
+// the icon of the avatar that clears it (up close only, game/symbols.js), the burrs that stick to a caught Bird,
 // their marks on the Map and the minimap, and their toasts. A trap nobody has spotted yet is not drawn at all: that is
 // the point of spotting.
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { trapsOf, trapHolder } from '../../sim/index.js';
 
 const BADGE = 0.075;   // the badge's size on screen (a share of the view's height), the same near and far
 const NAMES = { tangleroot: 'Tangleroot', tripsilk: 'Tripsilk', burrshot: 'Burrshot' };
-const AV_NAMES = { beast: 'the Beast', waiter: 'the Waiter', overseer: 'the UFO' };
+const AV_NAMES = { beast: 'the Beast', waiter: 'the Waiter', overseer: 'the Bird' };
 const css = hex => '#' + hex.toString(16).padStart(6, '0');
 
 // the icon of an avatar on a dark paper disc ringed in the trap's colour: a texture for sprites (drawn once loaded)
@@ -46,8 +46,8 @@ export const client = {
       badge.scale.setScalar(BADGE); badge.renderOrder = 3; badge.visible = false; badge.name = 'trapBadge'; scene.add(badge);
       return { m, badge, flash: 0, st: { armed: true, rearm: 1, gone: false, w: 0, held: null, lift: null } };
     });
-    const OV = world.content.avatars.overseer, LIFT = 2.35 * (OV?.scale ?? 1);   // the envelope's middle above the carriage (art/overseer.js)
-    const burrs = new Map();   // pid -> burrs stuck on that Overseer: { g, t (0..1 flying up from the pod), from }
+    const LIFT = 0.5;   // a Bird's middle over its feet (art/bird.js)
+    const burrs = new Map();   // pid -> burrs stuck on that Bird: { g, t (0..1 flying up from the pod), from }
     const v3 = new THREE.Vector3();
     function sync(S, I, dt, time) {
       const B = I.beetle, T = S.traps; if (!T) return;
@@ -62,18 +62,18 @@ export const client = {
         const st = V.st; st.armed = s.t === 0; st.gone = s.t < 0; st.w = s.w; st.rearm = s.t > 0 ? 1 - s.t / TK.rearm : 1;
         const hv = holder && avatarView(holder.id); st.held = hv ? { x: hv.x, y: hv.y, z: hv.z } : null;
         st.lift = null;
-        if (t.kind === 'tripsilk' && s.w > 0) for (const p of Object.values(S.players)) if (p.mode === 'exit' && p.av?.kind === 'overseer') { const o = avatarView(p.id); if (o && Math.hypot(o.x - t.x, o.z - t.z) < TK.kinds.tripsilk.reach + 0.5) { st.lift = { x: o.x, y: o.y, z: o.z }; break; } }
+        if (t.kind === 'tripsilk' && s.w > 0) for (const p of Object.values(S.players)) if (p.av?.claw?.what === 'trap' && p.av.claw.id === k) { const o = avatarView(p.id); if (o) { st.lift = { x: o.x, y: o.y, z: o.z }; break; } }
         V.m.set(st, time, dt);
         // the badge bobs over the trap, and bounces when a wrong avatar's hit clanks off
         V.flash = Math.max(0, V.flash - dt * 2.5);
         V.badge.position.set(t.x, t.y + 0.95 + Math.sin(time * 1.6 + k) * 0.08 + V.flash * 0.25, t.z);
         V.badge.scale.setScalar(BADGE * (1 + V.flash * 0.5 + (holder ? 0.15 * Math.sin(time * 8) : 0)));
       });
-      // burrs: fly up from the pod, then stick to the Overseer until it is free
+      // burrs: fly up from the pod, then stick to the Bird until it is free
       for (const [pid, b] of burrs) {
         const p = S.players[pid], o = avatarView(pid);
         if (!p || !p.av?.trap || !o) { scene.remove(b.g); burrs.delete(pid); continue; }
-        b.t = Math.min(1, b.t + dt * 4); v3.set(o.x, o.y + LIFT, o.z);   // round the balloon
+        b.t = Math.min(1, b.t + dt * 4); v3.set(o.x, o.y + LIFT, o.z);   // round its body
         b.g.position.lerpVectors(b.from, v3, b.t); b.g.scale.setScalar(0.4 + 0.6 * b.t); b.g.rotation.y += dt * 0.5;
       }
     }

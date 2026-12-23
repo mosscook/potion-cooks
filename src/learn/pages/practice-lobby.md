@@ -2,7 +2,7 @@
 summary: potioncooks.com opens on a daytime practice cafe in the glade, where nothing can go wrong. Stand on the start pad together to begin a run.
 status: live
 code: src/sim/lobby.js, src/sim/yard.js, src/content/lobby.js, src/content/tutorial.js, src/art/lobby.js, src/game/lobby.js, src/game/practice.js, src/game/tutorial.js, src/game/features/lobby.js
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## Practice before the night
 
@@ -17,7 +17,7 @@ The glade is also the **first town**: a few mushroom houses stand round it, the 
 ## What there is to do
 
 - **Serve friendly patrons.** A trickle of patrons wanders in from the trees and waits at the window. They are infinitely patient: they never give up, never turn feral, and come back for more. A good place to learn the Bar and the brew games.
-- **Forage and hunt treasure.** Plants grow round the glade, all ripe at once, with energy shrubs and hives for the Waiter and sky puffs for the UFO. Whatever you take is back a few seconds later.
+- **Forage and hunt treasure.** Plants grow round the glade, all ripe at once, with energy shrubs and hives for the Waiter and sky puffs for the Bird. Whatever you take is back a few seconds later.
 - **Try every station and avatar.** The Glow sac is always full, so nothing costs anything.
 - **Change your spirit.** Out as an avatar, walk onto the **wardrobe**, the little dais with the mirror beside the cafe, and the spirit maker opens. Press Play to come back.
 

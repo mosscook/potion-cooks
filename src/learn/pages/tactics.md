@@ -1,7 +1,7 @@
 ---
 summary: Practical tips for each part of a run, from the first steps to the last wave.
 status: live
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## Early in the night
 
@@ -33,9 +33,9 @@ updated: 2026-12-21
 ## Waves
 
 - When the warning comes, **stop** where you are, unless you are on sand or in the creek.
-- **Towers on the named side.** A snare in front of the sprinklers slows the crowd in their mist.
+- **Towers on the named side.** A [net](overseer#towers) holds the crowd where the kettle can reach them, and a potion stops the rest.
 - **Keep some Glow.** The savings bonus pays up to 8 for Glow held when the wave clears.
-- Towers **pack up** when you walk on and come back for free at the next stop, with their levels. Investing in them pays off over the whole night.
+- **Fetch towers with the claw** before the cafe walks on, or they fly home by themselves once it is far away. Points put into them pay off over the whole night.
 
 ## Growing
 

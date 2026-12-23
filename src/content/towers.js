@@ -1,24 +1,26 @@
-// Tower defense (Moss 2026-12-16): towers the Overseer drops around the stopped cafe. First guesses; see the plan's
-// "Tower swarms" and "Energy economy". Levels are 1..3: per-level numbers are arrays [lvl 1, lvl 2, lvl 3].
-//   max: towers on the ground at once; reach: how close under the Overseer a tower must be to pour into or salvage;
-//   minFromCafe / spacing: where a tower may stand; packDist: towers this far behind the beetle fold into the kit
-//   (keeping their level) and drop again for free; pour: Glow per pour, what a pour repairs; ups: pours from each
-//   level to the next; salvage: share of what you put in that comes back.
-//   Four kinds fill four needs: sprinklers satisfy spirits, snares slow them, lures draw ferals off, glowcaps earn.
+// The Bird's towers (Moss, 2026-12-23: "only have one of each to deploy"; sim/towers.js). First guesses. A tower's
+// level is its player's rank in it (content/levels.js), 1..3: per-level numbers are arrays [lvl 1, lvl 2, lvl 3].
+//   sink: how fast a seed spins down (units a second), falls: [shortest, longest] fall in seconds; drift: seconds of
+//     the Bird's own speed a seed is carried on by; open: seconds it takes to open up once it has landed
+//   minFromCafe / spacing: where a tower may stand; packDist: a kettle or net this far from the cafe (a beacon or
+//     scout: this far behind it, or farDist away) flies home to its Bird as a seed
+//   mend: seconds before a seed can be dropped again: home (fetched by the claw), broken (fetched in pieces)
 // The sim reads them as balance.towers (merged into BALANCE through content/features.js).
 export const TOWERS = {
-  max: 6, reach: 2.6, minFromCafe: 4.5, spacing: 2.4, packDist: 40, minGlowAfter: 2,
-  pour: { glow: 4, repair: 25 }, ups: [3, 5], salvage: 0.5,
+  sink: 6.5, falls: [0.5, 2.2], drift: 0.3, open: 0.8, minFromCafe: 4.5, spacing: 2.4, packDist: 45, farDist: 120,
+  mend: { home: 1.5, broken: 18 },
   kinds: {
-    // a small stone golem with a spout: mists white brew at the nearest spirits that want something (a white-brew hit each)
-    sprinkler: { cost: 15, hp: [30, 45, 60], range: [6, 7.5, 8.5], every: [1.4, 1.15, 0.95], targets: [1, 2, 2], tank: [12, 18, 24] },
-    // a spittlebug's foam patch: spirits wading through it slow right down
-    snare: { cost: 10, hp: [40, 60, 80], radius: [2.4, 3, 3.5], slow: [0.45, 0.35, 0.28] },
-    // a glowworm lantern on a bent stalk (the decoy): feral spirits within `pull` go for it first, even when the cafe
-    // or another tower is nearer, and every bite on it calms them a little, like any tower bite. Tough, does no harm.
-    lure: { cost: 12, hp: [90, 130, 180], pull: [7, 9, 11] },
-    // a mushroom that ripens Glow (the investment): while the cafe stands within `light` of it and the run is on, it
-    // ripens `glow` Glow every `every` seconds into the cafe's sac. Pricey and soft: it pays back over time.
-    glowcap: { cost: 22, hp: [25, 35, 45], glow: [1, 1.5, 2], every: [8, 7, 6], light: 14 },
+    // a kettle that squirts white brew at the `targets` nearest patrons in `range` that want something, every `every`
+    // seconds: a white-brew hit each. A tank of `tank` squirts; a potion drop, or a trip home, fills it again
+    kettle: { name: 'Kettle', hp: [45, 65, 90], range: [7, 8.5, 10], every: [1.2, 1, 0.8], targets: [1, 2, 3], tank: [18, 26, 36] },
+    // a fractal net on low posts: holds up to `holds` spirits that come in under it (radius) until it is picked up
+    // (skip: kinds too big for it)
+    net: { name: 'Net', hp: [60, 90, 130], radius: [2.6, 3.2, 3.9], holds: [3, 5, 8], skip: ['hollow'] },
+    // a beam of light everyone outside sees; the fog lifts within `sight`; met: how close the cafe comes to have reached it
+    beacon: { name: 'Beacon', hp: [50, 80, 120], sight: [11, 15, 20], met: 6 },
+    // floats ahead for `time` seconds at `speed`, `height` over the ground, clearing the fog within `sight`. Its
+    // wayfinding: every `think` seconds it looks `looks` ways within `fan` radians either side, `ahead` far, and turns
+    // (turn: radians a second) to the darkest; straight: how much it minds keeping to the way it was sent
+    scout: { name: 'Scout', hp: 1, time: [18, 26, 36], speed: [4.5, 5.2, 6], sight: [8, 10, 12], height: 3.4, think: 0.5, looks: 9, fan: 1.9, ahead: 16, turn: 1.6, straight: 2.2 },
   },
 };

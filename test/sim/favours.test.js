@@ -55,7 +55,7 @@ test('far from any plant, a patron\'s mood is its kind\'s home garnish\'s', () =
   if (plant) { const s = patron(g, 'drifter', { x: plant.x + 0.5, z: plant.z }); readPatron(S, world, s); assert.ok(garnishFits(world, s.mood, plant.g), 'the plant nearby, not the home garnish'); }
 });
 
-test('the seats: who served it, and the Duskwing the UFO lulled down', () => {
+test('the seats: who served it, and the Duskwing the Bird lulled down', () => {
   const g = setup({ over: quiet, players: ['p1', 'p2', 'p3'] }), { S, world } = g;
   S.players.p1.mode = 'launch'; S.players.p2.mode = 'exit'; S.players.p2.av = { kind: 'waiter' }; S.players.p3.mode = 'exit'; S.players.p3.av = { kind: 'overseer' };
   assert.equal(seatOf(S, world, 'bar', 'brew'), 'bar'); assert.equal(seatOf(S, world, 'quick', 'p1'), 'window'); assert.equal(seatOf(S, world, 'servor', 'serv'), 'window');

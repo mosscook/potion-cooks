@@ -14,7 +14,7 @@
 // - legs: one thin line per bone, low and splayed, and tucked under the body while the cafe is open, so they
 //   stay clear of the counter window
 // - lived-in cafe bits: counter bay with ledge, awning and sign, portholes, a stove chimney with smoke, a crystal
-//   antenna lantern, glow conduits, fairy lights, an exit hatch for avatars
+//   antenna lantern, glow conduits, fairy lights, an exit hatch for avatars, a perch for the Bird
 // - a little ecosystem riding along: moss, mushrooms, a fern, a snail, moths at the lantern, a dangling spider
 // Static decor is batched (art/batch.js) so the whole model stays around 20 draw calls.
 import * as THREE from 'three';
@@ -22,6 +22,7 @@ import { wire, polyline, halo, shellGeo, rimLine, shellLine, makeBeetle, BEETLE_
 import { makeBatch, makeDots } from './batch.js';
 import { makeGlowSac } from './glow-sac.js';
 import { PAPER } from './paper.js';
+import { addPerchPost } from './perch-post.js';
 const lerp = (a, b, k) => a + (b - a) * k;
 
 const TAU = Math.PI * 2;
@@ -310,6 +311,8 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
     legGeo.attributes.position.needsUpdate = true;
   };
   updateLegs(0, 0);
+  // the Bird's perch, on the back of the dome behind the launcher (content/avatars.js overseer.perch)
+  const perch = [0, 2.75, -1.45]; addPerchPost(B, [0, y + ey * 0.83, zD - ez * 0.52], perch);
   body.add(B.build({ glassOpacity: 0.4 }));
 
   // ---------------------------------------------------------------- live state
@@ -356,7 +359,7 @@ export function makeCafeBeetle(S0 = {}, over = {}) {
   };
   // named attach points (body-local) for accessories and enhancements
   api.sockets = { horn: tip.clone(), back: turret.position.clone(), flank: win.position.clone(), rear: new THREE.Vector3(0, y, zD - ez - AR[2]),
-    head: head.position.clone(), hatch: hatch.position.clone(), chimney: smokeTop.clone(), abdomen: abd.position.clone() };
+    head: head.position.clone(), hatch: hatch.position.clone(), chimney: smokeTop.clone(), abdomen: abd.position.clone(), perch: new THREE.Vector3(...perch) };
   api.hips = HZ.flatMap(z => [1, -1].map(s => ({ s, p: new THREE.Vector3(s * 0.82, belly + 0.08, z) })));
   api.dims = { E: S.dome, P: S.pro, y, zE: zD, zP, hY: yH, hZ: zH, wl: WL, wz, domeTop, size: S.size };
   api.tick(0, 0);

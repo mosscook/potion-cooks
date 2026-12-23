@@ -2,7 +2,7 @@
 summary: The seven stations inside the cafe, how to work them, and who can share them.
 status: live
 code: src/content/stations.js, src/sim/sim.js
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## How stations work
 
@@ -27,7 +27,7 @@ Some stations open only as the cafe grows. A **larva** cafe has no Launch yet; i
 - **Moving through quiet forest**: someone on Steer, someone outside foraging or scouting.
 - **A line at the window**: stop, so the cafe opens, and put someone on the Bar.
 - **Craving spirits out of reach**: Launch.
-- **A swarm wave announced**: stop somewhere good, a UFO out building towers, the Bar busy and the rack full.
+- **A swarm wave announced**: stop somewhere good, a Bird out dropping potions and towers, the Bar busy and the rack full.
 - **Not enough players**: switch on [bots](bots) for the jobs nobody is doing.
 
 More in [Family roles](family-roles).

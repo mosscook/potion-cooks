@@ -2,7 +2,7 @@
 summary: Making your own spirit: base look, wire accessory, fire, colour, moves, names, and style codes to share a look.
 status: live
 code: src/game/spirit-maker.js, src/content/spirit-style.js, src/art/flame-forms.js, src/art/ink-edge.js, src/art/accessories.js, src/art/ink.js, src/art/waiter.js, src/spirit.html
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## Your spirit
 
@@ -120,7 +120,7 @@ Your look fits in a short **style code** that starts with `PC1-`. Copy it from t
 
 ## Where your spirit shows up
 
-Everywhere: walking the deck, at the brew nook, riding as the beetle's head when you steer, in the launcher seat, and as the head of your Beast, Waiter or UFO. Online, everyone sees everyone's own spirit, and rooms remember your look between runs.
+Everywhere: walking the deck, at the brew nook, riding as the beetle's head when you steer, in the launcher seat, and as the head of your Beast, Waiter or Bird. Online, everyone sees everyone's own spirit, and rooms remember your look between runs.
 
 > [!kids] No eyes
 > Spirits don't have eyes. The dark spot on the front of your flame is its **mind eye**: that's how it sees.

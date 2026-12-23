@@ -27,11 +27,12 @@
 // Pure: plain data in, plain data out, no three.js or DOM.
 import { makeRandom } from './rng.js';
 import { skyOf } from './sky.js';
+import { birds, isBird } from './bird.js';
 import { AVATAR_DT } from './avatar.js';
 
 const K = world => world.content.balance.mines;
-// the Overseer's middle, above its carriage (between the carriage and the balloon over it)
-export const MINE_BODY = 1.2;
+// the Bird's middle, above its feet
+export const MINE_BODY = 0.7;
 const PLACED = new WeakMap();
 
 // ---------------------------------------------------------------- where they float (world building)
@@ -76,13 +77,15 @@ export function minePos(world, m, st, time, out = {}) {
 export const mineLive = (S, k) => !!S.mines?.[k]?.a;
 export const mineIndex = id => typeof id === 'string' && id.startsWith('mn') ? +id.slice(2) : -1;
 
-// the Overseers out there (players), for the creep and the bursts
-const overseers = S => Object.values(S.players).filter(p => p.mode === 'exit' && p.av?.kind === 'overseer');
+// every mine within r of (x, z) is spotted (a beacon or a scout looks: sim/towers.js)
+export function spotMines(S, world, x, z, r, by, ev) {
+  const at = {}; minesOf(world).forEach((m, k) => { const st = S.mines?.[k]; if (!st || st.s || !st.a) return; minePos(world, m, st, S.time || 0, at); if (Math.hypot(at.x - x, at.z - z) < r) { st.s = 1; ev.push({ type: 'mineSpot', k, by }); } });
+}
 
 // one tick: spotting, creeping toward a nearby Overseer (or drifting back), and the daze wearing off
 export function stepMines(S, world, dt, ev) {
   const L = minesOf(world), T = S.mines; if (!L.length || !T) return;
-  const C = K(world), ovs = overseers(S), at = {};
+  const C = K(world), ovs = birds(S), at = {};
   for (const p of ovs) if (p.av.daze) { p.av.daze.t -= dt; if (p.av.daze.t <= 0) delete p.av.daze; }
   for (const p of Object.values(S.players)) {   // spotting: anyone out there, from farther up high
     const av = p.av; if (!av || (p.mode !== 'exit' && p.mode !== 'kite')) continue;
@@ -97,7 +100,7 @@ export function stepMines(S, world, dt, ev) {
     const st = T[k]; if (!st.a) continue;
     const m = L[k]; let best = null, bd = C.sense;
     if (Math.abs(m.z - S.beetle.z) < 120) for (const p of ovs) {
-      if (p.av.daze) continue;
+      if (p.av.daze || p.av.perch || Math.abs(p.av.y - world.hgt(m.x, m.z) - m.y) > C.sense) continue;   // (far over or under it, it drifts on)
       const d = Math.hypot(m.x + st.dx - p.av.x, m.z + st.dz - p.av.z); if (d < bd) { bd = d; best = p.av; }
     }
     let wx, wz;   // where it wants to be (as an offset from its spot)
@@ -108,9 +111,9 @@ export function stepMines(S, world, dt, ev) {
   }
 }
 
-// does p's Overseer touch a live mine? It bursts: Glow lost, and the Overseer is sent reeling away from it
+// does p's Bird touch a live mine? It bursts: Glow lost, and the Bird is sent reeling away from it
 export function mineTouch(S, world, p, ev, api) {
-  const av = p.av; if (p.mode !== 'exit' || !av || av.kind !== 'overseer' || !S.mines) return;
+  const av = p.av; if (!isBird(p) || av.perch || !S.mines) return;
   const L = minesOf(world), C = K(world), at = {}, my = av.y + MINE_BODY;
   for (let k = 0; k < L.length; k++) {
     const st = S.mines[k]; if (!st.a || Math.abs(L[k].z + st.dz - av.z) > C.hit + 2) continue;

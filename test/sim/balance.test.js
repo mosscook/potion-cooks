@@ -1,7 +1,7 @@
 // The balance test (the unified design's PR 4, "Balance targets"): a whole road driven headless with a scripted person
 // in each filled seat (test/sim/seats.js) and the cafe's bots on the rest, as a family of 1, 2 or 4 would play it,
 // tallying the Glow each source pays out: the Bar (to order and rounds, a person's or the Brewor's), the launcher and
-// the avatars (the Launchor, the Launcher, the Waiter, the UFO's towers), the window (the Servor's rack drinks), wave
+// the avatars (the Launchor, the Launcher, the Waiter, the Bird's towers), the window (the Servor's rack drinks), wave
 // bounties (with their savings bonus) and guests. Tips are counted as paid (the served events), so a full Glow sac
 // doesn't hide what a seat earns.
 //

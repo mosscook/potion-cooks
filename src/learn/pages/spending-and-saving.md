@@ -1,7 +1,7 @@
 ---
 summary: The money ideas built into the game, for talking through with kids while you play.
 status: live
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## A cafe is a little business
 
@@ -18,7 +18,9 @@ Potion Cooks has a real economy hiding in it, on purpose. Glow works like money:
 
 ## Investing
 
-A **tower** costs Glow to build. On its own that's a loss. But a sprinkler that calms spirits earns tips, and its **payback arc** turns gold when it has earned back what went into it. After that, everything it earns is profit. A **glowcap** is the plainest investment of all: it costs the most of any tower, does nothing for the spirits, and simply ripens a little Glow every few seconds while the cafe stands near. Build it at a long stop and it pays for itself; build it just before the cafe walks on and it never does. And towers pack up and come back for free at the next stop, so the investment keeps paying all night.
+A **bot** costs Glow every second it is switched on. On its own that's a loss. But a bot that serves patrons while you are busy elsewhere brings in tips, and on a crowded night it brings in more than it burns. On an empty road it never does.
+
+**Prep on the road** is an investment too: grinding a garnish now costs you a minute, and saves you one at the window when the line is long. And **level points** are the longest investment of the night: a point in a tower or a faster avatar pays off in every wave after it, so the sooner you spend it, the more you get.
 
 That's investing: spend now, earn more later. The question is always **how long until it pays back?**
 
@@ -26,11 +28,11 @@ That's investing: spend now, earn more later. The question is always **how long 
 
 When a wave clears, the cafe gets a **savings bonus**: 5% of the Glow it is holding, up to 8. That's **interest**: money that earns money just by being kept.
 
-But Glow sitting in the sac isn't doing anything else. If you had spent it on a tower, maybe the tower would have earned more. That's the trade-off between saving and investing.
+But Glow sitting in the sac isn't doing anything else. If you had spent it on a batch of drinks before the rush, maybe the drinks would have earned more. That's the trade-off between saving and investing.
 
 ## Opportunity cost
 
-Every choice means not choosing something else. Stopping to serve means not walking toward town. Sending the Beast to forage means one less player at the Bar. Spending Glow on a sprinkler means it isn't there for a brew. Good players ask: **what am I giving up?**
+Every choice means not choosing something else. Stopping to serve means not walking toward town. Sending the Beast to forage means one less player at the Bar. Spending Glow on white brew shots means it isn't there for a batch. Good players ask: **what am I giving up?**
 
 ## Risk
 
@@ -44,5 +46,5 @@ A Waiter running into a bramble maze might win a heart full of Glow, or get caug
 
 - Where did most of our Glow come from?
 - What did we spend the most on? Was it worth it?
-- Which tower paid back first?
+- Which level point helped the most?
 - Would we have been better off saving more, or spending more?

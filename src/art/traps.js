@@ -4,7 +4,7 @@
 //                       Returns { root, kind, set(st, time, dt), burst(), clank() }; the caller places root at
 //                       (t.x, t.y, t.z) and calls set every frame with
 //                         st = { armed, rearm (0..1: how far it has set itself again), gone, w (swell / wound, 0..1),
-//                                held: { x, y, z } | null (who it holds, world), lift: { x, y, z } | null (the Overseer
+//                                held: { x, y, z } | null (who it holds, world), lift: { x, y, z } | null (the Bird
 //                                winding a tripsilk, world) }
 //   TRAP_LOOK           each kind's colour (also the map mark's and the beacon's)
 //
@@ -55,7 +55,7 @@ function tangleroot(t) {
 }
 
 // ---------------------------------------------------------------- tripsilk: a glowing thread between two twigs
-// taut and glinting when set; pulled to whoever it holds; lifted toward the Overseer winding it; slack on the
+// taut and glinting when set; pulled to whoever it holds; lifted toward the Bird winding it; slack on the
 // ground while it sets itself again; gone, the twigs lean apart
 function tripsilk(t, KC) {
   const L = TRAP_LOOK.tripsilk, root = new THREE.Group(), H = KC.h;
@@ -78,7 +78,7 @@ function tripsilk(t, KC) {
       posts.visible = !st.gone; fallen.visible = !!st.gone; thread.visible = !st.gone; glint.visible = !st.gone && st.armed;
       if (st.gone) return;
       // the thread from post to post (sagging to the ground while it sets itself again), then its middle pulled
-      // toward whoever it holds, or lifted toward the Overseer winding it up
+      // toward whoever it holds, or lifted toward the Bird winding it up
       const slack = st.armed ? 0 : 1 - st.rearm, sag = (H - 0.03) * slack;
       mid.set(0, 0, 0);
       if (st.held) mid.set(st.held.x - t.x, st.held.y - t.y + H * 0.7 - (H - sag), st.held.z - t.z);
@@ -136,7 +136,7 @@ export function makeTrap(t, KC = {}) {
   const m = MAKERS[t.kind](t, KC);
   return { kind: t.kind, ...m };
 }
-// burrs stuck all over a caught Overseer's balloon (an envelope of radius r round the group's middle): a cluster the
+// burrs stuck all over a caught Bird (a body of radius r round the group's middle): a cluster the
 // caller moves with it
 export function makeBurrs(n = 9, r = 1.3) {
   const g = new THREE.Group();
@@ -144,7 +144,7 @@ export function makeBurrs(n = 9, r = 1.3) {
     c.ball({ m: M(0, 0, 0, 0, 0, 0, 0.13), color: TRAP_LOOK.burrshot.pod, top: TRAP_LOOK.burrshot.burr, lod: 0.3 });
     for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.tube([[0, 0, 0], [Math.cos(a) * 0.24, (i % 2 ? 0.1 : -0.1), Math.sin(a) * 0.24]], [0.03, 0.003], { color: TRAP_LOOK.burrshot.burr, sides: 3 }); }
   });
-  for (let i = 0; i < n; i++) {   // spread all over the envelope
+  for (let i = 0; i < n; i++) {   // spread all over it
     const a = i * 2.4, y = 0.75 - 1.4 * ((i * 0.37) % 1), q = Math.sqrt(1 - y * y), b = one.clone();
     b.position.set(Math.cos(a) * q * r, y * r, Math.sin(a) * q * r); b.rotation.set(i, i * 2, 0); g.add(b);
   }

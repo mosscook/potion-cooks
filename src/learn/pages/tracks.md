@@ -2,7 +2,7 @@
 summary: Burrower tracks that wind from the path to buried Glow and ingredients, and how to find, follow and dig them.
 status: live
 code: src/sim/tracks.js, src/content/tracks.js, src/art/tracks.js, src/game/features/tracks.js
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 ## A trail to something buried
 
@@ -12,7 +12,7 @@ Little burrowers carry their finds off the path and bury them. Each leaves a tra
 
 ## Finding them
 
-The prints are faint. You only see them **close to the Beast or the Waiter**, a few steps around you, so you can't spot a trail from the cafe, the Kite or the UFO. You find one by running near it. Trails start right beside the path, where everyone walks, so keep an eye on the ground as you go.
+The prints are faint. You only see them **close to the Beast or the Waiter**, a few steps around you, so you can't spot a trail from the cafe, the Kite or the Bird. You find one by running near it. Trails start right beside the path, where everyone walks, so keep an eye on the ground as you go.
 
 Prints you have passed stay faintly lit for a few seconds behind you, then fade again.
 

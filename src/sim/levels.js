@@ -11,8 +11,9 @@
 // Events: levelUp { lvl, pts } (the whole team), trained { pid, stat, rank }.
 //
 // Where the stats bite (each asks this file, by player):
-//   swift, keen, spark: levelCfg() below, on the avatar's numbers (sim.js stepOutside / the Overseer, sim/beast.js camo)
+//   swift, keen, spark: levelCfg() below, on the avatar's numbers (sim.js stepOutside, sim/bird.js, sim/beast.js camo)
 //   keen: the fog a Beast uncovers (sim/map.js) · pockets: pack slots (sim/forage.js packSize)
+//   kettle, net, beacon, scout: the Bird's towers, a rank a level (sim/towers.js) · carry: its claw lifts players (sim/claw.js)
 //   hands: the launcher's reload (sim.js fire) and the brewing windows (sim/brew.js newBrew ease)
 //
 // Pure: plain data in, plain data out, no three.js or DOM.
@@ -26,7 +27,18 @@ export function levelNeed(world, n) { const N = L(world).need; return N.first + 
 // ranks a player owns in a stat, and the points they have left to spend
 export const rankOf = (S, pid, id) => S.levels?.by?.[pid]?.[id] | 0;
 export const pointsSpent = (S, pid) => Object.values(S.levels?.by?.[pid] || {}).reduce((a, v) => a + (v | 0), 0);
-export const pointsLeft = (S, world, pid) => S.levels ? Math.max(0, (S.levels.lvl - 1) * L(world).perLevel - pointsSpent(S, pid)) : 0;
+export const pointsLeft = (S, world, pid) => S.levels ? Math.max(0, (S.levels.lvl - 1) * L(world).perLevel - pointsSpent(S, pid) + (towerToken(S, world, pid) ? 0 : 1)) : 0;
+// the Bird's first tower is free: a run starts with one token for it (Moss, 2026-12-23), spent on the first rank a
+// player takes in any tower stat (kind: 'tower'). true while they still have it
+export const towerToken = (S, world, pid) => !!S.levels && !L(world).stats.some(d => d.kind === 'tower' && rankOf(S, pid, d.id) > 0);
+// may this player take a rank of stat id now? null, or why not: 'none' (no such stat), 'max', 'level' (the team's level
+// is too low for it: needs), 'points'
+export function trainProblem(S, world, pid, id) {
+  const d = statDef(world, id); if (!S.levels || !d) return 'none';
+  if (rankOf(S, pid, id) >= d.max) return 'max';
+  if (S.levels.lvl < (d.needs || 0)) return 'level';
+  return pointsLeft(S, world, pid) > 0 || (d.kind === 'tower' && towerToken(S, world, pid)) ? null : 'points';
+}
 // what a player's ranks in stat id add up to (ranks x per): a share for the x stats, slots for pockets
 export const statBonus = (S, world, pid, id) => { const d = statDef(world, id); return d ? rankOf(S, pid, id) * d.per : 0; };
 
@@ -38,7 +50,7 @@ export function levelCfg(S, world, p, cfg) {
   const out = { ...cfg };
   if (sw) {
     if (cfg.speedCurve) out.speedScale = (cfg.speedScale ?? 1) * (1 + sw);   // the Beast and the Waiter run faster
-    else { out.maxSpeed = cfg.maxSpeed * (1 + sw); out.accel = cfg.accel * (1 + sw); }   // the Overseer glides faster
+    else { out.maxSpeed = cfg.maxSpeed * (1 + sw); out.accel = cfg.accel * (1 + sw); }   // the Bird flies faster
   }
   if (kn && cfg.lock) out.lock = { ...cfg.lock, range: cfg.lock.range * (1 + kn), lose: cfg.lock.lose * (1 + kn) };
   if (sp && cfg.brew) out.brew = { ...cfg.brew, regen: cfg.brew.regen * (1 + sp) };
@@ -50,7 +62,7 @@ export function levelCfg(S, world, p, cfg) {
 export const handsOf = (S, world, pid) => 1 + statBonus(S, world, pid, 'hands');
 
 export function trainCommand(S, world, p, id, ev) {
-  const d = statDef(world, id); if (!S.levels || !d || pointsLeft(S, world, p.id) <= 0 || rankOf(S, p.id, id) >= d.max) return;
+  if (trainProblem(S, world, p.id, id)) return;
   const mine = S.levels.by[p.id] ??= {};
   mine[id] = (mine[id] | 0) + 1;
   ev.push({ type: 'trained', pid: p.id, stat: id, rank: mine[id] });

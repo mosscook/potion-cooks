@@ -14,7 +14,7 @@ import { ClayBuf, PAL, mix } from './claymesh.js';
 import { halo } from './assets.js';
 
 const TAU = Math.PI * 2;
-// the colour of the seat a focus point is meant for (the station colours: Launch pink for the inside crew, the UFO's
+// the colour of the seat a focus point is meant for (the station colours: Launch pink for the inside crew, the Bird's
 // lilac for the air, the Beast's warm orange for the ground)
 export const SEAT_COLOR = { air: 0xc49bff, ground: 0xffb36b, inside: 0xff6f91 };
 const lerp = (a, b, t) => a + (b - a) * t;

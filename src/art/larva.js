@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { wire, polyline, halo, SHELL, RIM, LIMB, HULL } from './assets.js';
 import { makeBatch } from './batch.js';
 import { makeGlowSac } from './glow-sac.js';
+import { addPerchPost } from './perch-post.js';
 
 const TAU = Math.PI * 2;
 const WARM = 0xffc070, AMBER = 0xffa040, GLOW = 0x9ff5e6, WOOD = 0x8a7a60, MOSS = 0x8be36b;
@@ -83,6 +84,9 @@ export function makeLarvaCafe(S0 = {}, over = {}) {
   const counterSeat = new THREE.Group(); counterSeat.position.set(0.32, -0.12, 0); win.add(counterSeat);
   const winGlow = halo(WARM, 1.6, 0.4); winGlow.position.set(-0.05, 0, 0); win.add(winGlow);
 
+  // ---------------------------------------------------------------- the Bird's perch, on the last segment's back
+  const perch = [0, 2.2, -1.2], PB = makeBatch(); addPerchPost(PB, [0, segs[3].base.y + segs[3].r * 0.8, -0.95], perch); body.add(PB.build());
+
   // ---------------------------------------------------------------- the hatch on the left flank (+x), on segment 3
   const Hs = segs[3], hatch = new THREE.Group(); hatch.position.set(Hs.r * 0.95, -0.05, 0); hatch.rotation.y = Math.PI / 2; Hs.grp.add(hatch);
   const rim = []; for (let k = 0; k <= 14; k++) { const a = k / 14 * TAU; rim.push([Math.cos(a) * 0.28, Math.sin(a) * 0.3, 0]); }
@@ -146,7 +150,7 @@ export function makeLarvaCafe(S0 = {}, over = {}) {
       for (const s of segs) if (walking < 0.02) s.grp.scale.set(br, br, 1);
     },
   };
-  api.sockets = { head: head.position.clone(), flank: new THREE.Vector3(wx, segs[2].base.y, segs[2].base.z), hatch: new THREE.Vector3(segs[3].r, segs[3].base.y, segs[3].base.z), abdomen: abd.position.clone() };
+  api.sockets = { head: head.position.clone(), flank: new THREE.Vector3(wx, segs[2].base.y, segs[2].base.z), hatch: new THREE.Vector3(segs[3].r, segs[3].base.y, segs[3].base.z), abdomen: abd.position.clone(), perch: new THREE.Vector3(...perch) };
   api.dims = { y: S.y, size: S.size, top: Math.max(...segs.map(s => s.base.y + s.r * 0.86)) };
   api.tick(0, 0);
   return api;

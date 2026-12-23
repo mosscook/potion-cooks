@@ -1,7 +1,7 @@
 ---
 summary: Ways to split the jobs for one to eight players, and what to call out to each other.
 status: live
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## Nobody can see everything
 
@@ -25,13 +25,13 @@ Steer, and stop to serve. Work the Bar while the cafe is open. Once the cafe has
 - **Driver**, **Cook**, **Scout**, and a **Launcher** on Launch (or the **Waiter** outside, for a larva).
 
 ### Five players
-Add a **Builder**: the UFO, dropping and tending towers whenever the cafe stops or a wave is called.
+Add a **Guardian**: the Bird, scouting ahead on the road, and dropping potions and towers whenever the cafe stops or a wave is called.
 
 ### Six to eight players
 Every one-spirit station is busy by now, so the extra players work outside: a second **Forager** (the Beast or the Waiter) so one can scout ahead while the other picks, a **Guard** with the Waiter's mace and bow keeping ferals off the cafe, or a **Planner** at the Map, which several spirits can share.
 
 > [!kids] Young players
-> Good first jobs: the **Bar** (play the brewing games and slide the bottles), the **Beast** (run, jump, climb, pick berries) and the **UFO** (fly it, drop towers; nothing can hurt it) and the **Kite** (float up and call out what you see). The bramble mazes are spooky in a fun way, and a good dare for the brave.
+> Good first jobs: the **Bar** (play the brewing games and slide the bottles), the **Beast** (run, jump, climb, pick berries) and the **Bird** (fly anywhere, drop potions on sleepyheads; nothing on the ground can hurt it) and the **Kite** (float up and call out what you see). The bramble mazes are spooky in a fun way, and a good dare for the brave.
 
 ## Things worth saying out loud
 
@@ -42,7 +42,7 @@ Every one-spirit station is busy by now, so the extra players work outside: a se
 | Scout | "Three ripe Dewdrops by the creek." "Shadows awake in the right maze." "Coming home, pack full." |
 | Cook | "We need something for a sleepy one." "Line's getting long, can we stop?" |
 | Launcher | "Rack's out of Moss." "Strider on the right, I've got it." "Feral behind us." |
-| Builder | "Sprinklers up on the left." "Need Glow for a pour." |
+| Guardian | "Net is down on the left." "Beacon by the berries, head for the light." |
 | Anyone | "Growth is full, what do we pick?" |
 
 ## Bots fill gaps, not seats

@@ -3,7 +3,7 @@
 // them, and only where it can't be seen or the device is busy:
 //
 //   size on screen   a spirit's outline grid never needs more cells than it has pixels: far-off spirits (and the
-//                    Overseer looking down) trace on a coarser grid. Fixed steps, with a margin, so nothing flickers.
+//                    Bird looking down) trace on a coarser grid. Fixed steps, with a margin, so nothing flickers.
 //   busy-ness        the time all spirits spend tracing outlines is measured every frame. Over the budget for a
 //                    moment, everyone steps down a level (lower Detail and Frame rate); well under it for a while,
 //                    they step back up. Big waves on an iPad slow down gracefully instead of stuttering.

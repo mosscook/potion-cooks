@@ -1,7 +1,7 @@
 ---
 summary: What is being built now and what is planned next, from the family's design list.
 status: planned
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## Next in the game loop
 
@@ -19,7 +19,7 @@ The family's plan for growing the cafe, roughly in order:
 - **Rewards and counters**: what each kind of patron gives, and the right answer to each kind of trouble.
 - **A director** that paces the night, and **rare visitors**: the Tea sage, Twin wisps, the Mirror moth, the Sleepwalker, the Lantern bearer.
 - **Boss ingredients**: each boss leaving an ingredient only it gives, opening a new tier of special drinks; bosses on every map.
-- **More UFO structures**: barricades, webs, a calm carpet, a lookout, a runner; sprinklers that use rack drinks.
+- **More for the Bird**: more towers to grow, and kettles that pour rack drinks.
 - **Regions and larger maps**, with routes that are less obvious.
 - **Cafe metamorphosis**: the cafe's body changing shape as it grows, with enhancements and accessories.
 - **Online**: smaller network messages.

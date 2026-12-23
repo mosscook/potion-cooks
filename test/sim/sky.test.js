@@ -1,4 +1,4 @@
-// Sky treasures (Moss, 2026-12-16): floating treasures that only the Overseer can collect.
+// Sky treasures (Moss, 2026-12-16): floating treasures that only the Bird can collect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
@@ -14,7 +14,6 @@ test('treasures drift high over the route, the same on every machine, each kind 
   assert.equal(list.length, SK.count);
   assert.deepEqual(skyOf(a.world), skyOf(b.world), 'placed from the route, not the run');
   for (const k of Object.keys(SK.kinds)) assert.ok(list.some(it => it.kind === k), `has a ${k}`);
-  assert.ok(list.filter(it => it.kind === 'seed').every(it => ['sprinkler', 'snare', 'lure', 'glowcap'].includes(it.tower)));
   for (const it of list) {
     const p = skyPos(a.world, it, 12.3);
     assert.ok(p.y - a.world.hgt(p.x, p.z) > SK.height[0] - 0.3, 'well above anything that walks or jumps');
@@ -23,17 +22,17 @@ test('treasures drift high over the route, the same on every machine, each kind 
   assert.deepEqual(a.S.sky, skyOf(a.world).map(() => 0));
 });
 
-// put player p1 out as `kind`, right under treasure k
-function under(g, kind, k) {
+// put player p1 out as `kind`, right under treasure k (the Bird: at its height, `up` over it)
+function under(g, kind, k, up = 0) {
   g.cmd('avatarKind', { kind }); g.cmd('enter', { station: 'exit' });
   const p = g.S.players.p1, it = skyOf(g.world)[k];
   g.S.beetle.x = it.x * 0.5; g.S.beetle.z = it.z - 6;
   const at = skyPos(g.world, it, g.S.time);
-  Object.assign(p.av, { x: at.x, z: at.z, vx: 0, vz: 0 });
+  Object.assign(p.av, { x: at.x, z: at.z, vx: 0, vz: 0, ...(kind === 'overseer' && { y: at.y - 0.7 + up }) });
   return p;
 }
 
-test('the Overseer catches a puff of Glow by gliding through it, once a run', () => {
+test('the Bird catches a puff of Glow by flying through it, once a run', () => {
   const g = setup({ over: quiet }), k = skyOf(g.world).findIndex(it => it.kind === 'puff');
   under(g, 'overseer', k);
   const glow0 = g.S.cafe.glow, ev = g.run(2).filter(e => e.type === 'skyTreasure');
@@ -44,10 +43,10 @@ test('the Overseer catches a puff of Glow by gliding through it, once a run', ()
   assert.equal(g.run(g.secs(1)).filter(e => e.type === 'skyTreasure').length, 0, 'gone once caught');
 });
 
-test('a tower seed gives a free tower in the kit; a pebble seed gives pebbles to the save', () => {
-  const g = setup({ over: quiet }), list = skyOf(g.world), k = list.findIndex(it => it.kind === 'seed');
-  under(g, 'overseer', k); g.run(2);
-  assert.deepEqual(g.S.kit.map(i => [i.kind, i.lvl]), [[list[k].tower, 1]]);
+test('a bottle fills up all the Bird’s bottles; a pebble seed gives pebbles to the save; far over one, nothing', () => {
+  const g = setup({ over: quiet }), k = skyOf(g.world).findIndex(it => it.kind === 'bottle');
+  under(g, 'overseer', k, SK.pickY + 2); g.S.sleepy.carry.p1 = { n: 0, t: 5, s: 0 }; g.run(1); assert.equal(g.S.sky[k], 0, 'too high over it');
+  under(g, 'overseer', k); g.run(2); assert.equal(g.S.sleepy.carry.p1.n, CONTENT.balance.sleepy.carry);
   const h = setup({ over: quiet }), j = skyOf(h.world).findIndex(it => it.kind === 'pebble');
   under(h, 'overseer', j); const ev = h.run(2);
   assert.ok(ev.some(e => e.type === 'skyTreasure' && e.kind === 'pebble'));

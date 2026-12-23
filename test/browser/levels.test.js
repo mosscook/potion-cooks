@@ -32,7 +32,13 @@ test('the Level pill shows the team level and my points; the card spends them on
     await page.waitForFunction(() => (__game.S.levels.by[__game.pid]?.swift | 0) === 1, null, { timeout: 15000 });
     await page.click('#lvlList [data-train="swift"]');
     await page.waitForFunction(() => (__game.S.levels.by[__game.pid]?.swift | 0) === 2 && document.getElementById('lvlPts').textContent === '', null, { timeout: 15000 });
+    // no points left: only the Bird's towers can still be picked, because the first one is free
+    const open = () => page.$$eval('#lvlList [data-train]:not([disabled])', l => l.map(b => b.dataset.train).sort().join());
+    await page.waitForFunction(() => [...document.querySelectorAll('#lvlList [data-train]:not([disabled])')].length === 4, null, { timeout: 15000 });
+    assert.equal(await open(), 'beacon,kettle,net,scout');
+    await page.click('#lvlList [data-train="net"]');
     await page.waitForFunction(() => document.querySelectorAll('#lvlList [data-train][disabled]').length === __game.CONTENT.balance.levels.stats.length, null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => __game.S.levels.by[__game.pid].net), 1, 'the free tower is mine');
     assert.equal(await page.$$eval('#lvlList .row:first-child .pips i.on', l => l.length), 2);
     await page.click('#bLvlClose');
     await page.waitForFunction(() => document.getElementById('lvlCard').hidden, null, { timeout: 15000 });

@@ -2,17 +2,17 @@
 summary: Three kinds of trap, each laid for one avatar and cleared by another, so the family spots them, sees them on the map and works together.
 status: live
 code: src/sim/traps.js, src/art/traps.js, src/content/traps.js, src/game/features/traps.js
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## Traps for every avatar
 
-Something in the forest doesn't want visitors. Along the route lie three kinds of boobytrap, and each one is laid for one avatar. The avatar a trap is for **never sees it coming**. Everyone else does: come close as another avatar, or float over it on the Kite, and the trap is **spotted**. From then on the whole family sees it in the forest, with a badge over it showing the avatar that can clear it. The badge only shows up close, so the forest doesn't fill up with icons. The UFO and the Kite see badges from much farther off. On the minimap a spotted trap is a dot in its colour. On the [Map](map-station) it waits behind the Traps lens in the [bag](map-station#the-bag), and a trap holding someone shows there anyway.
+Something in the forest doesn't want visitors. Along the route lie three kinds of boobytrap, and each one is laid for one avatar. The avatar a trap is for **never sees it coming**. Everyone else does: come close as another avatar, or float over it on the Kite, and the trap is **spotted**. From then on the whole family sees it in the forest, with a badge over it showing the avatar that can clear it. The badge only shows up close, so the forest doesn't fill up with icons. The Bird and the Kite see badges from much farther off. On the minimap a spotted trap is a dot in its colour. On the [Map](map-station) it waits behind the Traps lens in the [bag](map-station#the-bag), and a trap holding someone shows there anyway.
 
 {{model traps Left to right: a Tangleroot, a Tripsilk thread and a Burrshot pod.}}
 
 {{traps}}
 
-The three go round in a circle: the Waiter frees the Beast, the UFO frees the Waiter, and the Beast frees the UFO.
+The three go round in a circle: the Waiter frees the Beast, the Bird frees the Waiter, and the Beast frees the Bird.
 
 ## Tangleroot (catches the Beast)
 
@@ -20,11 +20,11 @@ Roots in the leaf litter, a step or two from the plants the Beast comes to forag
 
 ## Tripsilk (catches the Waiter)
 
-A glowing thread strung at shin height between two twigs, near the shrubs and hives the Waiter goes after. Walk into it and you go down in a tangle, and some brew sloshes out of your tank. Jump it and it misses you, and the low Beast runs straight underneath. The **UFO** clears it: hover over the thread and it winds up into the balloon. Drift off halfway and it slowly slips back.
+A glowing thread strung at shin height between two twigs, near the shrubs and hives the Waiter goes after. Walk into it and you go down in a tangle, and some brew sloshes out of your tank. Jump it and it misses you, and the low Beast runs straight underneath. The **Bird** clears it: it lowers its [claw](overseer#the-claw) and pulls the thread right up. Fly off too soon and it slips back.
 
-## Burrshot (catches the UFO)
+## Burrshot (catches the Bird)
 
-A spiky pod on open ground by the path, pointing up at the sky. When the UFO drifts over it, it swells and blushes. Drift away quickly and it misses. Stay, and it fires a cloud of sticky burrs that drag the UFO down low and hold it there. The **Beast** smashes a Burrshot with a [tail swing](beast).
+A spiky pod on open ground by the path, pointing up at the sky. When the Bird flies low over it, it swells and blushes. Drift away quickly and it misses. Stay, and it fires a cloud of sticky burrs that drag the Bird down low and hold it there. The **Beast** smashes a Burrshot with a [tail swing](beast).
 
 ## Caught
 

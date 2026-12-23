@@ -6,7 +6,7 @@
 //
 //   seats     the places a person plays from, in the seat colours every screen uses (no icons on the map: Moss
 //             2026-12-20): inside (the Bar and the launcher) pink, ground (the Beast and the Waiter) orange, air (the
-//             UFO and the Kite) lilac, and the Steer, who drives; icon: its picture in the guide and the viewer
+//             Bird and the Kite) lilac, and the Steer, who drives; icon: its picture in the guide and the viewer
 //   seatTip   x the tip for a serve from the kind's best seat. The Bar's own stars are its bonus (content/bar.js tip),
 //             so the Bar is left out; away from it, a kind served the way it likes best tips more
 //   favourite regulars: a bottle at the Bar garnished with the regular's favourite garnish (content/serve.js cast

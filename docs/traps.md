@@ -6,11 +6,11 @@ so they need spotting, reporting, and collaborating."
 | Trap | Catches | Cleared by | How |
 | --- | --- | --- | --- |
 | Tangleroot | Beast | Waiter | a mace, arrow or bomb hit |
-| Tripsilk | Waiter (jumping clears it; the low Beast runs under) | Overseer | hover over it for `wind` seconds |
-| Burrshot | Overseer (it swells for `aim` seconds first: drift off and it misses) | Beast | a tail swing hit |
+| Tripsilk | Waiter (jumping clears it; the low Beast runs under) | Bird | its claw pulls it up |
+| Burrshot | Bird (it swells for `aim` seconds first: drift off and it misses) | Beast | a tail swing hit |
 
 - **Spotting** is the "reporting" half: the kind a trap is laid for never spots it; anyone else out there spots it
-  from `spot` (on foot) or `spotAir` (Overseer, Kite). Spotted traps are drawn for everyone with a badge (the
+  from `spot` (on foot) or `spotAir` (Bird, Kite). Spotted traps are drawn for everyone with a badge (the
   clearer's icon) that shows only up close (scouts: from far off), a dot on the minimap, and a badge on the Map under
   the bag's Traps lens (a held trap shows there anyway): see "Symbols" in architecture.md. Unspotted traps are not
   drawn at all.
@@ -22,6 +22,6 @@ so they need spotting, reporting, and collaborating."
   brambles or the creek.
 
 Code: `src/sim/traps.js` (rules, events listed at the top), `src/content/traps.js` (numbers), `src/art/traps.js`
-(models), `src/game/features/traps.js` (view, badges, map marks, toasts). The Overseer got a new hook, `airMoved`,
+(models), `src/game/features/traps.js` (view, badges, map marks, toasts). The Bird got a new hook, `airMoved`,
 because `avatarMoved` hooks (bramble hedges) must not push it. Map marks use the new client `chart()` hook.
 Tests: `test/sim/traps.test.js`, `test/browser/traps.test.js`.
