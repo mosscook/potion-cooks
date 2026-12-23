@@ -9,7 +9,7 @@ import { openBrowser, openPage } from './harness.mjs';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 // art modules that are helpers, not models
-const NOT_MODELS = ['batch.js', 'ink-lod.js', 'ink-edge.js', 'paper.js', 'clay.js', 'claymesh.js', 'clay-spirit.js', 'halos.js', 'strips.js'];   // helpers, not models
+const NOT_MODELS = ['perch-post.js', 'batch.js', 'ink-lod.js', 'ink-edge.js', 'paper.js', 'clay.js', 'claymesh.js', 'clay-spirit.js', 'halos.js', 'strips.js'];   // helpers, not models
 
 let browser;
 before(async () => { browser = await openBrowser(); });
@@ -68,7 +68,7 @@ test('viewer: the list folds, finds and opens variants', async () => {
 });
 
 test('viewer on a phone: the list is a sheet, the controls one row', async () => {
-  const { page, errors, close } = await openPage(browser, 'src', 'viewer.html#tower/sprinkler', { width: 390, height: 844 });
+  const { page, errors, close } = await openPage(browser, 'src', 'viewer.html#tower/net', { width: 390, height: 844 });
   try {
     await page.waitForFunction(() => !!window.__viewer, null, { timeout: 20000 });
     assert.ok(await page.evaluate(() => document.body.classList.contains('sideOff')), 'list starts put away');

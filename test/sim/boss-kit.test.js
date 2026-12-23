@@ -105,9 +105,9 @@ test('lit antlers: an air seat hovering by a candle snuffs it; lit candles sipho
   assert.equal(phaseOf(g.world, b).id, 'lit'); assert.equal(b.f.length, 4);
   const glow = g.S.cafe.glow; g.S.bosskit.list[0].next.stomp = 99; g.S.bosskit.list[0].next.brood = 99;
   g.run(g.secs(2)); assert.ok(g.S.cafe.glow < glow - W.phases[0].pressure.siphon * 4 * 1.5, 'siphoned by four candles');
-  const ufo = out(g, 'p2', 'overseer'), need = W.phases[0].foci[0].keys?.hover ?? KIT.looks.candle.keys.hover;
+  const bird = out(g, 'p2', 'overseer'), need = W.phases[0].foci[0].keys?.hover ?? KIT.looks.candle.keys.hover;
   const t = need * scaleFor(g.world, b.np);
-  const over = () => { const q = pos(g, b, 0); ufo.av.x = q.x; ufo.av.z = q.z; ufo.av.vx = ufo.av.vz = 0; };   // it circles: follow the candle
+  const over = () => { const q = pos(g, b, 0); bird.av.x = q.x; bird.av.z = q.z; bird.av.vx = bird.av.vz = 0; };   // it circles: follow the candle
   for (let i = 0; i < g.secs(t * 0.5); i++) { over(); g.run(1); }
   assert.ok(b.f[0].p > 0.3 && b.f[0].p < 1, 'halfway');
   let opened = false; for (let i = 0; i < g.secs(t) && !opened; i++) { over(); opened = g.run(1).some(e => e.type === 'kitOpen' && e.k === 0); }

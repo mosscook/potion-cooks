@@ -1,5 +1,5 @@
 // The boss kit in the game (sim/boss-kit.js, game/features/boss-kit.js): the dev panel calls Old Wickhorn, it walks
-// up and is drawn with its focus points, a UFO hovering by a candle snuffs it, and a rolled boss comes from a seed.
+// up and is drawn with its focus points, a Bird hovering by a candle snuffs it, and a rolled boss comes from a seed.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, openPage } from './harness.mjs';
@@ -8,7 +8,7 @@ let browser;
 before(async () => { browser = await openBrowser(); });
 after(() => browser?.close());
 
-test('boss kit: Old Wickhorn is called, drawn, and a hovering UFO snuffs a candle; Roll a new boss brings a rolled one', async () => {
+test('boss kit: Old Wickhorn is called, drawn, and a hovering Bird snuffs a candle; Roll a new boss brings a rolled one', async () => {
   const { page, errors, close } = await openPage(browser, 'src', 'index.html?solo&dev', { width: 1180, height: 820 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 20000 });
@@ -20,7 +20,7 @@ test('boss kit: Old Wickhorn is called, drawn, and a hovering UFO snuffs a candl
     await page.evaluate(() => { const b = __game.S.bosskit.list[0]; b.x = 6; b.z = 74; });
     await page.waitForFunction(() => __game.S.bosskit.list[0].st === 'fight', null, { timeout: 20000 });
     await page.waitForFunction(() => { const r = __game.outside.scene.getObjectByName('kit-boss'); return !!r && r.visible; }, null, { timeout: 15000 });
-    // out as the UFO, parked over the first candle until it is snuffed
+    // out as the Bird, parked over the first candle until it is snuffed
     await page.evaluate(() => { __game.send({ type: 'avatarKind', kind: 'overseer' }); __game.enterStation('exit'); });
     await page.waitForFunction(() => __game.me.mode === 'exit' && __game.S.players[__game.me.id].av, null, { timeout: 10000 });
     await page.evaluate(async () => { window.__focusAt = (await import('/sim/index.js')).focusAt; });

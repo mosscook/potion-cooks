@@ -26,7 +26,7 @@ export const PERF_BUDGET = {
                              // triangles to it. Paper models: 70k to 81k. Solid models and paper strips are triangles where the wire look drew lines:
                              // about 27k grass, 17k clay props and plants, 12k strips (2 per old line segment), 6k spirits and patrons
     trianglesTwoViews: 126000,   // the Counter view, whose map inset draws the forest a second time (112k; was 120000, raised 2026-12-18:
-                                 // main read 121.7k on CI after PR 98's UFO and glider, with the same run-to-run swing as above)
+                                 // main read 121.7k on CI after PR 98's flying avatar, with the same run-to-run swing as above)
     lines: 4000,             // paper models: about 600 (line rigs are paper strips now; the paper look before them drew 9k to 15k, the wire look 43k to 69k)
     renderHeight: 480,       // the paper look renders the 3D view at most 480 px tall (the wire look: 560)
   },
