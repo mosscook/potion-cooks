@@ -8,13 +8,13 @@
 // brings to the ground round it). A focus point opens when its `need` fills; its keys say how:
 //
 //   keys      verb -> how much of it opens the focus point once (amounts scale with the family's size: scale below)
-//     hover   seconds an air seat (the UFO in either form, or a Kite flyer) spends within reach.air of it
+//     hover   seconds an air seat (the Bird, or a Kite flyer) spends within reach.air of it
 //     stand   seconds a ground avatar (the Beast or the Waiter) spends within reach.ground of it
 //     hit     { n, by }: hits of those kinds (Waiter mace/arrow/bomb/squirt, Beast tail/pounce); a hard hit counts 2
 //     white   white shots landing within reach.land of it
 //     serve   { special, plain }: how much one launched drink of the boss's colour counts, topped with its topping (a
 //             special from the Bar, or from the pantry with no Bar) or plain
-//     soothe  UFO sleepy brew splashes within reach.soothe
+//     soothe  the Bird's potions splashing within reach.soothe
 //   hidden    true: it can't be worked until it is spotted (an air seat within spot.air, a camouflaged Beast within
 //             spot.camo, or a beacon within spot.mark)
 //   seat      who it is meant for (its quick key): 'air', 'ground' or 'inside'. Every phase must give each seat a job
@@ -81,7 +81,7 @@ export const BOSSKIT = {
       gift: ['dozypoppy', 2],
       phases: [
         { id: 'lit', name: 'Lit antlers', stance: { mode: 'circle', r: 14, turn: 0.06 }, patience: 90,
-          // snuff the four candles (UFO or Kite hovers by one; Waiter arrows; three white shots from the launcher)
+          // snuff the four candles (the Bird or a Kite hovers by one; Waiter arrows; three white shots from the launcher)
           foci: [{ look: 'candle', i: 0 }, { look: 'candle', i: 1 }, { look: 'candle', i: 2 }, { look: 'candle', i: 3 }],
           pressure: { siphon: 0.1, stomp: { every: 12, warn: 3.2, r: 3.2, hit: 5 } },
           // wax moths flutter out to the cafe; hungry ones relight a candle, fed ones drop a Dozy poppy

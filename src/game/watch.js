@@ -137,7 +137,7 @@ export function makeWatch({ world, looks, outside, deck, outCam, deckCam, onKite
     if (!manual) side = place;
     aimOut(S, I, dt, aspect); aimIn(dt); inited = true;
     sync(S);
-    return { side, fog: side === 'out' && mode === 'above' ? 'overseer' : 'inset' };
+    return { side, fog: side === 'out' && mode === 'above' ? 'above' : 'inset' };
   }
   // the bar shows who you follow (their name in their flame's colour; the cafe as the beetle) and the camera picked
   function sync(S) {

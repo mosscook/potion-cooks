@@ -1,5 +1,5 @@
 // The Map station's bag (asked 2026-12-20: too many icons on the map; keep things in a little bag and a menu, as Zelda
-// does). The chart shows the route, the cafe, the avatars, the family's pins and waymarks and whatever is urgent; the
+// does). The chart shows the route, the cafe, the avatars, the family's pins and beacons and whatever is urgent; the
 // rest waits in the bag as lenses: Forage, Traps, Mines, Nests, Travellers (game/symbols.js LENSES). Tap the bag, then
 // a lens: its layer shows on the chart with its icons, and the lens's count says how many there are. Lit lenses stay lit
 // (remembered on this device) until tapped again; the bag's button is lit while any is.

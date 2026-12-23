@@ -27,7 +27,10 @@ const KEY = 'potioncooks.muted';
 const ROUTE = {};
 for (const e of SOUND_EVENTS) for (const t of e.also || [e.id]) ROUTE[t] = e.id;
 ROUTE.squirt ??= 'splash';   // the Waiter's bulb squeezer (sim/waiter.js) till the bank has a sound of its own
-ROUTE.ufoForm ??= 'camo';    // the UFO morphs into its glider or back (sim/overseer.js), the same till it has its own
+// the Bird (sim/bird.js, sim/claw.js, sim/towers.js, sim/sleepy.js) till the bank has sounds of its own: a seed or a
+// bottle let go, the claw's cable, someone lifted and set down, a landing on the perch, a catch in the net, a beacon reached
+ROUTE.towerDrop ??= 'lob'; ROUTE.sleepyDrop ??= 'lob'; ROUTE.clawOut ??= 'nock'; ROUTE.lifted ??= 'jump'; ROUTE.setDown ??= 'land'; ROUTE.perched ??= 'land';
+ROUTE.netCaught ??= 'snatched'; ROUTE.beaconMet ??= 'cache'; ROUTE.scoutDone ??= 'driftedOff';
 ROUTE.pounce ??= 'lob';   // the Beast leaps in its pounce (sim/pounce.js; the burst is a 'boom')
 ROUTE.prepDone ??= 'brewed';   // a prepared jar (sim/prep.js), as a batch brewed till it has its own
 ROUTE.mineBoom ??= 'boom'; ROUTE.mineShot ??= 'splash'; ROUTE.sleepySplash ??= 'splash';   // mines and sleepy brew (sim/mines.js, sim/sleepy.js) till the bank has their own
@@ -37,7 +40,7 @@ const AV_SHARED = new Set(['hit', 'boom']);
 // bank sounds that are one player's own business (picking, shopping, talking, boarding...): only they hear them
 const PERSONAL = new Set(['nope', 'entered', 'brewStart', 'pluck', 'unload', 'cache', 'talk', 'bought', 'boarded', 'evoPicked']);
 // event types played softer than their bank sound
-const SOFT = { wade: 0.45, wisp: 0.8, snatched: 0.7, splash: 0.7, forageIn: 0.45, bossWhite: 0.8, shadowStun: 0.8 };
+const SOFT = { towerDrop: 0.6, sleepyDrop: 0.6, setDown: 0.5, perched: 0.4, wade: 0.45, wisp: 0.8, snatched: 0.7, splash: 0.7, forageIn: 0.45, bossWhite: 0.8, shadowStun: 0.8 };
 
 // Where you hear from (Moss, 2026-12-17): sounds in the world come from their place, quieter far away and panned
 // to their side (game/sound-place.js, content HEARING); in the cabin the outside world is muffled; the night forest

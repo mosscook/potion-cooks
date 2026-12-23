@@ -1,6 +1,6 @@
 // Pets (sim/pets.js, game/pets.js) out in the forest: a player's pet goes out through the hatch after their Waiter or
 // their Beast and tags along on the ground (or in the air, for the flyers), and pops up beside them if left far
-// behind. It hides while the Beast is camouflaged. While its player flies the UFO or a kite it waits aboard
+// behind. It hides while the Beast is camouflaged. While its player flies the Bird or a kite it waits aboard
 // (deck-view.js).
 import { makePetPack, petGoesOut } from '../pets.js';
 

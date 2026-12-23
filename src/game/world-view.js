@@ -15,7 +15,9 @@ import { makeGolem } from '../art/golems.js';
 import { makePatron } from '../art/patrons.js';
 import { addPerchBody } from '../art/perches.js';
 import { makeCargoPack } from '../art/cargo-pack.js';
-import { makeOverseer, OVERSEER_DEFAULTS } from '../art/overseer.js';
+import { makeBird, BIRD_DEFAULTS } from '../art/bird.js';
+import { perchSpot } from '../sim/bird.js';
+import { carryPoint } from '../sim/claw.js';
 import { makeBatch } from '../art/batch.js';
 import { addFern } from '../art/ferns.js';
 import { lerp, clamp, ease, fwd, right, topSpeed, inPatch, makeRandom } from '../sim/index.js';
@@ -205,7 +207,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
   if (world.perches?.length) { const PB = makeBatch(); for (const o of world.perches) addPerchBody(PB, o); const g = PB.build(); g.name = 'perches'; scene.add(g); }
   // ---------------------------------------------------------------- each feature's part of the view (game/features/)
   // Made here, once: features draw their own things and react to their own events (see game/features/index.js).
-  const pops = [];   // a little flash where something happened (a plant picked, a tower salvaged)
+  const pops = [];   // a little flash where something happened (a plant picked, a seed back)
   const pop = (color, x, y, z, size = 0.6, op = 0.9) => { const h = halo(color, size, op); h.position.set(x, y, z); scene.add(h); pops.push({ h, t: 0 }); };
   const ING = world.content.ingredients || [];   // ingredient colours (a pack's load)
   const layers = [];   // filled once the avatar views below exist (features reach them through the ctx)
@@ -335,15 +337,15 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
 
   // ---------------------------------------------------------------- avatars: players out through the Exit hatch
   // drawn between the last two sim ticks; the player's own spirit rides as the Beast's head, or as the Waiter's
+  let mine = null;   // whose screen this is (a player's id)
   const avViews = new Map(), AVK = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'speed', 'yawRate', 'accel'];
   const AVB = world.content.balance.avatar;
   // the player's own spirit rides as the avatar's head (its legs, eye and mounting stay the avatar's)
   const headInk = (code, base) => { const { legs, ...o } = playerInk(looks, code); return { ...base, ...o }; };
-  function makeAvatarArt(kind, code) {
+  function makeAvatarArt(kind, code, own = false) {
     const cfg = world.content.avatars[kind];
-    if (kind === 'overseer') {   // the UFO and its travel glider (art/overseer.js); the UFO's ring marks the ground under it
-      const ink = headInk(code, OVERSEER_DEFAULTS.spirit), art = makeOverseer({ spirit: ink }, cfg); art.setRing(ink.color);
-      scene.add(art.root);
+    if (kind === 'overseer') {   // the Bird (art/bird.js): your own in full, everyone else's the light one
+      const art = makeBird({ spirit: headInk(code, BIRD_DEFAULTS.spirit) }, cfg, { lite: !own }); scene.add(art.root);
       return { kind, art, remove() { scene.remove(art.root); art.dispose(); } };
     }
     if (kind === 'waiter') {   // the Waiter at the viewer's size: about a head taller than a patron
@@ -372,7 +374,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       let v = avViews.get(p.id);
       if (v && (p.mode !== 'exit' || !p.av || p.av.kind !== v.kind || v.look !== (p.look ?? null))) { v.remove(); avViews.delete(p.id); v = null; }
       if (p.mode !== 'exit' || !p.av) continue;
-      if (!v) { v = { ...makeAvatarArt(p.av.kind, p.look), look: p.look ?? null, prev: structuredClone(p.av), cur: structuredClone(p.av), tick: p._tick ?? S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
+      if (!v) { v = { ...makeAvatarArt(p.av.kind, p.look, p.id === mine), look: p.look ?? null, prev: structuredClone(p.av), cur: structuredClone(p.av), tick: p._tick ?? S.tick, view: {}, events: [] }; avViews.set(p.id, v); }
       const tk = p._tick ?? S.tick;   // online, our own predicted player steps on its own clock (predict.js)
       if (v.tick !== tk) { v.prev = v.cur; v.cur = structuredClone(p.av); v.tick = tk;
         if (v.kind === 'beast') { if (!v.prev.ground && v.cur.ground) v.events.push({ type: 'land', impact: -v.prev.vy }); if (v.prev.ground && !v.cur.ground && v.cur.vy > 0) v.events.push({ type: 'jump', power: Math.min(1, v.cur.speed / topSpeed(world.content.avatars[v.cur.kind])) });
@@ -380,6 +382,7 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
       const a = clamp(p._alpha ?? alpha, 0, 1), P = v.prev, C = v.cur, w = v.view;
       if (v.kind === 'waiter') Object.assign(w, C);
       for (const k of AVK) w[k] = P[k] + (C[k] - P[k]) * a;
+      if (C.lift) { const b = avViews.get(C.lift.by); if (b?.kind === 'overseer') carryPoint(world, b.view, world.content.balance.claw, w); }   // in the Bird's claws (sim/claw.js): where the Bird is drawn, not a tick behind it
       w.heading = P.heading + Math.atan2(Math.sin(C.heading - P.heading), Math.cos(C.heading - P.heading)) * a; w.ground = C.ground; w.gait = C.gait;
       if (v.kind === 'waiter') {
         const soft = C.lock == null ? spiritAt(S, I, C.soft, softV) : null, lock = spiritAt(S, I, C.lock, lockV);
@@ -392,7 +395,11 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
         const beforeD = new Map((P.drops || []).map(r => [r.id, r])); dropsView.length = 0;
         for (const r of C.drops || []) { const q = beforeD.get(r.id); dropsView.push(q ? { ...r, x: q.x + (r.x - q.x) * a, y: q.y + (r.y - q.y) * a, z: q.z + (r.z - q.z) * a } : r); }
         v.shots.sync(arrowsView, dt, bombsView, dropsView);
-      } else if (v.kind === 'overseer') { w.morph = (P.morph ?? 1) + ((C.morph ?? 1) - (P.morph ?? 1)) * a; w.form = C.form; v.art.update(w, dt, t, cam, hgt(w.x, w.z)); }   // glider <-> UFO (art/overseer.js)
+      } else if (v.kind === 'overseer') {
+        for (const k of ['twirl', 'perch', 'claw', 'carry', 'daze', 'trap']) w[k] = C[k];
+        if (C.perch > 1) { const at = perchSpot({ beetle: { ...I.beetle, y: I.beetle.y - SETTLE * openK }, prog: S.prog }, world); w.x = at.x; w.y = at.y; w.z = at.z; w.heading = at.h; w.speed = w.vx = w.vy = w.vz = w.yawRate = 0; }   // sitting on its post, it moves with the cafe as drawn
+        v.art.update(w, dt, t, cam, hgt(w.x, w.z));
+      }
       else {
         // the Beast's tail swing and camouflage (sim/beast.js): the ball's angle and growth between ticks too
         const pt = P.tail, ct = C.tail; w.camo = C.camo || 0; w.ride = C.ride || null; w.pounce = C.pounce || null;   // (curled up in its rolling orb: sim/orb.js; crouched or leaping in its pounce: sim/pounce.js)
@@ -480,12 +487,13 @@ export function makeWorldView(world, { drinks, white, feral, looks }) {
 
   // where a patron spirit is drawn (a tower mists at it)
   const spiritPoint = (sid, out) => { const v = views.get(sid); if (!v) return null; const g = v.h || v.g; return out.set(g.position.x, g.position.y + 0.4, g.position.z); };
-  const ctx = { scene, world, hgt, looks, near: 48, inkStep, pop, avatarView, avatarArt, spiritPoint, farCull };
+  const ctx = { scene, world, hgt, looks, near: 48, inkStep, pop, avatarView, avatarArt, spiritPoint, farCull, mine: () => mine, inkOf: code => playerInk(looks, code).color };
   for (const f of Object.values(CLIENT_FEATURES)) if (f.view) layers.push(f.view(ctx));
 
   // ---------------------------------------------------------------- per-frame sync
   // S = state, I = interpolation helper ({ beetle, pos(kind, obj) }), cam = outside camera
-  function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching }) {
+  function sync(S, I, dt, cam, { turretYaw, turretPitch, ammoColor, launching, me = null }) {
+    mine = me;
     const B = I.beetle, time = S.time, live = S.phase === 'play';
     { const far = Math.max(scene.fog.far, 125) + 20, cz = cam ? cam.position.z : B.z;   // (125: the map inset's fog)
       for (const P of farParts) P.o.visible = Math.min(Math.abs(cz - clamp(cz, P.z0, P.z1)), Math.abs(B.z - clamp(B.z, P.z0, P.z1))) < far; }

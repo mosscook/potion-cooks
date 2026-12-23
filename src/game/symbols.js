@@ -2,10 +2,10 @@
 // litter the map, and maybe show them only when you get closer or in special view modes"; keep things in a little
 // bag and a menu, as Zelda does). One rule for every feature, so the clutter doesn't creep back:
 //
-//   - The forest shows things, not icons. An icon badge floating over something (a trap's clearer, a waymark's star)
+//   - The forest shows things, not icons. An icon badge floating over something (a trap's clearer, a nest's mark)
 //     shows only up close (looks.symbols.near). Farther off you see its colour: the thing itself, its ring, its glow.
-//     The UFO and the Kite are the scouts: they see badges from much farther (looks.symbols.scout).
-//   - The Map station's chart shows the route, the cafe, the avatars, the family's own pins and waymarks, and what is
+//     The Bird and the Kite are the scouts: they see badges from much farther (looks.symbols.scout).
+//   - The Map station's chart shows the route, the cafe, the avatars, the family's own pins and beacons, and what is
 //     urgent right now (a wave about to hatch, a trap holding someone). Everything else is behind a lens in the Map's
 //     bag (game/map-bag.js): forage, traps, mines, nests, travellers. A lens that is on shows its layer with icons.
 //   - The minimap round an avatar is always quiet: plain dots in a thing's colour, never icons. It only covers the ground
@@ -83,7 +83,7 @@ export function chartMark({ scene, over, color, tex, size = 4, y = 3, lens = nul
 
 // ---------------------------------------------------------------- floating badges in the forest
 // who is looking, set by main.js every frame: where (my avatar out in the forest, else the cafe) and whether it is a
-// scout's view (the UFO, the Kite)
+// scout's view (the Bird, the Kite)
 const sight = { x: 0, z: 0, scout: false };
 export function setSight(x, z, scout = false) { sight.x = x; sight.z = z; sight.scout = !!scout; }
 export const getSight = () => ({ ...sight });

@@ -1,10 +1,10 @@
 // Floating mines (sim/mines.js) in the client: the thistle mines drifting high over the route (their cores throb
-// faster as one creeps toward an Overseer), the burst when one goes off or an arrow pops it, their marks on the Map and
+// faster as one creeps toward a Bird), the burst when one goes off or an arrow pops it, their marks on the Map and
 // the minimap once spotted, and their toasts.
 import { makeMine, MINE_LOOK } from '../../art/mines.js';
 import { badgeTexture } from './traps.js';
 import { chartMark, chartStyle } from '../symbols.js';
-import { minesOf, minePos, TICK } from '../../sim/index.js';
+import { minesOf, minePos, isBird, TICK } from '../../sim/index.js';
 
 const css = hex => '#' + hex.toString(16).padStart(6, '0');
 export const client = {
@@ -19,7 +19,7 @@ export const client = {
     const at = {};
     function sync(S, I, dt, time) {
       const B = I.beetle, T = S.mines; if (!T) return;
-      const ovs = Object.values(S.players).filter(p => p.mode === 'exit' && p.av?.kind === 'overseer' && !p.av.daze);
+      const ovs = Object.values(S.players).filter(p => isBird(p) && !p.av.daze && !p.av.perch);
       for (let k = 0; k < L.length; k++) {
         const m = L[k], v = views[k], st = T[k];
         if (!st.a) { if (v.root.visible && !v.done) v.set(time, dt); else v.root.visible = false; continue; }   // let a burst play out
@@ -27,7 +27,7 @@ export const client = {
         v.root.visible = near; if (!near) continue;
         const q = minePos(world, m, st, (S.time || 0) - (1 - (I.alpha ?? 1)) * TICK, at);   // eased between ticks
         v.root.position.set(q.x, q.y, q.z);
-        let alert = 0; for (const p of ovs) alert = Math.max(alert, 1 - Math.hypot(p.av.x - q.x, p.av.z - q.z) / MK.sense);
+        let alert = 0; for (const p of ovs) alert = Math.max(alert, 1 - Math.hypot(p.av.x - q.x, p.av.y - q.y, p.av.z - q.z) / MK.sense);
         v.set(time, dt, { alert });
       }
     }

@@ -4,8 +4,7 @@
 //   left thumb: move stick, or the drinks (Counter, Brew) / Fire and the loads (Launch)
 //   right thumb: look stick, and the main action in the corner (Enter, Jump, the brewing game)
 //   top left: Leave, well away from the action buttons; top right: the mini view
-import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, towerUnder, spotProblem, buildCost, towerStat, TOWER_KINDS, nextCost, moltCost, growthReady, canEvolve, runPebbles, runShare, whoOf, myPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
-import { drawing } from '../sim/waymarks.js';   // the Overseer's trail button is lit while it lays one
+import { clamp, queue, nearPad, nearHatch, routeProgress, rackCount, plantAhead, matchingIngredient, forages, nextCost, moltCost, growthReady, canEvolve, runPebbles, runShare, whoOf, myPebbles, stationLocked, hasBot, packSize, gameOf } from '../sim/index.js';
 import { icon, bottle } from './icons.js';
 import { BRANCH_CSS } from '../content/evolutions.js';
 import * as CLIENT_FEATURES from './features/index.js';
@@ -52,12 +51,6 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('evoList').addEventListener('pointerover', e => { const b = e.target.closest('[data-evo]'); if (b && e.pointerType === 'mouse' && evoInfo !== b.dataset.evo) { evoInfo = b.dataset.evo; lastEvo = ''; } });
   // the avatar you go out as: picked on the Exit pad (stepping out as it), kept until you are back in (Moss, 2026-12-16)
   $('avPick').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) send({ type: 'enter', station: 'exit', kind: b.dataset.k }); });
-  // the UFO's buttons: morph into the glider and back; as the UFO, drop, pour, salvage at the ground straight under it
-  $('ovBtns').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (!b || b.disabled) return;
-    if (b.dataset.ov === 'morph') send({ type: 'ufoForm' });   // glider <-> UFO (sim/overseer.js)
-    else send({ type: 'tower', act: b.dataset.ov, ...(b.dataset.kind && { kind: b.dataset.kind }) }); });
-  // and its waymarks: a pin for the steerer, a star, a warning, a trail (on and off) on the ground under it (sim/waymarks.js)
-  $('wayBtns').addEventListener('click', e => { const b = e.target.closest('[data-way]'); if (b) send({ type: 'waymark', kind: b.dataset.way }); });
   $('bStart').addEventListener('click', onStart);
   $('bKeys').addEventListener('click', () => { $('keysCard').hidden = !$('keysCard').hidden; });
   // Automate: a toggle per bot, showing the station it works
@@ -66,9 +59,9 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
   $('bots').addEventListener('click', e => { const b = e.target.closest('[data-bot]'); if (b && !b.disabled) send({ type: 'drink', i: +b.dataset.bot }); });
   $('botBrew').innerHTML = `<svg class="ring2" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="4"/><circle id="botBrewArc" cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="0 999"/></svg>${icon('brew')}`;
   let lastAct = null, lastStir = '', lastAlerts = '', lastRack = '', lastPack = '', lastPantry = '', lastHarvest = '', lastWaves = '';
-  const WAVES = BAL.waves, TW = BAL.towers, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
+  const WAVES = BAL.waves, waveResult = {};   // wave n -> 'done' | 'passed' (this client saw it)
   // after a cleared wave: Glow in and out since the last one, by icon (sim/waves.js tallies it)
-  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', salvage: 'salvage', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', towers: 'sprinkler', glowcap: 'glowcap', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', losses: 'feral', other: 'glow' };
+  const LEDGER_ICON = { tips: 'served', bounty: 'bounty', savings: 'savings', walk: 'beetle', bots: 'automate', brew: 'brew', shots: 'white', treasure: 'treasure', energy: 'waiter', traps: 'trap', mines: 'mine', rest: 'rest', guests: 'spirit', losses: 'feral', other: 'glow' };
   let ledgerT = null;
   function showLedger(e) {
     const L = { ...e.ledger }, ins = Object.entries(L).filter(([, v]) => v > 0), outs = Object.entries(L).filter(([, v]) => v < 0), net = Object.values(L).reduce((a, v) => a + v, 0) + e.bounty + e.savings;
@@ -326,37 +319,10 @@ export function makeUI(world, { send, onStart, onSpirit = null, onTown = null })
       if (sKey && sl) sl.innerHTML = `<span aria-label="Your pebbles">${icon('pebble')}${myPebbles(P, me)}</span>${P.evo.length ? `<span class="evo" aria-label="Evolutions">${P.evo.map(id => `<span style="color:${BRANCH_CSS[EVO(id)?.branch]}">${icon(EVO(id)?.icon || EVO(id)?.branch || 'grow')}</span>`).join('')}</span>` : ''}`;
       lastSave = sKey;
     }
-    // Exit: the avatar picker on the pad (the last pick lit), Jump outside (for the UFO only as the glider: it climbs)
-    const gliding = av === 'overseer' && me.av?.kind === 'overseer' && me.av.form === 'glide';
-    $('bJump').hidden = m !== 'exit' || (av === 'overseer' && !gliding);
+    // Exit: the avatar picker on the pad (the last pick lit), Jump outside (the Bird climbs with it)
+    $('bJump').hidden = m !== 'exit';
     $('avPick').hidden = !atExit;
     if (atExit) { const k = me.avKind ?? BAL.avatar.kind; $('avPick').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); }
-    // Exit as the UFO: the morph button; as the UFO (not the glider) drop over open ground, pour and salvage over a tower
-    const ov = m === 'exit' && av === 'overseer' && me.av?.kind === 'overseer';
-    $('ovBtns').hidden = !ov;
-    $('wayBtns').hidden = !ov || !gliding;   // waymarks are for travelling: the glider's (the UFO's buttons build)
-    if (ov) $('bTrail').classList.toggle('on', !!drawing(S, me.id));   // lit while it lays a trail
-    if (ov) {
-      const mb = $('bMorph'), to = gliding ? 'overseer' : 'glider';
-      if (mb.dataset.to !== to) { mb.dataset.to = to; mb.innerHTML = icon(to); mb.setAttribute('aria-label', gliding ? 'UFO' : 'Glide'); }
-      $('ovBtns').classList.toggle('gliding', gliding);
-    }
-    if (ov) {
-      const t = gliding ? null : towerUnder(S, world, me.av.x, me.av.z), why = t ? null : spotProblem(S, world, me.av.x, me.av.z);
-      for (const k of TOWER_KINDS) {
-        const b = $('b' + k[0].toUpperCase() + k.slice(1)), cost = buildCost(S, world, k); if (!b) continue;
-        b.hidden = !!t || gliding; b.disabled = !!why || C.glow < cost + TW.minGlowAfter; b.classList.toggle('kit', cost === 0);
-        const n = b.querySelector('.n'), txt = cost === 0 ? '◆'.repeat(S.kit.filter(i => i.kind === k).reduce((a, i) => Math.max(a, i.lvl), 0)) : String(cost); if (n.textContent !== txt) n.textContent = txt;
-      }
-      const pour = $('bPour'), sal = $('bSalvage');
-      pour.hidden = sal.hidden = !t;
-      if (t) {
-        const full = !t.broken && t.hp >= towerStat(world, t, 'hp') && (t.kind !== 'sprinkler' || t.tank >= towerStat(world, t, 'tank')) && t.lvl >= 3;
-        pour.disabled = full || C.glow < TW.pour.glow + TW.minGlowAfter;
-        const pn = pour.querySelector('.n'), pt = String(TW.pour.glow); if (pn.textContent !== pt) pn.textContent = pt;
-        const sn = sal.querySelector('.n'), st = '+' + Math.floor(t.spent * TW.salvage); if (sn.textContent !== st) sn.textContent = st;
-      }
-    }
     // swarm waves: a dot per wave of the map
     const X = S.waves, wOn = WAVES?.on && X && play;
     if (X && X.n === 0) for (const k in waveResult) delete waveResult[k];   // a new run

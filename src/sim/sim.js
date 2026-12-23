@@ -312,7 +312,7 @@ function drinkAction(S, world, p, i, ev, sid = null) {
 }
 function takeDrink(S, i) { const k = S.cafe.rack.indexOf(i); if (k < 0) return false; S.cafe.rack.splice(k, 1); return true; }
 // every Glow change goes through here, tallied by what it was for (S.ledger: tips, walk, bots, brew, shots, losses, energy (the Waiter's caches),
-// towers, salvage, bounty, savings); the tally goes out with each cleared wave and starts again (sim/waves.js)
+// bounty, savings); the tally goes out with each cleared wave and starts again (sim/waves.js)
 function addGlow(S, v, why = 'other') {
   const g = S.cafe.glow; S.cafe.glow = clamp(g + v, 0, S.cafe.max);
   if (S.ledger && S.cafe.glow !== g) S.ledger[why] = (S.ledger[why] || 0) + S.cafe.glow - g;

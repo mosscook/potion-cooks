@@ -47,7 +47,9 @@ export function makeCalls({ content }) {
   function bubble({ html, color, cls = '', n = null, book = false }) {
     const now = performance.now(); queued = Math.max(0, queued - (now - last) / 1000); last = now;
     const delay = queued; queued += GAP;
-    const W = innerWidth, H = innerHeight, x = W - 58 - Math.random() * 22, y = H * 0.6;
+    const W = innerWidth, H = innerHeight, y = H * 0.6;
+    const seeds = document.getElementById('seedBtns')?.getBoundingClientRect();   // the Bird's towers sit down this side (game/bird-ui.js): float up beside them
+    const x = (seeds?.width && seeds.height > seeds.width ? seeds.left - 28 : W - 58) - Math.random() * 22;
     const el = layer.appendChild(document.createElement('div'));
     el.className = 'callB ' + cls; el.setAttribute('aria-hidden', 'true');
     el.innerHTML = html + (n != null ? `<b class="n">${n}</b>` : '') + (book ? `<span class="bk">${icon('book')}</span>` : '');

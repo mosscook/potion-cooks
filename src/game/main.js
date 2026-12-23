@@ -16,13 +16,12 @@ import { makeDeckView } from './deck-view.js';
 import { makeNookView } from './nook-view.js';
 import { makeMapView } from './map-view.js';
 import { makeNavMarker } from './nav-marker.js';
-import { waymarkNear } from '../sim/waymarks.js';   // the Overseer's waymarks: a tap on one at the Map takes it away
 import { makeUI } from './ui.js';
 import { makeChaseCam, makeSpeedFX } from './avatar-play.js';
 import { makeWaiterOut } from './waiter-out.js';
 import { makeBeastOut } from './beast-out.js';
-import { makeOverseerOut } from './overseer-out.js';
-import { makeSleepyButton } from './sleepy-drop.js';
+import { makeBirdOut } from './bird-out.js';
+import { makeBirdUI } from './bird-ui.js';
 import { makeKiteOut } from './kite-out.js';
 import { kiteView } from './features/kite.js';
 import { makeLightPools } from './light-pools.js';
@@ -152,8 +151,8 @@ const townUI = makeTownUI(world, { send, toast: ui.toast, onEvo: ui.openEvo, por
 } });
 const wout = makeWaiterOut({ world, send, camera: outCam });   // the Waiter outside: its buttons, aim and camera
 const bout = makeBeastOut({ send });   // the Beast outside: Tail (hold: rooted, the look stick swings it) and Camo
-const oout = makeOverseerOut({ world, send, camera: outCam });   // the Overseer: its glide and its view from above
-const sleepyBtn = makeSleepyButton({ send, world });   // the Overseer's sleepy brew drops (sleepy-drop.js, sim/sleepy.js)
+const oout = makeBirdOut({ world, send, camera: outCam });   // the Bird: how the sticks fly it, and its camera
+const birdUI = makeBirdUI({ world, send, twirl: oout.twirl });   // its buttons: potion, twirl, claw, perch and the four tower seeds
 const kout = makeKiteOut({ world, send, camera: outCam }), lightPools = makeLightPools();   // the Kite: its drift, its camera, and the dark round its light
 const askAlerts = makeAskAlerts({ drinks: CONTENT.drinks });   // empty drinks asked for: bubbles float up at Brew (ask-alerts.js)
 const counterUI = makeCounterUI({ world, send, camera: outCam, outside, deck, mapView, drinksEl: $('drinks') });   // the Counter's order bubbles, bottle drags, ticket strip, bell
@@ -245,7 +244,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addE
 const speedFX = makeSpeedFX(), fxFocus = new THREE.Vector3();   // the Beast's speed blur + trails, on the low-res frame
 let chase = null, sentAv = { x: 0, z: 0, jump: false };
 function sendAvatar() {
-  if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter' || me.av?.kind === 'overseer') return;   // the Waiter and the Overseer send their own (waiter-out.js, overseer-out.js)
+  if (me.mode !== 'exit' || !chase || me.av?.kind === 'waiter' || me.av?.kind === 'overseer') return;   // the Waiter and the Bird send their own (waiter-out.js, bird-out.js)
   const a = bout.input({ move: inputVec(), look: swivel, chase, jump: jumpBtn.down || keys.has('Space') });   // running, or rooted swinging the tail, or its pounce (beast-out.js)
   const moved = (k, e = 0.01) => Math.abs((a[k] || 0) - (sentAv[k] || 0)) > e;
   if (moved('x') || moved('z') || moved('tx', 0.02) || moved('tz', 0.02) || a.jump !== sentAv.jump || !!a.tail !== !!sentAv.tail
@@ -336,7 +335,7 @@ function worldTap(e) {
 }
 // the Map station: drag the chart along the route, tap to set the next marker (or tap a marker to take it away)
 let mapDrag = null;
-function mapTap(e) { toNdc(e); const p = mapView.pick(ndc.x, ndc.y); send({ type: waymarkNear(S, world, p.x, p.z) ? 'unwaymark' : 'mark', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }   // a tap on the Overseer's star, warning or trail takes it away (sim/waymarks.js)
+function mapTap(e) { toNdc(e); const p = mapView.pick(ndc.x, ndc.y); send({ type: 'mark', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }
 $('bRecenter').addEventListener('click', () => mapView.recenter());
 canvas.addEventListener('pointerdown', e => {
   lastTap = { x: e.clientX, y: e.clientY, phase: S.phase, mode: me.mode };
@@ -402,11 +401,14 @@ function fireRepeat(dt) {
   if ((fireRep -= dt) <= 0) { fireNow(); fireRep = FIRE_EVERY; }
 }
 
+let twirling = false;   // the Bird's twirl starts on this iPad at once, not with an event from the room
+function twirlSound() { const on = me?.mode === 'exit' && !!me.av?.twirl; if (on && !twirling) sound.play('roll'); twirling = on; }
+
 // a game controller (gamepad.js): its sticks stand in for the touch sticks while no thumb is on them, its buttons press
 // the keys above, and on the spirit maker, title, end and evolution cards the d-pad moves a focus ring
 const gamepad = makeGamepad({
-  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, glide: me.av?.form === 'glide', atExit: !$('avPick').hidden, action: padAction(),
-    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || zoomLog.el || dev.menu() || menu.el || mapBag.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
+  context: () => ({ phase: S.phase, mode: me.mode, av: me.av?.kind, atExit: !$('avPick').hidden, action: padAction(),
+    menu: maker ? maker.el || null : !$('evoCard').hidden ? $('evoCard') : levels.menu() || birdUI.menu() || zoomLog.el || dev.menu() || menu.el || mapBag.el || (!$('backCard').hidden ? $('backCard') : !$('overlay').classList.contains('off') ? $('overlay') : townUI.menu()) }),
   special: {
     growth: () => { if (!$('growBox').hidden) $('growBox').click(); },
     avatar: d => { const ks = [...$('avPick').querySelectorAll('[data-k]')].map(b => b.dataset.k), i = ks.indexOf(me.avKind ?? CONTENT.balance.avatar.kind);
@@ -469,7 +471,7 @@ function onEvents(evs) {
 const OUT_MAIN = ['steer', 'counter', 'bar', 'launch', 'exit', 'kite', 'title'];
 const view = () => S.phase === 'title' ? 'title' : S.phase === 'play' ? me.mode : S.phase === 'town' ? 'town' : 'end';
 // who is looking at the forest, for the badges that show only up close (game/symbols.js): my avatar out there, else the
-// cafe; the UFO and the Kite are the scouts, who see them from far off
+// cafe; the Bird and the Kite are the scouts, who see them from far off
 function sightFrom(I, m) {
   const a = (m === 'exit' || m === 'kite') && me.av ? outside.avatarView(PID) || kiteView(PID) || me.av : null;
   setSight(a ? a.x : I.beetle.x, a ? a.z : I.beetle.z, m === 'kite' || (m === 'exit' && me.av?.kind === 'overseer'));
@@ -492,7 +494,6 @@ const winRig = new THREE.Group(); winRig.visible = false; outside.scene.add(winR
 }
 function updateCameras(dt, B) {
   const m = view();
-  if (m === 'exit' && me?.av?.kind === 'overseer' && me.av.form !== 'glide') sleepyBtn.sync(me, S); else sleepyBtn.hide();   // the UFO's sleepy brew, an action-form button like the towers (sleepy-drop.js)
   if (following() && S.phase === 'play') {   // a watcher's cameras glide after whoever it follows (watch.js)
     watchView = watch.frame(dt, S, lastI, W / H);
     winRig.visible = false; outside.beetle.g.visible = true; return;
@@ -514,7 +515,7 @@ function updateCameras(dt, B) {
       updateDeckCam(m, k); return;
     }
   } else kout.hide();
-  if (m === 'exit' && me.av?.kind === 'overseer') {   // the UFO looks down from above, the glider chases (overseer-out.js)
+  if (m === 'exit' && me.av?.kind === 'overseer') {   // the Bird's chase view, all round it (bird-out.js)
     chase = null; wout.hide();
     const arrows = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
     if (oout.frame(dt, { me, S, outside, move: inputVec(), look: { x: swivel.x + arrows * 0.7, y: swivel.y }, rise: (jumpBtn.down || keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) })) {
@@ -659,12 +660,12 @@ function nameTags(dt) {
   }
   for (const [pid, t] of tags) if (!seen.has(pid)) { if (!S.players[pid]) { t.el.remove(); tags.delete(pid); } else { t.el.hidden = true; t.x = null; } }
 }
-// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog); the Overseer, high up,
-// has its own (fog by camera distance would hide the ground it looks down on)
+// outside, the view fades into black closer in than the mini view does (LOOKS.outside.fog); the Bird, up over
+// the trees, sees farther
 const FOG = PLOOK.fog || CONTENT.looks.outside?.fog || {};
 const fog = k => outside.setFog(...(FOG[k] || FOG.inset || [38, 125]));
 let mainFog = 'inset';   // the fog the main view was last drawn with (tests read it)
-const fogKey = m => m === 'exit' && oout.active ? (oout.gliding() && FOG.glide ? 'glide' : FOG.overseer ? 'overseer' : m) : m;   // the UFO's views (overseer-out.js)
+const fogKey = m => m === 'exit' && oout.active && FOG.bird ? 'bird' : m;
 // out as an avatar, the mini view is a local map of the forest round you instead of the cabin (Moss, 2026-12-16):
 // the Map station's chart, centred on you and turned the way you look, with a pin on its edge pointing back to the
 // cafe while the beetle is off the map ("I want to be able to get only a bit lost")
@@ -704,7 +705,7 @@ function render(B) {
   if (!mini) $('cafePin').hidden = true;
   if (mC.isPerspectiveCamera) mC.aspect = W / H; mC.updateProjectionMatrix(); mainCam = mC;
   mainFog = mS === outside.scene ? (wv ? wv.fog : fogKey(m)) : 'inset'; fog(mainFog);
-  BEND.value = BEND.view = mS === outside.scene && (!oout.active || oout.gliding()) && !wout.fp ? PLOOK.bend?.[m] || 0 : 0;   // the rolling world, only in views where nobody taps the ground
+  BEND.value = BEND.view = mS === outside.scene && !wout.fp ? PLOOK.bend?.[m] || 0 : 0;   // the rolling world, only in views where nobody taps the ground
   renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(mS, mC); BEND.value = 0;
   let mainTex = rtMain.texture;
   if (m === 'kite' && kout.pools()) mainTex = lightPools.render(renderer, rtMain, mC, kout.pools());   // only the cafe's light and the kite's own show
@@ -712,7 +713,7 @@ function render(B) {
   if (av) {   // speed blur streaks out from the running Beast (returns the frame untouched when it is still)
     fxFocus.set(av.x, (av.y || 0) + chase.height * 0.9, av.z);
     mainTex = speedFX.render(renderer, rtMain, mC, fxFocus, chase.speed.blur * chase.sp01, chase.speed.trails * chase.sp01);
-  }
+  } else if (m === 'exit' && oout.rush > 0.02) mainTex = speedFX.render(renderer, rtMain, mC, oout.focus(), 0.5 * oout.rush, 0.35 * oout.rush);   // and from the twirling Bird
   postMain.uniforms.tDiffuse.value = mainTex;
   iC.aspect = inset.w / inset.h; iC.updateProjectionMatrix();
   if (atCounter) { aimMapCam(B); outside.beetle.g.visible = winRig.visible = false; } // the map shows the beetle from outside
@@ -724,7 +725,7 @@ function render(B) {
   if (atCounter) { outside.beetle.g.visible = false; winRig.visible = m === 'counter'; }
   outCam.aspect = W / H; outCam.updateProjectionMatrix();   // restore aspect for raycasts
   renderer.setRenderTarget(null);
-  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain && (!oout.active || oout.gliding()) ? 0.42 : 0.5;   /* from above (Overseer) the sharp band sits mid-view, on its ring */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
+  renderer.setViewport(0, 0, W, H); postMain.uniforms.focus.value = outMain ? 0.42 + 0.08 * oout.down : 0.5;   /* looking down (the Bird) the sharp band sits mid-view */ postMain.uniforms.tilt.value = wout.fp || m === 'map' ? 0 : 1; /* no tilt-shift blur looking down the bow, or on the chart */ postQuad.material = postMain; renderer.render(postScene, postCam);
   if (m !== 'title' && !barWin) {
     renderer.setScissorTest(true); renderer.setScissor(inset.x, inset.y, inset.w, inset.h); renderer.setViewport(inset.x, inset.y, inset.w, inset.h);
     postQuad.material = postInset; renderer.render(postScene, postCam);
@@ -833,7 +834,7 @@ function frame(now) {
   U.time.value = now / 1000;
   if (INK_LOD_ON) inkLodFrame(dt, rtMain.height, (mainCam || outCam).fov);   // closes last frame's ink books, steps the busy level
   if (!WATCH) { const pc = petWanted(S, world, me, myPet, now); if (pc) send(pc); }   // our pet, once the family's save says it is ours (a new run, a late save)
-  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); dev.sync(S); pause.sync(S); menu.sync(!$('hud').hidden); menu.dot(share?.count ? '#7fe0d0' : ''); levels.sync(S, me); backCard?.sync();
+  pollGamepad(dt); bout.sync(me, world); sendStick(); sendAvatar(); dev.sync(S); pause.sync(S); menu.sync(!$('hud').hidden); menu.dot(share?.count ? '#7fe0d0' : ''); levels.sync(S, me); birdUI.sync(following() ? null : me, S); twirlSound(); backCard?.sync();
   sound.setMusicFor(S.phase);   // town music in Mushroom Hollow (content/music.js MUSIC_FOR)
   let n = 0; const t0 = performance.now();
   if (WATCH && net && watch.kite && !PID && S.phase === 'play' && netStatus === 'open' && now - kiteAsked > 2000) { kiteAsked = now; net.kite(true); }   // a watcher's kite goes up by default
@@ -856,7 +857,7 @@ function frame(now) {
   const turretPitch = aim ? lerp(0.25, 1.0, clamp(aimD / CONTENT.balance.launch.range, 0, 1)) : m === 'launch' ? 0.6 : null;
   const ammoColor = m === 'launch' ? (CONTENT.drinks[me.ammo] || CONTENT.white).color : undefined;
   if (m === 'town') townView.sync(S, me, dt, now / 1000, W / H);   // in town the forest and the cabin aren't drawn
-  else { sightFrom(I, m); outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch' }); deck.sync(S, dt, deckCam); }
+  else { sightFrom(I, m); outside.sync(S, I, dt, outCam, { turretYaw, turretPitch, ammoColor, launching: m === 'launch', me: PID }); deck.sync(S, dt, deckCam); }
   townUI.frame(S, me, dt, W, H);
   if (m === 'brew' || m === 'bar') { nook.setLook(me.look); nook.sync(S, !S.cafe.brew, alpha, dt); }
   if ((m === 'exit' || m === 'kite') && me.av) mapView.sync(S, I, dt, W / H, me, MINI_VIEW);   // the minimap draws the same chart, marks and fog, quietly

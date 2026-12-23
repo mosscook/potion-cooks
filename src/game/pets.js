@@ -40,7 +40,7 @@ export function petWanted(S, world, me, mine, now = performance.now()) {
   return { type: 'pet', pet: mine };
 }
 
-// out in the forest a pet goes after a Waiter or a Beast (features/pets.js); while its player flies the UFO or a kite
+// out in the forest a pet goes after a Waiter or a Beast (features/pets.js); while its player flies the Bird or a kite
 // it waits aboard the cafe (deck-view.js)
 export const petGoesOut = p => p.mode === 'exit' && (p.av?.kind === 'waiter' || p.av?.kind === 'beast');
 

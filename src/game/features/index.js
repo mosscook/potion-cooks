@@ -21,9 +21,10 @@
 //                                                  undefined if the id isn't yours
 //   }
 //   ctx = { scene, world, hgt, looks, near, inkStep, pop(color, x, y, z, size?), avatarView(pid), avatarArt(pid),
-//           spiritPoint(sid, out) }: see world-view.js
+//           spiritPoint(sid, out), mine() (whose screen this is: a player's id), inkOf(look) (a spirit's colour) }: see world-view.js
 export { client as asks } from './asks.js';
 export { client as bar } from './bar.js';
+export { client as bird } from './bird.js';
 export { client as bosskit } from './boss-kit.js';
 export { client as bosses } from './bosses.js';
 export { client as brambles } from './brambles.js';
@@ -63,6 +64,5 @@ export { client as traps } from './traps.js';
 export { client as travel } from './travel.js';
 export { client as waiterKit } from './waiter-kit.js';
 export { client as waves } from './waves.js';
-export { client as waymarks } from './waymarks.js';
 export { client as weather } from './weather.js';
 export { client as wisps } from './wisps.js';

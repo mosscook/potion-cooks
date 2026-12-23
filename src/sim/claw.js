@@ -18,7 +18,7 @@ import { angDiff, clamp } from './math.js';
 import { isBird, birds } from './bird.js';
 import { rankOf } from './levels.js';
 import { pickUp } from './towers.js';
-import { trapsOf, trapLive, trapCatches, trapCenter, clearTrap } from './traps.js';
+import { trapsOf, trapLive, trapCatches, clearTrap } from './traps.js';
 
 const K = world => world.content.balance.claw;
 export const canCarry = (S, pid) => rankOf(S, pid, 'carry') > 0;

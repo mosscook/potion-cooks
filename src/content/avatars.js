@@ -191,7 +191,7 @@ export const AVATARS = {
     maxSpeed: 11, accel: 2.4, drag: 1.1, turn: 3, climb: 0.62, dive: 0.22, floor: 1.3, ceiling: 26, leash: 90, scale: 1,
     loaded: 0.55, carryFloor: 1.6,
     twirl: { time: 0.85, cooldown: 4, boost: 2, kick: 9, steer: 2.2 },
-    perch: { at: { beetle: [0, 3.4, -2.1], larva: [0, 2.6, -1.8] }, reach: 5.5 },
+    perch: { at: { beetle: [0, 2.75, -1.45], larva: [0, 2.2, -1.2] }, reach: 5.5 },
     sight: 9,
   },
 };

@@ -2,7 +2,7 @@
 // drifting low over the fen. Walk an avatar into one to catch it: it is Glow for the cafe, and it drifts back a while
 // later. How many and where come from the route (route.wisps { count, seed }); these are their numbers. First guesses.
 //
-//   reach    how close an avatar on foot (or the Overseer, low enough) must come, and up to what height (up)
+//   reach    how close an avatar on foot (or the Bird, low enough) must come, and up to what height (up)
 //   glow     Glow a caught wisp gives (the Wisp jar from Dewmere adds its wispGlow on top)
 //   back     seconds until a caught wisp drifts back
 //   drift    how far it wanders from its spot (a slow loop), and how high it floats (y: [low, high])

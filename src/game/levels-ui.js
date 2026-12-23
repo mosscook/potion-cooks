@@ -9,7 +9,7 @@
 //
 // Its markup and styles are made here, so the feature stays in its own file.
 import { icon } from './icons.js';
-import { levelNeed, pointsLeft, rankOf } from '../sim/index.js';
+import { levelNeed, pointsLeft, rankOf, trainProblem } from '../sim/index.js';
 
 export const LEVEL_CSS = '#9fb4ff';
 const STYLE = `
@@ -36,6 +36,7 @@ const STYLE = `
 #lvlList .pips i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
 #lvlList .pips i.on{background:currentColor;box-shadow:0 0 6px currentColor}
 #lvlList .plus{width:56px;height:56px;color:var(--c);border-color:var(--c)}
+#lvlList .row.shut{opacity:.6}#lvlList .plus .at{position:absolute;right:-6px;bottom:-6px;min-width:22px;height:22px;border-radius:11px;background:#0b0f13;color:var(--c);font:600 14px/22px "Pixelify Sans",system-ui;text-align:center}
 #lvlList .plus.go{animation:p 1.1s infinite}
 body.watching .lvlPill,body.watching #lvlCard{display:none!important}
 `;
@@ -69,16 +70,16 @@ export function makeLevelsUI({ world, send, row, menuRow }) {
 
   function drawCard(S, me) {
     const X = S.levels, pts = pointsLeft(S, world, me.id), max = X.lvl >= L.maxLevel, need = levelNeed(world, X.lvl);
-    const key = [X.lvl, Math.floor(X.xp), pts, L.stats.map(s => rankOf(S, me.id, s.id)).join(',')].join('/');
+    const key = [X.lvl, Math.floor(X.xp), pts, L.stats.map(s => rankOf(S, me.id, s.id) + (trainProblem(S, world, me.id, s.id) || '')).join(',')].join('/');
     if (key === lastCard) return; lastCard = key;
     $('lvlHead').innerHTML = `${icon('spirit')}<span class="st">${X.lvl}</span>` +
       (max ? '' : `<div class="bar" aria-label="Team XP"><i style="width:${Math.min(1, X.xp / need) * 100}%"></i></div><small>${Math.floor(X.xp)} / ${need}</small>`) +
       `<span class="pts${pts ? '' : ' none'}" aria-label="Points to spend">${pts}</span>`;
     $('lvlList').innerHTML = L.stats.map(s => {
-      const r = rankOf(S, me.id, s.id), full = r >= s.max, can = pts > 0 && !full;
-      return `<div class="row" style="--c:${s.c}">${icon(s.icon)}<div><b>${s.name}</b><small>${s.desc}</small></div>` +
+      const r = rankOf(S, me.id, s.id), no = trainProblem(S, world, me.id, s.id), can = !no, shut = no === 'level';   // (shut: the team's level is too low for it yet)
+      return `<div class="row${shut ? ' shut' : ''}" style="--c:${s.c}">${icon(s.icon)}<div><b>${s.name}</b><small>${s.desc}</small></div>` +
         `<div class="pips" aria-label="${r} of ${s.max}">${Array.from({ length: s.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>` +
-        `<button class="btn plus${can ? ' go' : ''}" data-train="${s.id}" aria-label="${s.name} +1"${can ? '' : ' disabled'}>${icon('plus')}</button></div>`;
+        `<button class="btn plus${can && pts ? ' go' : ''}" data-train="${s.id}" aria-label="${s.name} +1"${can ? '' : ' disabled'}>${shut ? `${icon('lock')}<span class="at">${s.needs}</span>` : icon('plus')}</button></div>`;
     }).join('');
   }
 

@@ -4,10 +4,10 @@
 //
 //   tangleroot  catches the Beast    (roots that grab running paws)       cleared by the Waiter (chop it: mace, arrow or bomb)
 //   tripsilk    catches the Waiter   (a glowing thread at shin height)    cleared by the Bird (its claw winds it up)
-//   burrshot    catches the Overseer (a pod that fires burrs straight up) cleared by the Beast (a tail swing smashes it)
+//   burrshot    catches the Bird (a pod that fires burrs straight up) cleared by the Beast (a tail swing smashes it)
 //
 // The avatar a trap is laid for never spots it; anyone else out there does, from `spot` away (on foot) or `spotAir`
-// (the Overseer and the Kite, from up high), and then the whole family sees it: on the Map, the minimap and over the
+// (the Bird and the Kite, from up high), and then the whole family sees it: on the Map, the minimap and over the
 // trap itself, with the icon of the avatar that clears it.
 // The Bird's claw also pulls up a tangleroot (sim/claw.js): any spotted trap but its own.
 //   bounty: Glow for the cafe when a trap is cleared; rearm: seconds before a sprung trap is set again
@@ -17,7 +17,7 @@
 //   tripsilk: len (post to post), h (thread height: jump it, and it misses), r (how close to the thread),
 //     spill (share of the Waiter's brew tank it spills)
 //   burrshot: r (how close the Bird must come, along the ground), high (how high its burrs reach), aim (seconds over it before it fires: drift off
-//     in time and it misses), sink (how low the burrs drag the Overseer while it is held)
+//     in time and it misses), sink (how low the burrs drag the Bird while it is held)
 // The sim reads them as balance.traps (merged into BALANCE through content/features.js). First guesses.
 export const TRAPS = {
   spot: 6, spotAir: 10, bounty: 5, rearm: 14,

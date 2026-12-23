@@ -12,7 +12,7 @@ export function makeDeckView(world, { drinks, stations, bots: BOTS, looks }) {
   const cabin = makeCabin(stations, rackMax), { root, padRings, bots, bottles } = cabin; scene.add(root);
   for (const b of BOTS) if (bots[b.id]) bots[b.id].position.set(b.bay[0], 0, b.bay[1]);
   const avatars = new Map();   // pid -> { holder, ink }
-  // each player's pet pads about the deck after their spirit (game/pets.js); it waits on deck while they fly the UFO
+  // each player's pet pads about the deck after their spirit (game/pets.js); it waits on deck while they fly the Bird
   // or a kite, and goes out after a Waiter or a Beast (features/pets.js draws it out there)
   const pets = makePetPack(root, { scale: looks.player.deckScale, follow: world.content.balance.pets?.follow }), petList = [];
   function avatarFor(p) {

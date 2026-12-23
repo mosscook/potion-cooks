@@ -4,9 +4,9 @@
 // Bar's: sim/bar.js readPatron):
 //
 //   The seat     Every serve comes from a seat (seatOf): the Bar, the launcher (a person or the launcher bot), the
-//                ground (the Beast or the Waiter, their pounce, bombs, arrows and hits) or the air (the UFO, its towers,
+//                ground (the Beast or the Waiter, their pounce, bombs, arrows and hits) or the air (the Bird, its towers,
 //                the Kite). The window's rack hand-outs (the Servor) are no kind's best seat. A Duskwing rider lulled to
-//                the ground by the UFO's sleepy brew counts as served from the air, whoever hands it the drink: the
+//                the ground by the Bird's sleepy brew counts as served from the air, whoever hands it the drink: the
 //                lull was the air seat's part.
 //   Tips         A fussy kind (Strider, Pillbug knight) tips `fussy` times as much from every seat; a kind served from
 //                its best seat away from the Bar tips seatTip times as much (at the Bar its stars are the bonus).
