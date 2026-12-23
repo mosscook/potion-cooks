@@ -1,14 +1,14 @@
 ---
 summary: The chart of the route, the fog of places nobody has been, and the markers that guide the steerer.
 status: live
-code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js, src/sim/waymarks.js, src/game/symbols.js, src/game/map-bag.js, src/sim/calls.js, src/game/features/calls.js
-updated: 2026-12-21
+code: src/sim/map.js, src/game/map-view.js, src/game/nav-marker.js, src/content/map.js, src/sim/towers.js, src/game/symbols.js, src/game/map-bag.js, src/sim/calls.js, src/game/features/calls.js
+updated: 2026-12-23
 ---
 ## The chart
 
 The :map: Map station is a round plan table in the middle of the cabin. Its view is a chart of the whole route, drawn top down, running left to right with the town at the right end so it fits an iPad held sideways.
 
-The chart shows height contours, rocks, the creek and log bridge, the sand, the high places (a pale outer ring means only the Beast can get up) and the town. On it are the cafe, everyone out as an avatar, your markers and the UFO's waymarks. Everything else waits in the [bag](#the-bag), so the chart stays easy to read.
+The chart shows height contours, rocks, the creek and log bridge, the sand, the high places (a pale outer ring means only the Beast can get up) and the town. On it are the cafe, everyone out as an avatar, your markers and the Bird's [beacons](overseer#towers). Everything else waits in the [bag](#the-bag), so the chart stays easy to read.
 
 ![The Map station's chart, fogged except along the path walked so far](img/map.jpg "The chart: clear along the way the cafe has come, fog everywhere else.")
 
@@ -18,7 +18,8 @@ The chart is **fog** except where the cafe has been. Places are uncovered by bei
 
 - The **beetle** uncovers about **9** around itself as it walks.
 - A **Beast** outside uncovers **16** around itself. Its scouting circle shows on the chart.
-- The Waiter and the UFO don't scout.
+- The **Bird** uncovers **9** around itself. Its Scout and its Beacon uncover more (see [Towers](overseer#towers)).
+- The Waiter doesn't scout.
 
 The town's sign shows through the fog, so you always know where you are going. Every player in the cafe sees the same chart.
 
@@ -50,7 +51,7 @@ Some things show even with their lens off, because they need doing now. A nest w
 > [!tip] Scout, then plan
 > Send a Beast ahead to clear the fog, then mark a path past the ripe plants and into the next hollow. The steerer just follows the gold beacon.
 
-The [UFO](overseer#waymarks) can drop markers too, from the sky, even over fog: it clears the fog round each one. Its stars, warnings and trails show on the chart as well. Tap one to take it away.
+The [Bird](overseer#towers) can point the way from outside: its **Beacon** shows on the chart and on everyone's minimap as a star, even where nobody has been yet, and it clears the fog round it.
 
 The **Navigator** bot follows markers too: with nobody at Steer, it walks to each one in turn, round the rocks, then back to the safe path. See [Bots](bots#navigator).
 

@@ -2,7 +2,7 @@
 summary: Little forest critters the family buys with pebbles at Tansy's pet burrow in Mushroom Hollow, which tag along after your spirit everywhere. Just for company.
 status: live
 code: src/content/pets.js, src/sim/pets.js, src/sim/town.js, src/art/pets.js, src/game/pets.js, src/game/features/pets.js, src/game/pet-portraits.js, src/game/town-ui.js, worker/room-core.js
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## Tansy's pet burrow
 
@@ -24,7 +24,7 @@ Your device remembers which pet you took along, so it is with you again next tim
 
 - **In town** it follows your spirit about, and sits beside you when you stop.
 - **In the cafe** it potters about the cabin after your spirit, from station to station.
-- **Outside**, it goes with the Waiter and the Beast, and waits in the cabin for the others (the UFO and the Kite fly too high for it). When the Beast camouflages, its pet hides too.
+- **Outside**, it goes with the Waiter and the Beast, and waits in the cabin for the others (the Bird and the Kite fly too high for it). When the Beast camouflages, its pet hides too.
 
 Online, everyone sees everyone's pets.
 

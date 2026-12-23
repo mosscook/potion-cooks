@@ -1,11 +1,11 @@
 ---
 summary: The words Potion Cooks uses, in one place.
 status: reference
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 | Word | Means |
 | --- | --- |
-| **Avatar** | A suit your spirit wears outside the cafe: the [Beast](beast), the [Waiter](waiter) or the [UFO](overseer) |
+| **Avatar** | A suit your spirit wears outside the cafe: the [Beast](beast), the [Waiter](waiter) or the [Bird](overseer) |
 | **Bot** | A stone golem that works a station nobody is working. See [Bots](bots) |
 | **Bounty** | Glow paid for clearing a swarm wave |
 | **Bar** | The station at the window where drinks are brewed to order and slid to the patron. See [The Bar](bar) |
@@ -20,7 +20,6 @@ updated: 2026-12-21
 | **Growth** | Points earned in a run toward the next molt |
 | **Hollow** | A sheltered dip on the path where resting refills Glow fully, unseen |
 | **Impatient**, **sipper** | A spirit whose patience ran out, sitting on the shell drinking Glow |
-| **Kit** | Towers packed up when the cafe walks on, ready to drop again for free |
 | **Lantern Glade** | The safe ring round the start of every run. See [The Lantern Glade](the-route#the-lantern-glade) |
 | **Larva** | A new family's first cafe stage. See [Life stages](life-stages) |
 | **Ledger** | The card showing where Glow went since the last wave |

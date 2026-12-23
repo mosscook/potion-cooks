@@ -46,8 +46,8 @@ its rules, its slice of the state and its glue in its own file and **registers**
 - `src/sim/<feature>.js` exports `feature = { id, version, order, live, init, step, commands, ...hooks }` (the
   fields are documented at the top of `src/sim/features.js`). `init` makes `S[id]`; `step` runs in the tick at
   `order` among the core steps (crowds 10, beetle 20, spirits 30, bots 40, projectiles 50, players 60, brew 70);
-  `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.kit`);
-  `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `airMoved` (the Overseer), `avatarStepped`, `targets`, `hit`,
+  `init` may also set fields elsewhere in the state (forage adds `S.cafe.pantry`, towers `S.seeds`);
+  `commands` adds commands with their docs; hooks (`beetleMoved`, `avatarMoved`, `airMoved` (the Bird), `avatarStepped`, `targets`, `hit`,
   `leftOutside`, `freeze`...) reach into the core steps where a feature needs to. A feature calls back into the core through the
   `api` it is given (`addGlow`, `leave`, `whiteHit`, `spawn`, `opened`...), never by importing `sim.js`.
 - `src/sim/features.js` lists the features, one line each, sorted by file name.
@@ -125,10 +125,10 @@ swapping outside, and Leave only works back at the hatch (`balance.avatar.return
   is deep, and keeps the weapons down while it swims. State: `av.cling`, `av.regrab`, `av.swim`, `av.waterY`.
   Numbers: `balance.climb`, `balance.swim`. Art poses in `src/art/waiter.js` (climb, mantle, paddle, crawl, ripples).
 
-The third is the **Overseer** (tower defense): `src/sim/overseer.js` glides it at an altitude over the ground (no
-collisions; its own leash), `src/sim/towers.js` runs the towers it drops (`tower` command: build / pour / salvage at
-the ground under it; `S.towers`, `S.kit`), `src/art/overseer.js` and `src/art/towers.js` draw them, and
-`src/game/overseer-out.js` runs its glide input and the view from above. Swarm waves (`src/sim/waves.js`, `S.waves`)
+The third is the **Bird** (id `overseer`): `src/sim/bird.js` flies it any way through the air (no collisions; a floor
+and a ceiling over the ground; its own leash) and perches it, `src/sim/sleepy.js` runs its potions, `src/sim/towers.js`
+its four towers (`tower { kind }`; `S.towers`, `S.seeds`) and `src/sim/claw.js` its claw. `src/art/bird.js` and
+`src/art/towers.js` draw them, `src/game/bird-out.js` runs its input and chase view, `src/game/bird-ui.js` its buttons. Swarm waves (`src/sim/waves.js`, `S.waves`)
 replace rush hour; every Glow change is tallied by reason in `S.ledger` and sent with each cleared wave. Each wave
 hatches from a swarm nest along the route (`nestsOf(world)`: static spots from the route, not in the state; the state
 only keeps which nests have hatched, the next one, and a preview of the coming wave that its pods show, drawn by
@@ -162,7 +162,7 @@ sees only the first marker, as a beacon in the forest (`src/game/nav-marker.js`)
 Asked 2026-12-20: "too many icons on the map in general... show them only when you get closer or in special view
 modes". `src/game/symbols.js` holds one rule for every feature's marks, so the clutter doesn't creep back:
 
-- **Map chart**: the route, the cafe, avatars, the family's pins and waymarks, and anything urgent. Everything else
+- **Map chart**: the route, the cafe, avatars, the family's pins and beacons, and anything urgent. Everything else
   belongs to a **lens** (`LENSES`: forage, traps, mines, nests, folk) in the Map's bag (`src/game/map-bag.js`, button
   `#bBag`, card `#bagCard`, lit lenses kept in `localStorage potionCooks.lenses`). A feature's `chart()` names its
   `lens` and a `count(S)` for the bag, and in `sync(S, time, view)` asks `chartStyle(view, lens, { alert })` per mark:
@@ -170,7 +170,7 @@ modes". `src/game/symbols.js` holds one rule for every feature's marks, so the c
   `chartMark()` makes a mark that can be either.
 - **Minimap** (`view.local`): always dots, never icons.
 - **Forest**: an icon badge over a thing shows only up close: `badgeFade(x, z)` from where I am looking (`setSight`,
-  set by `main.js` each frame: my avatar, else the cafe), between `looks.symbols.near`; the UFO and the Kite are scouts
+  set by `main.js` each frame: my avatar, else the cafe), between `looks.symbols.near`; the Bird and the Kite are scouts
   and use `looks.symbols.scout`. Far off, the thing shows by its colour (its model, ring, glow).
 - **Colours, not icons**, say what a mark is for. Boss focus points glow in their seat's colour with no seat icon.
 

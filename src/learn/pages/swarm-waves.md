@@ -2,7 +2,7 @@
 summary: Numbered swarms that hatch from nests along the route and get harder through the night, frenzies, and the bounty for clearing them.
 status: live
 code: src/sim/waves.js, src/content/waves.js, src/sim/frenzy.js, src/content/frenzy.js, src/art/nest.js
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## Waves
 
@@ -37,11 +37,11 @@ The HUD shows one dot per wave. A hatched nest is left splayed and grey.
 
 A wave's **budget** is spent on spirits by their cost, so the same budget buys more plain spirits or fewer tough ones.
 
-**Every wave has jobs for several seats.** Each kind has a seat that serves it best (see [What each kind links to](patron-kinds#what-each-kind-links-to)), and every wave brings kinds for at least **two** of the launcher, the ground and the air: a Strider for the launcher, a Hopper or Pillbug knight for the Beast or the Waiter, a Duskwing for the UFO or the Kite. If the budget happened to buy only plain spirits and Drifters, one or two of them make way for such a kind (one the cafe can serve: a larva, with no launcher, never gets a Strider). While a wave is on, the [Bar](bar#in-a-wave) pours rack refills with one tap each.
+**Every wave has jobs for several seats.** Each kind has a seat that serves it best (see [What each kind links to](patron-kinds#what-each-kind-links-to)), and every wave brings kinds for at least **two** of the launcher, the ground and the air: a Strider for the launcher, a Hopper or Pillbug knight for the Beast or the Waiter, a Duskwing for the Bird or the Kite. If the budget happened to buy only plain spirits and Drifters, one or two of them make way for such a kind (one the cafe can serve: a larva, with no launcher, never gets a Strider). While a wave is on, the [Bar](bar#in-a-wave) pours rack refills with one tap each.
 
 ## The ledger
 
-When a wave is cleared, a small card shows where your Glow went since the last one, in icons and numbers: tips, walking, bots, brewing, shots, losses, towers, salvage, bounty and savings. It's the cafe's bank statement. See [Glow](glow).
+When a wave is cleared, a small card shows where your Glow went since the last one, in icons and numbers: tips, walking, bots, brewing, shots, losses, bounty and savings. It's the cafe's bank statement. See [Glow](glow).
 
 ## Frenzies
 
@@ -53,9 +53,9 @@ Now and then, with no warning, a **frenzy** breaks out of the trees: a small pac
 
 - When the warning comes, **stop** somewhere good, so the cafe opens and the swarm is calmer.
 - Scout ahead with the **Beast** to find the next nest, and brew the drinks its pods show.
-- Send out the **UFO** to drop towers between the nest and the cafe. See [The UFO and towers](overseer).
+- Send out the **Bird** to set its towers between the nest and the cafe and to put the crowd to sleep. See [The Bird and towers](overseer).
 - Have someone at the :bar: **Bar** to keep the rack full with one-tap pours (see [In a wave](bar#in-a-wave)), and (in a beetle) someone on :launch: **Launch**.
 - Don't spend everything first: the **savings bonus** rewards Glow in the sac when the wave clears.
 
 > [!build] Tuning
-> The wave numbers were tuned with a scripted UFO: with no towers a run loses within four waves; two level 1 sprinklers start losing by wave six to eight; towers that keep growing clear the late waves.
+> The wave numbers were tuned with a scripted Bird: with nobody outside a run loses within three waves; a Kettle that never gets stronger starts losing patrons around wave six; a Bird that puts its points into its towers clears the first seven, and the last one is a close call.

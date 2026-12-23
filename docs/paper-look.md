@@ -38,7 +38,7 @@ one flat tone, lit or in the single shade colour. No lights, shadow maps or text
 - `height`: the 3D picture is drawn at most this many pixels tall (480; the wire look uses 560).
 - `fog`: haze distances per view. They reach farther than the wire look's, because flat paper is cheap to draw far away.
 - `bend`: the rolling world per view, how fast far ground sinks away. It is 0 in every view where you tap the ground
-  (Launch, Counter, the Overseer), so a tap lands where it points. World-to-screen projections (`Vector3.project`)
+  (Launch, Counter), so a tap lands where it points. World-to-screen projections (`Vector3.project`)
   apply the same bend, so markers, lock-on rings and name tags stay on their targets.
 
 Colours of the look itself (haze, shade tone, sun direction) are `PAPER` in `art/paper.js`.
@@ -90,6 +90,6 @@ the shared one must never be faded.
 ## Not converted yet
 
 These still use their wire-look shapes, drawn as painted parts and paper strips instead of new clay models: the
-Waiter and its gear, the Overseer balloon, the Kite, towers, sky treasures, hollows, bramble
+Waiter and its gear, the Bird, the Kite, towers, sky treasures, hollows, bramble
 hedges, perches, caches, the glade, the town's stalls, the cabin interior and the larva and cocoon stages. The logo
 and the Waiter's floating mind eye keep their white orb. The landing diorama keeps the wire look.

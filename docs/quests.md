@@ -10,7 +10,7 @@ a crooked stick. They are patron rigs (`content/patrons.js` kinds) that never qu
 - **The Waiter talks to them** by walking within `talk` (no button). The first time they ask; later they remind you or
   chat. What they say shows in a bubble over their head, on that player's screen only. Walk `leave` away to hear them
   again.
-- **The Beast makes them shy**: they duck (a pillbug curls) and squeak, and won't talk to it. The Overseer floats too
+- **The Beast makes them shy**: they duck (a pillbug curls) and squeak, and won't talk to it. The Bird flies too
   high to chat.
 - **Find quests**: a traveller lost a trinket `lost` m away, off the path. Their ask line says roughly where, filled in
   from the world (`wayWords`: up / back down / across the path; `whereWords`: by the creek, by a big rock, ...). Once

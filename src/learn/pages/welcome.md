@@ -1,7 +1,7 @@
 ---
 summary: What Potion Cooks is, who it is for, and the one loop everything else hangs on.
 status: live
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 ## The idea
 
@@ -41,7 +41,7 @@ Inside the cafe there are **stations**, and each player works one at a time:
 | :launch: Launch | Throw drinks at spirits beyond the window |
 | :map: Map | Plan the route on a chart |
 | :automate: Automate | Switch the stone golem bots on and off |
-| :exit: Exit | Step outside as the Beast, the Waiter or the UFO |
+| :exit: Exit | Step outside as the Beast, the Waiter or the Bird |
 | :kite: Kite | Float up on a string and look around |
 
 The fun is in splitting these between you and calling out what you see. See [Family roles](family-roles) for ways to share them.

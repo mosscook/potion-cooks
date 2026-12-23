@@ -101,7 +101,7 @@ No instructions on screen, and icon buttons everywhere (`game/icons.js`, line ic
 - **Launch:** looking is aiming. The reticle sits where the middle of the view meets the ground, so the look stick swivels the launcher (turn) and sets the range (tilt; tilted past the horizon = full range). It snaps to a spirit that wants a drink within 3.2 of it. A dotted arc in the loaded drink's colour runs from the nozzle. Fire (hold to keep throwing), Space, or a tap on the view throws.
 - **Automate:** one stone-slab toggle per bot, showing the station it works.
 - **Map:** the chart fills the view. Drag it along the route; a tap on visited ground sets the next marker, a tap on a marker takes it away. When the chart has been dragged, a centre button in the right corner brings it back to the beetle. **Steer:** the next marker stands in the forest as a gold beacon; while it is out of view, a gold pointer on the screen's edge turns toward it.
-- **Game controller** (`game/gamepad.js`): any standard-layout pad (Xbox, PlayStation, Switch Pro, MFi on iPad). Its sticks stand in for the touch sticks while no thumb is on them (the touch rings fade until the next touch), and its buttons press the game's own keys, per place (`padBindings`): A is the main action (Enter on the deck), B leaves, the d-pad picks drinks, LB/RB pick the avatar on the Exit pad, Start opens the evolution card; the Waiter and the Overseer get their own buttons. On the spirit maker, title, end and evolution cards the d-pad moves a gold focus ring and A presses (the first press only shows the ring; Start plays). The guide's Controls article shows the table from `PAD_GUIDE`.
+- **Game controller** (`game/gamepad.js`): any standard-layout pad (Xbox, PlayStation, Switch Pro, MFi on iPad). Its sticks stand in for the touch sticks while no thumb is on them (the touch rings fade until the next touch), and its buttons press the game's own keys, per place (`padBindings`): A is the main action (Enter on the deck), B leaves, the d-pad picks drinks, LB/RB pick the avatar on the Exit pad, Start opens the evolution card; the Waiter and the Bird get their own buttons. On the spirit maker, title, end and evolution cards the d-pad moves a gold focus ring and A presses (the first press only shows the ring; Start plays). The guide's Controls article shows the table from `PAD_GUIDE`.
 - **Title / end:** the name and a big play button; online, a flame for each of the cafe's eight places lights up for the spirits in it. A keyboard button (only on devices with a mouse) shows the keys. The end card is icons and numbers.
 
 ## Potion Cooks logo and the landing's Play button (Moss, 2026-12-16)
@@ -172,39 +172,41 @@ Rules in `sim/caches.js` (placement + state) and `sim/waiter.js` (bombs); number
 - Thornrose (rare) grows on the top of each Beast-only climb (`habitat: 'high'`). Plants up on a perch are picked
   from up there only (nearestPlant checks height).
 
-## Tower swarms, the Overseer and the Glow ledger (Moss, 2026-12-16)
-Design in the plan doc's Loop design tab ("Tower defense: the Overseer", "Tower swarms", "Energy economy").
-- **The Overseer** (`avatars.overseer`, sim/overseer.js, art/overseer.js, game/overseer-out.js): the third avatar at
-  the Exit. A little hot air balloon (Moss): the spirit rides in a thimble carriage and its flame lifts the orb balloon;
-  a single-line pincher claw lowers from the thimble to place, pour into and salvage towers. It glides (slow to start,
-  drifts to a stop), floats `altitude` over the ground, ignores rocks and walls, stays within `leash` of the cafe, and
-  nothing can hit it. The camera looks down on it from above; the look stick turns and tips the view. A ring on the
-  ground marks the spot under it.
-- **Towers** (`balance.towers`, sim/towers.js, art/towers.js): over open ground four buttons round the corner drop a
-  Sprinkler (15 Glow, corner), Snare (10, above), Lure (12, beside) or Glowcap (22, between). Over a tower the corner
-  and the one above pour brew in (4 Glow: repairs, else refills, else works toward the next level; 3 then 5 pours a
-  level) and salvage it (half of what went in). Keys Z, X, R, G, C, V. Sprinklers mist white brew at the nearest
-  wanting spirits (a white-brew hit each, one tank shot a mist); snares slow spirits in their foam; a lure draws ferals
-  within its pull to chew it first, even with the cafe or another tower nearer; a glowcap ripens Glow into the sac
-  every few seconds while the cafe stands within its light (not in the glade), its payback arc filling with what it
-  ripened. Ferals chew a tower nearer than the cafe; a broken one slumps until a pour. Towers
-  left 40 behind the beetle fold into the kit with their levels and drop again for free. Each tower shows its level
-  pips and a payback arc that turns gold once its tips have paid back what went in.
+## Tower swarms, the Bird and the Glow ledger (Moss, 2026-12-16; the Bird 2026-12-23)
+Design in the plan doc's Loop design tab ("Tower defense", "Tower swarms", "Energy economy").
+- **The Bird** (`avatars.overseer`: its id is older than its name; sim/bird.js, art/bird.js, game/bird-out.js,
+  game/bird-ui.js): the third avatar at the Exit, an owl the spirit rides as the head of. One way of flying: the wish
+  is a direction in the air ({ x, y, z }), forward on the stick being where the view looks. Twirl (a dash with a
+  cooldown, sent as a press count like the Beast's pounce), Perch (on the cafe's perch post, art/perch-post.js; its
+  place is `avatars.overseer.perch.at`, which must match the post's `sockets.perch`), and a contextual claw.
+- **Its wings** (art/bird.js): one clock runs both. Each wing is four big panels; every joint out from the shoulder
+  follows the one before it a little later, the downstroke is longer and pressed, the wing folds coming up, cruising
+  mixes glides with short bouts of beats, and hovering swings the body up and treads slowly while the head stays level.
+  The streamer is a verlet rope pulled by the tail. Everyone else's Bird is the `lite` model: fewer triangles, rebuilt
+  20 times a second.
+- **Potions** (`balance.sleepy`, sim/sleepy.js): bottles keep the Bird's speed; `dropAim` says where one would land (the
+  bombsight ring draws it); wider from higher up; a bullseye hits and gives the bottle back; a streak widens the splash.
+- **Towers** (`balance.towers`, sim/towers.js, art/towers.js): Kettle, Net, Beacon and Scout, one of each a player, no
+  Glow. A tower's level is its player's rank in that stat (content/levels.js, `kind: 'tower'`); the first rank of the
+  first one is free (`towerToken`). `S.towers` holds what is out, `S.seeds` what is mending. Undropped they fly round
+  the Bird as winged seeds (`makeSeeds`). A net's captives carry `s.net`; a wave counts as cleared when everyone left
+  is netted. Ferals chew a tower nearer than the cafe; a potion mends it.
+- **The claw** (`balance.claw`, sim/claw.js): `clawTarget` picks what is under the Bird: its own tower, a spotted trap,
+  or, with the Carry stat, a player on foot (`av.lift` on them, `av.carry` on the Bird).
 - **Sky treasures** (`balance.sky`, sim/sky.js, art/sky.js, game/features/sky.js): seed-borne treasures drifting
-  6.4 to 8.4 over the route, placed from the route seed. Only the Overseer catches them, gliding within `pick` of one:
-  a dandelion puff (Glow), a maple seed (pebbles) or a tower seed (a free level 1 tower in the kit). All back each run.
+  6.4 to 8.4 over the route, placed from the route seed. Only the Bird catches them, flying within `pick` of one:
+  a dandelion puff (Glow), a maple seed (pebbles) or a bottle of brew (its potions filled up). All back each run.
 - **Swarm waves** (`balance.waves`, sim/waves.js): they replace rush hour. 8 waves per map; the first after 90 s, then
   every 75 to 90 s. A 12 s warning names the side (ahead, left, right, behind) and a pillar of light stands where it
   gathers. Wave n spends `b0 x growth^(n-1)` on spirits by kind cost; later waves unlock tougher kinds and arrive
   hungrier. Cleared (every one content or gone): a bounty `6 + 3n` plus a savings bonus (5% of the Glow held, up to
   8). Not cleared within 95 s: it passes, no bounty. The HUD shows one dot per wave.
 - **Glow ledger**: every Glow change goes through `addGlow(S, v, why)` and is tallied in `S.ledger` (tips, walk,
-  bots, brew, shots, losses, towers, salvage, bounty, savings). The tally goes out with each cleared wave and the
+  bots, brew, shots, losses, bounty, savings). The tally goes out with each cleared wave and the
   game shows it as a small card of icons and numbers.
-- Tuning: test/sim/waves.test.js plays one map with a scripted Overseer: no towers loses within 4 waves, two level-1
-  sprinklers start losing by wave 6 to 8, growing towers clear the late waves cleanly.
-- Not yet: the other structures in the plan's table (barricade, web, lure, calm carpet, lookout, runner), drinks
-  other than white in sprinklers, per-map wave settings once there are more maps.
+- Tuning: test/sim/waves.test.js plays one map with a scripted Bird (test/sim/seats.js `birdSeat`): nobody out loses by
+  wave 3, a Kettle that never grows takes losses in the late waves, a Bird that trains its towers clears the first seven.
+- Not yet: drinks other than white in kettles, per-map wave settings once there are more maps.
 
 ## The Map station: scouting fog and navigation markers (Moss, 2026-12-16)
 - A new station, **Map** (`map`, any number of players), at a round plan table on the rug in the middle of the cabin.

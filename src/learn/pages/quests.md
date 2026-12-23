@@ -2,7 +2,7 @@
 summary: Friendly travellers camped along the route who ask the Waiter to find lost trinkets or swap one trinket for another.
 status: live
 code: src/sim/quests.js, src/content/quests.js, src/art/quests.js, src/game/features/quests.js
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## Travellers on the route
 
@@ -14,7 +14,7 @@ Not everyone in the forest is a patron. Here and there beside the path a friendl
 
 Travellers talk to **the Waiter**. Walk up to one and they speak; there is no button. What they say pops up over their head, and only on your screen. Walk a few steps off and come back to hear them again.
 
-They are **shy of the Beast**: when it comes close they duck, curl up or squeak, and won't talk. The UFO floats too high to chat. So when the Beast spots a lantern camp, call the Waiter over.
+They are **shy of the Beast**: when it comes close they duck, curl up or squeak, and won't talk. The Bird flies too high to chat. So when the Beast spots a lantern camp, call the Waiter over.
 
 Once a traveller has told you what they want, the trinket **turns over their head** until you bring it, and they show on your minimap as a dot that pulses while they wait. On the [Map](map-station) they are behind the Travellers lens in the [bag](map-station#the-bag).
 

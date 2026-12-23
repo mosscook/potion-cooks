@@ -2,7 +2,7 @@
 summary: Every kind of forest spirit, what it likes, how patient it is, and the tricks it plays.
 status: live
 code: src/content/patrons.js, src/content/favours.js, src/sim/patrons.js, src/sim/favours.js, src/art/patrons.js
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 ## Kinds and tiers
 
@@ -33,7 +33,7 @@ A patron is **delighted** by a three-star bottle at the [Bar](bar), by being **s
 {{favours}}
 
 > [!tip] Lulling a Duskwing
-> A Duskwing rider's best seat is the air. A splash of the UFO's sleepy brew lulls one down to land, and whoever serves it while it dozes, the UFO gets the credit: it tips its full tip and, served full, it drops Starmoth dust in the pantry.
+> A Duskwing rider's best seat is the air. A splash of the Bird's potion lulls one down to land, and whoever serves it while it dozes, the Bird gets the credit: it tips its full tip and, served full, it drops Starmoth dust in the pantry.
 
 **Fussy kinds tip more.** The Strider and the Pillbug knight are the hard ones to serve, so they tip half as much again, from any seat.
 
